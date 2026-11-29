@@ -1459,26 +1459,44 @@ function renderArea(month) {
   const isVal = AREA_MODE === 'value';
   const divBranches = getDivisionBranches();
   const rows = (DATA[month] || []).filter(r => divBranches.includes(r.branch));
-  const byAreaVal = {}, byAreaCust = {};
+  // แท่งซ้อน (stacked) แยก Tier ต่อเขต · โหมดมูลค่าใช้ vS/vM/vL/vXL · โหมดจำนวนใช้จำนวนสัญญา s1+s3 ฯลฯ (เหมือนกราฟ Size)
+  const TIERS = ['S', 'M', 'L', 'XL'];
+  const tierOf = (r, t) => {
+    if (isVal) return r['v' + t];
+    const k = t.toLowerCase();
+    return r[k + '1'] + r[k + '3'];
+  };
+  const byArea = {};
   rows.forEach(r => {
-    byAreaVal[r.area] = (byAreaVal[r.area] || 0) + r.value;
-    byAreaCust[r.area] = (byAreaCust[r.area] || 0) + r.cust;
+    const acc = byArea[r.area] || (byArea[r.area] = { total: 0, S: 0, M: 0, L: 0, XL: 0 });
+    acc.total += r.value;
+    TIERS.forEach(t => { acc[t] += tierOf(r, t); });
   });
   const divAreas = getDivisionAreas();
-  const labels = divAreas.filter(a => byAreaVal[a]);
-  const values = labels.map(a => isVal ? byAreaVal[a] : byAreaCust[a]);
+  const labels = divAreas.filter(a => byArea[a] && byArea[a].total);
+  const fmtTip = (v) => isVal ? '฿' + fmtFull(v) : fmtFull(v) + ' ราย';
 
   if (charts.area) charts.area.destroy();
   charts.area = new Chart(document.getElementById('areaChart'), {
     type: 'bar',
-    data: { labels, datasets: [{ label: isVal ? 'มูลค่า' : 'จำนวน', data: values, backgroundColor: COLOR.primary, borderRadius: 4 }]},
+    data: { labels, datasets: TIERS.map(t => ({ label: t, data: labels.map(a => byArea[a][t]), backgroundColor: TIER_COLORS[t] })) },
     options: {
       responsive: true, maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
       onClick: (e, items) => { if (items.length) { const a = labels[items[0].index]; document.getElementById('f-area').value = a; updateBranchOptions(); renderOverview(); } },
-      plugins: { legend: { display: false }, tooltip: { backgroundColor: COLOR.tipBg, titleColor: COLOR.tipInk, bodyColor: COLOR.tipInk, callbacks: { label: (ctx) => isVal ? '฿' + fmtFull(ctx.parsed.y) : fmtFull(ctx.parsed.y) + ' ราย' } } },
+      plugins: {
+        legend: { display: true, position: 'top', align: 'end', labels: { color: COLOR.text, boxWidth: 12, boxHeight: 12 } },
+        tooltip: {
+          backgroundColor: COLOR.tipBg, titleColor: COLOR.tipInk, bodyColor: COLOR.tipInk, footerColor: COLOR.tipInk,
+          callbacks: {
+            label: (ctx) => ctx.dataset.label + ': ' + fmtTip(ctx.parsed.y),
+            footer: (items) => 'รวม: ' + fmtTip(items.reduce((s, it) => s + it.parsed.y, 0))
+          }
+        }
+      },
       scales: {
-        x: { grid: { display: false }, ticks: { color: COLOR.muted, font: { size: 11 } } },
-        y: { grid: { color: COLOR.grid }, ticks: { color: COLOR.muted, callback: (v) => isVal ? '฿' + fmt(v) : fmt(v) } }
+        x: { stacked: true, grid: { display: false }, ticks: { color: COLOR.muted, font: { size: 11 } } },
+        y: { stacked: true, grid: { color: COLOR.grid }, ticks: { color: COLOR.muted, callback: (v) => isVal ? '฿' + fmt(v) : fmt(v) } }
       }
     }
   });
