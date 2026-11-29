@@ -171,9 +171,9 @@ export function ListCard({
   const dot = tone === "danger" ? "bg-danger" : "bg-accent";
   const badge = tone === "danger" ? "bg-danger-soft text-danger" : "bg-accent-soft text-accent-strong";
   return (
-    <section className={CARD}>
+    <section className={`${CARD} min-w-0`}>
       <h2 className="m-0 flex items-center gap-2 border-b border-border px-4 py-3 text-[15px] font-semibold">
-        <span aria-hidden className={`size-2.5 rounded-full ${dot}`} />
+        <span aria-hidden className={`size-2.5 shrink-0 rounded-full ${dot}`} />
         {title}
         {failed ? null : <span className={`rounded-full px-2 text-xs ${badge}`}>{count}</span>}
       </h2>
@@ -200,12 +200,12 @@ export function UnfilledList({ items, role }: { items: readonly ContractListItem
   return items.slice(0, LIST_LIMIT).map((c) => (
     <li key={c.contractId} className="flex items-center justify-between gap-3 border-b border-border px-4 py-3 last:border-b-0">
       <div className="min-w-0">
-        <b className="block truncate text-[13px]">
-          <CustomerLink customerId={c.customerId} context={customerLinkContexts.contract(c.contractId)} role={role} className="max-w-full truncate align-bottom">
+        <b className="block break-words text-[13px]">
+          <CustomerLink customerId={c.customerId} context={customerLinkContexts.contract(c.contractId)} role={role} className="max-w-full break-words">
             {c.customerName}
           </CustomerLink>
         </b>
-        <small className="text-[12.5px] text-fg-muted">{c.contractNo}</small>
+        <small className="block break-words text-[12.5px] text-fg-muted">{c.contractNo}</small>
       </div>
       <div className="flex shrink-0 items-center gap-2 text-xs text-danger">
         <TierBadge tier={c.tier} termMonths={c.termMonths} />
@@ -219,13 +219,13 @@ export function AgList({ items, role }: { items: readonly AgPendingItem[]; role:
   return items.slice(0, LIST_LIMIT).map((a) => (
     <li key={a.stationId} className="flex items-center justify-between gap-3 border-b border-border px-4 py-3 last:border-b-0">
       <div className="min-w-0">
-        <b className="block truncate text-[13px]">
+        <b className="block break-words text-[13px]">
           AG{a.label ? ` จุดที่ ${a.label}` : ""} ·{" "}
-          <CustomerLink customerId={a.customerId} context={customerLinkContexts.agPendingRemoval(a.contractId)} role={role} className="max-w-full truncate align-bottom">
+          <CustomerLink customerId={a.customerId} context={customerLinkContexts.agPendingRemoval(a.contractId)} role={role} className="max-w-full break-words">
             {a.customerName}
           </CustomerLink>
         </b>
-        <small className="text-[12.5px] text-fg-muted">
+        <small className="block break-words text-[12.5px] text-fg-muted">
           สาขา{a.branchName} · {a.contractNo} · พบปลวกตาย · รอถอด
         </small>
       </div>
