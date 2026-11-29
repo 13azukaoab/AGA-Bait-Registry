@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>จัดสายงาน แบบ A — ดรอปดาวน์ต่อแถว</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@300;400;500;600;700&display=swap">
+<link rel="stylesheet" href="shared.css">
+<link rel="stylesheet" href="manage.css">
+<!--
+  จัดสายงาน แบบ A — ดรอปดาวน์ต่อแถว (ตรรกะอยู่ใน manage.js · ข้อมูลใน org.js)
+  แยก 4 ส่วนตามชั้น: ทีม→หัวหน้างาน · หัวหน้างาน→PM · PM→OM · แอดมิน→OM · ตัวเลือกมีเฉพาะชั้นที่ถูกต้อง (ผิดชั้นเลือกไม่ได้)
+  แก้แล้วยังไม่บันทึก: แถวแถบฟ้า + "ตัวอย่างผังหลังแก้" ด้านขวา → "ตรวจสอบและบันทึก" → หน้าต่างสรุปก่อน/หลัง → ยืนยัน
+  แก้ได้เฉพาะเจ้าของ + OM (ตัวสลับ "ดูในฐานะ" ด้านบนใช้ดูมุมมองอื่นที่เป็นอ่านอย่างเดียว)
+-->
+</head>
+<body data-mode="select">
+<main>
+  <div class="pagehead">
+    <h1>จัดสายงาน</h1><span class="fake">ข้อมูลทั้งหมดเป็นชื่อสมมติ</span>
+    <p class="sub">กำหนดว่าทีมไหนอยู่ใต้หัวหน้างานคนไหน · หัวหน้างานอยู่ใต้ PM คนไหน · PM และแอดมินรายงานต่อ OM</p>
+  </div>
+  <div id="tabs-slot"></div>
+  <div class="compare" id="compare"></div>
+  <div id="root"></div>
+</main>
+<dialog id="cm" aria-labelledby="cmt"><div class="dh" id="cmt">ยืนยันการเปลี่ยนสายงาน</div><div class="db"></div>
+  <div class="df"><button class="btn" data-cancel type="button">กลับไปแก้</button><button class="btn primary" data-ok type="button">ยืนยันบันทึกสายงาน</button></div></dialog>
+<dialog id="mvdlg" aria-labelledby="mvt"><div class="dh" id="mvt">ย้าย</div><div class="db"></div>
+  <div class="df"><button class="btn" data-cancel type="button">ยกเลิก</button><button class="btn primary" data-ok type="button">ตกลง</button></div></dialog>
+<script src="org.js"></script>
+<script src="manage.js"></script>
+</body>
+</html>

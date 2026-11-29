@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ผังองค์กร แบบ C — เลน 4 คอลัมน์</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@300;400;500;600;700&display=swap">
+<link rel="stylesheet" href="shared.css">
+<!--
+  ผังองค์กร แบบ C — เลน (swimlane) 4 คอลัมน์: OM | PM | หัวหน้างาน | ทีม (+ เลนแอดมินใต้ OM)
+  logic: แต่ละเลนเรียงตามสาย มีหัวกลุ่ม "ใต้ ..." · ไม่วาดเส้น แต่กดกล่องแล้วไฮไลต์สายบน-ล่างของกล่องนั้น กล่องอื่นจางลง
+  กดซ้ำ/กด "ล้างการเลือก" เพื่อกลับ · มือถือ: เลนซ้อนเป็นแนวตั้ง ไม่มี scroll แนวนอน
+-->
+<style>
+.lanes{display:grid;grid-template-columns:1fr 1.05fr 1.15fr 1fr;gap:12px;padding:12px}
+.lane{background:var(--surface-2);border:1px solid var(--border);border-radius:var(--radius);padding:10px;min-width:0}
+.lane h2{font-size:13px;display:flex;align-items:center;gap:7px;margin-bottom:8px;color:var(--c)}
+.lane h2 i{width:10px;height:10px;border-radius:3px;background:var(--c)}
+.lane h2 em{font-style:normal;color:var(--fg-muted);font-weight:500;font-size:12px;margin-left:auto}
+.grp{margin-bottom:10px}
+.grp>.cap{font-size:12px;color:var(--fg-muted);margin:2px 2px 5px;display:flex;gap:5px;align-items:center}
+.grp>.cap::before{content:"";width:14px;border-top:2px solid var(--border-strong)}
+.grp.none>.cap{color:var(--warn);font-weight:700}
+.items{display:flex;flex-direction:column;gap:6px}
+.lane.teams .items{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:6px}
+.lane .node{width:100%}
+.adm-box{margin-top:14px;padding-top:10px;border-top:2px dashed var(--border-strong)}
+.adm-box .cap{font-size:12px;color:var(--k-admin);font-weight:700;margin-bottom:6px}
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--border)}
+@media (max-width:1280px){.lanes{grid-template-columns:1fr 1fr}.lane.teams{grid-column:1/-1}}
+@media (max-width:700px){.lanes{grid-template-columns:1fr;padding:8px}.lane.teams{grid-column:auto}}
+</style>
+</head>
+<body>
+<main>
+  <div class="pagehead">
+    <h1>ผังองค์กร</h1><span class="fake">ข้อมูลทั้งหมดเป็นชื่อสมมติ</span>
+    <p class="sub">แต่ละชั้นอยู่คนละเลน · กดกล่องเพื่อไฮไลต์สายที่เกี่ยวข้อง (ผู้บังคับบัญชาขึ้นไป + ลูกน้องลงมา)</p>
+  </div>
+  <div id="tabs-slot"></div>
+  <div class="compare" id="compare"></div>
+  <div class="chart-grid">
+    <section class="card" aria-label="ผังองค์กรแบบเลน">
+      <div class="tools"><button class="btn sm" id="clr" disabled>ล้างการเลือก</button>
+        <span style="font-size:12.5px;color:var(--fg-muted)" id="selhint">ยังไม่ได้เลือก — กดกล่องใดก็ได้</span></div>
+      <div class="lanes" id="lanes"></div>
+    </section>
+    <aside class="card detail" id="detail" aria-live="polite"></aside>
+  </div>
+</main>
+<script src="org.js"></script>
+<script>
+(function(){
+  const O=ORG, links=O.BASE_LINKS;
+  O.mountShell({active:'chart', chartHref:'chart-c-lanes.html'});
+  document.getElementById('compare').innerHTML='แถบเทียบแบบ (เฉพาะ mockup): '+
+    [['chart-a-tree.html','A ต้นไม้ซูม/เลื่อน',0],['chart-b-outline.html','B รายการพับ',0],['chart-c-lanes.html','C เลน 4 คอลัมน์',1]]
+    .map(([h,t,on])=>`<a href="${O.q(h)}" class="${on?'on':''}">${t}</a>`).join('');
+  const show=O.detailPanel(()=>links);
+  const btn=(e)=>{
+    const s=O.stats(links,e.id), none=e.kind!=='om'&&!links[e.id];
+    if(e.kind==='team') return `<button class="node team k-team ${none?'none':''}" data-id="${e.id}" type="button"><span class="nm">${e.code}</span><span class="meta">${e.staff} คน</span></button>`;
+    const meta=e.kind==='admin'?'รายงานต่อ OM':`${s.teams.length} ทีม · ${s.staff} ช่าง`;
+    return `<button class="node k-${e.kind} ${none?'none':''}" data-id="${e.id}" type="button"><span class="pos">${O.KIND_SHORT[e.kind]}</span><span class="nm">${e.name}</span><span class="meta">${meta}</span></button>`;
+  };
+  // จัดกลุ่มตามผู้บังคับบัญชา: คืน [{cap, items}] เรียงตามลำดับพ่อแม่ + กลุ่ม "ยังไม่มีสาย" ท้ายสุด
+  function grouped(kind, parentKind){
+    const parents=O.ofKind(parentKind), out=[];
+    parents.forEach(p=>{const it=O.kids(links,p.id).filter(e=>e.kind===kind); if(it.length) out.push({cap:'ใต้ '+p.name,items:it});});
+    const none=O.ofKind(kind).filter(e=>!links[e.id]); if(none.length) out.push({cap:'ยังไม่มีสาย',items:none,none:1});
+    return out;
+  }
+  const lane=(cls,kind,title,body,count)=>`<section class="lane ${cls} k-${kind}" aria-label="${title}"><h2><i></i>${title}<em>${count}</em></h2>${body}</section>`;
+  const grpHTML=(gs)=>gs.map(g=>`<div class="grp ${g.none?'none':''}"><div class="cap">${g.cap}</div><div class="items">${g.items.map(btn).join('')}</div></div>`).join('');
+  const om=O.ofKind('om')[0];
+  const admins=O.ofKind('admin');
+  const admAssigned=admins.filter(a=>links[a.id]), admNone=admins.filter(a=>!links[a.id]);
+  const l1=lane('', 'om','OM',`<div class="items">${btn(om)}</div>
+    <div class="adm-box"><div class="cap">สายแอดมิน — รายงานต่อ OM (แยกจากสาย PM)</div><div class="items">${admAssigned.map(btn).join('')}</div>
+    ${admNone.length?`<div class="grp none" style="margin-top:8px"><div class="cap">ยังไม่มีสาย</div><div class="items">${admNone.map(btn).join('')}</div></div>`:''}</div>`,'1 + แอดมิน '+admins.length);
+  const l2=lane('','pm','Project Manager (PM)',grpHTML(grouped('pm','om')),O.ofKind('pm').length+' คน');
+  const l3=lane('','sv','หัวหน้างาน',grpHTML(grouped('sv','pm')),O.ofKind('sv').length+' คน');
+  const l4=lane('teams','team','ทีม (รหัส · จำนวนช่าง)',grpHTML(grouped('team','sv')),O.ofKind('team').length+' ทีม');
+  document.getElementById('lanes').innerHTML=l1+l2+l3+l4;
+
+  function highlight(id){
+    const rel=new Set([id,...O.ancestors(links,id).map(e=>e.id),...O.descendants(links,id).map(e=>e.id)]);
+    document.querySelectorAll('.lanes .node').forEach(n=>{
+      n.classList.toggle('sel',n.dataset.id===id);
+      n.classList.toggle('onpath',rel.has(n.dataset.id)&&n.dataset.id!==id);
+      n.classList.toggle('dim',!rel.has(n.dataset.id));
+    });
+    document.getElementById('clr').disabled=false;
+    document.getElementById('selhint').textContent=`เลือก: ${O.byId[id].name} — เห็นสายขึ้นและลง ${rel.size-1} รายการ`;
+  }
+  function clear(){document.querySelectorAll('.lanes .node').forEach(n=>n.classList.remove('sel','onpath','dim'));
+    document.getElementById('clr').disabled=true; document.getElementById('selhint').textContent='ยังไม่ได้เลือก — กดกล่องใดก็ได้'; document.body.classList.remove('detail-open');}
+  document.getElementById('lanes').addEventListener('click',(ev)=>{const b=ev.target.closest('.node'); if(!b)return;
+    if(b.classList.contains('sel')){clear();return;} highlight(b.dataset.id); show(b.dataset.id);});
+  document.getElementById('clr').onclick=clear;
+})();
+</script>
+</body>
+</html>

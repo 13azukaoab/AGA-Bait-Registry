@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ผังองค์กร แบบ B — รายการพับได้</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@300;400;500;600;700&display=swap">
+<link rel="stylesheet" href="shared.css">
+<!--
+  ผังองค์กร แบบ B — รายการเยื้อง พับ/กางได้ (outline) เหมาะมือถือที่สุด
+  logic: ต้นไม้เดียวกับแบบ A แต่เป็นรายการแนวตั้ง · ปุ่มลูกศรพับ/กางแต่ละชั้น · ปุ่ม "กางทั้งหมด/พับทั้งหมด"
+  ค้นหาชื่อ/รหัสทีม: แสดงเฉพาะแถวที่ตรง + พ่อแม่ของมัน · ตัวกรอง "เฉพาะที่ยังไม่มีสาย"
+  ไม่ใช้ซูม/เลื่อน → ไม่มี scroll แนวนอนเลย
+-->
+<style>
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--border)}
+.tools input[type=search]{flex:1 1 200px;min-width:0}
+.tools label{display:inline-flex;gap:6px;align-items:center;font-size:13px}
+.ol,.ol ul{list-style:none;margin:0;padding:0}
+.ol{padding:8px 10px 14px}
+.ol ul{margin-left:16px;padding-left:12px;border-left:2px solid var(--border-strong)}
+.ol li{margin:5px 0}
+.ol li.dashed>.row{border-style:dashed}
+.row{display:flex;align-items:center;gap:8px;padding:5px 8px 5px 4px;border:1px solid var(--border);border-radius:9px;background:var(--surface);position:relative;overflow:hidden}
+.row::before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;background:var(--c)}
+.row.sel{outline:2px solid var(--c);outline-offset:1px;background:color-mix(in srgb,var(--c) 8%,var(--surface))}
+.row.none{border-style:dashed;border-color:var(--k-none);background:var(--warn-soft)}
+.tg{flex:none;width:30px;height:30px;margin-left:6px;border:none;background:transparent;border-radius:6px;font-size:14px;color:var(--fg-muted)}
+.tg:hover{background:var(--surface-2)}
+.tg[disabled]{opacity:0;cursor:default}
+.tg svg{width:14px;height:14px;transition:transform .15s;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.collapsed>.row .tg svg{transform:rotate(-90deg)}
+.collapsed>ul{display:none}
+.pick{flex:1;min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:2px 10px;text-align:left;background:transparent;border:none;padding:4px 0}
+.pick .nm{font-weight:600;font-size:14px}
+.pick .ps{font-size:12px;font-weight:600;color:var(--c)}
+.cnt{display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end;margin-left:auto}
+.hid{display:none!important}
+.gtitle{padding:8px 14px 0;font-size:13px;font-weight:700;color:var(--warn)}
+@media (max-width:600px){.row{flex-wrap:wrap}.pick{flex:1 1 calc(100% - 50px)}.cnt{flex-basis:100%;justify-content:flex-start;margin-left:0;padding-left:36px;padding-bottom:3px}}
+@media (prefers-reduced-motion:reduce){.tg svg{transition:none}}
+</style>
+</head>
+<body>
+<main>
+  <div class="pagehead">
+    <h1>ผังองค์กร</h1><span class="fake">ข้อมูลทั้งหมดเป็นชื่อสมมติ</span>
+    <p class="sub">รายการเยื้องตามสายบังคับบัญชา · กดลูกศรเพื่อพับ/กาง · กดชื่อเพื่อดูรายละเอียด</p>
+  </div>
+  <div id="tabs-slot"></div>
+  <div class="compare" id="compare"></div>
+
+  <div class="chart-grid">
+    <section class="card" aria-label="ผังองค์กรแบบรายการพับ">
+      <div class="tools">
+        <input type="search" id="q" placeholder="ค้นหาชื่อหรือรหัสทีม เช่น สมศักดิ์, C" aria-label="ค้นหา">
+        <button class="btn sm" id="expand">กางทั้งหมด</button>
+        <button class="btn sm" id="collapse">พับทั้งหมด</button>
+        <label><input type="checkbox" id="onlyNone"> เฉพาะที่ยังไม่มีสาย</label>
+      </div>
+      <div id="empty" class="alert info hid" style="margin:10px">ไม่พบรายการที่ตรงกับคำค้น — ลองพิมพ์ชื่อหรือรหัสทีมให้สั้นลง</div>
+      <ul class="ol" id="ol"></ul>
+      <div class="gtitle" id="gt"></div>
+      <ul class="ol" id="ol2" style="padding-top:4px"></ul>
+    </section>
+    <aside class="card detail" id="detail" aria-live="polite"></aside>
+  </div>
+</main>
+<script src="org.js"></script>
+<script>
+(function(){
+  const O=ORG, links=O.BASE_LINKS;
+  O.mountShell({active:'chart', chartHref:'chart-b-outline.html'});
+  document.getElementById('compare').innerHTML='แถบเทียบแบบ (เฉพาะ mockup): '+
+    [['chart-a-tree.html','A ต้นไม้ซูม/เลื่อน',0],['chart-b-outline.html','B รายการพับ',1],['chart-c-lanes.html','C เลน 4 คอลัมน์',0]]
+    .map(([h,t,on])=>`<a href="${O.q(h)}" class="${on?'on':''}">${t}</a>`).join('');
+  const show=O.detailPanel(()=>links);
+  const caret='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+  function counts(e){
+    const s=O.stats(links,e.id);
+    if(e.kind==='team') return `<span class="chip same">${e.staff} คน</span><span class="chip same">${e.contracts} สัญญา</span>`;
+    if(e.kind==='admin') return '<span class="chip same">รายงานต่อ OM</span>';
+    return `<span class="chip same">${s.teams.length} ทีม</span><span class="chip same">${s.staff} ช่าง</span>`;
+  }
+  function li(e, extra){
+    const ch=O.kids(links,e.id).sort((a,b)=>a.kind===b.kind?0:(a.kind==='admin'?1:-1));
+    const none=e.kind!=='om'&&!links[e.id];
+    const title=e.kind==='team'?e.name:e.name;
+    return `<li class="k-${e.kind} ${extra||''} ${e.kind==='admin'?'dashed':''}" data-id="${e.id}" data-text="${(e.name+' '+(e.code||'')+' '+O.KIND_SHORT[e.kind]).toLowerCase()}" data-none="${none?1:0}">
+      <div class="row ${none?'none':''}"><button class="tg" type="button" aria-label="พับ/กาง ${title}" ${ch.length?'':'disabled'}>${caret}</button>
+      <button class="pick" type="button"><span class="ps">${O.KIND_SHORT[e.kind]}</span><span class="nm">${title}</span></button>
+      <span class="cnt">${counts(e)}</span></div>
+      ${ch.length?`<ul>${ch.map(c=>li(c)).join('')}</ul>`:''}</li>`;
+  }
+  const om=O.ofKind('om')[0];
+  document.getElementById('ol').innerHTML=li(om);
+  const orph=O.orphans(links);
+  document.getElementById('gt').textContent=`ยังไม่มีสาย (${orph.length} รายการ)`;
+  document.getElementById('ol2').innerHTML=orph.map(e=>li(e,'')).join('');
+
+  document.querySelector('main').addEventListener('click',(ev)=>{
+    const tg=ev.target.closest('.tg'); const pick=ev.target.closest('.pick');
+    if(tg&&!tg.disabled){tg.closest('li').classList.toggle('collapsed');return;}
+    if(pick){const l=pick.closest('li'); document.querySelectorAll('.row.sel').forEach(r=>r.classList.remove('sel'));
+      l.querySelector(':scope>.row').classList.add('sel'); show(l.dataset.id);}
+  });
+  const all=()=>[...document.querySelectorAll('.ol li')];
+  document.getElementById('expand').onclick=()=>all().forEach(l=>l.classList.remove('collapsed'));
+  document.getElementById('collapse').onclick=()=>all().forEach(l=>{ if(l.querySelector(':scope>ul')&&l.dataset.id!=='om1') l.classList.add('collapsed'); });
+  function filter(){
+    const qv=document.getElementById('q').value.trim().toLowerCase(), only=document.getElementById('onlyNone').checked;
+    let any=false;
+    all().forEach(l=>l.classList.remove('hid'));
+    if(qv||only){
+      all().forEach(l=>{
+        const selfHit=(!qv||l.dataset.text.includes(qv)) && (!only||l.dataset.none==='1');
+        const kidHit=[...l.querySelectorAll('li')].some(c=>(!qv||c.dataset.text.includes(qv))&&(!only||c.dataset.none==='1'));
+        l.dataset.hit=(selfHit||kidHit)?1:0;
+      });
+      all().forEach(l=>{ if(l.dataset.hit==='0') l.classList.add('hid'); else {any=true; l.classList.remove('collapsed');} });
+    } else any=true;
+    document.getElementById('empty').classList.toggle('hid',any);
+  }
+  document.getElementById('q').addEventListener('input',filter);
+  document.getElementById('onlyNone').addEventListener('change',filter);
+})();
+</script>
+</body>
+</html>

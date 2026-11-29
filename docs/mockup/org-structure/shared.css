@@ -1,0 +1,249 @@
+/* AGA Bait Registry — mockup สายงาน/ผังองค์กร (ข้อมูลสมมติ)
+   token สีคัดลอกจาก app/globals.css · ห้ามใส่ hex นอกบล็อก token นี้ */
+:root{
+  --bg: #eef2f7;
+  --surface: #ffffff;
+  --surface-2: #f4f7fb;
+  --surface-3: #e9eff6;
+  --fg: #17212e;
+  --fg-muted: #5a6b7e;
+  --fg-faint: #8a98a8;
+  --border: #d8e0ea;
+  --border-strong: #c3cedb;
+  --accent: #1f5fa8;
+  --accent-strong: #164a85;
+  --accent-fg: #ffffff;
+  --accent-soft: #e6f0fb;
+  --ok: #1a8a5c;
+  --ok-soft: #e3f4ec;
+  --warn: #b4740a;
+  --warn-soft: #fbf0db;
+  --danger: #c23b2e;
+  --danger-soft: #fbe8e5;
+  --tier-xl: #c2561f;
+  --tier-xl-soft: #fce6da;
+  --renew: #6d47b8;
+  --renew-soft: #efe9fa;
+  --radius: 10px;
+  --shadow: 0 1px 2px rgba(20, 40, 70, 0.06), 0 1px 3px rgba(20, 40, 70, 0.05);
+  --shadow-up: 0 -6px 24px rgba(20, 40, 70, 0.2);
+  --shadow-pop: 0 6px 22px rgba(20, 40, 70, 0.28);
+  color-scheme: light;
+  --font-sans:"Noto Sans Thai","Segoe UI",system-ui,sans-serif;
+  --scrim:rgba(10,20,35,.42);
+  /* สีตามชั้นสายงาน (ใช้ token เดิมของโปรเจกต์ ไม่ซ้ำกับสี Tier โดยตรง) */
+  --k-om:var(--accent); --k-pm:var(--renew); --k-sv:var(--ok); --k-admin:var(--tier-xl); --k-team:var(--fg-muted); --k-none:var(--warn);
+}
+@media (prefers-color-scheme:dark){
+:root:not([data-theme="light"]){
+  --bg: #0e1621;
+  --surface: #16202c;
+  --surface-2: #1b2733;
+  --surface-3: #222f3d;
+  --fg: #e7eef5;
+  --fg-muted: #9fb0c1;
+  --fg-faint: #718394;
+  --border: #2a3744;
+  --border-strong: #36485a;
+  --accent: #4a90d9;
+  --accent-strong: #5fa0e3;
+  --accent-fg: #0b1420;
+  --accent-soft: #16304a;
+  --ok: #3bb183;
+  --ok-soft: #133227;
+  --warn: #d99b3e;
+  --warn-soft: #332713;
+  --danger: #e26657;
+  --danger-soft: #331a16;
+  --tier-xl: #e07a4e;
+  --tier-xl-soft: #3a2016;
+  --renew: #a588e0;
+  --renew-soft: #2a2240;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-up: 0 -6px 24px rgba(0, 0, 0, 0.5);
+  --shadow-pop: 0 6px 22px rgba(0, 0, 0, 0.5);
+  color-scheme: dark;
+  --scrim:rgba(0,0,0,.6);
+}
+}
+:root[data-theme="dark"]{
+  --bg: #0e1621;
+  --surface: #16202c;
+  --surface-2: #1b2733;
+  --surface-3: #222f3d;
+  --fg: #e7eef5;
+  --fg-muted: #9fb0c1;
+  --fg-faint: #718394;
+  --border: #2a3744;
+  --border-strong: #36485a;
+  --accent: #4a90d9;
+  --accent-strong: #5fa0e3;
+  --accent-fg: #0b1420;
+  --accent-soft: #16304a;
+  --ok: #3bb183;
+  --ok-soft: #133227;
+  --warn: #d99b3e;
+  --warn-soft: #332713;
+  --danger: #e26657;
+  --danger-soft: #331a16;
+  --tier-xl: #e07a4e;
+  --tier-xl-soft: #3a2016;
+  --renew: #a588e0;
+  --renew-soft: #2a2240;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-up: 0 -6px 24px rgba(0, 0, 0, 0.5);
+  --shadow-pop: 0 6px 22px rgba(0, 0, 0, 0.5);
+  color-scheme: dark;
+  --scrim:rgba(0,0,0,.6);
+}
+
+/* ===== พื้นฐาน ===== */
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--font-sans);font-size:14px;line-height:1.55;
+  -webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums;overflow-x:hidden}
+button,select,input,textarea{font-family:inherit;font-size:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+h1,h2,h3{margin:0;line-height:1.3}
+a{color:var(--accent)}
+
+/* ===== topbar + เมนูซ้าย (แบบเดียวกับ AGA-SHELL ของ mockup อื่น) ===== */
+.topbar{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:12px;min-height:57px;padding:9px 18px;
+  background:var(--surface);border-bottom:1px solid var(--border)}
+.topbar .spacer{flex:1;min-width:0}
+.tb-brand{display:flex;align-items:center;gap:12px;min-width:0;color:inherit;text-decoration:none;border-radius:8px}
+.tb-logo{width:94px;height:48px;margin-block:-5px;flex:none;object-fit:contain}
+:root[data-theme="dark"] .tb-logo{filter:brightness(0) invert(.93)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .tb-logo{filter:brightness(0) invert(.93)}}
+.tb-title{min-width:0;padding-left:12px;border-left:1px solid var(--border)}
+.tb-title b{display:block;font-size:14.5px;font-weight:600;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tb-title span{display:block;font-size:12px;color:var(--fg-muted);white-space:nowrap}
+.navtoggle{display:none;align-items:center;justify-content:center;width:38px;height:34px;border:none;border-radius:8px;
+  background:var(--fg);color:var(--bg);font-size:18px;flex:none}
+.theme-btn{border:1px solid var(--border);background:var(--surface-2);border-radius:8px;width:36px;height:34px;font-size:16px}
+.pill{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--border);background:var(--surface-2);border-radius:999px;
+  padding:3px 11px;font-size:12.5px;white-space:nowrap}
+.avatar{width:34px;height:34px;border-radius:50%;background:var(--accent);color:var(--accent-fg);display:flex;align-items:center;
+  justify-content:center;font-weight:600;font-size:12.5px;text-decoration:none;flex:none}
+.shell{display:flex;align-items:flex-start;min-height:calc(100vh - 57px);max-width:1760px;margin-inline:auto}
+.nav{width:238px;flex:none;padding:14px 10px;border-right:1px solid var(--border);background:var(--surface);align-self:stretch}
+.nav .group{font-size:12px;letter-spacing:.06em;color:var(--fg-faint);padding:12px 10px 5px}
+.nav a{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;color:var(--fg-muted);text-decoration:none;
+  font-size:13.5px;margin-bottom:1px}
+.nav a .ic{width:15px;height:15px;border:1.8px solid currentColor;border-radius:4px;flex:none;opacity:.7}
+.nav a:hover{background:var(--surface-2);color:var(--fg)}
+.nav a.active{background:var(--accent-soft);color:var(--accent-strong);font-weight:600}
+.nav a.proposed{outline:2px dashed var(--ok);outline-offset:-2px}
+.nav .tag{margin-left:auto;font-size:11.5px;font-weight:600;color:var(--ok);background:var(--ok-soft);border-radius:999px;padding:0 7px;white-space:nowrap}
+main{flex:1;min-width:0;padding:18px 22px 40px}
+.nav-backdrop{display:none}
+@media (max-width:860px){
+  .shell{display:block;min-height:0}
+  .navtoggle{display:inline-flex}
+  .nav{position:fixed;top:0;left:0;bottom:0;width:272px;z-index:50;overflow-y:auto;transform:translateX(-100%);transition:transform .22s ease}
+  body.nav-open .nav{transform:translateX(0)}
+  .nav-backdrop{position:fixed;inset:0;z-index:40;background:var(--scrim)}
+  body.nav-open .nav-backdrop{display:block}
+  main{padding:14px 14px 40px}
+}
+@media (max-width:600px){
+  .topbar{gap:8px;padding:8px 12px}
+  .tb-logo{width:78px;height:40px;margin-block:-4px}
+  .tb-title span,.topbar .pill{display:none}
+}
+@media (max-width:420px){.tb-title{display:none}}
+
+/* ===== หัวหน้า + แท็บ + แถบเทียบแบบ ===== */
+.pagehead{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-bottom:10px}
+.pagehead h1{font-size:21px;font-weight:700}
+.pagehead .sub{flex-basis:100%;color:var(--fg-muted);font-size:13px;margin:0}
+.fake{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;color:var(--warn);background:var(--warn-soft);
+  border:1px dashed var(--warn);border-radius:6px;padding:1px 8px}
+.tabs{display:flex;flex-wrap:wrap;gap:2px;border-bottom:1px solid var(--border);margin:6px 0 12px}
+.tabs a{padding:8px 14px;color:var(--fg-muted);text-decoration:none;border-bottom:2px solid transparent;margin-bottom:-1px;font-size:13.5px}
+.tabs a.on{color:var(--accent-strong);border-color:var(--accent);font-weight:600}
+.tabs a:hover{color:var(--fg)}
+.compare{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:12px;padding:6px 10px;border:1px dashed var(--border-strong);
+  border-radius:var(--radius);font-size:12.5px;color:var(--fg-muted);background:var(--surface-2)}
+.compare a{padding:3px 11px;border-radius:999px;border:1px solid var(--border);background:var(--surface);color:var(--fg);text-decoration:none}
+.compare a.on{background:var(--accent);border-color:var(--accent);color:var(--accent-fg);font-weight:600}
+
+/* ===== ปุ่ม / ป้าย ===== */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;padding:0 14px;border-radius:8px;
+  border:1px solid var(--border-strong);background:var(--surface);color:var(--fg);font-weight:500}
+.btn:hover{background:var(--surface-2)}
+.btn.sm{min-height:30px;padding:0 10px;font-size:13px}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}
+.btn.primary:hover{background:var(--accent-strong)}
+.btn.ok{background:var(--ok);border-color:var(--ok);color:var(--accent-fg)}
+.btn[disabled]{opacity:.5;cursor:not-allowed}
+.chip{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;line-height:1.5;padding:0 8px;border-radius:999px;
+  background:color-mix(in srgb,var(--c,var(--fg-muted)) 14%,var(--surface));color:var(--c,var(--fg-muted));
+  border:1px solid color-mix(in srgb,var(--c,var(--fg-muted)) 35%,var(--surface));white-space:nowrap}
+.chip.none{--c:var(--k-none);border-style:dashed}
+.chip.chg{--c:var(--accent)}
+.chip.same{--c:var(--fg-faint);font-weight:500}
+.k-om{--c:var(--k-om)}.k-pm{--c:var(--k-pm)}.k-sv{--c:var(--k-sv)}.k-admin{--c:var(--k-admin)}.k-team{--c:var(--k-team)}
+
+/* ===== กล่องบุคคล/ทีม (ใช้ทุกผัง) ===== */
+.node{display:block;position:relative;text-align:left;min-width:0;padding:7px 10px 7px 15px;border:1px solid var(--border-strong);
+  border-radius:9px;background:var(--surface);box-shadow:var(--shadow);color:var(--fg)}
+.node::before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;border-radius:9px 0 0 9px;background:var(--c,var(--fg-muted))}
+.node:hover{border-color:var(--c,var(--accent))}
+.node .nm{display:block;font-weight:600;font-size:13.5px;line-height:1.3}
+.node .pos{display:block;font-size:12px;color:var(--c,var(--fg-muted));font-weight:600}
+.node .meta{display:block;font-size:12px;color:var(--fg-muted)}
+.node.sel{outline:2px solid var(--c,var(--accent));outline-offset:1px;background:color-mix(in srgb,var(--c,var(--accent)) 9%,var(--surface))}
+.node.none{border-style:dashed;border-color:var(--k-none);background:var(--warn-soft)}
+.node.dim{opacity:.32}
+.node.onpath{border-color:var(--c);background:color-mix(in srgb,var(--c) 7%,var(--surface))}
+.node.team{padding:5px 9px 5px 14px}
+.node.team .nm{font-size:13px}
+.lg{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:12.5px;color:var(--fg-muted);align-items:center}
+.lg i{display:inline-block;width:11px;height:11px;border-radius:3px;background:var(--c);margin-right:5px;vertical-align:-1px}
+
+/* ===== พื้นที่ผัง + แผงรายละเอียด ===== */
+.chart-grid{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:14px;align-items:start}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow)}
+.detail{position:sticky;top:72px;padding:14px;max-height:calc(100vh - 90px);overflow:auto}
+.detail h3{font-size:16px;margin:6px 0 2px}
+.detail .empty{color:var(--fg-muted);font-size:13px;padding:18px 4px;text-align:center}
+.detail dl{margin:10px 0 0;display:grid;grid-template-columns:auto 1fr;gap:6px 10px;font-size:13px}
+.detail dt{color:var(--fg-muted)}
+.detail dd{margin:0;font-weight:500;min-width:0}
+.detail .path{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-top:10px;font-size:12.5px}
+.detail .foot{margin-top:12px;padding-top:10px;border-top:1px solid var(--border);font-size:12.5px;color:var(--fg-muted)}
+.detail .close{display:none}
+.bl{display:flex;flex-wrap:wrap;gap:4px}
+@media (max-width:1100px){
+  .chart-grid{grid-template-columns:minmax(0,1fr)}
+  .detail{position:fixed;left:0;right:0;bottom:0;top:auto;z-index:45;max-height:62vh;border-radius:14px 14px 0 0;
+    transform:translateY(110%);visibility:hidden;transition:transform .22s ease,visibility 0s .22s;box-shadow:var(--shadow-up)}
+  body.detail-open .detail{transform:translateY(0);visibility:visible;transition:transform .22s ease}
+  .detail .close{display:inline-flex;position:absolute;right:10px;top:10px}
+}
+@media (prefers-reduced-motion:reduce){.detail,.nav{transition:none}}
+
+/* ===== แจ้งเตือน / toast / modal ===== */
+.alert{border-radius:var(--radius);padding:10px 14px;font-size:13px;border:1px solid var(--border)}
+.alert.warn{background:var(--warn-soft);border-color:var(--warn);color:var(--fg)}
+.alert.info{background:var(--accent-soft);border-color:var(--accent)}
+.alert.err{background:var(--danger-soft);border-color:var(--danger)}
+.toast-wrap{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);z-index:80;display:flex;flex-direction:column;gap:8px;width:min(92vw,520px);pointer-events:none}
+.toast{pointer-events:auto;padding:10px 14px;border-radius:10px;background:var(--fg);color:var(--bg);font-size:13.5px;box-shadow:var(--shadow-pop)}
+.toast.err{background:var(--danger);color:var(--accent-fg)}
+.toast.ok{background:var(--ok);color:var(--accent-fg)}
+dialog{border:1px solid var(--border-strong);border-radius:14px;background:var(--surface);color:var(--fg);padding:0;width:min(94vw,600px);max-height:88vh}
+dialog::backdrop{background:var(--scrim)}
+dialog .dh{padding:14px 18px;border-bottom:1px solid var(--border);font-weight:700;font-size:16px}
+dialog .db{padding:14px 18px;overflow:auto;max-height:56vh}
+dialog .df{padding:12px 18px;border-top:1px solid var(--border);display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+textarea,select,input[type=search]{border:1px solid var(--border-strong);border-radius:8px;background:var(--surface);padding:7px 10px;min-height:36px}
+select{max-width:100%}
+@media (max-width:767px){
+  input,select,textarea{font-size:16px}
+  .btn,.tabs a,.compare a{min-height:44px;display:inline-flex;align-items:center}
+  .btn.sm{min-height:44px}
+}

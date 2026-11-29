@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ผังองค์กร แบบ A — ต้นไม้ซูม/เลื่อนได้</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@300;400;500;600;700&display=swap">
+<link rel="stylesheet" href="shared.css">
+<!--
+  ผังองค์กร แบบ A — ต้นไม้บนลงล่าง (classic) ซูม/เลื่อนได้
+  logic: สร้างต้นไม้จาก ORG.BASE_LINKS · เส้นเชื่อมวาดด้วย CSS (::before/::after) · ทีมเรียงแนวตั้งใต้หัวหน้างานเพื่อประหยัดความกว้าง
+  ซูม: ปุ่ม +/−/ดูทั้งผัง · Ctrl+ล้อเมาส์ · นิ้วบีบ 2 นิ้วบนมือถือ · เลื่อน: ลากพื้นหลัง/ล้อเมาส์ · ไม่มี scroll แนวนอนของหน้า (ซูมอยู่ในกรอบ)
+  กล่องที่ "ยังไม่มีสาย" แยกไปอยู่กรอบเส้นประใต้ผัง
+-->
+<style>
+.vp{position:relative;overflow:hidden;height:clamp(460px,calc(100vh - 330px),780px);touch-action:none;cursor:grab;border-radius:var(--radius);
+  background:radial-gradient(circle,var(--border) 1px,transparent 1.5px) 0 0/22px 22px,var(--surface-2)}
+.vp.grabbing{cursor:grabbing}
+.stage{position:absolute;left:0;top:0;transform-origin:0 0;padding:24px;width:max-content;display:flex;flex-direction:column;gap:34px;align-items:flex-start}
+.tools{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--border)}
+.tools .zl{font-size:12.5px;color:var(--fg-muted);min-width:44px;text-align:center}
+.hint{font-size:12.5px;color:var(--fg-muted);margin-left:auto}
+.treewrap{--line:var(--fg-faint)}
+.tree,.tree ul{margin:0;padding:0;list-style:none}
+.tree ul{display:flex;justify-content:center;padding-top:22px;position:relative}
+.tree li{position:relative;padding:22px 7px 0;display:flex;flex-direction:column;align-items:center}
+.tree li::before,.tree li::after{content:"";position:absolute;top:0;right:50%;width:50%;height:22px;border-top:2px solid var(--line)}
+.tree li::after{right:auto;left:50%;border-left:2px solid var(--line)}
+.tree li:only-child::before,.tree li:only-child::after{display:none}
+.tree li:only-child{padding-top:0}
+.tree li:first-child::before,.tree li:last-child::after{border:0 none}
+.tree li:last-child::before{border-right:2px solid var(--line);border-radius:0 7px 0 0}
+.tree li:first-child::after{border-radius:7px 0 0 0}
+.tree ul ul::before{content:"";position:absolute;top:0;left:50%;border-left:2px solid var(--line);height:22px}
+.tree>li{padding-top:0}
+.tree .node{width:156px}
+.tree .node.team{width:104px}
+.stack{display:flex;flex-direction:column;gap:8px;align-items:center;position:relative;margin-top:16px}
+.stack::before{content:"";position:absolute;left:50%;top:-16px;bottom:14px;border-left:2px solid var(--line)}
+.stack .node{position:relative;z-index:1}
+.adm-li::before,.adm-li::after{border-style:dashed!important}
+.adm-li .stack{margin-top:0}
+.adm-li .stack::before{top:-22px;border-left-style:dashed}
+.adm-cap{font-size:12px;color:var(--k-admin);font-weight:600;position:absolute;top:-1px;left:50%;transform:translate(-50%,-100%);white-space:nowrap;display:none}
+.orph{border:2px dashed var(--k-none);border-radius:var(--radius);padding:12px 14px;background:var(--warn-soft);max-width:760px}
+.orph h3{font-size:14px;margin-bottom:8px}
+.orph .row{display:flex;flex-wrap:wrap;gap:8px}
+.orph .node{width:150px}
+.orph .node.team{width:100px}
+</style>
+</head>
+<body>
+<main>
+  <div class="pagehead">
+    <h1>ผังองค์กร</h1><span class="fake">ข้อมูลทั้งหมดเป็นชื่อสมมติ</span>
+    <p class="sub">สายบังคับบัญชา: OM → PM → หัวหน้างาน → ทีม · แอดมินรายงานต่อ OM (เส้นประ) · แตะกล่องเพื่อดูรายละเอียด</p>
+  </div>
+  <div id="tabs-slot"></div>
+  <div class="compare" id="compare"></div>
+
+  <div class="chart-grid">
+    <section class="card" aria-label="ผังองค์กรแบบต้นไม้">
+      <div class="tools">
+        <button class="btn sm" id="zout" aria-label="ซูมออก">−</button>
+        <span class="zl" id="zl" aria-live="polite">100%</span>
+        <button class="btn sm" id="zin" aria-label="ซูมเข้า">+</button>
+        <button class="btn sm" id="zfit">ดูทั้งผัง</button>
+        <button class="btn sm" id="zom">ไปที่ OM</button>
+        <span class="hint">ลากเพื่อเลื่อน · Ctrl+ล้อเมาส์ / บีบสองนิ้วเพื่อซูม</span>
+      </div>
+      <div class="vp" id="vp" tabindex="0" aria-label="พื้นที่ผัง ลากเพื่อเลื่อน">
+        <div class="stage" id="stage">
+          <div class="treewrap" id="treewrap"></div>
+          <div class="orph" id="orph"></div>
+        </div>
+      </div>
+      <div class="tools" style="border-top:1px solid var(--border);border-bottom:0">
+        <div class="lg">
+          <span style="--c:var(--k-om)"><i></i>OM</span><span style="--c:var(--k-pm)"><i></i>PM</span>
+          <span style="--c:var(--k-sv)"><i></i>หัวหน้างาน</span><span style="--c:var(--k-team)"><i></i>ทีม (รหัส · จำนวนช่าง)</span>
+          <span style="--c:var(--k-admin)"><i></i>แอดมิน (เส้นประ)</span><span style="--c:var(--k-none)"><i></i>ยังไม่มีสาย</span>
+        </div>
+      </div>
+    </section>
+    <aside class="card detail" id="detail" aria-live="polite"></aside>
+  </div>
+</main>
+<script src="org.js"></script>
+<script>
+(function(){
+  const O = ORG, links = O.BASE_LINKS;
+  O.mountShell({active:'chart', chartHref:'chart-a-tree.html'});
+  document.getElementById('compare').innerHTML = 'แถบเทียบแบบ (เฉพาะ mockup): ' +
+    [['chart-a-tree.html','A ต้นไม้ซูม/เลื่อน',1],['chart-b-outline.html','B รายการพับ',0],['chart-c-lanes.html','C เลน 4 คอลัมน์',0]]
+    .map(([h,t,on])=>`<a href="${O.q(h)}" class="${on?'on':''}">${t}</a>`).join('');
+
+  const show = O.detailPanel(()=>links);
+  const nodeBtn = (e) => {
+    if (e.kind==='team') return `<button class="node team k-team" data-id="${e.id}" type="button"><span class="nm">${e.code}</span><span class="meta">${e.staff} คน${e.tkind==='install'?' · ติดตั้ง':e.tkind==='supervisor'?' · หัวหน้างาน':''}</span></button>`;
+    const sub = (e.kind==='om'||e.kind==='admin') ? '' : '';
+    const s = O.stats(links,e.id);
+    const meta = e.kind==='om' ? `${s.teams.length} ทีม · ${s.staff} ช่าง` : e.kind==='admin' ? 'รายงานต่อ OM' : `${s.teams.length} ทีม · ${s.staff} ช่าง`;
+    return `<button class="node k-${e.kind}" data-id="${e.id}" type="button"><span class="pos">${O.KIND_SHORT[e.kind]}</span><span class="nm">${e.name}</span><span class="meta">${meta}</span></button>`;
+  };
+  const stack = (arr, cls) => arr.length ? `<div class="stack ${cls||''}">${arr.map(nodeBtn).join('')}</div>` : '';
+  const om = O.ofKind('om')[0];
+  const svLi = (sv) => `<li>${nodeBtn(sv)}${stack(O.kids(links,sv.id))}</li>`;
+  const pmLi = (pm) => `<li>${nodeBtn(pm)}${O.kids(links,pm.id).length?`<ul>${O.kids(links,pm.id).map(svLi).join('')}</ul>`:''}</li>`;
+  const admins = O.kids(links,om.id).filter(e=>e.kind==='admin');
+  const pms = O.kids(links,om.id).filter(e=>e.kind==='pm');
+  document.getElementById('treewrap').innerHTML =
+    `<ul class="tree"><li>${nodeBtn(om)}<ul>${pms.map(pmLi).join('')}${admins.length?`<li class="adm-li">${stack(admins)}</li>`:''}</ul></li></ul>`;
+  const orph = O.orphans(links);
+  document.getElementById('orph').innerHTML = `<h3>ยังไม่มีสาย (${orph.length} รายการ)</h3><div class="row">${orph.map(nodeBtn).join('')}</div>
+    <div style="font-size:12.5px;color:var(--fg-muted);margin-top:8px">กล่องกลุ่มนี้ยังไม่ได้ระบุผู้บังคับบัญชา — ไปที่แท็บ "จัดสายงาน" เพื่อกำหนด</div>`;
+  document.querySelectorAll('#orph .node').forEach(n=>n.classList.add('none'));
+
+  // เลือกกล่อง
+  let selId=null;
+  document.getElementById('stage').addEventListener('click',(ev)=>{
+    if (moved) { moved=false; return; }
+    const b = ev.target.closest('.node'); if(!b) return;
+    document.querySelectorAll('.node.sel').forEach(n=>n.classList.remove('sel'));
+    b.classList.add('sel'); selId=b.dataset.id; show(selId);
+  },true);
+
+  // ---- ซูม/เลื่อน ----
+  const vp=document.getElementById('vp'), st=document.getElementById('stage'), zl=document.getElementById('zl');
+  let s=1,tx=0,ty=0,moved=false;
+  const apply=()=>{st.style.transform=`translate(${tx}px,${ty}px) scale(${s})`; zl.textContent=Math.round(s*100)+'%';};
+  const zoomAt=(cx,cy,ns)=>{ns=Math.max(.25,Math.min(1.6,ns)); tx=cx-(cx-tx)*(ns/s); ty=cy-(cy-ty)*(ns/s); s=ns; apply();};
+  const vr=()=>vp.getBoundingClientRect();
+  const sw=()=>st.offsetWidth, sh=()=>st.offsetHeight;
+  function fit(){const r=vr(); s=Math.min((r.width-16)/sw(),(r.height-16)/sh(),1); tx=(r.width-sw()*s)/2; ty=8; apply();}
+  function toOM(sc){const r=vr(); s=sc; const n=document.querySelector('.tree > li > .node'); const x=n.offsetParent?0:0;
+    const nr=n.getBoundingClientRect(), sr=st.getBoundingClientRect();
+    const nx=(nr.left-sr.left)/ (sr.width/sw()) + n.offsetWidth/2; // ตำแหน่งกลาง OM ในพิกัด stage
+    tx=r.width/2 - nx*s; ty=12; apply();}
+  function initial(){const r=vr(); const f=Math.min((r.width-16)/sw(),(r.height-16)/sh(),1); if(f>=.5) fit(); else toOM(.8);}
+  document.getElementById('zin').onclick=()=>{const r=vr();zoomAt(r.width/2,r.height/2,s*1.2)};
+  document.getElementById('zout').onclick=()=>{const r=vr();zoomAt(r.width/2,r.height/2,s/1.2)};
+  document.getElementById('zfit').onclick=fit;
+  document.getElementById('zom').onclick=()=>toOM(.8);
+  vp.addEventListener('wheel',(e)=>{e.preventDefault(); const r=vr();
+    if(e.ctrlKey||e.metaKey){zoomAt(e.clientX-r.left,e.clientY-r.top,s*(e.deltaY<0?1.1:1/1.1));}
+    else{tx-=e.shiftKey?e.deltaY:e.deltaX; ty-=e.shiftKey?0:e.deltaY; apply();}},{passive:false});
+  const ptr=new Map(); let startD=0,startS=1,down=null;
+  vp.addEventListener('pointerdown',(e)=>{ptr.set(e.pointerId,{x:e.clientX,y:e.clientY}); down={x:e.clientX,y:e.clientY,tx,ty}; moved=false;
+    if(ptr.size===2){const [a,b]=[...ptr.values()]; startD=Math.hypot(a.x-b.x,a.y-b.y); startS=s;}});
+  vp.addEventListener('pointermove',(e)=>{ if(!ptr.has(e.pointerId))return; ptr.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if(ptr.size===2){const [a,b]=[...ptr.values()]; const d=Math.hypot(a.x-b.x,a.y-b.y); const r=vr();
+      zoomAt((a.x+b.x)/2-r.left,(a.y+b.y)/2-r.top,startS*d/startD); moved=true; return;}
+    if(!down)return; const dx=e.clientX-down.x, dy=e.clientY-down.y;
+    if(!moved && Math.hypot(dx,dy)>5){moved=true; vp.classList.add('grabbing');}
+    if(moved){tx=down.tx+dx; ty=down.ty+dy; apply();}});
+  const up=(e)=>{ptr.delete(e.pointerId); if(ptr.size<2)down=ptr.size===1?{x:[...ptr.values()][0].x,y:[...ptr.values()][0].y,tx,ty}:null; vp.classList.remove('grabbing'); setTimeout(()=>{if(!ptr.size)moved=false},0);};
+  vp.addEventListener('pointerup',up); vp.addEventListener('pointercancel',up);
+  vp.addEventListener('keydown',(e)=>{const k={ArrowLeft:[40,0],ArrowRight:[-40,0],ArrowUp:[0,40],ArrowDown:[0,-40]}[e.key]; if(k){tx+=k[0];ty+=k[1];apply();e.preventDefault();}
+    if(e.key==='+'||e.key==='=')document.getElementById('zin').click(); if(e.key==='-')document.getElementById('zout').click();});
+  document.fonts.ready.then(initial); initial();
+  addEventListener('resize',()=>{ if(!document.querySelector('.node.sel')) initial(); });
+})();
+</script>
+</body>
+</html>

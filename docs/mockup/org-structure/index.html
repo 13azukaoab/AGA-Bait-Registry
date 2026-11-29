@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>สายงานและผังองค์กร — เทียบแบบให้เจ้าของเลือก</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@300;400;500;600;700&display=swap">
+<link rel="stylesheet" href="shared.css">
+<!--
+  หน้าเทียบแบบ (mockup สายงาน/ผังองค์กร) — ข้อมูลทั้งหมดเป็นชื่อสมมติ ไม่มีข้อมูลลูกค้าจริง
+  ส่วนที่ 1: ผังองค์กร 3 แบบ · ส่วนที่ 2: หน้าจัดสายงาน 2 แบบ · ส่วนที่ 3: หน้านี้อยู่เมนูไหน · ส่วนที่ 4: คำถามเจ้าของ · ส่วนที่ 5: ร่างช่องข้อมูลส่งฝั่ง Backend
+  ตัวเลือกในคำถามเป็นแค่ตัวอย่างหน้าจอ (ไม่บันทึกคำตอบ) — เจ้าของตอบในแชต
+-->
+<style>
+.sec{margin:26px 0 8px}
+.sec h2{font-size:18px;margin-bottom:2px}
+.sec p{margin:2px 0 0;color:var(--fg-muted);font-size:13px}
+.opts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:10px}
+.opts.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media (max-width:1250px){.opts,.opts.two{grid-template-columns:minmax(0,1fr)}}
+.opt{display:flex;flex-direction:column;overflow:hidden;min-width:0}
+.opt header{padding:11px 14px 8px;border-bottom:1px solid var(--border)}
+.opt header h3{font-size:15px;display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center}
+.opt .shots{display:grid;grid-template-columns:minmax(0,1fr) 112px;gap:8px;padding:10px 14px 0;align-items:start}
+.ifw{position:relative;overflow:hidden;border:1px solid var(--border);border-radius:8px;background:var(--surface-2);aspect-ratio:16/10}
+.ifw iframe{position:absolute;left:0;top:0;width:1440px;height:900px;border:0;transform-origin:0 0;pointer-events:none}
+.mob{height:170px;overflow:hidden;border:1px solid var(--border);border-radius:8px;background:var(--surface-2)}
+.mob img{width:100%;display:block}
+.cap{font-size:11.5px;color:var(--fg-muted);margin:3px 0 0}
+.opt .body{padding:10px 14px 14px;font-size:13px;display:flex;flex-direction:column;gap:8px;flex:1}
+.pc{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+@media (max-width:520px){.pc,.opt .shots{grid-template-columns:minmax(0,1fr)}.mob{height:220px}}
+.pc div{border-radius:8px;padding:7px 10px}
+.pc .pro{background:var(--ok-soft)} .pc .con{background:var(--warn-soft)}
+.pc b{display:block;font-size:12px}
+.pc ul{margin:3px 0 0;padding-left:16px}
+.opt .go{margin-top:auto;display:flex;gap:6px;flex-wrap:wrap}
+.reco{--c:var(--ok)}
+.q{padding:14px 16px;margin-top:12px}
+.q h3{font-size:15px;margin-bottom:6px}
+.q label.o{display:flex;gap:9px;align-items:flex-start;padding:8px 10px;border:1px solid var(--border);border-radius:9px;margin:6px 0;cursor:pointer;background:var(--surface)}
+.q label.o:has(input:checked){border-color:var(--accent);background:var(--accent-soft)}
+.q label.o small{display:block;color:var(--fg-muted)}
+.q input[type=radio]{margin-top:4px;flex:none}
+.decided{border-color:var(--ok);background:var(--ok-soft)}
+.navs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:10px}
+@media (max-width:1100px){.navs{grid-template-columns:minmax(0,1fr)}}
+.mn{padding:12px 14px;font-size:13px}
+.mn .g{font-size:11.5px;color:var(--fg-faint);margin:6px 0 2px}
+.mn .i{padding:3px 8px;border-radius:6px;color:var(--fg-muted)}
+.mn .i.hl{background:var(--accent-soft);color:var(--accent-strong);font-weight:600;outline:2px dashed var(--ok)}
+.mn .tabsx{display:flex;gap:10px;margin-top:8px;padding-top:6px;border-top:1px solid var(--border);font-size:12.5px;flex-wrap:wrap}
+.mn .tabsx span.on{color:var(--accent-strong);font-weight:700;border-bottom:2px solid var(--accent)}
+.tbl{width:100%;border-collapse:collapse;font-size:13px}
+.tbl th,.tbl td{text-align:left;vertical-align:top;padding:8px 10px;border-bottom:1px solid var(--border)}
+.tbl th{background:var(--surface-2);font-size:12.5px}
+.tbl code{font-size:12.5px;background:var(--surface-3);padding:0 5px;border-radius:5px;word-break:break-word}
+.scroll{overflow-x:auto}
+@media (max-width:700px){
+  .tbl thead{display:none}.tbl,.tbl tbody,.tbl tr,.tbl td{display:block;width:100%}
+  .tbl tr{border:1px solid var(--border);border-radius:9px;margin:8px 0;padding:4px 2px}
+  .tbl td{border:0;padding:3px 10px}
+}
+</style>
+</head>
+<body>
+<main>
+  <div class="pagehead">
+    <h1>สายงานและผังองค์กร — เทียบแบบให้เลือก</h1><span class="fake">ข้อมูลทั้งหมดเป็นชื่อสมมติ</span>
+    <p class="sub">ผังบังคับบัญชา: OM บนสุด → PM → หัวหน้างาน → ทีม · แอดมินรายงานต่อ OM · 17 ทีม (A–O, Z, Sup) · ใช้ <b>ดูและจัดการ</b> เท่านั้น — สิทธิ์เห็นข้อมูลยังเป็นตามสาขา/ขอบเขตเดิม ไม่ผูกกับสายงาน</p>
+  </div>
+
+  <div class="alert info" style="margin-top:8px"><b>วิธีดู:</b> แต่ละแบบมีตัวอย่างสดย่อส่วน (จอคอม) และภาพจอมือถือ 375px · กด "เปิดเต็มจอ" เพื่อลองกดจริง · แถบ "ดูในฐานะ" ในหน้าจัดสายงานใช้ดูมุมมองของตำแหน่งอื่น</div>
+
+  <div class="sec"><h2>1) ผังองค์กร — 3 แบบ</h2><p>กดกล่องในผังแล้วมีแผงรายละเอียด: ตำแหน่ง · สาขาที่ดูแล · จำนวนทีม/ช่าง/สัญญา · สายบังคับบัญชา · ใช้ได้ที่ 375px โดยไม่มีสกรอลล์แนวนอนของหน้า</p></div>
+  <div class="opts">
+    <article class="card opt">
+      <header><h3>A ต้นไม้บนลงล่าง (ซูม/เลื่อน) <span class="chip k-sv">ผังแบบที่คุ้นตา</span></h3></header>
+      <div class="shots"><div><div class="ifw" data-src="chart-a-tree.html"></div><div class="cap">ตัวอย่างสด · จอคอม 1440px</div></div>
+        <div><div class="mob"><img src="shots/chart-a-tree-375.png" alt="ผังแบบ A บนมือถือ 375px" loading="lazy"></div><div class="cap">มือถือ 375px</div></div></div>
+      <div class="body">
+        <div class="pc"><div class="pro"><b>ข้อดี</b><ul><li>เห็นภาพรวมทั้งองค์กรในจอเดียว</li><li>เส้นเชื่อมชัด เหมาะเอาไปพรีเซนต์</li></ul></div>
+          <div class="con"><b>ข้อเสีย</b><ul><li>มือถือต้องซูม/ลากเลื่อน ตัวหนังสือเล็ก</li><li>ทีมเพิ่มมาก ผังจะกว้างขึ้น</li></ul></div></div>
+        <div class="go"><a class="btn sm primary" href="chart-a-tree.html">เปิดเต็มจอ</a></div>
+      </div>
+    </article>
+    <article class="card opt">
+      <header><h3>B รายการเยื้อง พับ/กางได้ <span class="chip k-sv">ใช้ดีบนมือถือ</span></h3></header>
+      <div class="shots"><div><div class="ifw" data-src="chart-b-outline.html"></div><div class="cap">ตัวอย่างสด · จอคอม 1440px</div></div>
+        <div><div class="mob"><img src="shots/chart-b-outline-375.png" alt="ผังแบบ B บนมือถือ 375px" loading="lazy"></div><div class="cap">มือถือ 375px</div></div></div>
+      <div class="body">
+        <div class="pc"><div class="pro"><b>ข้อดี</b><ul><li>อ่านง่ายบนมือถือ ไม่ต้องซูม</li><li>ค้นหาชื่อ/รหัสทีม และกรองเฉพาะ "ยังไม่มีสาย" ได้</li></ul></div>
+          <div class="con"><b>ข้อเสีย</b><ul><li>ไม่เห็นภาพ "ผัง" ในหนึ่งมุมมอง</li><li>ต้องกางทีละชั้นถ้าอยากเห็นทั้งหมด</li></ul></div></div>
+        <div class="go"><a class="btn sm primary" href="chart-b-outline.html">เปิดเต็มจอ</a></div>
+      </div>
+    </article>
+    <article class="card opt">
+      <header><h3>C เลน 4 คอลัมน์ OM | PM | หัวหน้างาน | ทีม</h3></header>
+      <div class="shots"><div><div class="ifw" data-src="chart-c-lanes.html"></div><div class="cap">ตัวอย่างสด · จอคอม 1440px</div></div>
+        <div><div class="mob"><img src="shots/chart-c-lanes-375.png" alt="ผังแบบ C บนมือถือ 375px" loading="lazy"></div><div class="cap">มือถือ 375px</div></div></div>
+      <div class="body">
+        <div class="pc"><div class="pro"><b>ข้อดี</b><ul><li>เทียบแต่ละชั้นได้ง่าย เห็นจำนวนต่อชั้น</li><li>กดกล่องแล้วไฮไลต์สายขึ้น-ลง</li></ul></div>
+          <div class="con"><b>ข้อเสีย</b><ul><li>ไม่มีเส้นเชื่อม ต้องกดดูสาย</li><li>มือถือเลนซ้อนเป็นแนวตั้ง ยาว</li></ul></div></div>
+        <div class="go"><a class="btn sm primary" href="chart-c-lanes.html">เปิดเต็มจอ</a></div>
+      </div>
+    </article>
+  </div>
+  <div class="alert warn" style="margin-top:12px"><b>ข้อเสนอ (ตัวเลือกผสม):</b> ใช้ <b>A บนจอคอม</b> และ <b>B บนมือถือ</b> — ระบบสลับให้อัตโนมัติตามขนาดจอ (ข้อมูลชุดเดียวกัน ทำจริงไม่แพงกว่าเลือกแบบเดียวมากนัก) · ถ้าอยากเลือกแบบเดียว แนะนำ B เพราะใช้ได้ทุกจอ</div>
+
+  <div class="sec"><h2>2) หน้าจัดสายงาน — 2 แบบ (เฉพาะเจ้าของ + OM แก้ได้)</h2>
+    <p>ทั้งสองแบบ: ผิดชั้นเชื่อมไม่ได้ (เช่น ทีมวางใต้ PM) · รายการ "ยังไม่มีสาย" ไฮไลต์เหลืองด้านบน · แก้แล้ว<b>ยังไม่บันทึก</b> → กด "ตรวจสอบและบันทึก" → เห็นก่อน/หลัง + ผลกระทบ + เหตุผล → ยืนยัน · ตำแหน่งอื่นเห็นแบบอ่านอย่างเดียว ไม่มีปุ่มแก้</p></div>
+  <div class="opts two">
+    <article class="card opt">
+      <header><h3>A ดรอปดาวน์ต่อแถว <span class="chip k-sv">แนะนำเป็นหลัก</span></h3></header>
+      <div class="shots"><div><div class="ifw" data-src="manage-a-dropdown.html"></div><div class="cap">ตัวอย่างสด · จอคอม 1440px</div></div>
+        <div><div class="mob"><img src="shots/manage-a-dropdown-375.png" alt="หน้าจัดสายงานแบบ A บนมือถือ 375px" loading="lazy"></div><div class="cap">มือถือ 375px</div></div></div>
+      <div class="body">
+        <div class="pc"><div class="pro"><b>ข้อดี</b><ul><li>ง่าย ชัด ใช้ได้ทุกจอ รวมมือถือและคีย์บอร์ด</li><li>ตัวเลือกมีเฉพาะชั้นที่ถูกต้อง ผิดชั้นเลือกไม่ได้</li><li>มี "ตัวอย่างผังหลังแก้" ข้างๆ</li></ul></div>
+          <div class="con"><b>ข้อเสีย</b><ul><li>ย้ายทีละรายการ ย้ายหลายทีมพร้อมกันช้ากว่า</li><li>ไม่เห็นภาพรวมขณะแก้ (ต้องดูตัวอย่างด้านขวา)</li></ul></div></div>
+        <div class="go"><a class="btn sm primary" href="manage-a-dropdown.html">เปิดเต็มจอ</a><a class="btn sm" href="manage-a-dropdown.html?as=pm">ดูในฐานะ PM (อ่านอย่างเดียว)</a></div>
+      </div>
+    </article>
+    <article class="card opt">
+      <header><h3>B ลากวางบนกระดาน</h3></header>
+      <div class="shots"><div><div class="ifw" data-src="manage-b-drag.html"></div><div class="cap">ตัวอย่างสด · จอคอม 1440px</div></div>
+        <div><div class="mob"><img src="shots/manage-b-drag-375.png" alt="หน้าจัดสายงานแบบ B บนมือถือ 375px" loading="lazy"></div><div class="cap">มือถือ 375px</div></div></div>
+      <div class="body">
+        <div class="pc"><div class="pro"><b>ข้อดี</b><ul><li>เห็นสายทั้งหมดขณะแก้ ย้ายหลายรายการเร็ว</li><li>กรอบเขียว/แดงบอกทันทีว่าวางได้หรือไม่</li></ul></div>
+          <div class="con"><b>ข้อเสีย</b><ul><li>ลากบนมือถือไม่ถนัด (มีปุ่ม "ย้าย…" สำรอง)</li><li>ทำจริงมีรายละเอียดมากกว่า (ทดสอบยากกว่า)</li></ul></div></div>
+        <div class="go"><a class="btn sm primary" href="manage-b-drag.html">เปิดเต็มจอ</a><a class="btn sm" href="manage-b-drag.html?as=sv">ดูในฐานะหัวหน้างาน (อ่านอย่างเดียว)</a></div>
+      </div>
+    </article>
+  </div>
+  <div class="alert warn" style="margin-top:12px"><b>ข้อเสนอ:</b> ทำ <b>A เป็นหลัก</b> ก่อน (เสี่ยงน้อย ใช้ได้ทุกจอ) แล้วค่อยเพิ่ม B เป็นทางลัดบนจอคอมถ้าเจ้าของอยากได้ — ทั้งสองแบบใช้กฎตรวจและหน้าต่างยืนยันชุดเดียวกัน</div>
+
+  <div class="sec"><h2>3) หน้านี้ควรอยู่เมนูไหน</h2>
+    <p>ข้อสังเกต: ตอนนี้กลุ่ม "ดูแลระบบ" เห็นเฉพาะเจ้าของ/PM/OM — แอดมินและหัวหน้างานไม่เห็น แต่เจ้าของให้ทุกตำแหน่ง "ดูผัง" ได้ → ที่วางผังจึงต้องเป็นเมนูที่ทุกตำแหน่งเห็น</p></div>
+  <div class="navs">
+    <div class="card mn" style="border-color:var(--ok)"><b>A เมนูใหม่ "สายงานและผังองค์กร" ในกลุ่ม ทะเบียนและสรุป <span class="chip k-sv">แนะนำ</span></b>
+      <div class="g">ทะเบียนและสรุป</div><div class="i">ทะเบียนลูกค้า/สัญญา</div><div class="i">สรุปงานบริการรายเดือน</div><div class="i">Dashboard สรุปมูลค่าทั้งหมด</div><div class="i hl">สายงานและผังองค์กร</div>
+      <div class="tabsx"><span class="on">ผังองค์กร</span><span>จัดสายงาน (แก้ได้เฉพาะเจ้าของ/OM)</span></div>
+      <p style="margin:8px 0 0;color:var(--fg-muted)">ทุกตำแหน่งที่ล็อกอินเห็นผัง · ปุ่มแก้โผล่เฉพาะเจ้าของ/OM · ไม่ปนกับการจัดการบัญชี</p>
+      <p style="margin:6px 0 0"><a href="chart-a-tree.html">เปิดตัวอย่าง</a></p></div>
+    <div class="card mn"><b>B แท็บใหม่ในหน้า "จัดการผู้ใช้"</b>
+      <div class="g">ดูแลระบบ</div><div class="i">ประวัติการแก้ไข</div><div class="i hl">จัดการผู้ใช้</div><div class="i">ตั้งค่า</div>
+      <div class="tabsx"><span>ผู้ใช้</span><span class="on">ผังองค์กร</span><span>จัดสายงาน</span></div>
+      <p style="margin:8px 0 0;color:var(--fg-muted)">ข้อดี: คนที่จัดสายก็จัดผู้ใช้อยู่แล้ว · ข้อเสีย: แอดมิน/หัวหน้างานไม่เห็นเมนูนี้ จึงดูผังไม่ได้ (ต้องเปิดสิทธิ์พิเศษ)</p>
+      <p style="margin:6px 0 0"><a href="chart-a-tree.html?nav=users">เปิดตัวอย่าง</a></p></div>
+    <div class="card mn"><b>C ส่วนใหม่ในหน้า "ตั้งค่า"</b>
+      <div class="g">ดูแลระบบ</div><div class="i">จัดการผู้ใช้</div><div class="i hl">ตั้งค่า</div>
+      <div class="tabsx"><span>ตั้งค่าทั่วไป</span><span class="on">ผังองค์กร</span><span>จัดสายงาน</span></div>
+      <p style="margin:8px 0 0;color:var(--fg-muted)">ข้อดี: รวมกับการจัดการทีม (เพิ่ม/ลบทีม) ที่อยู่ในตั้งค่าอยู่แล้ว · ข้อเสีย: ผังเป็นของที่คนดูบ่อย ไม่ควรซ่อนในตั้งค่า · ปัญหาเรื่องผู้ดูเหมือนแบบ B</p>
+      <p style="margin:6px 0 0"><a href="chart-a-tree.html?nav=settings">เปิดตัวอย่าง</a></p></div>
+  </div>
+
+  <div class="sec"><h2>4) คำถามสำหรับเจ้าของ</h2><p>ตัวเลือกด้านล่างเป็นภาพตัวอย่าง ไม่บันทึกคำตอบ — ตอบในแชตได้เลย</p></div>
+  <div class="card q decided"><h3>ใครแก้สายงานได้? — ตัดสินแล้ว (29 พ.ย. 2026)</h3>
+    <div><b>เจ้าของ + OM เท่านั้น</b> · PM / แอดมิน / หัวหน้างาน ดูอย่างเดียว · หน้าจัดสายงานจึงซ่อนปุ่มแก้ให้ตำแหน่งอื่น และฐานข้อมูลต้องบังคับซ้ำอีกชั้น (ดูข้อ 5)</div></div>
+  <div class="card q"><h3>Q1 ผังองค์กรใช้แบบไหน?</h3>
+    <label class="o"><input type="radio" name="q1" checked><span><b>ผสม: A บนจอคอม + B บนมือถือ</b> <span class="chip k-sv">แนะนำ</span><small>สลับอัตโนมัติตามขนาดจอ</small></span></label>
+    <label class="o"><input type="radio" name="q1"><span><b>B อย่างเดียว</b><small>ง่ายที่สุด ใช้ได้ทุกจอ</small></span></label>
+    <label class="o"><input type="radio" name="q1"><span><b>A อย่างเดียว</b><small>เห็นภาพรวมสวย แต่มือถือต้องซูม</small></span></label>
+    <label class="o"><input type="radio" name="q1"><span><b>C อย่างเดียว</b></span></label></div>
+  <div class="card q"><h3>Q2 วิธีจัดสายงาน?</h3>
+    <label class="o"><input type="radio" name="q2" checked><span><b>A ดรอปดาวน์ก่อน</b> <span class="chip k-sv">แนะนำ</span><small>เพิ่มลากวางทีหลังได้</small></span></label>
+    <label class="o"><input type="radio" name="q2"><span><b>A + B ทำพร้อมกัน</b><small>ใช้เวลาทำมากขึ้น</small></span></label>
+    <label class="o"><input type="radio" name="q2"><span><b>B ลากวางอย่างเดียว</b><small>มือถือจัดสายลำบาก</small></span></label></div>
+  <div class="card q"><h3>Q3 หน้านี้อยู่เมนูไหน?</h3>
+    <label class="o"><input type="radio" name="q3" checked><span><b>A เมนูใหม่ในกลุ่ม ทะเบียนและสรุป</b> <span class="chip k-sv">แนะนำ</span><small>ทุกตำแหน่งดูผังได้ · เจ้าของ/OM เห็นแท็บจัดสายงาน</small></span></label>
+    <label class="o"><input type="radio" name="q3"><span><b>B แท็บในจัดการผู้ใช้</b><small>เฉพาะตำแหน่งที่เห็นเมนูดูแลระบบ</small></span></label>
+    <label class="o"><input type="radio" name="q3"><span><b>C ในตั้งค่า</b></span></label></div>
+  <div class="card q"><h3>Q4 ใครดูผังได้?</h3>
+    <label class="o"><input type="radio" name="q4" checked><span><b>ทุกคนที่ล็อกอิน (เจ้าของ PM OM แอดมิน หัวหน้างาน)</b> <span class="chip k-sv">แนะนำ</span><small>คนไม่ล็อกอิน (หน้า public) ไม่เห็น</small></span></label>
+    <label class="o"><input type="radio" name="q4"><span><b>เฉพาะเจ้าของ PM OM</b></span></label></div>
+
+  <div class="sec"><h2>5) ร่างช่องข้อมูลที่ต้องเก็บเพิ่ม (ข้อเสนอสำหรับทีม Backend — ยังไม่ได้แก้ supabase/**)</h2>
+    <p>เขียนเป็นข้อเสนอให้ HQ ส่งต่อ · ทุกอย่างเป็น migration ใหม่ ไม่แก้ไฟล์เก่า · RLS เปิดทุกตาราง · ไม่แทนที่ audit_trigger เดิม</p></div>
+  <div class="card scroll"><table class="tbl">
+    <thead><tr><th>ช่อง / ตาราง</th><th>ชนิด</th><th>ใช้ทำอะไร</th><th>หมายเหตุ</th></tr></thead><tbody>
+    <tr><td><code>profiles.manager_id</code></td><td>uuid NULL → profiles.user_id</td><td>ผู้บังคับบัญชาตรงของคน: PM→OM · หัวหน้างาน→PM · แอดมิน→OM</td><td>NULL = "ยังไม่มีสาย" (OM เป็น NULL เสมอ) · ตอนเปิดระบบทุกคนเป็น NULL ให้เจ้าของจัดทีหลัง · ON DELETE SET NULL หรือบล็อกการปิดบัญชีที่ยังมีลูกน้อง (ให้ BE เลือก)</td></tr>
+    <tr><td><code>teams.supervisor_id</code></td><td>uuid NULL → profiles.user_id</td><td>ทีมอยู่ใต้หัวหน้างานคนไหน</td><td>ต้องชี้ไปคนที่ตำแหน่ง <code>supervisor</code> เท่านั้น · ทีมประเภท supervisor (Sup) ใช้ช่องเดียวกัน</td></tr>
+    <tr><td><code>teams.headcount</code></td><td>smallint NOT NULL DEFAULT 0, CHECK ≥ 0</td><td>จำนวนช่างภาคสนามที่แสดงในผัง</td><td>ทีมบริการไม่มีบัญชีในระบบ (SPEC §5) จึงต้องเก็บเป็นตัวเลข · ถ้าต้องการรายชื่อช่องเป็นตาราง <code>team_members</code> ในอนาคต</td></tr>
+    <tr><td>ข้อมูลที่ "คำนวณ" ไม่ต้องเก็บ</td><td>view <code>v_org_chart</code></td><td>จำนวนทีม · ช่าง · สัญญาที่ใช้งาน · สาขาที่ดูแล รายคน</td><td>สาขาที่ดูแลมาจากประวัติการเข้าบริการของทีม (ทีมไม่ผูกสาขา) · เป็นข้อมูลสรุป ไม่ใช้ตัดสินสิทธิ์</td></tr>
+    <tr><td>ประวัติการเปลี่ยนสาย</td><td>ใช้ <code>audit_log</code> เดิม</td><td>ใครย้ายใคร จากไหนไปไหน เมื่อไร + เหตุผล (ไม่บังคับ)</td><td>ผูก trigger กับ 2 ช่องข้างบนด้วยฟังก์ชัน audit เดิม (ห้ามแทนที่ — ให้ต่อกับฟังก์ชันเดิม) · ข้อความภาษาคนให้หน้า "ประวัติการแก้ไข" อ่านได้</td></tr>
+    <tr><td>กฎชั้น (constraints)</td><td>trigger BEFORE INSERT/UPDATE</td><td>ผิดชั้นต้องปฏิเสธที่ฐานข้อมูล: OM ไม่มี manager · PM→OM เท่านั้น · หัวหน้างาน→PM เท่านั้น · แอดมิน→OM เท่านั้น · ทีม→หัวหน้างานเท่านั้น · ห้ามชี้ตัวเอง</td><td>ตรวจจาก <code>positions.code</code> (om / pm / supervisor / job_admin) · เปลี่ยนตำแหน่งของคนที่มีลูกน้องอยู่ต้องถูกบล็อกหรือล้างลูกน้องก่อน · ข้อความ error ภาษาไทยเหมือนที่แสดงในหน้าจอ</td></tr>
+    <tr><td><b>สิทธิ์เขียน/แก้สายงาน</b> (เจ้าของตัดสิน 29 พ.ย. 2026)</td><td>RLS + ฟังก์ชันเขียนทางเดียว</td><td>เขียน/แก้ได้เฉพาะ role <code>host</code> และ OM · role อื่น (PM, แอดมิน, หัวหน้างาน) อ่านได้อย่างเดียว</td><td>บังคับที่ฐานข้อมูล ไม่ใช่แค่ซ่อนปุ่ม · แนะนำ: ถอนสิทธิ์ UPDATE ของ 2 ช่อง + ฟังก์ชัน <code>set_org_line(child, new_parent, reason)</code> ตรวจผู้เรียกก่อนเขียน · <b>ข้อควรระวัง:</b> ตอนนี้ PM กับ OM เป็น role <code>host</code> เหมือนกัน (SPEC §5.1) ต้องเช็กตำแหน่ง <code>om</code> เพิ่ม ไม่งั้น PM จะแก้ได้ — ให้ BE ยืนยันวิธีเช็ก</td></tr>
+    <tr><td>สิทธิ์ "อ่าน" สายงาน</td><td>RLS SELECT</td><td>host / admin / recorder อ่านผังได้</td><td><code>viewer</code> (หน้า public) ไม่เห็น · ไม่เปิดเผยข้อมูลลูกค้า/สัญญา</td></tr>
+    <tr><td>ไม่ผูกกับสิทธิ์เห็นข้อมูล</td><td>—</td><td>policy ของ customers / contracts / stations / visits ต้องไม่อ้าง manager_id / supervisor_id</td><td>สิทธิ์ดูข้อมูลลูกค้า/สัญญายังเหมือนเดิม (ตามสาขา/ขอบเขต) · รูปแบบ <code>dashboard_data.json</code> ไม่เปลี่ยน</td></tr>
+    <tr><td>รายการ "ยังไม่มีสาย"</td><td>view <code>v_org_orphans</code></td><td>คน/ทีมที่ manager_id หรือ supervisor_id เป็น NULL</td><td>ใช้ไฮไลต์หน้าจัดสายงาน · ทีมที่ปิดใช้งานแล้วไม่ต้องนับ</td></tr>
+    </tbody></table></div>
+  <div class="alert info" style="margin:12px 0 0"><b>คำถามเปิดสำหรับ Backend:</b> (1) เช็ก OM จาก <code>positions.code='om'</code> ตรงๆ หรือเพิ่มระดับสิทธิ์ใหม่ · (2) "เจ้าของ" (host สร้างจากหน้าผู้ใช้ไม่ได้) ต้องอยู่ในผังหรือไม่ — mockup วาง OM บนสุดและไม่แสดงเจ้าของ · (3) ทีม Sup (ประเภทหัวหน้างาน) ควรอยู่ใต้หัวหน้างานคนไหน</div>
+</main>
+<script src="org.js"></script>
+<script>
+(function(){
+  ORG.mountShell({active:'index'});
+  const fit=()=>document.querySelectorAll('.ifw').forEach(w=>{
+    let f=w.querySelector('iframe');
+    if(!f){f=document.createElement('iframe');f.src=w.dataset.src;f.title='ตัวอย่างสด '+w.dataset.src;f.setAttribute('tabindex','-1');f.setAttribute('aria-hidden','true');w.appendChild(f);}
+    f.style.transform='scale('+(w.clientWidth/1440)+')';
+  });
+  fit(); addEventListener('resize',fit);
+})();
+</script>
+</body>
+</html>
