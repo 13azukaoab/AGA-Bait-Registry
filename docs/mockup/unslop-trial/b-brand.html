@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ข อยู่ในกรอบแบรนด์ · สรุปมูลค่าระบบเหยื่อ</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500&display=swap" rel="stylesheet">
+<style>*{box-sizing:border-box;margin:0}
+html{-webkit-text-size-adjust:100%}
+body{background:var(--bg);color:var(--t1);font-family:var(--font);font-size:14px;line-height:22px;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1440px;margin:0 auto;padding:0 32px}
+.muted{color:var(--t3)}
+button,select,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+/* header */
+.top{height:64px;background:var(--bg);border-bottom:1px solid var(--line)}
+.bar{height:64px;display:flex;align-items:center;justify-content:space-between;gap:16px}
+.brand{font-size:16px;line-height:1;font-weight:500;display:flex;align-items:center;gap:12px;white-space:nowrap}
+.brand em{font-style:normal;color:var(--t3);font-weight:400}
+.acts{display:flex;align-items:center;gap:8px}
+.quiet{background:none;border:0;color:var(--t2);height:36px;padding:0 12px;border-radius:8px;cursor:pointer;transition:background-color .15s cubic-bezier(.22,1,.36,1),color .15s cubic-bezier(.22,1,.36,1)}
+.quiet:hover{background:var(--raised);color:var(--t1)}
+.btn{display:inline-flex;align-items:center;height:36px;padding:0 16px;border-radius:8px;background:var(--primary);color:var(--on-primary);font-weight:500;text-decoration:none;transition:opacity .15s cubic-bezier(.22,1,.36,1)}
+.btn:hover{opacity:.88}
+/* head */
+.head{padding:40px 0 24px}
+h1{font-size:32px;line-height:40px;font-weight:500;letter-spacing:0;margin-bottom:4px}
+.head p{color:var(--t2)}
+.head p.muted{color:var(--t3);font-size:13px}
+h2{font-size:16px;line-height:24px;font-weight:500}
+/* filters */
+.filters{display:flex;flex-direction:column;gap:16px;margin-bottom:24px}
+.seg{display:inline-flex;align-self:flex-start;gap:2px;padding:4px;border-radius:12px;background:var(--raised);border:1px solid var(--line)}
+.seg button{border:0;background:none;height:32px;padding:0 16px;border-radius:8px;color:var(--t2);cursor:pointer;white-space:nowrap;transition:background-color .15s cubic-bezier(.22,1,.36,1),color .15s cubic-bezier(.22,1,.36,1)}
+.seg button span{color:var(--t3);margin-left:4px}
+.seg button.on{background:var(--card);color:var(--t1);font-weight:500;box-shadow:0 1px 2px rgba(0,0,0,.08),inset 0 0 0 1px var(--line)}
+.sels{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+.sels label{display:flex;flex-direction:column;gap:4px;font-size:12px;line-height:16px;color:var(--t3)}
+select{height:40px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--t1);width:100%}
+.tierrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.lbl,.hint{font-size:12px;line-height:16px;color:var(--t3)}
+.hint{margin-left:4px}
+.chip{display:inline-flex;align-items:center;height:24px;padding:0 8px;border-radius:6px;font-size:12px;font-weight:500}
+/* cards */
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow)}
+.kpis{display:grid;grid-template-columns:1.5fr 1fr 1fr 1fr;gap:16px;margin-bottom:16px}
+.kpi{padding:20px 24px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.k{font-size:13px;line-height:20px;color:var(--t2)}
+.fig{font-size:32px;line-height:36px;font-weight:500;letter-spacing:0}
+.lead .fig{font-size:40px;line-height:44px}
+.fig.name{font-size:28px}
+.d{font-size:13px;line-height:20px;color:var(--t3)}
+.d.up{color:var(--pos)}
+.mid{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:16px;margin-bottom:16px}
+.chartcard{padding:24px}
+.legend{display:flex;flex-wrap:wrap;gap:8px 24px;margin:8px 0 16px;color:var(--t2);font-size:13px}
+.sw{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:8px;vertical-align:baseline}
+.sw.c{background:var(--series-c)}.sw.p{background:var(--series-p)}
+.svgwrap svg{display:block;width:100%;height:auto}
+.narrow{display:none}
+.grid{stroke:var(--line);stroke-width:1}
+.ax{fill:var(--t3);font-family:var(--font-num)}
+.area-p{fill:var(--series-p);opacity:.9}
+.area-c{fill:var(--series-c-soft)}
+.line-p{fill:none;stroke:var(--series-p-line);stroke-width:1.5;stroke-linejoin:round}
+.line-c{fill:none;stroke:var(--series-c);stroke-width:2;stroke-linejoin:round}
+.dot{fill:var(--series-c);stroke:var(--card);stroke-width:2}
+.endlab{fill:var(--t1);font-weight:500;font-family:var(--font-num)}
+.share{padding:24px;display:flex;flex-direction:column;gap:16px}
+.sbar{display:flex;height:12px;border-radius:6px;overflow:hidden;gap:2px}
+.sbar i{display:block;height:100%}
+.sbar .c{background:var(--series-c);border-radius:6px 2px 2px 6px}.sbar .p{background:var(--series-p-line);border-radius:2px 6px 6px 2px}
+.gh{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font-weight:500}
+.gh b{font-weight:500;font-size:20px;line-height:28px;font-family:var(--font-num)}
+dl{display:grid;grid-template-columns:1fr auto;row-gap:4px;column-gap:16px;border-top:1px solid var(--line);padding-top:8px}
+dt{color:var(--t3);font-size:13px}
+dd{text-align:right;font-family:var(--font-num);font-size:13px}
+.rank{padding:24px;margin-bottom:32px}
+.rh{display:flex;align-items:baseline;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:12px}
+.rh .muted{font-size:13px}
+.rank ol{list-style:none;padding:0}
+.rank li{display:grid;grid-template-columns:32px minmax(0,1fr) auto 88px;column-gap:12px;align-items:center;min-height:56px;padding:8px 0;border-top:1px solid var(--line);grid-template-areas:"n name chg val" ". bar bar bar"}
+.rank li:first-child{border-top:0}
+.rn{grid-area:n;color:var(--t3);font-family:var(--font-num);text-align:right}
+.rname{grid-area:name;font-weight:500;min-width:0}
+.rname small{font-weight:400;color:var(--t3);font-size:12px;margin-left:8px}
+.chg{grid-area:chg;font-size:13px;font-family:var(--font-num)}
+.chg.up{color:var(--pos)}.chg.down{color:var(--neg)}
+.rval{grid-area:val;text-align:right;font-weight:500;font-family:var(--font-num)}
+.rb{grid-area:bar}
+.rank .rb{display:block;height:3px;border-radius:2px;background:var(--raised);margin-top:6px}
+.rank .rb i{display:block;height:100%;border-radius:2px;background:var(--series-p-line)}
+.rank li.first .rb i{background:var(--series-c)}
+.more{margin-top:12px;height:36px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--raised);cursor:pointer;transition:opacity .15s cubic-bezier(.22,1,.36,1)}
+.more:hover{opacity:.85}
+.tsec{margin-bottom:16px}
+.tcard{overflow:hidden}
+.scroll{overflow-x:auto;max-width:100%}
+table{border-collapse:separate;border-spacing:0;min-width:1180px;width:100%;font-size:13px}
+th,td{height:36px;padding:0 12px;white-space:nowrap;border-bottom:1px solid var(--line);background:var(--card)}
+thead th{height:44px;color:var(--t3);font-weight:400;text-align:left;background:var(--card)}
+.num{text-align:right}
+td.num{font-family:var(--font-num)}
+td.z{color:var(--t3);opacity:.7}
+.sk0{position:sticky;left:0;width:64px;min-width:64px;color:var(--t3);z-index:1}
+.sk1{position:sticky;left:64px;width:132px;min-width:132px;font-weight:500;z-index:1;box-shadow:1px 0 0 var(--line)}
+td.sk0{font-weight:400}
+tbody tr:hover td{background:var(--raised)}
+tr.tot td{font-weight:500;border-bottom:0;background:var(--raised)}
+.note{color:var(--t3);font-size:12px;line-height:20px;padding:16px 0 48px;max-width:960px}
+@media (max-width:1024px){.kpis{grid-template-columns:1fr 1fr}.mid{grid-template-columns:1fr}.sels{grid-template-columns:1fr 1fr}}
+@media (max-width:640px){
+ .wrap{padding:0 16px}
+ .bar .quiet{display:none}
+ .head{padding:24px 0 16px}
+ h1{font-size:28px;line-height:36px}
+ .seg{align-self:stretch}.seg button{flex:1;padding:0 8px}
+ .sels{gap:12px}
+ .kpis{gap:12px}.kpi{padding:16px}.fig{font-size:28px;line-height:32px}.lead .fig{font-size:32px;line-height:36px}.fig.name{font-size:22px}
+ .kpi.lead{grid-column:1/-1}
+ .chartcard,.share,.rank{padding:16px}
+ .wide{display:none}.narrow{display:block}
+ .rname small{display:block;margin:0}
+ .rank li{grid-template-columns:24px minmax(0,1fr) auto 72px;column-gap:8px}
+ .note{padding-bottom:32px}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+/* ข อยู่ในกรอบแบรนด์: Noto Sans Thai, สี Tier ตาม CLAUDE.md, accent = เขียวโลโก้ AGA จริง, พื้น graphite สว่าง/มืด */
+:root{
+ --font:"Noto Sans Thai",system-ui,sans-serif;--font-num:"Noto Sans Thai",system-ui,sans-serif;
+ --bg:#fafafa;--card:#ffffff;--raised:#f1f1f2;--line:rgba(23,23,23,.09);
+ --t1:#171717;--t2:#525252;--t3:#6b6b70;
+ --brand:#084436;--accent:#084436;--pos:#157a50;--neg:#c43b3b;--focus:#084436;
+ --primary:#084436;--on-primary:#ffffff;--shadow:0 1px 2px rgba(0,0,0,.05);
+ --series-c:#084436;--series-c-soft:rgba(8,68,54,.16);--series-p:#e4e4e6;--series-p-line:#9a9aa0;
+ --logo-filter:none;
+ /* Tier (ตาม CLAUDE.md) */
+ --tier-s:#1f5fa8;--tier-s-soft:#e6f0fb;--tier-s-ink:#1f5fa8;
+ --tier-m:#157a50;--tier-m-soft:#e3f4ec;--tier-m-ink:#157a50;
+ --tier-l:#a86c07;--tier-l-soft:#fbf0db;--tier-l-ink:#976106;
+ --tier-xl:#c2561f;--tier-xl-soft:#fce6da;--tier-xl-ink:#ab4c1b;
+ --on-tier:#ffffff;
+ --xxl1-bg:linear-gradient(135deg,#fffbe8,#fbeab0);--xxl1-ink:#5a3f00;--xxl1-bd:#9a7010;
+ --xxl3-bg:linear-gradient(135deg,#fbe48a,#e0b030,#fbe48a,#c9971a);--xxl3-ink:#241800;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+ --bg:#141415;--card:#19191b;--raised:#232325;--line:rgba(237,237,237,.09);
+ --t1:#ededed;--t2:#a1a1a6;--t3:#8a8a90;
+ --accent:#6fcfae;--pos:#3bb183;--neg:#ee6b6b;--focus:#6fcfae;
+ --primary:#ededed;--on-primary:#141415;--shadow:none;
+ --series-c:#6fcfae;--series-c-soft:rgba(111,207,174,.2);--series-p:#2b2b2e;--series-p-line:#6b6b72;
+ --logo-filter:brightness(0) invert(.93);
+ --tier-s:#4a90d9;--tier-s-soft:#16304a;--tier-s-ink:#5c9bdd;
+ --tier-m:#3bb183;--tier-m-soft:#133227;--tier-m-ink:#3bb183;
+ --tier-l:#d99b3e;--tier-l-soft:#332713;--tier-l-ink:#d99b3e;
+ --tier-xl:#e07a4e;--tier-xl-soft:#3a2016;--tier-xl-ink:#e07a4e;
+ --on-tier:#0b1420;
+ --xxl1-bg:linear-gradient(135deg,#2e2506,#40320a);--xxl1-ink:#ffd966;--xxl1-bd:#fff0a8;
+ --xxl3-bg:linear-gradient(135deg,#ffe27a,#e0b030,#ffe27a,#d9a21b);--xxl3-ink:#0b1420;
+}}
+:root[data-theme="dark"]{
+ --bg:#141415;--card:#19191b;--raised:#232325;--line:rgba(237,237,237,.09);
+ --t1:#ededed;--t2:#a1a1a6;--t3:#8a8a90;
+ --accent:#6fcfae;--pos:#3bb183;--neg:#ee6b6b;--focus:#6fcfae;
+ --primary:#ededed;--on-primary:#141415;--shadow:none;
+ --series-c:#6fcfae;--series-c-soft:rgba(111,207,174,.2);--series-p:#2b2b2e;--series-p-line:#6b6b72;
+ --logo-filter:brightness(0) invert(.93);
+ --tier-s:#4a90d9;--tier-s-soft:#16304a;--tier-s-ink:#5c9bdd;
+ --tier-m:#3bb183;--tier-m-soft:#133227;--tier-m-ink:#3bb183;
+ --tier-l:#d99b3e;--tier-l-soft:#332713;--tier-l-ink:#d99b3e;
+ --tier-xl:#e07a4e;--tier-xl-soft:#3a2016;--tier-xl-ink:#e07a4e;
+ --on-tier:#0b1420;
+ --xxl1-bg:linear-gradient(135deg,#2e2506,#40320a);--xxl1-ink:#ffd966;--xxl1-bd:#fff0a8;
+ --xxl3-bg:linear-gradient(135deg,#ffe27a,#e0b030,#ffe27a,#d9a21b);--xxl3-ink:#0b1420;
+}
+.logo{display:block;height:40px;width:auto;filter:var(--logo-filter)}
+.tier,.chip.g-s,.chip.g-m,.chip.g-l,.chip.g-xl,.chip.xxl1,.chip.xxl3{display:inline-flex;align-items:center;justify-content:center;min-width:32px;height:24px;padding:0 8px;border-radius:6px;font-size:12px;font-weight:500;line-height:1}
+.s1{background:var(--tier-s-soft);color:var(--tier-s-ink)}.s3{background:var(--tier-s);color:var(--on-tier)}
+.m1{background:var(--tier-m-soft);color:var(--tier-m-ink)}.m3{background:var(--tier-m);color:var(--on-tier)}
+.l1{background:var(--tier-l-soft);color:var(--tier-l-ink)}.l3{background:var(--tier-l);color:var(--on-tier)}
+.xl1{background:var(--tier-xl-soft);color:var(--tier-xl-ink)}.xl3{background:var(--tier-xl);color:var(--on-tier)}
+.chip.g-s{background:var(--tier-s-soft);color:var(--tier-s-ink)}
+.chip.g-m{background:var(--tier-m-soft);color:var(--tier-m-ink)}
+.chip.g-l{background:var(--tier-l-soft);color:var(--tier-l-ink)}
+.chip.g-xl{background:var(--tier-xl-soft);color:var(--tier-xl-ink)}
+.chip.xxl1{background:var(--xxl1-bg);color:var(--xxl1-ink);border:1px solid var(--xxl1-bd)}
+.chip.xxl3{background:var(--xxl3-bg);color:var(--xxl3-ink)}
+thead th .tier{font-weight:500}
+@media (max-width:640px){.logo{height:32px}}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap bar"><img class="logo" src="aga-logo-full.png" alt="Advance Group Asia (AGA)" width="78" height="40"><div class="acts"><button class="quiet" type="button">ตามเครื่อง</button><a class="btn" href="#">เข้าสู่ระบบ</a></div></div></header>
+<main class="wrap">
+<section class="head"><h1>สรุปมูลค่าระบบเหยื่อ</h1>
+<p>ทั่วไทย 43 สาขา · 13 เขต · ข้อมูล ณ SEP.26 ที่ส่งเข้า AGA Bait Dashboard</p>
+<p class="muted">หน้าสาธารณะ ไม่มีข้อมูลลูกค้า</p></section>
+
+<section class="filters" aria-label="ตัวกรอง">
+<div class="seg" role="tablist"><button class="on" type="button">ทั้งประเทศ <span>43</span></button><button type="button">ส่วนกลาง <span>24</span></button><button type="button">ต่างจังหวัด <span>19</span></button></div>
+<div class="sels">
+<label>เดือน<select><option>SEP.26</option></select></label>
+<label>เขต<select><option>ทุกเขต</option></select></label>
+<label>สาขา<select><option>ทุกสาขา</option></select></label>
+<label>เรียงอันดับตาม<select><option>มูลค่ารวม</option></select></label>
+</div>
+<div class="tierrow"><span class="lbl">กรองตาม Tier</span><span class="chip g-s">S</span><span class="chip g-m">M</span><span class="chip g-l">L</span><span class="chip g-xl">XL</span><span class="chip xxl1">XXL1</span><span class="chip xxl3">XXL3</span><span class="hint">XL นับรวม XXL ตามที่ Dashboard ใช้</span></div>
+</section>
+
+<section class="kpis">
+<div class="card kpi lead"><span class="k">มูลค่ารวม</span><b class="fig">฿166.77M</b><span class="d up">+0.4% เทียบเดือนก่อน</span></div>
+<div class="card kpi"><span class="k">จำนวนลูกค้า</span><b class="fig">3,126</b><span class="d up">+7.5% เทียบปีก่อน</span></div>
+<div class="card kpi"><span class="k">สาขาที่ดีที่สุด</span><b class="fig name">พัฒนาการ</b><span class="d">฿17.20M · เขต 4</span></div>
+<div class="card kpi"><span class="k">จำนวนสาขา</span><b class="fig">43</b><span class="d">เฉลี่ย ฿3.88M ต่อสาขา</span></div>
+</section>
+
+<section class="mid">
+<div class="card chartcard"><h2>มูลค่ารายเดือน ส่วนกลางและต่างจังหวัด</h2>
+<div class="legend"><span><i class="sw c"></i>ส่วนกลาง ฿138.84M</span><span><i class="sw p"></i>ต่างจังหวัด ฿27.93M</span></div>
+<div class="svgwrap"><div class="wide"><svg viewBox="0 0 760 300" role="img" aria-label="มูลค่ารายเดือน ส่วนกลางและต่างจังหวัด JAN.25 ถึง SEP.26 รวมเพิ่มจาก ฿133.46M เป็น ฿166.77M"><line class="grid" x1="52" x2="748" y1="272.0" y2="272.0"/><text class="ax" x="44" y="276.0" text-anchor="end" font-size="12">฿0</text><line class="grid" x1="52" x2="748" y1="192.0" y2="192.0"/><text class="ax" x="44" y="196.0" text-anchor="end" font-size="12">฿60M</text><line class="grid" x1="52" x2="748" y1="112.0" y2="112.0"/><text class="ax" x="44" y="116.0" text-anchor="end" font-size="12">฿120M</text><line class="grid" x1="52" x2="748" y1="32.0" y2="32.0"/><text class="ax" x="44" y="36.0" text-anchor="end" font-size="12">฿180M</text><text class="ax" x="52.0" y="292" text-anchor="start" font-size="12">JAN.25</text><text class="ax" x="191.2" y="292" text-anchor="middle" font-size="12">MAY.25</text><text class="ax" x="330.4" y="292" text-anchor="middle" font-size="12">SEP.25</text><text class="ax" x="469.6" y="292" text-anchor="middle" font-size="12">JAN.26</text><text class="ax" x="608.8" y="292" text-anchor="middle" font-size="12">MAY.26</text><text class="ax" x="748.0" y="292" text-anchor="end" font-size="12">SEP.26</text><path class="area-p" d="M52.0,272.0 L52.0,241.1 L86.8,240.1 L121.6,239.6 L156.4,239.5 L191.2,239.1 L226.0,238.1 L260.8,237.4 L295.6,237.8 L330.4,237.5 L365.2,237.7 L400.0,237.0 L434.8,236.9 L469.6,237.8 L504.4,237.3 L539.2,237.4 L574.0,237.5 L608.8,236.4 L643.6,236.2 L678.4,235.6 L713.2,235.2 L748.0,234.8 L748.0,272.0Z"/><path class="area-c" d="M52.0,94.1 L86.8,92.4 L121.6,89.3 L156.4,86.7 L191.2,83.7 L226.0,79.3 L260.8,76.9 L295.6,75.7 L330.4,74.6 L365.2,73.8 L400.0,71.1 L434.8,68.9 L469.6,68.9 L504.4,66.9 L539.2,65.4 L574.0,63.8 L608.8,58.6 L643.6,54.1 L678.4,47.3 L713.2,50.5 L748.0,49.6 L748.0,234.8 L713.2,235.2 L678.4,235.6 L643.6,236.2 L608.8,236.4 L574.0,237.5 L539.2,237.4 L504.4,237.3 L469.6,237.8 L434.8,236.9 L400.0,237.0 L365.2,237.7 L330.4,237.5 L295.6,237.8 L260.8,237.4 L226.0,238.1 L191.2,239.1 L156.4,239.5 L121.6,239.6 L86.8,240.1 L52.0,241.1Z"/><polyline class="line-p" points="52.0,241.1 86.8,240.1 121.6,239.6 156.4,239.5 191.2,239.1 226.0,238.1 260.8,237.4 295.6,237.8 330.4,237.5 365.2,237.7 400.0,237.0 434.8,236.9 469.6,237.8 504.4,237.3 539.2,237.4 574.0,237.5 608.8,236.4 643.6,236.2 678.4,235.6 713.2,235.2 748.0,234.8"/><polyline class="line-c" points="52.0,94.1 86.8,92.4 121.6,89.3 156.4,86.7 191.2,83.7 226.0,79.3 260.8,76.9 295.6,75.7 330.4,74.6 365.2,73.8 400.0,71.1 434.8,68.9 469.6,68.9 504.4,66.9 539.2,65.4 574.0,63.8 608.8,58.6 643.6,54.1 678.4,47.3 713.2,50.5 748.0,49.6"/><circle class="dot" cx="748.0" cy="49.6" r="4"/><text class="endlab" x="748.0" y="37.6" text-anchor="end" font-size="13">฿166.77M</text></svg></div><div class="narrow"><svg viewBox="0 0 340 240" role="img" aria-label="มูลค่ารายเดือน ส่วนกลางและต่างจังหวัด JAN.25 ถึง SEP.26 รวมเพิ่มจาก ฿133.46M เป็น ฿166.77M"><line class="grid" x1="52" x2="328" y1="212.0" y2="212.0"/><text class="ax" x="44" y="216.0" text-anchor="end" font-size="10">฿0</text><line class="grid" x1="52" x2="328" y1="152.0" y2="152.0"/><text class="ax" x="44" y="156.0" text-anchor="end" font-size="10">฿60M</text><line class="grid" x1="52" x2="328" y1="92.0" y2="92.0"/><text class="ax" x="44" y="96.0" text-anchor="end" font-size="10">฿120M</text><line class="grid" x1="52" x2="328" y1="32.0" y2="32.0"/><text class="ax" x="44" y="36.0" text-anchor="end" font-size="10">฿180M</text><text class="ax" x="52.0" y="232" text-anchor="start" font-size="10">JAN.25</text><text class="ax" x="107.2" y="232" text-anchor="middle" font-size="10">MAY.25</text><text class="ax" x="162.4" y="232" text-anchor="middle" font-size="10">SEP.25</text><text class="ax" x="217.6" y="232" text-anchor="middle" font-size="10">JAN.26</text><text class="ax" x="272.8" y="232" text-anchor="middle" font-size="10">MAY.26</text><text class="ax" x="328.0" y="232" text-anchor="end" font-size="10">SEP.26</text><path class="area-p" d="M52.0,212.0 L52.0,188.8 L65.8,188.1 L79.6,187.7 L93.4,187.6 L107.2,187.3 L121.0,186.5 L134.8,186.0 L148.6,186.3 L162.4,186.2 L176.2,186.3 L190.0,185.8 L203.8,185.7 L217.6,186.3 L231.4,186.0 L245.2,186.1 L259.0,186.1 L272.8,185.3 L286.6,185.1 L300.4,184.7 L314.2,184.4 L328.0,184.1 L328.0,212.0Z"/><path class="area-c" d="M52.0,78.5 L65.8,77.3 L79.6,75.0 L93.4,73.0 L107.2,70.8 L121.0,67.5 L134.8,65.7 L148.6,64.8 L162.4,63.9 L176.2,63.4 L190.0,61.3 L203.8,59.7 L217.6,59.6 L231.4,58.2 L245.2,57.1 L259.0,55.8 L272.8,51.9 L286.6,48.6 L300.4,43.5 L314.2,45.9 L328.0,45.2 L328.0,184.1 L314.2,184.4 L300.4,184.7 L286.6,185.1 L272.8,185.3 L259.0,186.1 L245.2,186.1 L231.4,186.0 L217.6,186.3 L203.8,185.7 L190.0,185.8 L176.2,186.3 L162.4,186.2 L148.6,186.3 L134.8,186.0 L121.0,186.5 L107.2,187.3 L93.4,187.6 L79.6,187.7 L65.8,188.1 L52.0,188.8Z"/><polyline class="line-p" points="52.0,188.8 65.8,188.1 79.6,187.7 93.4,187.6 107.2,187.3 121.0,186.5 134.8,186.0 148.6,186.3 162.4,186.2 176.2,186.3 190.0,185.8 203.8,185.7 217.6,186.3 231.4,186.0 245.2,186.1 259.0,186.1 272.8,185.3 286.6,185.1 300.4,184.7 314.2,184.4 328.0,184.1"/><polyline class="line-c" points="52.0,78.5 65.8,77.3 79.6,75.0 93.4,73.0 107.2,70.8 121.0,67.5 134.8,65.7 148.6,64.8 162.4,63.9 176.2,63.4 190.0,61.3 203.8,59.7 217.6,59.6 231.4,58.2 245.2,57.1 259.0,55.8 272.8,51.9 286.6,48.6 300.4,43.5 314.2,45.9 328.0,45.2"/><circle class="dot" cx="328.0" cy="45.2" r="4"/><text class="endlab" x="328.0" y="33.2" text-anchor="end" font-size="11">฿166.77M</text></svg></div></div></div>
+<div class="card share"><h2>สัดส่วนมูลค่า SEP.26</h2>
+<div class="sbar" role="img" aria-label="ส่วนกลาง 83.3 เปอร์เซ็นต์ ต่างจังหวัด 16.7 เปอร์เซ็นต์"><i class="c" style="width:83.3%"></i><i class="p" style="width:16.7%"></i></div>
+<div class="grp"><div class="gh"><span><i class="sw c"></i>ส่วนกลาง</span><b>83.3%</b></div>
+<dl><dt>มูลค่ารวม</dt><dd>฿138.84M</dd><dt>จำนวนลูกค้า</dt><dd>2,480</dd><dt>จำนวนสาขา</dt><dd>24</dd><dt>เฉลี่ยต่อสาขา</dt><dd>฿5.78M</dd></dl></div>
+<div class="grp"><div class="gh"><span><i class="sw p"></i>ต่างจังหวัด</span><b>16.7%</b></div>
+<dl><dt>มูลค่ารวม</dt><dd>฿27.93M</dd><dt>จำนวนลูกค้า</dt><dd>646</dd><dt>จำนวนสาขา</dt><dd>19</dd><dt>เฉลี่ยต่อสาขา</dt><dd>฿1.47M</dd></dl></div>
+</div>
+</section>
+
+<section class="card rank"><div class="rh"><h2>อันดับสาขา · SEP.26</h2><span class="muted">มูลค่ารวม และ % เปลี่ยนแปลง</span></div>
+<ol><li class="first"><span class="rn">1</span><span class="rname">พัฒนาการ<small>เขต 4 · 259 ราย</small></span><span class="chg up">+2.3%</span><span class="rval">฿17.20M</span><span class="rb"><i style="width:100.0%"></i></span></li><li class=""><span class="rn">2</span><span class="rname">สุขุมวิท<small>เขต 6 · 220 ราย</small></span><span class="chg up">+0.1%</span><span class="rval">฿14.55M</span><span class="rb"><i style="width:84.6%"></i></span></li><li class=""><span class="rn">3</span><span class="rname">พุทธมณฑล<small>เขต 1 · 241 ราย</small></span><span class="chg up">+1.6%</span><span class="rval">฿13.08M</span><span class="rb"><i style="width:76.0%"></i></span></li><li class=""><span class="rn">4</span><span class="rname">ลาดพร้าว<small>เขต 4 · 246 ราย</small></span><span class="chg up">+2.1%</span><span class="rval">฿12.02M</span><span class="rb"><i style="width:69.9%"></i></span></li><li class=""><span class="rn">5</span><span class="rname">ปากช่อง<small>เขต 9 · 148 ราย</small></span><span class="chg up">+10.1%</span><span class="rval">฿11.33M</span><span class="rb"><i style="width:65.9%"></i></span></li><li class=""><span class="rn">6</span><span class="rname">นนทบุรี<small>เขต 2 · 189 ราย</small></span><span class="chg down">−0.5%</span><span class="rval">฿8.55M</span><span class="rb"><i style="width:49.7%"></i></span></li><li class=""><span class="rn">7</span><span class="rname">รามอินทรา<small>เขต 3 · 194 ราย</small></span><span class="chg down">−3.7%</span><span class="rval">฿7.25M</span><span class="rb"><i style="width:42.2%"></i></span></li><li class=""><span class="rn">8</span><span class="rname">ประชาชื่น<small>เขต 4 · 100 ราย</small></span><span class="chg down">−12.8%</span><span class="rval">฿6.73M</span><span class="rb"><i style="width:39.1%"></i></span></li><li class=""><span class="rn">9</span><span class="rname">ปากน้ำ<small>เขต 6 · 116 ราย</small></span><span class="chg down">−0.7%</span><span class="rval">฿5.99M</span><span class="rb"><i style="width:34.8%"></i></span></li><li class=""><span class="rn">10</span><span class="rname">หัวหิน<small>เขต 1 · 76 ราย</small></span><span class="chg up">+2.1%</span><span class="rval">฿5.77M</span><span class="rb"><i style="width:33.5%"></i></span></li></ol><button class="more" type="button">แสดงทั้งหมด (43 สาขา)</button></section>
+
+<section class="tsec"><div class="rh"><h2>รายละเอียดรายสาขา</h2><span class="muted">16 ฟิลด์ต่อสาขาที่ส่งเข้า Dashboard · มูลค่าเป็นบาท</span></div>
+<div class="card tcard"><div class="scroll"><table>
+<thead><tr><th class="sk0">เขต</th><th class="sk1">สาขา</th><th class="num"><span class="tier s1">S1</span></th><th class="num"><span class="tier s3">S3</span></th><th class="num"><span class="tier m1">M1</span></th><th class="num"><span class="tier m3">M3</span></th><th class="num"><span class="tier l1">L1</span></th><th class="num"><span class="tier l3">L3</span></th><th class="num"><span class="tier xl1">XL1</span></th><th class="num"><span class="tier xl3">XL3</span></th><th class="num">ลูกค้า</th><th class="num">มูลค่า S</th><th class="num">มูลค่า M</th><th class="num">มูลค่า L</th><th class="num">มูลค่า XL</th><th class="num">มูลค่ารวม</th></tr></thead>
+<tbody><tr><td class="sk0">เขต 1</td><td class="sk1">พุทธมณฑล</td><td class="num">35</td><td class="num">166</td><td class="num">12</td><td class="num">16</td><td class="num">6</td><td class="num">5</td><td class="num">1</td><td class="num z">0</td><td class="num">241</td><td class="num">9,060,969</td><td class="num">2,277,848</td><td class="num">1,429,875</td><td class="num">315,650</td><td class="num">13,084,342</td></tr><tr><td class="sk0">เขต 1</td><td class="sk1">นครปฐม</td><td class="num">9</td><td class="num">11</td><td class="num">3</td><td class="num">4</td><td class="num">2</td><td class="num z">0</td><td class="num z">0</td><td class="num">1</td><td class="num">30</td><td class="num">801,730</td><td class="num">519,913</td><td class="num">113,407</td><td class="num">302,810</td><td class="num">1,737,860</td></tr><tr><td class="sk0">เขต 1</td><td class="sk1">หัวหิน</td><td class="num">15</td><td class="num">36</td><td class="num">6</td><td class="num">9</td><td class="num">1</td><td class="num">4</td><td class="num">4</td><td class="num">1</td><td class="num">76</td><td class="num">2,247,667</td><td class="num">1,241,214</td><td class="num">922,662</td><td class="num">1,358,942</td><td class="num">5,770,484</td></tr><tr><td class="sk0">เขต 2</td><td class="sk1">สาทร</td><td class="num">13</td><td class="num">30</td><td class="num">4</td><td class="num">3</td><td class="num">1</td><td class="num">1</td><td class="num">1</td><td class="num z">0</td><td class="num">53</td><td class="num">1,946,278</td><td class="num">442,573</td><td class="num">261,529</td><td class="num">160,500</td><td class="num">2,810,881</td></tr><tr><td class="sk0">เขต 2</td><td class="sk1">ปทุมวัน</td><td class="num">1</td><td class="num">9</td><td class="num">1</td><td class="num">1</td><td class="num z">0</td><td class="num">2</td><td class="num">1</td><td class="num z">0</td><td class="num">15</td><td class="num">486,217</td><td class="num">127,116</td><td class="num">385,638</td><td class="num">149,800</td><td class="num">1,148,770</td></tr><tr><td class="sk0">เขต 2</td><td class="sk1">พระราม 4</td><td class="num">8</td><td class="num">17</td><td class="num">2</td><td class="num">4</td><td class="num">3</td><td class="num">1</td><td class="num z">0</td><td class="num">1</td><td class="num">36</td><td class="num">1,148,274</td><td class="num">551,061</td><td class="num">490,060</td><td class="num">470,800</td><td class="num">2,660,195</td></tr><tr><td class="sk0">เขต 2</td><td class="sk1">นนทบุรี</td><td class="num">24</td><td class="num">149</td><td class="num">4</td><td class="num">4</td><td class="num">7</td><td class="num">1</td><td class="num z">0</td><td class="num z">0</td><td class="num">189</td><td class="num">7,275,254</td><td class="num">549,020</td><td class="num">722,443</td><td class="num z">0</td><td class="num">8,546,717</td></tr><tr><td class="sk0">เขต 3</td><td class="sk1">ปทุมธานี</td><td class="num">21</td><td class="num">24</td><td class="num">2</td><td class="num">4</td><td class="num">4</td><td class="num z">0</td><td class="num">5</td><td class="num z">0</td><td class="num">60</td><td class="num">1,630,327</td><td class="num">543,111</td><td class="num">238,990</td><td class="num">1,591,636</td><td class="num">4,004,063</td></tr><tr><td class="sk0">เขต 3</td><td class="sk1">รามอินทรา</td><td class="num">69</td><td class="num">113</td><td class="num">6</td><td class="num">6</td><td class="num z">0</td><td class="num z">0</td><td class="num z">0</td><td class="num z">0</td><td class="num">194</td><td class="num">6,361,027</td><td class="num">892,943</td><td class="num z">0</td><td class="num z">0</td><td class="num">7,253,970</td></tr><tr><td class="sk0">เขต 3</td><td class="sk1">อยุธยา</td><td class="num">14</td><td class="num">8</td><td class="num">1</td><td class="num">1</td><td class="num">2</td><td class="num">1</td><td class="num">1</td><td class="num z">0</td><td class="num">28</td><td class="num">690,358</td><td class="num">133,194</td><td class="num">320,700</td><td class="num">139,100</td><td class="num">1,283,352</td></tr><tr><td class="sk0">เขต 4</td><td class="sk1">ลาดพร้าว</td><td class="num">53</td><td class="num">164</td><td class="num">10</td><td class="num">11</td><td class="num">3</td><td class="num">3</td><td class="num">2</td><td class="num z">0</td><td class="num">246</td><td class="num">9,391,720</td><td class="num">1,513,960</td><td class="num">690,306</td><td class="num">425,592</td><td class="num">12,021,578</td></tr><tr><td class="sk0">เขต 4</td><td class="sk1">พัฒนาการ</td><td class="num">52</td><td class="num">162</td><td class="num">9</td><td class="num">18</td><td class="num">5</td><td class="num">8</td><td class="num">3</td><td class="num">2</td><td class="num">259</td><td class="num">9,481,426</td><td class="num">2,389,198</td><td class="num">1,807,258</td><td class="num">3,518,160</td><td class="num">17,196,042</td></tr><tr><td class="sk0">เขต 4</td><td class="sk1">สุวินทวงศ์</td><td class="num">26</td><td class="num">33</td><td class="num">4</td><td class="num">2</td><td class="num">4</td><td class="num z">0</td><td class="num">5</td><td class="num z">0</td><td class="num">74</td><td class="num">1,956,483</td><td class="num">341,193</td><td class="num">325,294</td><td class="num">907,895</td><td class="num">3,530,866</td></tr><tr><td class="sk0">เขต 4</td><td class="sk1">ประชาชื่น</td><td class="num">20</td><td class="num">50</td><td class="num">8</td><td class="num">7</td><td class="num">4</td><td class="num">1</td><td class="num">10</td><td class="num z">0</td><td class="num">100</td><td class="num">3,198,976</td><td class="num">1,038,452</td><td class="num">545,400</td><td class="num">1,946,484</td><td class="num">6,729,312</td></tr><tr><td class="sk0">เขต 5</td><td class="sk1">สมุทรปราการ</td><td class="num">21</td><td class="num">23</td><td class="num">8</td><td class="num">1</td><td class="num">3</td><td class="num z">0</td><td class="num">6</td><td class="num z">0</td><td class="num">62</td><td class="num">1,492,081</td><td class="num">406,183</td><td class="num">222,057</td><td class="num">957,982</td><td class="num">3,078,303</td></tr><tr><td class="sk0">เขต 5</td><td class="sk1">พัทยา</td><td class="num">8</td><td class="num">4</td><td class="num">3</td><td class="num">2</td><td class="num">4</td><td class="num z">0</td><td class="num">1</td><td class="num z">0</td><td class="num">22</td><td class="num">423,003</td><td class="num">346,197</td><td class="num">252,520</td><td class="num">187,207</td><td class="num">1,208,927</td></tr><tr><td class="sk0">เขต 5</td><td class="sk1">ระยอง</td><td class="num">12</td><td class="num">4</td><td class="num">3</td><td class="num">2</td><td class="num">1</td><td class="num">1</td><td class="num z">0</td><td class="num z">0</td><td class="num">23</td><td class="num">497,590</td><td class="num">305,504</td><td class="num">220,420</td><td class="num z">0</td><td class="num">1,023,514</td></tr><tr><td class="sk0">เขต 6</td><td class="sk1">สุขุมวิท</td><td class="num">11</td><td class="num">162</td><td class="num">5</td><td class="num">27</td><td class="num">1</td><td class="num">12</td><td class="num">1</td><td class="num">1</td><td class="num">220</td><td class="num">8,484,059</td><td class="num">3,076,466</td><td class="num">2,491,171</td><td class="num">499,840</td><td class="num">14,551,536</td></tr><tr><td class="sk0">เขต 6</td><td class="sk1">ปากน้ำ</td><td class="num">19</td><td class="num">80</td><td class="num">3</td><td class="num">5</td><td class="num">2</td><td class="num">5</td><td class="num">2</td><td class="num z">0</td><td class="num">116</td><td class="num">3,943,152</td><td class="num">618,893</td><td class="num">1,172,136</td><td class="num">257,538</td><td class="num">5,991,719</td></tr><tr><td class="sk0">เขต 6</td><td class="sk1">ชลบุรี</td><td class="num">18</td><td class="num">43</td><td class="num">5</td><td class="num">3</td><td class="num">4</td><td class="num">2</td><td class="num z">0</td><td class="num z">0</td><td class="num">75</td><td class="num">2,349,807</td><td class="num">571,201</td><td class="num">654,672</td><td class="num z">0</td><td class="num">3,575,680</td></tr><tr><td class="sk0">เขต 7</td><td class="sk1">เชียงราย</td><td class="num">15</td><td class="num">7</td><td class="num">1</td><td class="num">3</td><td class="num z">0</td><td class="num z">0</td><td class="num z">0</td><td class="num z">0</td><td class="num">26</td><td class="num">630,289</td><td class="num">362,915</td><td class="num z">0</td><td class="num z">0</td><td class="num">993,204</td></tr><tr><td class="sk0">เขต 7</td><td class="sk1">เชียงใหม่</td><td class="num">15</td><td class="num">22</td><td class="num">6</td><td class="num">5</td><td class="num">2</td><td class="num z">0</td><td class="num">1</td><td class="num z">0</td><td class="num">51</td><td class="num">1,372,643</td><td class="num">745,664</td><td class="num">120,996</td><td class="num">173,340</td><td class="num">2,412,642</td></tr><tr><td class="sk0">เขต 7</td><td class="sk1">ตาก</td><td class="num">7</td><td class="num">29</td><td class="num">2</td><td class="num">4</td><td class="num">1</td><td class="num">1</td><td class="num z">0</td><td class="num z">0</td><td class="num">44</td><td class="num">1,302,573</td><td class="num">477,570</td><td class="num">246,728</td><td class="num z">0</td><td class="num">2,026,871</td></tr><tr><td class="sk0">เขต 7</td><td class="sk1">พิษณุโลก</td><td class="num">11</td><td class="num">9</td><td class="num z">0</td><td class="num z">0</td><td class="num z">0</td><td class="num z">0</td><td class="num z">0</td><td class="num z">0</td><td class="num">20</td><td class="num">614,127</td><td class="num z">0</td><td class="num z">0</td><td class="num z">0</td><td class="num">614,127</td></tr><tr><td class="sk0">เขต 8</td><td class="sk1">โคราช</td><td class="num">46</td><td class="num">13</td><td class="num">7</td><td class="num z">0</td><td class="num">2</td><td class="num z">0</td><td class="num z">0</td><td class="num z">0</td><td class="num">68</td><td class="num">1,555,866</td><td class="num">251,471</td><td class="num">166,424</td><td class="num z">0</td><td class="num">1,973,761</td></tr><tr><td class="sk0">เขต 8</td><td class="sk1">ขอนแก่น</td><td class="num">11</td><td class="num">18</td><td class="num">5</td><td class="num">2</td><td class="num z">0</td><td class="num">1</td><td class="num z">0</td><td class="num z">0</td><td class="num">37</td><td class="num">1,057,836</td><td class="num">376,308</td><td class="num">180,000</td><td class="num z">0</td><td class="num">1,614,145</td></tr><tr><td class="sk0">เขต 8</td><td class="sk1">อุดรธานี</td><td class="num">11</td><td class="num">17</td><td class="num">2</td><td class="num z">0</td><td class="num z">0</td><td class="num z">0</td><td class="num z">0</td><td class="num z">0</td><td class="num">30</td><td class="num">981,461</td><td class="num">68,411</td><td class="num z">0</td><td class="num z">0</td><td class="num">1,049,872</td></tr><tr><td class="sk0">เขต 8</td><td class="sk1">อุบลราชธานี</td><td class="num">10</td><td class="num">9</td><td class="num">4</td><td class="num">1</td><td class="num">1</td><td class="num">1</td><td class="num">2</td><td class="num z">0</td><td class="num">28</td><td class="num">675,625</td><td class="num">241,990</td><td class="num">258,430</td><td class="num">313,395</td><td class="num">1,489,440</td></tr><tr><td class="sk0">เขต 9</td><td class="sk1">ปากช่อง</td><td class="num">36</td><td class="num">49</td><td class="num">12</td><td class="num">25</td><td class="num">10</td><td class="num">9</td><td class="num">6</td><td class="num">1</td><td class="num">148</td><td class="num">3,711,204</td><td class="num">3,322,357</td><td class="num">2,520,875</td><td class="num">1,772,829</td><td class="num">11,327,264</td></tr><tr><td class="sk0">เขต 9</td><td class="sk1">สระบุรี</td><td class="num">11</td><td class="num">40</td><td class="num">3</td><td class="num">2</td><td class="num">1</td><td class="num">1</td><td class="num">1</td><td class="num z">0</td><td class="num">59</td><td class="num">2,057,369</td><td class="num">411,362</td><td class="num">290,666</td><td class="num">177,360</td><td class="num">2,936,756</td></tr><tr><td class="sk0">เขต 9</td><td class="sk1">ลพบุรี</td><td class="num">29</td><td class="num">1</td><td class="num">3</td><td class="num">1</td><td class="num">2</td><td class="num z">0</td><td class="num">1</td><td class="num z">0</td><td class="num">37</td><td class="num">605,399</td><td class="num">249,066</td><td class="num">161,971</td><td class="num">278,392</td><td class="num">1,294,827</td></tr><tr><td class="sk0">เขต 10</td><td class="sk1">สุราษฎร์ธานี</td><td class="num">19</td><td class="num">10</td><td class="num">7</td><td class="num z">0</td><td class="num">2</td><td class="num z">0</td><td class="num">1</td><td class="num z">0</td><td class="num">39</td><td class="num">748,439</td><td class="num">244,804</td><td class="num">144,206</td><td class="num">185,200</td><td class="num">1,322,649</td></tr><tr><td class="sk0">เขต 10</td><td class="sk1">เกาะสมุย</td><td class="num">20</td><td class="num">1</td><td class="num">6</td><td class="num">2</td><td class="num">1</td><td class="num z">0</td><td class="num">8</td><td class="num">1</td><td class="num">39</td><td class="num">416,120</td><td class="num">445,466</td><td class="num">70,000</td><td class="num">2,695,800</td><td class="num">3,627,386</td></tr><tr><td class="sk0">เขต 10</td><td class="sk1">พังงา</td><td class="num">7</td><td class="num z">0</td><td class="num">5</td><td class="num z">0</td><td class="num z">0</td><td class="num">1</td><td class="num">1</td><td class="num z">0</td><td class="num">14</td><td class="num">130,001</td><td class="num">167,224</td><td class="num">200,000</td><td class="num">220,000</td><td class="num">717,225</td></tr><tr><td class="sk0">เขต 11</td><td class="sk1">กระบี่</td><td class="num">9</td><td class="num">2</td><td class="num">1</td><td class="num z">0</td><td class="num z">0</td><td class="num z">0</td><td class="num">1</td><td class="num z">0</td><td class="num">13</td><td class="num">278,364</td><td class="num">35,000</td><td class="num z">0</td><td class="num">395,360</td><td class="num">708,724</td></tr><tr><td class="sk0">เขต 11</td><td class="sk1">ภูเก็ต</td><td class="num">3</td><td class="num">2</td><td class="num">1</td><td class="num">1</td><td class="num">4</td><td class="num z">0</td><td class="num z">0</td><td class="num z">0</td><td class="num">11</td><td class="num">180,537</td><td class="num">155,300</td><td class="num">288,000</td><td class="num z">0</td><td class="num">623,837</td></tr><tr><td class="sk0">เขต 11</td><td class="sk1">หาดใหญ่</td><td class="num">3</td><td class="num">6</td><td class="num">2</td><td class="num">2</td><td class="num z">0</td><td class="num z">0</td><td class="num">1</td><td class="num z">0</td><td class="num">14</td><td class="num">392,470</td><td class="num">288,800</td><td class="num z">0</td><td class="num">225,000</td><td class="num">906,270</td></tr><tr><td class="sk0">เขต 12</td><td class="sk1">ระนอง</td><td class="num">10</td><td class="num">6</td><td class="num">6</td><td class="num">2</td><td class="num z">0</td><td class="num z">0</td><td class="num z">0</td><td class="num z">0</td><td class="num">24</td><td class="num">542,890</td><td class="num">442,304</td><td class="num z">0</td><td class="num z">0</td><td class="num">985,194</td></tr><tr><td class="sk0">เขต 12</td><td class="sk1">นครศรีธรรมราช</td><td class="num">26</td><td class="num">31</td><td class="num">4</td><td class="num">3</td><td class="num">2</td><td class="num z">0</td><td class="num z">0</td><td class="num z">0</td><td class="num">66</td><td class="num">2,008,015</td><td class="num">515,069</td><td class="num">136,075</td><td class="num z">0</td><td class="num">2,659,158</td></tr><tr><td class="sk0">เขต 12</td><td class="sk1">ตรัง</td><td class="num">30</td><td class="num">11</td><td class="num">1</td><td class="num z">0</td><td class="num z">0</td><td class="num z">0</td><td class="num">1</td><td class="num z">0</td><td class="num">43</td><td class="num">1,109,383</td><td class="num">33,178</td><td class="num z">0</td><td class="num">135,514</td><td class="num">1,278,075</td></tr><tr><td class="sk0">เขต 12</td><td class="sk1">ชุมพร</td><td class="num">23</td><td class="num">12</td><td class="num">2</td><td class="num">2</td><td class="num">2</td><td class="num">1</td><td class="num z">0</td><td class="num z">0</td><td class="num">42</td><td class="num">985,548</td><td class="num">292,336</td><td class="num">357,477</td><td class="num z">0</td><td class="num">1,635,361</td></tr><tr><td class="sk0">เขต 13</td><td class="sk1">พระราม 2</td><td class="num">10</td><td class="num">92</td><td class="num">6</td><td class="num">7</td><td class="num">2</td><td class="num z">0</td><td class="num">1</td><td class="num z">0</td><td class="num">118</td><td class="num">4,403,470</td><td class="num">913,793</td><td class="num">109,711</td><td class="num">104,860</td><td class="num">5,531,833</td></tr><tr><td class="sk0">เขต 13</td><td class="sk1">ปราจีนบุรี</td><td class="num">13</td><td class="num">12</td><td class="num">6</td><td class="num z">0</td><td class="num">3</td><td class="num">2</td><td class="num z">0</td><td class="num z">0</td><td class="num">36</td><td class="num">893,672</td><td class="num">226,791</td><td class="num">712,892</td><td class="num z">0</td><td class="num">1,833,355</td></tr><tr class="tot"><td class="sk0" colspan="2">รวมทั้งหมด</td><td class="num">824</td><td class="num">1,687</td><td class="num">191</td><td class="num">192</td><td class="num">92</td><td class="num">64</td><td class="num">68</td><td class="num">8</td><td class="num">3,126</td><td class="num">99,519,702</td><td class="num">28,152,418</td><td class="num">19,230,986</td><td class="num">19,866,985</td><td class="num">166,770,091</td></tr></tbody></table></div></div></section>
+
+<p class="note">ตารางแสดงครบทุก Tier แม้เลือกตัวกรอง Tier · รูปแบบ 16 ฟิลด์ตรงกับ dashboard_data.json เดิม · ผู้ชมทั่วไปเห็นเฉพาะยอดรวมรายสาขา ไม่มีข้อมูลลูกค้ารายบุคคล</p>
+</main>
+</body></html>
