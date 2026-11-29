@@ -3,7 +3,7 @@
 --   a7 = viewer · a8 = PM 2 · a9 = OM ที่ปิดบัญชี · aa = หัวหน้างาน 3 · ab = ตำแหน่งเพิ่มเอง (qa)
 -- ทีม: b1 ทีมบริการ (มีสัญญา + การเข้าบริการ) · b2 ทีมติดตั้ง · b3 ทีมบริการยังไม่มีสาย · b4 ทีมปิดใช้งาน · Sup (ทีมระบบ)
 BEGIN;
-SELECT plan(101);
+SELECT plan(104);
 
 CREATE FUNCTION pg_temp.id(p text) RETURNS uuid LANGUAGE sql IMMUTABLE AS
   $$ SELECT ('00000000-0000-0000-0000-0000000000' || p)::uuid $$;
@@ -147,6 +147,8 @@ SET LOCAL ROLE authenticated;
 SELECT pg_temp.login('a3');   -- เจ้าของ
 SELECT is(public.can_edit_org_lines(), true, 'owner can edit org lines');
 SELECT lives_ok($$SELECT public.set_team_supervisor(pg_temp.id('b2'), pg_temp.id('a5'))$$, 'owner links install team under supervisor');
+SELECT throws_ok($$UPDATE org_team_lines SET supervisor_id = NULL$$,
+  '42501', NULL, 'owner cannot UPDATE org_team_lines directly (RPC only)');
 
 SELECT pg_temp.login('a2');   -- PM (host แต่ไม่ใช่ om/owner)
 SELECT is(public.can_edit_org_lines(), false, 'other PM cannot edit org lines');
@@ -169,6 +171,10 @@ SELECT pg_temp.login('a4');   -- หัวหน้างาน
 SELECT throws_ok($$SELECT public.set_team_supervisor(pg_temp.id('b3'), pg_temp.id('a4'))$$,
   '42501', NULL, 'supervisor cannot call set_team_supervisor');
 SELECT is(public.can_edit_org_lines(), false, 'supervisor cannot edit org lines');
+SELECT throws_ok($$UPDATE org_person_lines SET manager_id = NULL$$,
+  '42501', NULL, 'supervisor cannot UPDATE org_person_lines directly');
+SELECT throws_ok($$INSERT INTO org_team_lines (id, supervisor_id) VALUES (pg_temp.id('b3'), pg_temp.id('a4'))$$,
+  '42501', NULL, 'supervisor cannot INSERT org_team_lines directly');
 RESET ROLE;
 
 -- =====================================================================
