@@ -27,6 +27,11 @@
     <p class="sub">สายบังคับบัญชา: OM → PM → หัวหน้างาน → ทีม · แอดมินรายงานต่อ OM · สายงานใช้ดูและจัดการ ไม่เปลี่ยนสิทธิ์เห็นข้อมูล</p>
   </div>
   <div class="compare rolebar"><span>เฉพาะ mockup:</span>
+    <label for="view">ดูผังแบบ:</label><select id="view" aria-label="ดูผังแบบ (เฉพาะ mockup)">
+      <option value="auto">A+B อัตโนมัติ (คอม = A · มือถือ = B)</option>
+      <option value="tree">A ผังต้นไม้ (ทุกจอ)</option>
+      <option value="outline">B รายการซ้อน (ทุกจอ)</option>
+    </select>
     <span class="sp"><label for="as">ดูในฐานะ:</label><select id="as" aria-label="ดูในฐานะ (เฉพาะ mockup)"></select></span></div>
   <div class="tabs" role="tablist" aria-label="หมวดในหน้านี้">
     <a href="#chart" id="tab-chart" role="tab" aria-controls="pane-chart">ผังองค์กร</a>
@@ -52,6 +57,6 @@
 <script src="org.js"></script>
 <script>window.MANAGE_EMBED = true;</script>
 <script src="manage.js"></script>
-<script src="final.js"></script>
+<script src="final.js?v=2"></script>
 </body>
 </html>

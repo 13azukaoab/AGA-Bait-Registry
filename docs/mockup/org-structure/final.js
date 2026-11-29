@@ -178,8 +178,19 @@
     el.innerHTML = n ? `<b>มีการแก้ที่ยังไม่บันทึก ${n} รายการ</b> — ผังนี้แสดงเฉพาะสายที่บันทึกแล้ว · ไปแท็บ "จัดสายงาน" เพื่อตรวจสอบและบันทึก` : '';
   }
   const chartShown = () => !document.getElementById('pane-chart').hidden;
+  // ตัวเลือก "ดูผังแบบ" (เฉพาะ mockup): auto = A บนจอ ≥768px / B บนจอเล็ก · tree / outline = บังคับแบบเดียวทุกจอ (ใช้เทียบ)
+  const viewSel = document.getElementById('view');
+  const qv = new URLSearchParams(location.search).get('view');
+  if (viewSel && qv && [...viewSel.options].some(o => o.value === qv)) viewSel.value = qv;
+  if (viewSel) viewSel.addEventListener('change', () => {
+    const u = new URL(location.href);
+    if (viewSel.value === 'auto') u.searchParams.delete('view'); else u.searchParams.set('view', viewSel.value);
+    history.replaceState(null, '', u);
+    if (chartShown()) renderChart();
+  });
   function renderChart() {
-    const m = mq.matches ? 'tree' : 'outline';
+    const forced = viewSel ? viewSel.value : 'auto';
+    const m = forced === 'auto' ? (mq.matches ? 'tree' : 'outline') : forced;
     if (m !== mode) { selId = null; document.body.classList.remove('detail-open'); detailEl.innerHTML = EMPTY; }
     mode = m;
     box.dataset.mode = m;
