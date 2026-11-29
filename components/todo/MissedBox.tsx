@@ -117,8 +117,8 @@ export function MissedBox({
             </Link>
           );
           return (
-            <li key={`${it.contractId}-${it.missedMonth}`} className="grid gap-2 border-b border-border px-4 py-3 last:border-b-0 md:grid-cols-[1fr_1.2fr_auto] md:items-center">
-              <div>
+            <li key={`${it.contractId}-${it.missedMonth}`} className="grid grid-cols-[minmax(0,1fr)] gap-2 border-b border-border px-4 py-3 last:border-b-0 md:grid-cols-[1fr_1.2fr_auto] md:items-center">
+              <div className="min-w-0 break-words">
                 <b className="text-[13px]">
                   <CustomerLink customerId={it.customerId} context={customerLinkContexts.missed(it.contractId)} role={role}>
                     {it.customerName}
@@ -184,8 +184,8 @@ export function MissedBox({
           {showClosed ? (
             <ul className="m-0 list-none p-0">
               {closed.map((it) => (
-                <li key={`${it.contractId}-${it.missedMonth}`} className="grid gap-2 border-t border-border py-3 md:grid-cols-[1fr_1.2fr_auto] md:items-center">
-                  <div>
+                <li key={`${it.contractId}-${it.missedMonth}`} className="grid grid-cols-[minmax(0,1fr)] gap-2 border-t border-border py-3 md:grid-cols-[1fr_1.2fr_auto] md:items-center">
+                  <div className="min-w-0 break-words">
                     <b className="text-[13px]">
                       <CustomerLink customerId={it.customerId} context={customerLinkContexts.missed(it.contractId)} role={role}>
                         {it.customerName}

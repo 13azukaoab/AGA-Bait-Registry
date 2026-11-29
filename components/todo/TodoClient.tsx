@@ -109,7 +109,7 @@ export function TodoClient({ data, role }: { data: TodoData; role: UserRole }) {
       <StatCards missedCount={pending?.length ?? null} collect={collect} agPendingCount={agPending?.length ?? null} />
       <MissedBox pending={pending} closed={closed} role={role} currentMonth={data.currentMonth} onWaive={setWaiving} onReopen={(c) => setReopening(c)} />
 
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-2">
         <ListCard
           title="ยังไม่มีข้อมูล (ยังไม่กรอก)"
           count={progress?.remaining ?? 0}
