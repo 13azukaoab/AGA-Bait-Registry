@@ -96,14 +96,10 @@ describe("parseSourceDate", () => {
 });
 
 describe("normalizeTeams", () => {
-  it("sup → Sup (มี fix)", () => {
-    const r = normalizeTeams("sup");
-    expect(r.teams).toEqual(["Sup"]);
-    expect(r.fixes.length).toBe(1);
-  });
-
-  it("หนง. → Sup", () => {
-    expect(normalizeTeams("หนง.").teams).toEqual(["Sup"]);
+  it("M47: ไม่มีทีม Sup แล้ว — sup / หนง. ในชุดตั้งต้นเป็นทีมไม่รู้จัก (error ให้แก้เอง)", () => {
+    expect(normalizeTeams("sup").error).toBeDefined();
+    expect(normalizeTeams("หนง.").error).toBeDefined();
+    expect(normalizeTeams("A, sup").teams).toEqual([]);
   });
 
   it("หลายทีมคั่น comma: A,E,Z", () => {
@@ -128,13 +124,13 @@ describe("normalizeTeams", () => {
   });
 
   it("ส่งรายชื่อทีมจริงจากตาราง teams: ทีมใหม่ P ผ่าน · ตัวเล็ก p → P", () => {
-    const codes = ["A", "P", "X1", "Sup"];
+    const codes = ["A", "P", "X1"];
     expect(normalizeTeams("P,x1", codes).teams).toEqual(["P", "X1"]);
     expect(normalizeTeams("p", codes).fixes.length).toBe(1);
     expect(normalizeTeams("Z", codes).error).toBeDefined(); // ไม่มีทีม Z ในตาราง
   });
 
-  it("ไม่มีทีม Sup ในตาราง → alias sup/หนง. เป็น error", () => {
+  it("ไม่มีทีม Sup ในตาราง → sup/หนง. เป็น error", () => {
     expect(normalizeTeams("sup", ["A", "B"]).error).toBeDefined();
     expect(normalizeTeams("หนง.", ["A", "B"]).error).toBeDefined();
   });

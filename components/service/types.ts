@@ -28,7 +28,7 @@ export function isInUse(status: StationStatus): boolean {
   return IN_USE_STATUSES.includes(status);
 }
 
-/** ทีมที่เลือกได้ในหน้านี้ = ประเภท service / install เท่านั้น (ทีมหัวหน้างานฐานข้อมูลปฏิเสธ SV006 — M22 อ่านจาก teams.kind) */
+/** ทีมที่เลือกได้ในหน้านี้ = ประเภท service / install เท่านั้น (ฐานข้อมูลตรวจ SV006 — M22 อ่านจาก teams.kind) */
 export interface TeamOption {
   id: string;
   code: string;

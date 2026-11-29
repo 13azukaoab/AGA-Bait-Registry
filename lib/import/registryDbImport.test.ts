@@ -227,13 +227,13 @@ describe("importRegistryPlan", () => {
     expect(String(err)).not.toContain("ลูกค้าสมมติ");
   });
 
-  it("ทีมไม่พบ / ทีมหัวหน้างาน / ทีมปิด = หยุด", async () => {
+  it("ทีมไม่พบ / ทีมปิด = หยุด (M47: ไม่มีทีมหัวหน้างานแล้ว)", async () => {
     const teams = [
-      { id: "t-A", code: "A", branch_id: null, kind: "supervisor", is_active: true },
+      { id: "t-A", code: "A", branch_id: null, kind: "service", is_active: false },
       { id: "t-B", code: "B", branch_id: null, kind: "service", is_active: false },
     ];
     const err = await importRegistryPlan(fakeClient({ teams }).client, PLAN, { dryRun: true }).catch((e: Error) => e);
-    expect(String(err)).toMatch(/ทีม A เป็นทีมหัวหน้างาน/);
+    expect(String(err)).toMatch(/ทีม A ปิดใช้งาน/);
     expect(String(err)).toMatch(/ทีม B ปิดใช้งาน/);
     expect(String(err)).toMatch(/ไม่พบทีม C/);
   });

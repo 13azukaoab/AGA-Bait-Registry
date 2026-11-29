@@ -9,9 +9,9 @@ describe("describeServiceError — ทีม M26/M33 (หน้า /service)", (
     expect(r.message).toContain("ปิดใช้งาน");
     expect(r.isBug).toBe(false);
   });
-  it("TM005 บอกรหัสทีม Sup", () => {
-    const r = describeServiceError({ code: "TM005", message: "x", details: "Sup" });
-    expect(r.message).toContain("ทีม Sup");
+  it("TM005 (M47: DB ไม่ส่งแล้ว) ยังบอกรหัสทีม", () => {
+    const r = describeServiceError({ code: "TM005", message: "x", details: "Q" });
+    expect(r.message).toContain("ทีม Q");
     expect(r.isBug).toBe(false);
   });
   it("TM006 / TM002 / AG015 มีข้อความไทยเฉพาะ ไม่ตกเป็นข้อความทั่วไป", () => {

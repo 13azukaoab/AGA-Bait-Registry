@@ -117,25 +117,22 @@ export interface TeamResult {
 }
 
 /**
- * รหัสทีมสำรอง (ชุดตอนตั้งต้นระบบ: A–O, Z, Sup) ใช้เมื่อผู้เรียกไม่ส่งรายชื่อทีมจริงจากตาราง `teams`
+ * รหัสทีมสำรอง (ชุดตอนตั้งต้นระบบ: A–O, Z · M47 ลบ Sup แล้ว) ใช้เมื่อผู้เรียกไม่ส่งรายชื่อทีมจริงจากตาราง `teams`
  * ผู้เรียกที่อ่านตาราง `teams` ได้ ควรส่ง `knownCodes` เสมอ — ทีมใหม่ที่เพิ่มจากหน้าตั้งค่า (M22) จะได้ผ่านการตรวจ
  */
 const DEFAULT_TEAM_CODES: readonly string[] = [
   "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O",
-  "Z", "Sup",
+  "Z",
 ];
-
-/** คำที่หมายถึงหัวหน้างาน → Sup */
-const SUP_ALIASES = new Set(["sup", "SUP", "Sup", "หนง.", "หน."]);
 
 /**
  * normalize ช่องทีม — รองรับหลายทีมคั่นด้วย ,
- * - sup/หนง. → Sup · ตัวเล็ก a → A
+ * - ตัวเล็ก a → A · M47: ไม่มีทีม Sup แล้ว — "sup" / "หนง." เป็นทีมไม่รู้จัก (error ให้แก้เอง)
  * - "หลายทีม" (ไม่ระบุว่าทีมไหน) → error
  * - ทีมไม่รู้จัก → error
  * - ว่าง → teams:[] (ยังไม่นัด ไม่ใช่ error)
- * - `knownCodes` = รหัสทีมที่มีอยู่จริงในตาราง `teams` (ไม่ระบุ = ชุดตั้งต้น A–O, Z, Sup)
- *   เทียบแบบไม่สนตัวพิมพ์ แล้วคืนรหัสตามที่ลงทะเบียนไว้จริง (เช่น "sup" → "Sup")
+ * - `knownCodes` = รหัสทีมที่มีอยู่จริงในตาราง `teams` (ไม่ระบุ = ชุดตั้งต้น A–O, Z)
+ *   เทียบแบบไม่สนตัวพิมพ์ แล้วคืนรหัสตามที่ลงทะเบียนไว้จริง (เช่น "z" → "Z")
  */
 export function normalizeTeams(raw: string, knownCodes: readonly string[] = DEFAULT_TEAM_CODES): TeamResult {
   const byUpper = new Map(knownCodes.map((c) => [c.toUpperCase(), c]));
@@ -150,13 +147,6 @@ export function normalizeTeams(raw: string, knownCodes: readonly string[] = DEFA
   for (const rawToken of trimmed.split(",")) {
     const token = rawToken.trim();
     if (!token) continue;
-
-    const supCode = byUpper.get("SUP");
-    if (supCode !== undefined && SUP_ALIASES.has(token)) {
-      if (token !== supCode) fixes.push(`ทีม "${token}" → ${supCode}`);
-      teams.push(supCode);
-      continue;
-    }
 
     const code = byUpper.get(token.toUpperCase());
     if (code !== undefined) {

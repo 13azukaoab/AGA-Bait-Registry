@@ -163,15 +163,14 @@ describe("describeDbError", () => {
 });
 
 describe("sortTeams", () => {
-  it("เรียงตามประเภท: บริการ → ติดตั้ง → หัวหน้างาน แล้วตามรหัส", () => {
+  it("เรียงตามประเภท: บริการ → ติดตั้ง แล้วตามรหัส", () => {
     expect(
       sortTeams([
-        { code: "Sup", kind: "supervisor" as const },
         { code: "Z", kind: "install" as const },
         { code: "B", kind: "service" as const },
         { code: "A", kind: "service" as const },
       ]).map((t) => t.code),
-    ).toEqual(["A", "B", "Z", "Sup"]);
+    ).toEqual(["A", "B", "Z"]);
   });
   it("ทีมใหม่ P (service) ขึ้นก่อน Z (install) ตาม kind ไม่ใช่ตามรหัส", () => {
     expect(

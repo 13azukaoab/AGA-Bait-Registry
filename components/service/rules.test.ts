@@ -98,10 +98,9 @@ describe("search", () => {
 });
 
 describe("serviceTeams", () => {
-  it("เหลือประเภท service/install เรียง service ก่อน install (ตัด supervisor เช่น Sup)", () => {
+  it("เรียง service ก่อน install แล้วตามรหัส", () => {
     const r = serviceTeams([
       { code: "Z", kind: "install" as const },
-      { code: "Sup", kind: "supervisor" as const },
       { code: "B", kind: "service" as const },
       { code: "A", kind: "service" as const },
     ]);
@@ -113,12 +112,15 @@ describe("serviceTeams", () => {
       { code: "X1", kind: "install" as const },
       { code: "P", kind: "service" as const },
       { code: "A", kind: "service" as const },
-      { code: "Q", kind: "supervisor" as const },
     ]);
     expect(r.map((t) => t.code)).toEqual(["A", "P", "X1", "Z"]);
   });
-  it("ทีมรหัส Z แต่ประเภท supervisor ไม่ถูกเลือก (ไม่เดาจากรหัส)", () => {
-    expect(serviceTeams([{ code: "Z", kind: "supervisor" as const }])).toEqual([]);
+  it("เรียงตามประเภทจริง ไม่เดาจากรหัส (รหัส A เป็นทีมติดตั้ง · Z เป็นทีมบริการ)", () => {
+    const r = serviceTeams([
+      { code: "A", kind: "install" as const },
+      { code: "Z", kind: "service" as const },
+    ]);
+    expect(r.map((t) => t.code)).toEqual(["Z", "A"]);
   });
 });
 

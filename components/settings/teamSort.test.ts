@@ -53,14 +53,13 @@ describe("sortTeams", () => {
     expect(sort(rows, "name", "desc")).toEqual(["A", "C", "B"]);
   });
 
-  it("ประเภททีม เรียงตามชื่อไทยของประเภท (ติดตั้ง < บริการ < หัวหน้างาน) สองทิศ", () => {
+  it("ประเภททีม เรียงตามชื่อไทยของประเภท (ติดตั้ง < บริการ) สองทิศ", () => {
     const rows = [
-      team({ code: "A", kind: "supervisor" }),
       team({ code: "B", kind: "service" }),
       team({ code: "C", kind: "install" }),
     ];
-    expect(sort(rows, "kind", "asc")).toEqual(["C", "B", "A"]);
-    expect(sort(rows, "kind", "desc")).toEqual(["A", "B", "C"]);
+    expect(sort(rows, "kind", "asc")).toEqual(["C", "B"]);
+    expect(sort(rows, "kind", "desc")).toEqual(["B", "C"]);
   });
 
   it("คนภาคสนาม เรียงเป็นตัวเลข (10 มากกว่า 9) · 0 = ว่าง อยู่ท้ายทั้งสองทิศ", () => {
