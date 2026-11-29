@@ -151,7 +151,7 @@
     const navHTML = NAV.map(([g, items]) => `<div class="group">${g}</div>` + items.map(([t, h, key]) => {
       if (t === '@ORG') {
         if (NAVMODE !== 'own') return '';
-        return `<a class="proposed ${active !== 'index' ? 'active' : ''}" href="${q(h)}"><span class="ic"></span> สายงานและผังองค์กร <span class="tag">เสนอใหม่</span></a>`;
+        return `<a class="proposed ${active !== 'index' ? 'active' : ''}" href="${opts.orgHref || q(h)}"><span class="ic"></span> สายงานและผังองค์กร <span class="tag">เสนอใหม่</span></a>`;
       }
       const on = NAVMODE === key && key && active !== 'index';
       return `<a href="${h}" class="${on ? 'active' : ''}"><span class="ic"></span> ${t}${on ? ' <span class="tag">เสนอ: แท็บใหม่ในหน้านี้</span>' : ''}</a>`;
@@ -159,7 +159,7 @@
     const top = document.createElement('div');
     top.innerHTML = `<div class="topbar">
       <button class="navtoggle" id="navToggle" aria-label="เปิด/ปิดเมนู" aria-expanded="false" aria-controls="nav">☰</button>
-      <a class="tb-brand" href="index.html"><img class="tb-logo" src="aga-logo-full.png" alt="Advance Group Asia (AGA)"><span class="tb-title"><b>ข้อมูลหลังบ้านระบบเหยื่อ</b><span>ส่วนกลาง · mockup สายงาน</span></span></a>
+      <a class="tb-brand" href="index.html"><img class="tb-logo" src="aga-logo-full.png" alt="Advance Group Asia (AGA)"><span class="tb-title"><b>ข้อมูลหลังบ้านระบบเหยื่อ</b><span>${opts.sub || 'ส่วนกลาง · mockup สายงาน'}</span></span></a>
       <div class="spacer"></div>
       <span class="pill"><b>PM</b> ส่วนกลาง Bait</span>
       <button class="theme-btn" id="themeBtn" aria-label="สลับธีมสว่าง/มืด">◐</button>
@@ -208,7 +208,10 @@
     };
   }
 
-  window.ORG = { KIND_TH, KIND_SHORT, RULE, entities, byId, BASE_LINKS, validate, kids, ofKind, stats, ancestors, descendants, orphans,
+  /** สถานะร่วมในหน่วยความจำ (ใช้เฉพาะ final.html): base = สายที่บันทึกแล้ว · แท็บ "จัดสายงาน" เขียนลง base แล้ว emit('saved') ให้ "ผังองค์กร" วาดใหม่ */
+  const state = { base: { ...BASE_LINKS }, _fn: [], on(fn) { this._fn.push(fn); }, emit(type) { this._fn.forEach(f => f(type)); } };
+
+  window.ORG = { state, KIND_TH, KIND_SHORT, RULE, entities, byId, BASE_LINKS, validate, kids, ofKind, stats, ancestors, descendants, orphans,
     chipHTML, kindChip, detailHTML, mountShell, toast, detailPanel, NAVMODE, q, posOf };
   try { const t = localStorage.getItem('aga-theme'); if (t) document.documentElement.setAttribute('data-theme', t); } catch (e) { }
 })();

@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>สายงานและผังองค์กร — แบบที่เลือก</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@300;400;500;600;700&display=swap">
+<link rel="stylesheet" href="shared.css">
+<link rel="stylesheet" href="manage.css">
+<link rel="stylesheet" href="final.css">
+<!--
+  final.html — แบบที่เจ้าของเลือก: ผังองค์กร A (ต้นไม้ ≥ 768px) + B (รายการพับ < 768px) · จัดสายงานแบบ dropdown
+  โครงไฟล์:
+    org.js     ข้อมูลสมมติ + validate + เปลือกหน้า + ORG.state (สถานะร่วมในหน่วยความจำ)
+    manage.js  แท็บ "จัดสายงาน" (window.MANAGE_EMBED = true → ใช้ ORG.state.base ร่วม แล้ว emit 'saved' หลังบันทึก)
+    final.js   แท็บ "ผังองค์กร" (วาดใหม่เมื่อ saved/role/resize ข้าม 768px) + สลับแท็บด้วย hash #chart / #manage
+  ตัวสลับ "ดูในฐานะ" ใช้เฉพาะ mockup · ของจริงบังคับสิทธิ์ที่ฐานข้อมูล (host + OM เท่านั้นที่แก้ได้)
+-->
+</head>
+<body>
+<main>
+  <div class="banner" role="note"><b>แบบที่เลือก:</b> ผัง A (คอม) + B (มือถือ) · จัดสายงานแบบ dropdown — ภาพตัวอย่าง ข้อมูลสมมติ</div>
+  <div class="pagehead">
+    <h1>สายงานและผังองค์กร</h1><span class="fake">ข้อมูลทั้งหมดเป็นชื่อสมมติ</span>
+    <p class="sub">สายบังคับบัญชา: OM → PM → หัวหน้างาน → ทีม · แอดมินรายงานต่อ OM · สายงานใช้ดูและจัดการ ไม่เปลี่ยนสิทธิ์เห็นข้อมูล</p>
+  </div>
+  <div class="compare rolebar"><span>เฉพาะ mockup:</span>
+    <span class="sp"><label for="as">ดูในฐานะ:</label><select id="as" aria-label="ดูในฐานะ (เฉพาะ mockup)"></select></span></div>
+  <div class="tabs" role="tablist" aria-label="หมวดในหน้านี้">
+    <a href="#chart" id="tab-chart" role="tab" aria-controls="pane-chart">ผังองค์กร</a>
+    <a href="#manage" id="tab-manage" role="tab" aria-controls="pane-manage">จัดสายงาน</a>
+  </div>
+
+  <section class="pane" id="pane-chart" role="tabpanel" aria-labelledby="tab-chart" hidden>
+    <div id="pending" class="alert info" style="margin-bottom:10px" hidden></div>
+    <div class="chart-grid">
+      <section class="card" id="chartbox" aria-label="ผังองค์กร"></section>
+      <aside class="card detail" id="detail" aria-live="polite"></aside>
+    </div>
+  </section>
+
+  <section class="pane" id="pane-manage" role="tabpanel" aria-labelledby="tab-manage" hidden>
+    <div id="root"></div>
+  </section>
+</main>
+<dialog id="cm" aria-labelledby="cmt"><div class="dh" id="cmt">ยืนยันการเปลี่ยนสายงาน</div><div class="db"></div>
+  <div class="df"><button class="btn" data-cancel type="button">กลับไปแก้</button><button class="btn primary" data-ok type="button">ยืนยันบันทึกสายงาน</button></div></dialog>
+<dialog id="mvdlg" aria-labelledby="mvt"><div class="dh" id="mvt">ย้าย</div><div class="db"></div>
+  <div class="df"><button class="btn" data-cancel type="button">ยกเลิก</button><button class="btn primary" data-ok type="button">ตกลง</button></div></dialog>
+<script src="org.js"></script>
+<script>window.MANAGE_EMBED = true;</script>
+<script src="manage.js"></script>
+<script src="final.js"></script>
+</body>
+</html>

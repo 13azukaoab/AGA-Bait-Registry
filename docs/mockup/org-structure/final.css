@@ -1,0 +1,71 @@
+/* final.html — แบบที่เจ้าของเลือก (ผัง A คอม + B มือถือ · จัดสายงานแบบ dropdown)
+   ใช้ token จาก shared.css เท่านั้น · ห้ามใส่ hex · ย้ายสไตล์จาก chart-a-tree.html / chart-b-outline.html มาครอบด้วย .tv / .ov กันชนกัน */
+.banner{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;margin-bottom:10px;padding:8px 12px;border:1px solid var(--accent);
+  border-radius:var(--radius);background:var(--accent-soft);font-size:13px}
+.rolebar{justify-content:flex-start}
+.rolebar .sp{margin-left:auto;display:inline-flex;gap:6px;align-items:center}
+.pane[hidden]{display:none}
+.note-edit{margin:0 0 10px}
+
+/* ===== ผังต้นไม้ (จอ ≥ 768px) ===== */
+.tv .vp{position:relative;overflow:hidden;height:clamp(460px,calc(100vh - 380px),780px);touch-action:none;cursor:grab;border-radius:var(--radius);
+  background:radial-gradient(circle,var(--border) 1px,transparent 1.5px) 0 0/22px 22px,var(--surface-2)}
+.tv .vp.grabbing{cursor:grabbing}
+.tv .stage{position:absolute;left:0;top:0;transform-origin:0 0;padding:24px;width:max-content;display:flex;flex-direction:column;gap:34px;align-items:flex-start}
+.tv .tools{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--border)}
+.tv .tools .zl{font-size:12.5px;color:var(--fg-muted);min-width:44px;text-align:center}
+.tv .hint{font-size:12.5px;color:var(--fg-muted);margin-left:auto}
+.tv .treewrap{--line:var(--fg-faint)}
+.tv .tree,.tv .tree ul{margin:0;padding:0;list-style:none}
+.tv .tree ul{display:flex;justify-content:center;padding-top:22px;position:relative}
+.tv .tree li{position:relative;padding:22px 7px 0;display:flex;flex-direction:column;align-items:center}
+.tv .tree li::before,.tv .tree li::after{content:"";position:absolute;top:0;right:50%;width:50%;height:22px;border-top:2px solid var(--line)}
+.tv .tree li::after{right:auto;left:50%;border-left:2px solid var(--line)}
+.tv .tree li:only-child::before,.tv .tree li:only-child::after{display:none}
+.tv .tree li:only-child{padding-top:0}
+.tv .tree li:first-child::before,.tv .tree li:last-child::after{border:0 none}
+.tv .tree li:last-child::before{border-right:2px solid var(--line);border-radius:0 7px 0 0}
+.tv .tree li:first-child::after{border-radius:7px 0 0 0}
+.tv .tree ul ul::before{content:"";position:absolute;top:0;left:50%;border-left:2px solid var(--line);height:22px}
+.tv .tree>li{padding-top:0}
+.tv .tree .node{width:156px}
+.tv .tree .node.team{width:104px}
+.tv .stack{display:flex;flex-direction:column;gap:8px;align-items:center;position:relative;margin-top:16px}
+.tv .stack::before{content:"";position:absolute;left:50%;top:-16px;bottom:14px;border-left:2px solid var(--line)}
+.tv .stack .node{position:relative;z-index:1}
+.tv .adm-li::before,.tv .adm-li::after{border-style:dashed!important}
+.tv .adm-li .stack{margin-top:0}
+.tv .adm-li .stack::before{top:-22px;border-left-style:dashed}
+.tv .orph{border:2px dashed var(--k-none);border-radius:var(--radius);padding:12px 14px;background:var(--warn-soft);max-width:760px}
+.tv .orph h3{font-size:14px;margin-bottom:8px}
+.tv .orph .orow{display:flex;flex-wrap:wrap;gap:8px}
+.tv .orph .node{width:150px}
+.tv .orph .node.team{width:100px}
+
+/* ===== รายการพับ (จอ < 768px) ===== */
+.ov .tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--border)}
+.ov .tools input[type=search]{flex:1 1 200px;min-width:0}
+.ov .tools label{display:inline-flex;gap:6px;align-items:center;font-size:13px}
+.ov .ol,.ov .ol ul{list-style:none;margin:0;padding:0}
+.ov .ol{padding:8px 10px 14px}
+.ov .ol ul{margin-left:16px;padding-left:12px;border-left:2px solid var(--border-strong)}
+.ov .ol li{margin:5px 0}
+.ov .ol li.dashed>.row{border-style:dashed}
+.ov .row{display:flex;align-items:center;gap:8px;padding:5px 8px 5px 4px;border:1px solid var(--border);border-radius:9px;background:var(--surface);position:relative;overflow:hidden}
+.ov .row::before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;background:var(--c)}
+.ov .row.sel{outline:2px solid var(--c);outline-offset:1px;background:color-mix(in srgb,var(--c) 8%,var(--surface))}
+.ov .row.none{border-style:dashed;border-color:var(--k-none);background:var(--warn-soft)}
+.ov .tg{flex:none;width:30px;height:30px;margin-left:6px;border:none;background:transparent;border-radius:6px;font-size:14px;color:var(--fg-muted)}
+.ov .tg:hover{background:var(--surface-2)}
+.ov .tg[disabled]{opacity:0;cursor:default}
+.ov .tg svg{width:14px;height:14px;transition:transform .15s;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.ov .collapsed>.row .tg svg{transform:rotate(-90deg)}
+.ov .collapsed>ul{display:none}
+.ov .pick{flex:1;min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:2px 10px;text-align:left;background:transparent;border:none;padding:4px 0}
+.ov .pick .nm{font-weight:600;font-size:14px}
+.ov .pick .ps{font-size:12px;font-weight:600;color:var(--c)}
+.ov .cnt{display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end;margin-left:auto}
+.ov .hid{display:none!important}
+.ov .gtitle{padding:8px 14px 0;font-size:13px;font-weight:700;color:var(--warn)}
+@media (max-width:600px){.ov .row{flex-wrap:wrap}.ov .pick{flex:1 1 calc(100% - 50px)}.ov .cnt{flex-basis:100%;justify-content:flex-start;margin-left:0;padding-left:36px;padding-bottom:3px}}
+@media (prefers-reduced-motion:reduce){.ov .tg svg{transition:none}}

@@ -11,14 +11,15 @@
 */
 (function () {
   const O = ORG;
-  const MODE = document.body.dataset.mode; // 'select' | 'drag'
+  const EMBED = !!window.MANAGE_EMBED; // true = ฝังใน final.html (ใช้สถานะร่วม ORG.state · ไม่ติดเปลือกหน้า/แถบเทียบแบบเอง)
+  const MODE = EMBED ? 'select' : document.body.dataset.mode; // 'select' | 'drag'
   const ROLES = { owner: 'เจ้าของ (host)', om: 'OM', pm: 'PM', admin: 'แอดมิน', sv: 'หัวหน้างาน' };
   let viewAs = new URLSearchParams(location.search).get('as') || 'owner';
   if (!ROLES[viewAs]) viewAs = 'owner';
   const canEdit = () => viewAs === 'owner' || viewAs === 'om';
 
-  const base = { ...O.BASE_LINKS };
-  let draft = { ...O.BASE_LINKS };
+  const base = EMBED ? O.state.base : { ...O.BASE_LINKS }; // embed: แก้ object เดิมแบบ in-place เพื่อให้ผังองค์กรเห็นด้วย
+  let draft = { ...base };
   const history = [
     { when: '27 พ.ย. 2026 · 14:10', who: 'กิตติ สมมติ (OM) — ชื่อสมมติ', text: 'ย้ายทีม M จาก "ยังไม่มีสาย" ไปอยู่ใต้หัวหน้างาน ปิยะ สมมติ' },
     { when: '20 พ.ย. 2026 · 09:35', who: 'เจ้าของ — ชื่อสมมติ', text: 'ย้ายหัวหน้างาน กมล จำลอง จาก PM อรทัย ตัวอย่าง ไปอยู่ใต้ PM ภาณุ ทดสอบ' },
@@ -34,13 +35,20 @@
     { kind: 'admin', title: 'แอดมิน → OM', rule: 'แอดมินรายงานต่อ OM โดยตรง (ไม่อยู่ใต้ PM)' },
   ];
 
+  if (!EMBED) {
   O.mountShell({ active: 'manage', manageHref: MODE === 'select' ? 'manage-a-dropdown.html' : 'manage-b-drag.html', chartHref: 'chart-a-tree.html' });
   document.getElementById('compare').innerHTML = 'แถบเทียบแบบ (เฉพาะ mockup): ' +
     [['manage-a-dropdown.html', 'A ดรอปดาวน์ต่อแถว', MODE === 'select'], ['manage-b-drag.html', 'B ลากวางบนกระดาน', MODE === 'drag']]
       .map(([h, t, on]) => `<a href="${O.q(h)}${O.q(h).includes('?') ? '&' : '?'}as=${viewAs}" class="${on ? 'on' : ''}">${t}</a>`).join('') +
     `<span style="margin-left:auto;display:inline-flex;gap:6px;align-items:center"><label for="as">ดูในฐานะ:</label>
       <select id="as" aria-label="ดูในฐานะ (เฉพาะ mockup)">${Object.entries(ROLES).map(([k, v]) => `<option value="${k}" ${k === viewAs ? 'selected' : ''}>${v}</option>`).join('')}</select></span>`;
-  document.getElementById('as').onchange = (e) => { viewAs = e.target.value; render(); };
+  
+
+  }
+  const asSel = document.getElementById('as');
+  if (!asSel.options.length) asSel.innerHTML = Object.entries(ROLES).map(([k, v]) => `<option value="${k}">${v}</option>`).join('');
+  asSel.value = viewAs;
+  asSel.onchange = (e) => { viewAs = e.target.value; render(); if (EMBED) O.state.emit('role'); };
 
   // ---------- แกนกลาง ----------
   function tryLink(childId, parentId) {
@@ -217,7 +225,7 @@
     const ch = changes(); const why = (document.getElementById('why') || {}).value || '';
     ch.forEach(e => history.unshift({ when: '29 พ.ย. 2026 · ตอนนี้', who: `${ROLES[viewAs]} — ชื่อสมมติ`, text: `${e.name}: ${nm(base[e.id] || null)} → ${nm(draft[e.id] || null)}${why ? ' (' + why + ')' : ''}` }));
     ch.forEach(e => { base[e.id] = draft[e.id] || null; });
-    dlg.close(); render(); O.toast(`บันทึกสายงานแล้ว ${ch.length} รายการ · เก็บประวัติไว้แล้ว`, 'ok');
+    dlg.close(); render(); if (EMBED) O.state.emit('saved'); O.toast(`บันทึกสายงานแล้ว ${ch.length} รายการ · เก็บประวัติไว้แล้ว`, 'ok');
   };
 
   // ---------- ลากวาง ----------
@@ -249,6 +257,6 @@
     });
   }
 
-  window.MANAGE = { tryLink, getDraft: () => ({ ...draft }), getBase: () => ({ ...base }), changes, setViewAs: (v) => { viewAs = v; render(); } };
+  window.MANAGE = { tryLink, getDraft: () => ({ ...draft }), getBase: () => ({ ...base }), changes, canEdit, setViewAs: (v) => { viewAs = v; render(); } };
   render();
 })();
