@@ -1,4 +1,5 @@
--- M22 (20261115110000): teams.kind / is_system · save_service_visit เช็กประเภททีม · delete_team · reorder_customer_types
+-- M22 (20261115110000): teams.kind / is_system (M47 20261115410000: ลบทีม Sup · ประเภท supervisor ไม่มีแล้ว
+--   → ด่านทีมระบบทดสอบด้วยทีมทดสอบ S9 (is_system = true ตั้งเป็น postgres) แทน Sup) · save_service_visit เช็กประเภททีม · delete_team · reorder_customer_types
 -- Role simulation: seed as postgres, then SET LOCAL ROLE authenticated and set
 -- request.jwt.claim.sub (what auth.uid() reads). RESET ROLE to inspect as superuser.
 BEGIN;
@@ -16,8 +17,9 @@ SELECT is((SELECT string_agg(code, ',' ORDER BY code) FROM teams WHERE kind = 's
 SELECT is((SELECT kind FROM teams WHERE code = 'Z'), 'install', 'Z is an install team');
 SELECT is((SELECT is_system FROM teams WHERE code = 'Z'), false, 'Z is a normal team (not a system team)');
 SELECT is((SELECT name FROM teams WHERE code = 'Z'), 'ทีม Z (ติดตั้ง)', 'Z renamed to the FINAL mockup name');
-SELECT is((SELECT kind FROM teams WHERE code = 'Sup'), 'supervisor', 'Sup is a supervisor team');
-SELECT is((SELECT string_agg(code, ',') FROM teams WHERE is_system), 'Sup', 'Sup is the only system team');
+SELECT is((SELECT count(*)::int FROM teams WHERE code = 'Sup'), 0, 'M47: the Sup team is gone');
+SELECT is((SELECT count(*)::int FROM teams WHERE is_system OR kind NOT IN ('service', 'install')), 0,
+  'M47: no system team and no supervisor-kind team is seeded');
 SELECT throws_ok($$INSERT INTO teams (code, name, kind) VALUES ('Y', 'ทีม Y', 'lead')$$,
   '23514', NULL, 'an unknown kind is refused');
 SELECT throws_ok($$INSERT INTO teams (code, name) VALUES ('Y', 'ทีม Y')$$,
@@ -53,20 +55,21 @@ INSERT INTO contracts (id, customer_id, contract_no, start_date, term_months, va
 INSERT INTO stations (id, contract_id, type, station_no) VALUES
   ('00000000-0000-0000-0000-0000000000e1', '00000000-0000-0000-0000-0000000000d1', 'IG', 1);
 
--- ทีมทดสอบ (เพิ่มเป็น postgres): Q หัวหน้างาน · U ผูกสัญญา · V ผูกผู้ใช้ · W ผูกการเข้า (ทีมที่ 2 ของการเข้า f2) · X ว่าง
+-- ทีมทดสอบ (เพิ่มเป็น postgres): S9 ทีมระบบทดสอบ (M47 · แทน Sup) · U ผูกสัญญา · V ผูกผู้ใช้ · W ผูกการเข้า (ทีมที่ 2 ของการเข้า f2) · X ว่าง
 INSERT INTO teams (id, code, name, kind) VALUES
-  ('00000000-0000-0000-0000-0000000000b2', 'Q', 'ทีม Q', 'supervisor'),
+  ('00000000-0000-0000-0000-0000000000b2', 'S9', 'ทีม S9', 'service'),
   ('00000000-0000-0000-0000-0000000000b3', 'U', 'ทีม U', 'service'),
   ('00000000-0000-0000-0000-0000000000b4', 'V', 'ทีม V', 'service'),
   ('00000000-0000-0000-0000-0000000000b5', 'W', 'ทีม W', 'service'),
   ('00000000-0000-0000-0000-0000000000b6', 'X', 'ทีม X', 'install');
+UPDATE teams SET is_system = true WHERE id = '00000000-0000-0000-0000-0000000000b2';
 INSERT INTO contract_teams (contract_id, team_id) VALUES
   ('00000000-0000-0000-0000-0000000000d1', '00000000-0000-0000-0000-0000000000b3');
 UPDATE profiles SET team_id = '00000000-0000-0000-0000-0000000000b4'
  WHERE user_id = '00000000-0000-0000-0000-0000000000a2';
 
 CREATE TEMP TABLE _t AS
-  SELECT (SELECT id FROM teams WHERE code = 'Z') AS z, (SELECT id FROM teams WHERE code = 'Sup') AS sup,
+  SELECT (SELECT id FROM teams WHERE code = 'Z') AS z, '00000000-0000-0000-0000-0000000000b2'::uuid AS sup,
          '00000000-0000-0000-0000-0000000000b1'::uuid AS p, '00000000-0000-0000-0000-0000000000b2'::uuid AS q;
 GRANT SELECT ON _t TO PUBLIC;
 
@@ -86,7 +89,7 @@ SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a1
 SELECT lives_ok($$INSERT INTO teams (id, code, name, kind)
                   VALUES ('00000000-0000-0000-0000-0000000000b1', 'P', 'ทีม P', 'service')$$,
   'host adds a new service team P from settings');
-SELECT throws_ok($$INSERT INTO teams (code, name, kind, is_system) VALUES ('S2', 'ทีม S2', 'supervisor', true)$$,
+SELECT throws_ok($$INSERT INTO teams (code, name, kind, is_system) VALUES ('S2', 'ทีม S2', 'service', true)$$,
   'TM002', NULL, 'host cannot create a system team through the API');
 SELECT throws_ok($$UPDATE teams SET is_system = true WHERE code = 'X'$$,
   'TM002', NULL, 'host cannot turn a normal team into a system team');
@@ -96,7 +99,7 @@ SELECT throws_ok($$INSERT INTO teams (code, name, kind) VALUES ('R', 'ทีม 
   '42501', NULL, 'admin cannot add teams (RLS)');
 
 SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a3', true);
-UPDATE teams SET kind = 'supervisor' WHERE code = 'A';
+UPDATE teams SET kind = 'install' WHERE code = 'A';
 RESET ROLE;
 SELECT is((SELECT kind FROM teams WHERE code = 'A'), 'service', 'recorder cannot change a team kind (RLS: 0 rows)');
 
@@ -111,15 +114,17 @@ SELECT lives_ok($$SELECT public.save_service_visit(pg_temp.payload('00000000-000
 SELECT lives_ok($$SELECT public.save_service_visit(pg_temp.payload('00000000-0000-0000-0000-0000000000f2', '2026-02-20',
                     ARRAY[(SELECT z FROM _t)]))$$,
   'install team Z can still record a service visit (as before)');
+RESET ROLE;
+SELECT throws_ok($$INSERT INTO teams (code, name, kind) VALUES ('Q', 'ทีม Q', 'supervisor')$$,
+  '23514', NULL, 'M47: supervisor kind is refused even for postgres (CHECK)');
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a3', true);
 SELECT throws_ok($$SELECT public.save_service_visit(pg_temp.payload('00000000-0000-0000-0000-0000000000f3', '2026-03-20',
-                     ARRAY[(SELECT sup FROM _t)]))$$,
-  'SV006', NULL, 'system supervisor team Sup is still refused (SV006)');
+                     ARRAY[]::uuid[]))$$,
+  'SV006', NULL, 'an empty team list is refused (SV006)');
 SELECT throws_ok($$SELECT public.save_service_visit(pg_temp.payload('00000000-0000-0000-0000-0000000000f3', '2026-03-20',
-                     ARRAY[(SELECT q FROM _t)]))$$,
-  'SV006', NULL, 'any supervisor-kind team is refused like Sup (SV006)');
-SELECT throws_ok($$SELECT public.save_service_visit(pg_temp.payload('00000000-0000-0000-0000-0000000000f3', '2026-03-20',
-                     ARRAY[(SELECT p FROM _t), (SELECT q FROM _t)]))$$,
-  'SV006', NULL, 'one supervisor team in the list is enough to refuse (SV006)');
+                     ARRAY[(SELECT p FROM _t), '00000000-0000-0000-0000-00000000dead'::uuid]))$$,
+  'SV006', NULL, 'one invalid team in the list is enough to refuse (SV006)');
 SELECT throws_ok($$SELECT public.save_service_visit(pg_temp.payload('00000000-0000-0000-0000-0000000000f3', '2026-03-20',
                      ARRAY['00000000-0000-0000-0000-00000000dead'::uuid]))$$,
   'SV006', NULL, 'an unknown team id is refused (SV006)');
@@ -127,18 +132,13 @@ RESET ROLE;
 SELECT is((SELECT array_agg(t.code) FROM visit_teams vt JOIN teams t ON t.id = vt.team_id
             WHERE vt.visit_id = '00000000-0000-0000-0000-0000000000f1'), ARRAY['P'], 'team P saved on the visit');
 
--- M25: P มีงานผูกแล้ว → เปลี่ยนเป็นหัวหน้างานไม่ได้ (TM003) · ทดสอบ "เช็กตามประเภทปัจจุบัน" ด้วยทีม X (ยังว่าง) แทน
+-- M47: ด่าน TM003 (เปลี่ยนเป็นหัวหน้างาน) ถูกถอด — ประเภท supervisor ไม่มีแล้ว → 23514 ทั้งทีมมีงานผูกและทีมว่าง
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a1', true);
 SELECT throws_ok($$UPDATE teams SET kind = 'supervisor' WHERE code = 'P'$$,
-  'TM003', NULL, 'M25: a team with linked work cannot become a supervisor team (TM003)');
-UPDATE teams SET kind = 'supervisor' WHERE code = 'X';
-SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a3', true);
-SELECT throws_ok($$SELECT public.save_service_visit(pg_temp.payload('00000000-0000-0000-0000-0000000000f3', '2026-03-20',
-                     ARRAY['00000000-0000-0000-0000-0000000000b6'::uuid]))$$,
-  'SV006', NULL, 'the check follows the current kind, not the code (X now supervisor → SV006)');
-SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a1', true);
-UPDATE teams SET kind = 'install' WHERE code = 'X';
+  '23514', NULL, 'M47: a team with linked work cannot become supervisor (CHECK, no TM003)');
+SELECT throws_ok($$UPDATE teams SET kind = 'supervisor' WHERE code = 'X'$$,
+  '23514', NULL, 'M47: an unused team cannot become supervisor either (CHECK)');
 UPDATE teams SET kind = 'install' WHERE code = 'P';
 SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a3', true);
 SELECT lives_ok($$SELECT public.save_service_visit(pg_temp.payload('00000000-0000-0000-0000-0000000000f1', '2026-01-20',
@@ -175,7 +175,7 @@ SELECT throws_ok($$SELECT public.delete_team('00000000-0000-0000-0000-0000000000
   'TM001', 'ลบทีม W ไม่ได้ เพราะยังมีงานผูกอยู่ (สัญญา 0 · การเข้าบริการ 1 · ผู้ใช้ 0)',
   'a team that joined a visit with another team cannot be deleted (TM001)');
 SELECT throws_ok($$SELECT public.delete_team((SELECT sup FROM _t))$$,
-  'TM002', 'ทีม Sup เป็นทีมระบบ ลบไม่ได้', 'the system team Sup cannot be deleted (TM002)');
+  'TM002', 'ทีม S9 เป็นทีมระบบ ลบไม่ได้', 'a system team cannot be deleted (TM002)');
 SELECT throws_ok($$SELECT public.delete_team('00000000-0000-0000-0000-00000000dead')$$,
   'AG004', NULL, 'an unknown team id is reported, not silently ignored (AG004)');
 SELECT throws_ok($$SELECT public.delete_team(NULL)$$, '22004', NULL, 'a NULL team id is refused');
@@ -183,15 +183,15 @@ SELECT throws_ok($$SELECT public.delete_team(NULL)$$, '22004', NULL, 'a NULL tea
 -- ลบตรงผ่าน REST: FK ยังกัน (ไม่มี cascade) · ทีมระบบโดนด่าน
 SELECT throws_ok($$DELETE FROM teams WHERE id = '00000000-0000-0000-0000-0000000000b3'$$,
   '23503', NULL, 'a direct delete of a linked team is still blocked by the foreign key');
-SELECT throws_ok($$DELETE FROM teams WHERE code = 'Sup'$$,
+SELECT throws_ok($$DELETE FROM teams WHERE code = 'S9'$$,
   'TM002', NULL, 'a direct delete of the system team is blocked');
-SELECT throws_ok($$UPDATE teams SET kind = 'service' WHERE code = 'Sup'$$,
+SELECT throws_ok($$UPDATE teams SET kind = 'install' WHERE code = 'S9'$$,
   'TM002', NULL, 'the system team kind cannot change');
-SELECT throws_ok($$UPDATE teams SET code = 'SUP2' WHERE code = 'Sup'$$,
+SELECT throws_ok($$UPDATE teams SET code = 'S8' WHERE code = 'S9'$$,
   'TM002', NULL, 'the system team code cannot change');
-SELECT throws_ok($$UPDATE teams SET id = gen_random_uuid() WHERE code = 'Sup'$$,
+SELECT throws_ok($$UPDATE teams SET id = gen_random_uuid() WHERE code = 'S9'$$,
   'TM002', NULL, 'the system team id cannot change');
-SELECT lives_ok($$UPDATE teams SET name = 'หัวหน้างาน (Supervisor)' WHERE code = 'Sup'$$,
+SELECT lives_ok($$UPDATE teams SET name = 'ทีมระบบทดสอบ' WHERE code = 'S9'$$,
   'the system team can be renamed');
 
 SELECT lives_ok($$SELECT public.delete_team('00000000-0000-0000-0000-0000000000b6')$$, 'host deletes an unused team');
@@ -205,7 +205,7 @@ SELECT is((SELECT count(*)::int FROM teams WHERE id IN ('00000000-0000-0000-0000
              '00000000-0000-0000-0000-0000000000b5')), 4, 'linked teams are all still there');
 SELECT is((SELECT count(*)::int FROM contract_teams WHERE contract_id = '00000000-0000-0000-0000-0000000000d1'), 1,
   'the contract link is untouched');
-SELECT is((SELECT name FROM teams WHERE code = 'Sup'), 'หัวหน้างาน (Supervisor)', 'Sup renamed');
+SELECT is((SELECT name FROM teams WHERE code = 'S9'), 'ทีมระบบทดสอบ', 'system team renamed');
 
 -- =====================================================================
 -- จัดเรียงประเภทลูกค้า

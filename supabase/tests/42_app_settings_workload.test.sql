@@ -1,6 +1,6 @@
 -- M25 (20261115170000): app_settings แถวเดียว · go_live_month (postgres เท่านั้น) · save_workload_threshold (host + audit)
 --   · M20b (เกณฑ์ Tier ห้ามก่อน go-live · ชุดตั้งต้น 2000-01-01 ยกเว้น) · oldest_open_month floor = go_live_month()
---   · teams.headcount · ด่านประเภททีม TM003 · audit ทีม/ประเภทลูกค้า · ag_box_counts_by_branch (ตัวเลข + สิทธิ์)
+--   · teams.headcount · ด่านประเภททีม TM003 (M47: ถอดแล้ว — ประเภท supervisor ไม่มี → 23514) · audit ทีม/ประเภทลูกค้า · ag_box_counts_by_branch (ตัวเลข + สิทธิ์)
 -- Role simulation: seed as postgres, then SET LOCAL ROLE authenticated/service_role/anon + request.jwt.claim.sub
 -- เดือนอ้างจากเดือนปัจจุบัน (Asia/Bangkok) ผ่าน pg_temp.m(n) → เทสไม่พังเมื่อเวลาผ่านไป
 -- ตัวเลขเกณฑ์ Tier / กล่อง AG ในไฟล์นี้เป็น **ข้อมูลสมมติ** ใช้ทดสอบเท่านั้น
@@ -60,8 +60,8 @@ SELECT ok(NOT has_function_privilege('anon', 'public.go_live_month()', 'EXECUTE'
           AND NOT has_function_privilege('anon', 'public.ag_box_counts_by_branch(date)', 'EXECUTE'),
   'anon cannot execute any M25 function');
 SELECT ok(NOT has_function_privilege('authenticated', 'public.app_settings_guard()', 'EXECUTE')
-          AND NOT has_function_privilege('authenticated', 'public.teams_kind_guard()', 'EXECUTE'),
-  'users cannot call the M25 trigger functions');
+          AND to_regprocedure('public.teams_kind_guard()') IS NULL,
+  'users cannot call the M25 trigger function (M47: teams_kind_guard removed)');
 SELECT is_definer('public', 'go_live_month', ARRAY[]::text[], 'go_live_month() is SECURITY DEFINER');
 SELECT isnt_definer('public', 'ag_box_counts_by_branch', ARRAY['date'], 'ag_box_counts_by_branch is SECURITY INVOKER');
 
@@ -182,7 +182,7 @@ UPDATE app_settings SET go_live_month = '2026-10-01';
 -- =====================================================================
 SELECT has_column('public', 'teams', 'headcount', 'teams.headcount exists');
 SELECT col_default_is('public', 'teams', 'headcount', '0', 'headcount defaults to 0');
-SELECT has_trigger('public', 'teams', 'teams_kind_guard', 'teams has the kind guard trigger');
+SELECT hasnt_trigger('public', 'teams', 'teams_kind_guard', 'M47: the supervisor kind guard trigger is gone');
 SELECT has_trigger('public', 'teams', 'audit_teams', 'teams has an audit trigger');
 SELECT has_trigger('public', 'customer_types', 'audit_customer_types', 'customer_types has an audit trigger');
 
@@ -213,20 +213,20 @@ SELECT pg_temp.as_user('a1');
 SELECT lives_ok($$UPDATE teams SET headcount = 5 WHERE code = 'T3'$$, 'host sets a team headcount');
 SELECT throws_ok($$UPDATE teams SET headcount = 100 WHERE code = 'T3'$$, '23514', NULL, 'headcount over 99 is refused');
 SELECT throws_ok($$UPDATE teams SET headcount = -1 WHERE code = 'T3'$$, '23514', NULL, 'negative headcount is refused');
-SELECT throws_ok($$UPDATE teams SET kind = 'supervisor' WHERE code = 'T1'$$, 'TM003',
-  'เปลี่ยนทีม T1 เป็นทีมหัวหน้างานไม่ได้ เพราะยังมีงานผูกอยู่ (สัญญา 1 · การเข้าบริการ 0)',
-  'a team linked to a contract cannot become a supervisor team (TM003, Thai message)');
-SELECT throws_ok($$UPDATE teams SET kind = 'supervisor' WHERE code = 'T2'$$, 'TM003', NULL,
-  'a team linked to a visit cannot become a supervisor team (TM003)');
+SELECT throws_ok($$UPDATE teams SET kind = 'supervisor' WHERE code = 'T1'$$, '23514', NULL,
+  'M47: a team linked to a contract cannot become supervisor (CHECK)');
+SELECT throws_ok($$UPDATE teams SET kind = 'supervisor' WHERE code = 'T2'$$, '23514', NULL,
+  'M47: a team linked to a visit cannot become supervisor (CHECK)');
 SELECT lives_ok($$UPDATE teams SET kind = 'service' WHERE code = 'T1'$$, 'other kind changes are still allowed');
-SELECT lives_ok($$UPDATE teams SET kind = 'supervisor' WHERE code = 'T3'$$, 'a team without linked work can become a supervisor team');
-SELECT lives_ok($$UPDATE teams SET kind = 'install' WHERE code = 'T3'$$, 'a supervisor team can change back');
+SELECT throws_ok($$UPDATE teams SET kind = 'supervisor' WHERE code = 'T3'$$, '23514', NULL,
+  'M47: a team without linked work cannot become supervisor either (CHECK)');
+SELECT lives_ok($$UPDATE teams SET kind = 'service' WHERE code = 'T3'$$, 'an unused team can switch install -> service');
 SELECT pg_temp.as_user('a2');
 UPDATE teams SET headcount = 9 WHERE code = 'T3';
 RESET ROLE;
 SELECT is((SELECT headcount FROM teams WHERE code = 'T3'), 5, 'admin cannot change headcount (RLS: 0 rows)');
-SELECT throws_ok($$UPDATE teams SET kind = 'supervisor' WHERE code = 'T2'$$, 'TM003', NULL,
-  'the kind guard also applies to postgres');
+SELECT throws_ok($$UPDATE teams SET kind = 'supervisor' WHERE code = 'T2'$$, '23514', NULL,
+  'M47: the supervisor kind is refused for postgres too (CHECK)');
 SELECT is((SELECT count(*)::int FROM audit_log
             WHERE table_name = 'teams' AND action = 'update' AND row_id = '00000000-0000-0000-0000-0000000000b3'
               AND old_data ->> 'headcount' = '0' AND new_data ->> 'headcount' = '5'

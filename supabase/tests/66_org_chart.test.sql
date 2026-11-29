@@ -123,13 +123,12 @@ SELECT throws_ok($$SELECT public.set_team_supervisor(pg_temp.id('fe'), pg_temp.i
 SELECT throws_ok($$SELECT public.set_person_manager(pg_temp.id('a8'), pg_temp.id('a1'), repeat('ก', 501))$$,
   'OR008', NULL, 'reason > 500 chars rejected');
 
--- ทีม Sup ไม่อยู่ในผัง
+-- M47 (20261115410000): ทีม Sup ถูกลบ · ประเภท supervisor ไม่มีแล้ว → OR009 เกิดไม่ได้ (ทีมเดิมไม่มีจริง = OR007)
+SELECT is((SELECT sup FROM _t), NULL, 'M47: the Sup team no longer exists');
 SELECT throws_ok($$SELECT public.set_team_supervisor((SELECT sup FROM _t), pg_temp.id('a4'))$$,
-  'OR009', NULL, 'Sup team cannot be linked to a supervisor');
-SELECT throws_ok($$SELECT public.set_team_supervisor((SELECT sup FROM _t), pg_temp.id('a2'))$$,
-  'OR009', NULL, 'Sup team cannot be linked to a PM');
-SELECT throws_ok($$SELECT public.set_team_supervisor((SELECT sup FROM _t), NULL)$$,
-  'OR009', NULL, 'Sup team gets no line row at all');
+  'OR007', NULL, 'linking the former Sup team reports team not found (OR007)');
+SELECT hasnt_trigger('public', 'teams', 'teams_org_kind_guard',
+  'M47: the OR011 kind guard trigger is gone');
 
 -- เขียนตารางตรงไม่ได้ (แม้ OM)
 SELECT throws_ok($$INSERT INTO org_person_lines (id, manager_id) VALUES (pg_temp.id('a8'), pg_temp.id('a1'))$$,
@@ -276,9 +275,9 @@ SELECT lives_ok($$UPDATE profiles SET position_code = 'supervisor' WHERE user_id
 SELECT lives_ok($$UPDATE profiles SET position_code = 'job_admin' WHERE user_id = pg_temp.id('a8')$$,
   'and change again');
 
--- ทีม: เปลี่ยนเป็นทีม Sup ขณะมีหัวหน้า = บล็อก · service ↔ install ผ่าน
+-- ทีม: M47 ถอด OR011 — ประเภท supervisor ไม่มีแล้ว (CHECK 23514) · service ↔ install ผ่าน
 SELECT throws_ok($$UPDATE teams SET kind = 'supervisor' WHERE id = pg_temp.id('b2')$$,
-  'OR011', NULL, 'team with a supervisor line cannot become a supervisor-kind team');
+  '23514', NULL, 'M47: team with a supervisor line cannot become supervisor-kind (CHECK, no OR011)');
 SELECT lives_ok($$UPDATE teams SET kind = 'service' WHERE id = pg_temp.id('b2')$$, 'install -> service keeps the line');
 
 -- ปิดบัญชีหัวหน้าที่มีทีม = ได้ · ทีมขึ้นรายการยังไม่มีสาย (parent_inactive)

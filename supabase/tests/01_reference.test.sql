@@ -94,8 +94,8 @@ SELECT is(
 -- ---------- teams ----------
 SELECT results_eq(
   $$SELECT code FROM teams ORDER BY code$$,
-  $$VALUES ('A'),('B'),('C'),('D'),('E'),('F'),('G'),('H'),('I'),('J'),('K'),('L'),('M'),('N'),('O'),('Sup'),('Z')$$,
-  'teams A-O, Z, Sup (17 rows)'
+  $$VALUES ('A'),('B'),('C'),('D'),('E'),('F'),('G'),('H'),('I'),('J'),('K'),('L'),('M'),('N'),('O'),('Z')$$,
+  'teams A-O, Z (16 rows · Sup removed by M47)'
 );
 
 -- ---------- customer_types ----------
