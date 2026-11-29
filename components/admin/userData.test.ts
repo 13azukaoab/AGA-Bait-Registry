@@ -11,6 +11,7 @@ const PROFILE = {
   user_id: "u1",
   username: "ag-01001",
   display_name: "กนก",
+  nickname: "นก",
   role: "host",
   position_code: "pm",
   is_active: true,
@@ -51,5 +52,14 @@ describe("loadUsersPage created_at", () => {
     expect(res.error).toBe(false);
     expect((selects.profiles ?? "").split(",").map((c) => c.trim())).toContain("created_at");
     expect(res.users[0]?.createdAt).toBe("2026-01-05T02:00:00+00:00");
+  });
+});
+
+describe("loadUsersPage nickname", () => {
+  it("selects nickname and maps it to nickname (DECISIONS 2.131)", async () => {
+    const selects: Record<string, string> = {};
+    const res = await loadUsersPage(fakeClient(selects));
+    expect((selects.profiles ?? "").split(",").map((c) => c.trim())).toContain("nickname");
+    expect(res.users[0]?.nickname).toBe("นก");
   });
 });
