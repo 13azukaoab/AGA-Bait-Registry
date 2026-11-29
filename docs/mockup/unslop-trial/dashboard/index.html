@@ -1,0 +1,2131 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>สรุปมูลค่าระบบเหยื่อ AGA · ทดลองดีไซน์ใหม่</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.0/dist/chart.umd.js" integrity="sha384-iU8HYtnGQ8Cy4zl7gbNMOhsDTTKX02BTXptVP/vqAWIaTfM7isw76iyZCsjL2eVi" crossorigin="anonymous"></script>
+<style>
+/* =====================================================================
+   ทดลองดีไซน์ใหม่ของ AGA Bait Dashboard (สกิล unslop)
+   - ตัวเลขทุกตัวมาจาก JS เดิมของหน้าจริง (คัดลอกมา แก้เฉพาะสี/ฟอนต์/ข้อความ emoji)
+   - ฟอนต์ Noto Sans Thai · สี Tier ตาม CLAUDE.md · โทนกลาง graphite · accent = เขียวโลโก้ AGA
+   ===================================================================== */
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+ color-scheme:light;
+ --font:"Noto Sans Thai",system-ui,-apple-system,"Segoe UI",sans-serif;
+ --bg:#fafafa;--card:#ffffff;--raised:#f1f1f2;--line:rgba(23,23,23,.09);--line-strong:rgba(23,23,23,.16);
+ --t1:#171717;--t2:#525252;--t3:#6b6b70;
+ --accent:#084436;--on-accent:#ffffff;--pos:#157a50;--neg:#c43b3b;--focus:#084436;
+ --pos-soft:rgba(21,122,80,.12);--neg-soft:rgba(196,59,59,.12);--flat-soft:rgba(107,107,112,.14);
+ --series:#084436;--series-soft:rgba(8,68,54,.10);--series-2:#5e9c88;--neutral:#9a9aa0;--neutral-2:#c9c9ce;
+ --heat:8,68,54;--on-heat:#ffffff;--grid:rgba(23,23,23,.07);
+ --tip-bg:#171717;--tip-ink:#f5f5f5;--shadow:0 1px 2px rgba(0,0,0,.05);
+ --logo-filter:none;
+ --tier-s:#1f5fa8;--tier-s-soft:#e6f0fb;--tier-s-ink:#1f5fa8;
+ --tier-m:#157a50;--tier-m-soft:#e3f4ec;--tier-m-ink:#157a50;
+ --tier-l:#a86c07;--tier-l-soft:#fbf0db;--tier-l-ink:#976106;
+ --tier-xl:#c2561f;--tier-xl-soft:#fce6da;--tier-xl-ink:#ab4c1b;
+ --ease:cubic-bezier(.22,1,.36,1);
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+ color-scheme:dark;
+ --bg:#141415;--card:#19191b;--raised:#232325;--line:rgba(237,237,237,.09);--line-strong:rgba(237,237,237,.18);
+ --t1:#ededed;--t2:#a1a1a6;--t3:#8a8a90;
+ --accent:#6fcfae;--on-accent:#0b1420;--pos:#3bb183;--neg:#ee6b6b;--focus:#6fcfae;
+ --pos-soft:rgba(59,177,131,.16);--neg-soft:rgba(238,107,107,.16);--flat-soft:rgba(138,138,144,.18);
+ --series:#6fcfae;--series-soft:rgba(111,207,174,.14);--series-2:#3f8a73;--neutral:#6b6b72;--neutral-2:#38383c;
+ --heat:111,207,174;--on-heat:#0b1420;--grid:rgba(237,237,237,.07);
+ --tip-bg:#2b2b2e;--tip-ink:#ededed;--shadow:none;--logo-filter:brightness(0) invert(.93);
+ --tier-s:#4a90d9;--tier-s-soft:#16304a;--tier-s-ink:#5c9bdd;
+ --tier-m:#3bb183;--tier-m-soft:#133227;--tier-m-ink:#3bb183;
+ --tier-l:#d99b3e;--tier-l-soft:#332713;--tier-l-ink:#d99b3e;
+ --tier-xl:#e07a4e;--tier-xl-soft:#3a2016;--tier-xl-ink:#e07a4e;
+}}
+:root[data-theme="dark"]{
+ color-scheme:dark;
+ --bg:#141415;--card:#19191b;--raised:#232325;--line:rgba(237,237,237,.09);--line-strong:rgba(237,237,237,.18);
+ --t1:#ededed;--t2:#a1a1a6;--t3:#8a8a90;
+ --accent:#6fcfae;--on-accent:#0b1420;--pos:#3bb183;--neg:#ee6b6b;--focus:#6fcfae;
+ --pos-soft:rgba(59,177,131,.16);--neg-soft:rgba(238,107,107,.16);--flat-soft:rgba(138,138,144,.18);
+ --series:#6fcfae;--series-soft:rgba(111,207,174,.14);--series-2:#3f8a73;--neutral:#6b6b72;--neutral-2:#38383c;
+ --heat:111,207,174;--on-heat:#0b1420;--grid:rgba(237,237,237,.07);
+ --tip-bg:#2b2b2e;--tip-ink:#ededed;--shadow:none;--logo-filter:brightness(0) invert(.93);
+ --tier-s:#4a90d9;--tier-s-soft:#16304a;--tier-s-ink:#5c9bdd;
+ --tier-m:#3bb183;--tier-m-soft:#133227;--tier-m-ink:#3bb183;
+ --tier-l:#d99b3e;--tier-l-soft:#332713;--tier-l-ink:#d99b3e;
+ --tier-xl:#e07a4e;--tier-xl-soft:#3a2016;--tier-xl-ink:#e07a4e;
+}
+html{-webkit-text-size-adjust:100%}
+body{background:var(--bg);color:var(--t1);font-family:var(--font);font-size:14px;line-height:22px;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased;min-height:100vh}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:0}
+svg.i{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;flex:none}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+b{font-weight:500}
+
+.app{max-width:1600px;margin:0 auto;padding:24px 32px 64px;background:var(--bg)}
+
+/* ---------- header ---------- */
+.header{display:flex;align-items:center;justify-content:space-between;gap:24px;padding-bottom:20px;border-bottom:1px solid var(--line);margin-bottom:20px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:16px;min-width:0}
+.logo{display:block;height:40px;width:auto;filter:var(--logo-filter);flex:none}
+.title{font-size:20px;line-height:28px;font-weight:500}
+.subtitle{font-size:13px;line-height:20px;color:var(--t3);display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.timestamp-badge{display:inline-flex;align-items:center;gap:8px;font-size:12px;color:var(--t2);background:var(--raised);border:1px solid var(--line);border-radius:8px;padding:0 8px;height:24px}
+.timestamp-badge .dot{width:8px;height:8px;border-radius:50%;background:var(--pos)}
+.timestamp-badge.error .dot{background:var(--neg)}
+.header-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.seg{display:inline-flex;gap:2px;padding:4px;border-radius:12px;background:var(--raised);border:1px solid var(--line)}
+.seg button{height:32px;padding:0 12px;border-radius:8px;color:var(--t2);white-space:nowrap;transition:background-color .15s var(--ease),color .15s var(--ease)}
+.seg button:hover{color:var(--t1)}
+.seg button.active{background:var(--card);color:var(--t1);font-weight:500;box-shadow:0 1px 2px rgba(0,0,0,.08),inset 0 0 0 1px var(--line)}
+.year-select{display:inline-flex;gap:2px;padding:4px;border-radius:12px;background:var(--raised);border:1px solid var(--line)}
+.year-btn{height:32px;padding:0 12px;border-radius:8px;color:var(--t2);transition:background-color .15s var(--ease),color .15s var(--ease)}
+.year-btn:hover{color:var(--t1)}
+.year-btn.active{background:var(--card);color:var(--t1);font-weight:500;box-shadow:0 1px 2px rgba(0,0,0,.08),inset 0 0 0 1px var(--line)}
+.btn{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 16px;border-radius:8px;border:1px solid var(--line-strong);background:var(--card);color:var(--t1);transition:background-color .15s var(--ease)}
+.btn:hover{background:var(--raised)}
+.btn:active{transform:scale(.98)}
+.btn.icon{width:40px;padding:0;justify-content:center}
+.theme-sw .i-moon{display:none}
+:root[data-theme="dark"] .theme-sw .i-sun{display:none}
+:root[data-theme="dark"] .theme-sw .i-moon{display:block}
+
+/* ---------- division + notes ---------- */
+.division-bar{display:flex;align-items:center;gap:16px;margin-bottom:16px;flex-wrap:wrap}
+.lbl{font-size:13px;color:var(--t3)}
+.division-toggle{display:inline-flex;gap:2px;padding:4px;border-radius:12px;background:var(--raised);border:1px solid var(--line);max-width:100%;overflow-x:auto}
+.division-btn{height:32px;padding:0 16px;border-radius:8px;color:var(--t2);white-space:nowrap;transition:background-color .15s var(--ease),color .15s var(--ease)}
+.division-btn:hover{color:var(--t1)}
+.division-btn.active{background:var(--card);color:var(--t1);font-weight:500;box-shadow:0 1px 2px rgba(0,0,0,.08),inset 0 0 0 1px var(--line)}
+.division-btn .count{color:var(--t3);margin-left:4px;font-size:12px}
+.missing-banner,.area-change-note{display:none;border:1px solid var(--line);background:var(--raised);border-radius:12px;padding:16px;margin-bottom:16px}
+.missing-banner.active{display:block}
+.missing-banner.critical{border-color:var(--neg)}
+.missing-banner-head{display:flex;gap:12px;align-items:flex-start}
+.missing-banner-icon{width:8px;height:8px;border-radius:50%;background:var(--t3);margin-top:8px;flex:none}
+.missing-banner-icon[data-level="warn"]{background:var(--tier-l)}
+.missing-banner-icon[data-level="critical"]{background:var(--neg)}
+.missing-banner-title{font-weight:500}
+.missing-banner.critical .missing-banner-title{color:var(--neg)}
+.missing-banner-subtitle{font-size:13px;color:var(--t2)}
+.missing-progress-bar{height:4px;background:var(--line);border-radius:2px;margin:12px 0 8px;overflow:hidden}
+.missing-progress-fill{height:100%;background:var(--t2);border-radius:2px;transition:width .4s var(--ease)}
+.missing-banner.critical .missing-progress-fill{background:var(--neg)}
+.missing-progress-text{display:flex;justify-content:space-between;font-size:12px;color:var(--t3)}
+.missing-branches-list{margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+.missing-branches-list .label{font-size:12px;color:var(--t3);margin-bottom:8px}
+.missing-chips{display:flex;flex-wrap:wrap;gap:8px 16px}
+.missing-area{display:inline-flex;align-items:center;gap:4px;flex-wrap:wrap}
+.missing-area-label{font-size:12px;color:var(--t3);margin-right:4px}
+.missing-chip{font-size:12px;height:24px;padding:0 8px;border-radius:8px;background:var(--card);border:1px solid var(--line);display:inline-flex;align-items:center}
+.area-change-note.active{display:flex;gap:12px;align-items:flex-start}
+.area-change-note .i{margin-top:3px;color:var(--t3)}
+.area-change-note .title{font-size:14px;line-height:22px}
+.area-change-note .detail{font-size:13px;color:var(--t2)}
+
+/* ---------- controls ---------- */
+.controls{background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);margin-bottom:16px}
+.filters,.target-config,.tier-filter-bar{padding:16px 20px}
+.filters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.filter-group{display:flex;flex-direction:column;gap:4px;min-width:0}
+.filter-label{font-size:13px;color:var(--t3)}
+select,input[type="number"],input[type="text"]{height:40px;padding:0 12px;border-radius:8px;border:1px solid var(--line-strong);background:var(--card);color:var(--t1);width:100%;min-width:0}
+select{appearance:none;-webkit-appearance:none;padding-right:32px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%238a8a90' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 8px center}
+.target-config,.tier-filter-bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;border-top:1px solid var(--line)}
+.target-config label{font-size:13px;color:var(--t3)}
+.target-config input{width:144px}
+.target-config .hint{margin-left:auto;font-size:12px;color:var(--t3)}
+.tier-pill-btn{display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 12px;border-radius:8px;border:1px solid var(--line-strong);color:var(--t3);background:transparent;transition:background-color .15s var(--ease),border-color .15s var(--ease),color .15s var(--ease)}
+.tier-pill-btn .dot{width:8px;height:8px;border-radius:50%;background:var(--neutral)}
+.tier-pill-btn .th{font-size:12px;color:var(--t3)}
+.tier-pill-btn.active{color:var(--t1)}
+.tier-pill-btn.active .th{color:var(--t2)}
+.tier-pill-btn[data-tier="S"].active{background:var(--tier-s-soft);border-color:var(--tier-s)}
+.tier-pill-btn[data-tier="S"].active .dot{background:var(--tier-s)}
+.tier-pill-btn[data-tier="M"].active{background:var(--tier-m-soft);border-color:var(--tier-m)}
+.tier-pill-btn[data-tier="M"].active .dot{background:var(--tier-m)}
+.tier-pill-btn[data-tier="L"].active{background:var(--tier-l-soft);border-color:var(--tier-l)}
+.tier-pill-btn[data-tier="L"].active .dot{background:var(--tier-l)}
+.tier-pill-btn[data-tier="XL"].active{background:var(--tier-xl-soft);border-color:var(--tier-xl)}
+.tier-pill-btn[data-tier="XL"].active .dot{background:var(--tier-xl)}
+.tier-pill-btn.compact{padding:0 8px;height:28px;gap:4px}
+.tier-filter-reset,.reset-mini{height:32px;padding:0 12px;border-radius:8px;color:var(--t2);display:inline-flex;align-items:center;gap:4px}
+.tier-filter-reset{margin-left:auto}
+.tier-filter-reset:hover,.reset-mini:hover{background:var(--raised);color:var(--t1)}
+.reset-mini{height:28px;padding:0 8px}
+.tier-filter-inline{display:inline-flex;align-items:center;gap:4px}
+.filter-lbl{font-size:12px;color:var(--t3);margin-right:4px}
+
+/* ---------- KPIs ---------- */
+.kpis{display:grid;grid-template-columns:1.4fr 1fr 1fr 1fr;gap:16px;margin-bottom:16px}
+.kpi-card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px;box-shadow:var(--shadow);min-width:0;display:flex;flex-direction:column;gap:4px}
+.kpi-card.clickable,.kpi-card[onclick]{cursor:pointer;transition:background-color .15s var(--ease)}
+.kpi-card[onclick]:hover{background:var(--raised)}
+.kpi-label{font-size:13px;color:var(--t3)}
+.kpi-value{font-size:32px;line-height:40px;font-weight:500;letter-spacing:-.01em}
+.kpi-value.sm{font-size:24px;line-height:40px}
+.kpi-change{font-size:13px;color:var(--t2)}
+.kpi-change.up{color:var(--pos)}
+.kpi-change.down{color:var(--neg)}
+.target-bar{height:4px;background:var(--line);border-radius:2px;margin-top:8px;overflow:hidden}
+.target-bar-fill{height:100%;background:var(--series);border-radius:2px;transition:width .4s var(--ease)}
+.kpi-sub{font-size:12px;color:var(--t3);margin-top:4px}
+.kpi-sub.link{color:var(--accent)}
+
+/* ---------- insights ---------- */
+.insights-panel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px;margin-bottom:16px;box-shadow:var(--shadow)}
+.insights-title{font-size:16px;line-height:24px;font-weight:500;margin-bottom:12px}
+.insights-title .scope{font-size:13px;font-weight:400;color:var(--t3);margin-left:8px}
+.insights-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 32px}
+.insight-item{display:flex;gap:12px;color:var(--t2);padding:4px 0}
+.insight-item b{color:var(--t1)}
+.insight-item .bullet{flex:none;width:20px;height:20px;border-radius:50%;background:var(--raised);color:var(--t3);font-size:12px;line-height:20px;text-align:center;margin-top:1px}
+
+/* ---------- panels ---------- */
+.panel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px;box-shadow:var(--shadow);min-width:0}
+.panel-title{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:16px;line-height:24px;font-weight:500;margin-bottom:16px}
+.panel-title .note{font-size:12px;font-weight:400;color:var(--t3)}
+.panel-title .dot{display:none}
+.grid-2{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:16px;margin-bottom:16px}
+.grid-2-equal{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-bottom:16px}
+.chart-wrap{position:relative;height:320px}
+.grid-2>.panel:first-child{display:flex;flex-direction:column}
+.grid-2>.panel:first-child .chart-wrap{flex:1;height:auto;min-height:420px}
+.legend{display:inline-flex;gap:16px;flex-wrap:wrap;font-size:12px;font-weight:400;color:var(--t2)}
+.legend-item{display:inline-flex;align-items:center;gap:8px}
+.legend-line{width:16px;height:0;border-top:2px solid var(--series)}
+.legend-line.dash{border-top-style:dashed}
+.legend-line.yoy{border-top-color:var(--neutral)}
+.legend-line.fc{border-top-color:var(--series-2)}
+.legend-line.tg{border-top-color:var(--neg);border-top-width:1.5px}
+.legend-sw{width:12px;height:12px;border-radius:2px}
+
+/* division compare */
+.div-panel{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:16px 32px;align-items:start}
+.div-panel .panel-title{grid-column:1/-1;margin-bottom:0}
+.division-compare-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.division-stat{border:1px solid var(--line);border-radius:12px;padding:16px}
+.division-stat-head{display:flex;flex-direction:column;margin-bottom:8px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+.division-stat-name{display:flex;align-items:center;gap:8px;font-weight:500}
+.division-stat-name::before{content:"";width:8px;height:8px;border-radius:2px;background:var(--series)}
+.division-stat.province .division-stat-name::before{background:var(--neutral)}
+.division-stat-pct{font-size:12px;color:var(--t3)}
+.division-stat-row{display:flex;justify-content:space-between;gap:8px;padding:2px 0}
+.division-stat-row .lbl{color:var(--t3)}
+.division-stat-row .val{font-weight:500}
+.div-chart{position:relative;height:240px;min-width:0}
+
+/* ranking */
+.ranking-header-sticky{display:flex;flex-direction:column;gap:12px;margin-bottom:8px}
+.ranking-summary{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.summary-pill{display:inline-flex;align-items:center;gap:4px;height:28px;padding:0 12px;border-radius:8px;font-size:13px;background:var(--raised);color:var(--t2)}
+.summary-pill .num{font-weight:500;color:var(--t1)}
+.summary-pill.up .ico{color:var(--pos)}
+.summary-pill.down .ico{color:var(--neg)}
+.summary-pill.flat .ico{color:var(--t3)}
+.summary-pill .ico{font-size:10px}
+.ranking-summary .total{margin-left:auto;font-size:12px;color:var(--t3)}
+.ranking-list{display:flex;flex-direction:column;max-height:600px;overflow-y:auto;padding-right:4px}
+.ranking-item{flex:none;display:grid;grid-template-columns:28px minmax(0,1fr) 72px 72px 28px;column-gap:12px;align-items:center;min-height:56px;padding:8px 0;border-top:1px solid var(--line);cursor:pointer;transition:background-color .15s var(--ease)}
+.ranking-item:hover{background:var(--raised)}
+.ranking-item.pinned{background:var(--series-soft)}
+.rank-num{width:28px;height:28px;border-radius:8px;display:grid;place-items:center;font-size:13px;color:var(--t3);background:var(--raised)}
+.rank-num.top1{background:var(--accent);color:var(--on-accent);font-weight:500}
+.rank-num.top2,.rank-num.top3{color:var(--t1);font-weight:500;box-shadow:inset 0 0 0 1px var(--line-strong);background:transparent}
+.rank-info{min-width:0}
+.rank-name-line{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.rank-name{font-weight:500}
+.rank-meta{font-size:12px;color:var(--t3)}
+.rank-status-dot{width:8px;height:8px;border-radius:50%;flex:none}
+.rank-status-dot.high{background:var(--pos)}
+.rank-status-dot.mid{background:var(--tier-l)}
+.rank-status-dot.low{background:var(--neg)}
+.trend-badge{font-size:12px;height:20px;line-height:20px;padding:0 6px;border-radius:4px}
+.trend-badge.up{background:var(--pos-soft);color:var(--pos)}
+.trend-badge.down{background:var(--neg-soft);color:var(--neg)}
+.trend-badge.flat{background:var(--flat-soft);color:var(--t2)}
+.anomaly-badge{font-size:12px;height:20px;line-height:18px;padding:0 6px;border-radius:4px;border:1px solid var(--line-strong);color:var(--t2)}
+.anomaly-badge.hot{border-color:var(--pos);color:var(--pos)}
+.anomaly-badge.cold{border-color:var(--neg);color:var(--neg)}
+.rank-spark{display:block}
+.rank-value{text-align:right;font-weight:500}
+.pin-btn{width:28px;height:28px;border-radius:8px;display:grid;place-items:center;color:var(--t3);opacity:.7}
+.pin-btn:hover{opacity:1;background:var(--raised)}
+.pin-btn.active{opacity:1;color:var(--tier-l)}
+.pin-btn svg{width:16px;height:16px;stroke:currentColor;stroke-width:1.5;fill:none}
+.pin-btn.active svg{fill:currentColor}
+.empty-state{color:var(--t3);padding:24px 0;text-align:center}
+.info-btn{width:20px;height:20px;border-radius:50%;border:1px solid var(--line-strong);color:var(--t2);font-size:12px;line-height:18px;margin-left:8px;vertical-align:middle}
+.info-btn:hover{background:var(--raised)}
+.info-card{display:none;position:relative;border:1px solid var(--line);background:var(--raised);border-radius:12px;padding:16px;margin-bottom:16px;font-size:13px;color:var(--t2)}
+.info-card.open{display:block}
+.info-close-btn{position:absolute;top:8px;right:8px;width:28px;height:28px;border-radius:8px;font-size:18px;line-height:26px;color:var(--t2)}
+.info-close-btn:hover{background:var(--card)}
+.info-hero-title{font-weight:500;color:var(--t1);font-size:14px}
+.info-hero-sub{color:var(--t3)}
+.info-quick-grid{display:grid;grid-template-columns:1fr;gap:8px;margin:12px 0}
+.info-quick-card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px}
+.info-quick-head{font-weight:500;color:var(--t1);margin-bottom:4px}
+.info-quick-head .qi{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--raised);font-size:12px;margin-right:8px}
+.swatch{display:inline-block;padding:0 8px;border-radius:4px;margin:0 4px 4px 0;font-size:12px}
+.swatch.up{background:var(--pos-soft);color:var(--pos)}.swatch.down{background:var(--neg-soft);color:var(--neg)}.swatch.flat{background:var(--flat-soft);color:var(--t2)}
+.sl{display:inline-block;width:16px;border-top:2px solid;vertical-align:middle;margin-right:4px}
+.sd{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px}
+.info-section-title{font-weight:500;color:var(--t1);display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px}
+.badge-mini{font-size:12px;font-weight:400;height:20px;line-height:18px;padding:0 6px;border-radius:4px;border:1px solid var(--line-strong)}
+.badge-mini.hot{border-color:var(--pos);color:var(--pos)}.badge-mini.cold{border-color:var(--neg);color:var(--neg)}
+.info-section-sub{margin:4px 0 8px}
+.formula{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin-bottom:12px;overflow-x:auto;white-space:nowrap}
+.z-scale{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.z-scale-item{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px;text-align:center}
+.z-scale-range{font-weight:500;color:var(--t1)}
+.z-scale-desc{font-size:12px;line-height:18px}
+.info-badges-showcase{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.info-badge-card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 12px;display:flex;flex-direction:column}
+.info-badge-card b{color:var(--t1)}
+.info-example{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+.info-example .highlight{font-weight:500;color:var(--t1)}
+
+/* tier toggles */
+.tier-toggle{display:inline-flex;gap:2px;padding:2px;border-radius:8px;background:var(--raised);border:1px solid var(--line)}
+.tier-toggle-btn{height:28px;padding:0 12px;border-radius:6px;font-size:13px;font-weight:400;color:var(--t2);transition:background-color .15s var(--ease)}
+.tier-toggle-btn.active{background:var(--card);color:var(--t1);font-weight:500;box-shadow:0 1px 2px rgba(0,0,0,.08),inset 0 0 0 1px var(--line)}
+.panel-tools{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+
+/* movement */
+.movement-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.movement-card{border:1px solid var(--line);border-radius:12px;padding:12px 16px}
+.movement-num{font-size:24px;line-height:32px;font-weight:500}
+.movement-label{font-size:12px;color:var(--t3)}
+.movement-card.new .movement-num{color:var(--pos)}
+.movement-card.lost .movement-num{color:var(--neg)}
+.movement-chart{margin-top:16px;height:200px;position:relative}
+
+/* heatmap */
+.heatmap-wrap{overflow-x:auto;border-radius:8px}
+.heatmap-table{border-collapse:separate;border-spacing:0;font-size:12px;min-width:100%}
+.heatmap-table th{height:32px;padding:0 8px;color:var(--t3);font-weight:400;white-space:nowrap;text-align:right;background:var(--card);position:sticky;top:0}
+.heatmap-table th.label,.heatmap-table td.label{position:sticky;left:0;background:var(--card);text-align:left;z-index:1;min-width:64px;box-shadow:1px 0 0 var(--line)}
+.heatmap-table td.label{color:var(--t1);cursor:pointer;padding:0 8px;font-weight:500}
+.heatmap-table td.label:hover{color:var(--accent)}
+.heatmap-table td.cell{height:32px;padding:0 8px;text-align:right;min-width:56px;cursor:pointer;border:1px solid var(--card);transition:opacity .15s var(--ease)}
+.heatmap-table td.cell:hover{opacity:.78}
+.heat-ramp{display:inline-block;width:96px;height:8px;border-radius:4px;background:linear-gradient(90deg,rgba(var(--heat),.1),rgba(var(--heat),.93));vertical-align:middle;margin:0 8px}
+
+/* ---------- VS mode ---------- */
+.vs-container{display:none}
+.vs-container.active{display:block}
+.vs-config{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 20px;margin-bottom:16px}
+.vs-config-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.vs-grid{display:grid;grid-template-columns:minmax(0,1fr) 48px minmax(0,1fr);gap:16px;align-items:stretch}
+.vs-side{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px;min-width:0}
+.vs-side-title{font-size:16px;font-weight:500;margin-bottom:12px;padding-bottom:12px;border-bottom:1px solid var(--line)}
+.vs-side.left .vs-side-title{border-bottom-color:var(--series)}
+.vs-side.right .vs-side-title{border-bottom-color:var(--neutral)}
+.vs-metrics{display:grid;gap:4px;margin-bottom:16px}
+.vs-metric{display:flex;justify-content:space-between;gap:8px}
+.vs-metric-label{color:var(--t3)}
+.vs-metric-value{font-weight:500}
+.vs-divider{align-self:center;justify-self:center;width:40px;height:40px;border-radius:50%;border:1px solid var(--line-strong);display:grid;place-items:center;font-size:13px;color:var(--t2);background:var(--card)}
+.vs-diff-bar{display:grid;gap:4px}
+.vs-diff-title{color:var(--t3);font-size:13px;margin-bottom:4px}
+.vs-diff-row{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid var(--line)}
+.vs-diff-label{color:var(--t2)}
+.vs-diff-val{font-weight:500}
+.vs-diff-val.up{color:var(--pos)}.vs-diff-val.down{color:var(--neg)}
+.vs-chart{height:240px;position:relative}
+
+/* ---------- modal ---------- */
+.modal-backdrop{display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:50;align-items:center;justify-content:center;padding:16px}
+.modal-backdrop.active{display:flex}
+.modal{background:var(--card);border:1px solid var(--line);border-radius:16px;width:min(720px,100%);max-height:calc(100vh - 32px);overflow:auto}
+.modal-header{display:flex;justify-content:space-between;align-items:center;padding:16px 20px;border-bottom:1px solid var(--line)}
+.modal-title{font-size:16px;font-weight:500}
+.modal-close{width:32px;height:32px;border-radius:8px;font-size:20px;line-height:30px;color:var(--t2)}
+.modal-close:hover{background:var(--raised)}
+.modal-body{padding:20px}
+.modal-stat-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:20px}
+.modal-stat{border:1px solid var(--line);border-radius:12px;padding:12px}
+.modal-stat-label{font-size:12px;color:var(--t3)}
+.modal-stat-value{font-size:20px;line-height:28px;font-weight:500}
+.modal-h{font-size:13px;color:var(--t3);margin:16px 0 8px}
+.tier-pills{display:flex;flex-wrap:wrap;gap:8px}
+.tier-pill{display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 12px;border-radius:8px;border:1px solid var(--line-strong);font-size:13px}
+.tier-pill.S{background:var(--tier-s-soft);color:var(--tier-s-ink);border-color:var(--tier-s)}
+.tier-pill.M{background:var(--tier-m-soft);color:var(--tier-m-ink);border-color:var(--tier-m)}
+.tier-pill.L{background:var(--tier-l-soft);color:var(--tier-l-ink);border-color:var(--tier-l)}
+.tier-pill.XL{background:var(--tier-xl-soft);color:var(--tier-xl-ink);border-color:var(--tier-xl)}
+.foot{margin-top:32px;font-size:12px;color:var(--t3)}
+
+/* ---------- responsive ---------- */
+@media (max-width:1100px){
+ .grid-2,.grid-2-equal,.div-panel{grid-template-columns:minmax(0,1fr)}
+ .grid-2>.panel:first-child .chart-wrap{min-height:320px}
+ .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .vs-config-row{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:800px){
+ .vs-grid{grid-template-columns:minmax(0,1fr)}
+ .vs-divider{margin:-8px auto}
+ .insights-list{grid-template-columns:minmax(0,1fr)}
+}
+@media (max-width:640px){
+ .app{padding:16px 16px 48px}
+ .header{gap:16px}
+ .logo{height:32px}
+ .filters{grid-template-columns:repeat(2,minmax(0,1fr));padding:16px}
+ .target-config,.tier-filter-bar{padding:16px}
+ .target-config input{width:100%;flex:1 1 120px}
+ .target-config .hint{margin-left:0;flex-basis:100%}
+ .tier-filter-reset{margin-left:0}
+ .kpis{grid-template-columns:minmax(0,1fr)}
+ .kpi-value{font-size:28px;line-height:36px}
+ .panel,.insights-panel,.vs-side{padding:16px}
+ .ranking-item{grid-template-columns:28px minmax(0,1fr) 64px 28px;column-gap:8px}
+ .rank-spark{display:none}
+ .movement-grid,.modal-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .z-scale{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .info-badges-showcase{grid-template-columns:minmax(0,1fr)}
+ .division-compare-grid{grid-template-columns:minmax(0,1fr)}
+ .vs-config-row{grid-template-columns:minmax(0,1fr)}
+ .chart-wrap{height:260px}
+ .header-actions{width:100%}
+ .year-select,.seg{max-width:100%;overflow-x:auto}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+ <defs>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/></symbol>
+  <symbol id="i-reset" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8m0-5v5h5"/></symbol>
+ </defs>
+</svg>
+<div class="app" id="capture-area">
+  <header class="header">
+    <div class="brand">
+      <img class="logo" src="aga-logo-full.png" alt="Advance Group Asia (AGA)" width="78" height="40">
+      <div>
+        <h1 class="title">สรุปมูลค่าระบบเหยื่อ AGA</h1>
+        <div class="subtitle">
+          <span>ทั่วไทย 43 สาขา · 13 เขต (JUN.26+) · ข้อมูลรายเดือน (Status snapshot)</span>
+          <span class="timestamp-badge" id="ts-badge" title="ข้อมูลเป็น snapshot — บอก Claude ว่า 'อัพเดท dashboard' เพื่อดึงข้อมูลล่าสุด"><span class="dot"></span><span id="ts-text">Snapshot: JUN.26</span></span>
+        </div>
+      </div>
+    </div>
+    <div class="header-actions">
+      <div class="year-select" id="year-select"></div>
+      <button class="btn" type="button" onclick="exportPNG()"><svg class="i"><use href="#i-download"/></svg><span class="btn-text">Export PNG</span></button>
+      <button class="btn icon theme-sw" type="button" id="theme-sw" title="สลับ Dark/Light" aria-label="สลับ Dark/Light" onclick="toggleTheme()"><svg class="i i-sun"><use href="#i-sun"/></svg><svg class="i i-moon"><use href="#i-moon"/></svg></button>
+      <div class="seg mode-toggle">
+        <button class="mode-btn active" type="button" data-mode="overview" onclick="switchMode('overview')">Overview</button>
+        <button class="mode-btn" type="button" data-mode="vs" onclick="switchMode('vs')">VS Mode</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- OVERVIEW MODE -->
+  <div id="overview-container">
+    <div class="division-bar">
+      <span class="lbl">หน่วยงาน</span>
+      <div class="division-toggle">
+        <button class="division-btn all active" type="button" data-div="all" onclick="switchDivision('all')">ทั้งประเทศ <span class="count" id="cnt-all"></span></button>
+        <button class="division-btn central" type="button" data-div="central" onclick="switchDivision('central')">ส่วนกลาง <span class="count" id="cnt-central"></span></button>
+        <button class="division-btn province" type="button" data-div="province" onclick="switchDivision('province')">ต่างจังหวัด <span class="count" id="cnt-province"></span></button>
+      </div>
+    </div>
+    <div class="missing-banner" id="missing-banner">
+      <div class="missing-banner-head">
+        <div class="missing-banner-icon" id="missing-icon" data-level="warn"></div>
+        <div style="flex:1;">
+          <div class="missing-banner-title" id="missing-title">ข้อมูลยังไม่ครบ</div>
+          <div class="missing-banner-subtitle" id="missing-subtitle">—</div>
+        </div>
+      </div>
+      <div class="missing-progress-bar"><div class="missing-progress-fill" id="missing-progress"></div></div>
+      <div class="missing-progress-text">
+        <span id="missing-count">0 / 43</span>
+        <span id="missing-pct">0%</span>
+      </div>
+      <div class="missing-branches-list" id="missing-list" style="display:none;">
+        <div class="label">สาขาที่ยังขาดข้อมูล</div>
+        <div class="missing-chips" id="missing-chips"></div>
+      </div>
+    </div>
+    <div class="area-change-note" id="area-change-note">
+      <svg class="i"><use href="#i-info"/></svg>
+      <div>
+        <div class="title">หมายเหตุการเปลี่ยนแปลงเขต (JUN.26)</div>
+        <div class="detail"><b>เขตใหม่: เขต 13</b> ประกอบด้วย <b>พระราม 2</b> (ย้ายจากเขต 1) และ <b>ปราจีนบุรี</b> (ย้ายจากเขต 5) — ทั้ง 2 สาขายังอยู่ภายใต้ <b>ส่วนกลาง</b></div>
+      </div>
+    </div>
+
+    <section class="controls" aria-label="ตัวกรอง">
+      <div class="filters">
+        <div class="filter-group">
+          <label class="filter-label" for="f-month">เดือน</label>
+          <select id="f-month"></select>
+        </div>
+        <div class="filter-group">
+          <label class="filter-label" for="f-area">เขต</label>
+          <select id="f-area"><option value="all">ทุกเขต</option></select>
+        </div>
+        <div class="filter-group">
+          <label class="filter-label" for="f-branch">สาขา</label>
+          <select id="f-branch"><option value="all">ทุกสาขา</option></select>
+        </div>
+        <div class="filter-group">
+          <label class="filter-label" for="f-metric">เรียงอันดับตาม</label>
+          <select id="f-metric">
+            <option value="value">มูลค่ารวม</option>
+            <option value="cust">จำนวนลูกค้า</option>
+            <option value="growth">Growth % (MoM)</option>
+          </select>
+        </div>
+      </div>
+      <div class="target-config">
+        <label for="target-value">เป้ามูลค่ารวม (บาท)</label>
+        <input type="number" id="target-value" value="25000000" step="1000000" onchange="renderOverview()">
+        <label for="target-cust">เป้าจำนวนลูกค้า</label>
+        <input type="number" id="target-cust" value="3000" step="100" onchange="renderOverview()">
+        <span class="hint">เป้านี้ใช้กับฟิลเตอร์ที่เลือกอยู่</span>
+      </div>
+      <div class="tier-filter-bar" id="tier-filter-bar">
+        <span class="lbl">กรองตาม Tier ลูกค้า</span>
+        <button class="tier-pill-btn active" type="button" data-tier="S" onclick="toggleTier('S')"><span class="dot"></span>S <span class="th">&lt;30K</span></button>
+        <button class="tier-pill-btn active" type="button" data-tier="M" onclick="toggleTier('M')"><span class="dot"></span>M <span class="th">30-49.9K</span></button>
+        <button class="tier-pill-btn active" type="button" data-tier="L" onclick="toggleTier('L')"><span class="dot"></span>L <span class="th">50-99.9K</span></button>
+        <button class="tier-pill-btn active" type="button" data-tier="XL" onclick="toggleTier('XL')"><span class="dot"></span>XL <span class="th">100K+</span></button>
+        <button class="tier-filter-reset" type="button" onclick="resetTiers()"><svg class="i"><use href="#i-reset"/></svg>เลือกทั้งหมด</button>
+      </div>
+    </section>
+
+    <div class="kpis" id="kpis"></div>
+
+    <div class="insights-panel" id="insights-panel" style="display:none;">
+      <div class="insights-title">Auto-generated Insights</div>
+      <div class="insights-list" id="insights-list"></div>
+    </div>
+
+    <div class="panel div-panel" id="division-compare-panel" style="margin-bottom:16px;">
+      <div class="panel-title"><span>Division Comparison (ส่วนกลาง vs ต่างจังหวัด)</span>
+        <span class="note">เฉพาะเดือนที่เลือก</span>
+      </div>
+      <div class="division-compare-grid" id="division-compare-grid"></div>
+      <div class="div-chart"><canvas id="divisionCompareChart"></canvas></div>
+    </div>
+
+    <div class="grid-2">
+      <div class="panel">
+        <div class="panel-title"><span>Trend + Forecast 3 เดือน</span>
+          <span class="legend">
+            <span class="legend-item"><span class="legend-line"></span>จริง</span>
+            <span class="legend-item"><span class="legend-line dash yoy"></span>YoY</span>
+            <span class="legend-item"><span class="legend-line dash fc"></span>Forecast</span>
+            <span class="legend-item"><span class="legend-line dash tg"></span>เป้า</span>
+          </span>
+        </div>
+        <div class="chart-wrap"><canvas id="trendChart"></canvas></div>
+      </div>
+      <div class="panel">
+        <div class="panel-title">
+          <span>Ranking
+            <button class="info-btn" type="button" onclick="toggleInfo('rank-info')" title="อธิบาย badge" aria-label="อธิบาย badge">?</button>
+          </span>
+        </div>
+        <div class="info-card" id="rank-info">
+          <button class="info-close-btn" type="button" onclick="toggleInfo('rank-info')" aria-label="ปิด">×</button>
+          <div class="info-hero">
+            <div class="info-hero-text">
+              <div class="info-hero-title">Badge บน Ranking หมายถึงอะไร</div>
+              <div class="info-hero-sub">คู่มืออ่านค่าสถิติแต่ละสาขา</div>
+            </div>
+          </div>
+
+          <div class="info-quick-grid">
+            <div class="info-quick-card">
+              <div class="info-quick-head"><span class="qi">1</span>Trend badge</div>
+              <div class="info-quick-body">
+                <span class="swatch up">▲ +5%</span>
+                <span class="swatch down">▼ −3%</span>
+                <span class="swatch flat">● 0%</span>
+                <div style="margin-top:4px;">% เปลี่ยน 3 เดือนล่าสุด vs 3 เดือนก่อนหน้า</div>
+              </div>
+            </div>
+            <div class="info-quick-card">
+              <div class="info-quick-head"><span class="qi">2</span>Sparkline สี</div>
+              <div class="info-quick-body">
+                <span class="sl" style="color:var(--pos)"></span>เขียว: โต<br>
+                <span class="sl" style="color:var(--neg)"></span>แดง: ลด<br>
+                <span class="sl" style="color:var(--t3)"></span>เทา: นิ่ง
+              </div>
+            </div>
+            <div class="info-quick-card">
+              <div class="info-quick-head"><span class="qi">3</span>Status dot</div>
+              <div class="info-quick-body">
+                <span class="sd" style="background:var(--pos)"></span>สูงกว่าเฉลี่ย<br>
+                <span class="sd" style="background:var(--tier-l)"></span>ใกล้เฉลี่ย<br>
+                <span class="sd" style="background:var(--neg)"></span>ต่ำกว่าเฉลี่ย
+              </div>
+            </div>
+          </div>
+
+          <div class="info-section">
+            <div class="info-section-title">
+              z-score (Outlier detection)
+              <span class="badge-mini hot">outlier สูง</span>
+              <span class="badge-mini cold">outlier ต่ำ</span>
+            </div>
+            <div class="info-section-sub">บอกว่า "เดือนนี้ผิดปกติแค่ไหน" เทียบกับ 6 เดือนที่ผ่านมา — ยิ่งไกลจาก 0 ยิ่งผิดปกติ</div>
+
+            <div class="formula">z = (ค่าเดือนนี้ − ค่าเฉลี่ย 6 เดือน) ÷ ส่วนเบี่ยงเบน</div>
+
+            <div class="z-scale">
+              <div class="z-scale-item" data-level="normal">
+                <div class="z-scale-range">0 – ±1</div>
+                <div class="z-scale-desc">ปกติ<br>ไม่ต้องสน</div>
+              </div>
+              <div class="z-scale-item" data-level="watch">
+                <div class="z-scale-range">±1 – ±2</div>
+                <div class="z-scale-desc">เริ่ม<br>ผิดปกติ</div>
+              </div>
+              <div class="z-scale-item" data-level="flag">
+                <div class="z-scale-range">±2+</div>
+                <div class="z-scale-desc">flag<br>badge</div>
+              </div>
+              <div class="z-scale-item" data-level="rare">
+                <div class="z-scale-range">±3+</div>
+                <div class="z-scale-desc">หายาก<br>1 ใน 370</div>
+              </div>
+            </div>
+
+            <div class="info-badges-showcase">
+              <div class="info-badge-card">
+                <b>Hot outlier</b><span>โตผิดปกติ ค่าสูงกว่าที่ควร</span>
+              </div>
+              <div class="info-badge-card">
+                <b>Cold outlier</b><span>ลดผิดปกติ ค่าต่ำกว่าที่ควร</span>
+              </div>
+            </div>
+
+            <div class="info-example">
+              <b>ตัวอย่าง:</b> สาขาประชาชื่น <span class="highlight">z = 6.4σ</span> = โตกว่าปกติ 6.4 เท่า ของความผันผวนธรรมชาติ — ไม่ใช่ noise ปกติ ควรหาสาเหตุ (โปรฯ? ลูกค้าใหม่รายใหญ่? กรอกผิด?)
+            </div>
+          </div>
+        </div>
+        <div class="ranking-header-sticky">
+          <div class="search-box"><input type="text" id="search-branch" placeholder="ค้นหาสาขา" oninput="renderOverview()" aria-label="ค้นหาสาขา"></div>
+          <div class="ranking-summary" id="ranking-summary"></div>
+        </div>
+        <div class="ranking-list" id="ranking"></div>
+      </div>
+    </div>
+
+    <div class="grid-2-equal">
+      <div class="panel">
+        <div class="panel-title"><span>แยกตาม Size (Top 10)</span>
+          <div class="panel-tools">
+            <div class="tier-toggle">
+              <button class="tier-toggle-btn active" type="button" data-tier-mode="value" onclick="setTierMode('value')">มูลค่า</button>
+              <button class="tier-toggle-btn" type="button" data-tier-mode="count" onclick="setTierMode('count')">จำนวน</button>
+            </div>
+            <div class="tier-filter-inline" title="คลิกเพื่อกรอง">
+              <span class="filter-lbl">กรอง</span>
+              <button class="tier-pill-btn compact active" type="button" data-tier="S" onclick="toggleTier('S')" title="Small &lt;30K"><span class="dot"></span>S</button>
+              <button class="tier-pill-btn compact active" type="button" data-tier="M" onclick="toggleTier('M')" title="Medium 30-49.9K"><span class="dot"></span>M</button>
+              <button class="tier-pill-btn compact active" type="button" data-tier="L" onclick="toggleTier('L')" title="Large 50-99.9K"><span class="dot"></span>L</button>
+              <button class="tier-pill-btn compact active" type="button" data-tier="XL" onclick="toggleTier('XL')" title="XL 100K+"><span class="dot"></span>XL</button>
+              <button class="reset-mini" type="button" onclick="resetTiers()" title="reset ทั้งหมด" aria-label="reset ทั้งหมด"><svg class="i"><use href="#i-reset"/></svg></button>
+            </div>
+          </div>
+        </div>
+        <div class="chart-wrap"><canvas id="tierChart"></canvas></div>
+      </div>
+      <div class="panel">
+        <div class="panel-title"><span>Customer Movement (เทียบเดือนก่อน)</span></div>
+        <div class="movement-grid" id="movement"></div>
+        <div class="movement-chart"><canvas id="movementChart"></canvas></div>
+      </div>
+    </div>
+
+    <div class="grid-2-equal">
+      <div class="panel">
+        <div class="panel-title">
+          <span>เปรียบเทียบแต่ละเขต</span>
+          <div class="tier-toggle">
+            <button class="tier-toggle-btn active" type="button" data-area-mode="value" onclick="setAreaMode('value')">มูลค่า</button>
+            <button class="tier-toggle-btn" type="button" data-area-mode="count" onclick="setAreaMode('count')">จำนวน</button>
+          </div>
+        </div>
+        <div class="chart-wrap"><canvas id="areaChart"></canvas></div>
+      </div>
+      <div class="panel">
+        <div class="panel-title">
+          <span>Size ทุกสาขา (Stacked)</span>
+          <div class="panel-tools">
+            <div class="tier-toggle">
+              <button class="tier-toggle-btn active" type="button" data-alltier-mode="value" onclick="setAllTierMode('value')">มูลค่า</button>
+              <button class="tier-toggle-btn" type="button" data-alltier-mode="count" onclick="setAllTierMode('count')">จำนวน</button>
+            </div>
+            <div class="tier-filter-inline" title="คลิกเพื่อกรอง">
+              <span class="filter-lbl">กรอง</span>
+              <button class="tier-pill-btn compact active" type="button" data-tier="S" onclick="toggleTier('S')" title="Small &lt;30K"><span class="dot"></span>S</button>
+              <button class="tier-pill-btn compact active" type="button" data-tier="M" onclick="toggleTier('M')" title="Medium 30-49.9K"><span class="dot"></span>M</button>
+              <button class="tier-pill-btn compact active" type="button" data-tier="L" onclick="toggleTier('L')" title="Large 50-99.9K"><span class="dot"></span>L</button>
+              <button class="tier-pill-btn compact active" type="button" data-tier="XL" onclick="toggleTier('XL')" title="XL 100K+"><span class="dot"></span>XL</button>
+              <button class="reset-mini" type="button" onclick="resetTiers()" title="reset ทั้งหมด" aria-label="reset ทั้งหมด"><svg class="i"><use href="#i-reset"/></svg></button>
+            </div>
+          </div>
+        </div>
+        <div class="chart-wrap"><canvas id="allTierChart"></canvas></div>
+      </div>
+    </div>
+
+    <div class="panel" style="margin-top:16px;">
+      <div class="panel-title"><span>Heatmap: เขต × เดือน (มูลค่า)</span>
+        <span class="legend">
+          <span class="legend-item">ต่ำ<span class="heat-ramp"></span>สูง</span>
+        </span>
+      </div>
+      <div class="heatmap-wrap" id="heatmap"></div>
+    </div>
+  </div>
+
+  <!-- VS MODE -->
+  <div id="vs-container" class="vs-container">
+    <div class="vs-config">
+      <div class="vs-config-row">
+        <div class="filter-group">
+          <label class="filter-label" for="vs-type">เปรียบเทียบแบบ</label>
+          <select id="vs-type">
+            <option value="branch">สาขา VS สาขา</option>
+            <option value="month">เดือน VS เดือน</option>
+            <option value="area">เขต VS เขต</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <label class="filter-label" for="vs-month">เดือน (สำหรับสาขา/เขต VS)</label>
+          <select id="vs-month"></select>
+        </div>
+        <div class="filter-group">
+          <label class="filter-label" for="vs-left">ฝั่งซ้าย</label>
+          <select id="vs-left"></select>
+        </div>
+        <div class="filter-group">
+          <label class="filter-label" for="vs-right">ฝั่งขวา</label>
+          <select id="vs-right"></select>
+        </div>
+      </div>
+    </div>
+
+    <div class="vs-grid">
+      <div class="vs-side left">
+        <div class="vs-side-title" id="vs-left-title">—</div>
+        <div class="vs-metrics" id="vs-left-metrics"></div>
+        <div class="vs-chart"><canvas id="vsLeftChart"></canvas></div>
+      </div>
+      <div class="vs-divider">VS</div>
+      <div class="vs-side right">
+        <div class="vs-side-title" id="vs-right-title">—</div>
+        <div class="vs-metrics" id="vs-right-metrics"></div>
+        <div class="vs-chart"><canvas id="vsRightChart"></canvas></div>
+      </div>
+    </div>
+
+    <div class="panel" style="margin-top:16px;">
+      <div class="panel-title"><span>ผลต่าง (Difference Analysis)</span></div>
+      <div class="vs-diff-bar" id="vs-diff"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Drill-down Modal -->
+<div class="modal-backdrop" id="modal-backdrop" onclick="if(event.target===this)closeModal()">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-header">
+      <div class="modal-title" id="modal-title">—</div>
+      <button class="modal-close" type="button" onclick="closeModal()" aria-label="ปิด">×</button>
+    </div>
+    <div class="modal-body" id="modal-body"></div>
+  </div>
+</div>
+
+<script src="data.js"></script>
+<script>
+const MONTHS = Object.keys(DATA);
+const AREAS = [...new Set(MONTHS.flatMap(m => (DATA[m] || []).map(r => r.area)))].filter(Boolean).sort((a,b)=>{
+  const na = parseInt(a.replace(/\D/g,''));
+  const nb = parseInt(b.replace(/\D/g,''));
+  return na - nb;
+});
+const ALL_BRANCHES = [...new Set(MONTHS.flatMap(m => DATA[m].map(r => r.branch)))];
+
+// Auto from checkbox col C (Update) in sheet; branches explicitly reported as missing even though data exists
+const MANUAL_MISSING = {
+  'OCT.26': []
+};
+
+// Division mapping (per-branch since เขต 9 splits across divisions)
+const CENTRAL_BRANCHES = new Set([
+  'พุทธมณฑล','นครปฐม','หัวหิน','พระราม 2',
+  'สาทร','ปทุมวัน','พระราม 4','นนทบุรี',
+  'ปทุมธานี','รามอินทรา','อยุธยา',
+  'ลาดพร้าว','พัฒนาการ','สุวินทวงศ์','ประชาชื่น',
+  'ปราจีนบุรี','สมุทรปราการ','พัทยา','ระยอง',
+  'สุขุมวิท','ปากน้ำ','ชลบุรี',
+  'ปากช่อง','สระบุรี'
+]);
+const PROVINCE_BRANCHES = new Set([
+  'เชียงใหม่','เชียงราย','ตาก','พิษณุโลก',
+  'ขอนแก่น','โคราช','อุบลราชธานี','อุดรธานี',
+  'ลพบุรี',
+  'พังงา','สุราษฎร์ธานี','เกาะสมุย',
+  'กระบี่','ภูเก็ต','หาดใหญ่',
+  'ระนอง','นครศรีธรรมราช','ตรัง','ชุมพร'
+]);
+function getDivision(branch) {
+  if (CENTRAL_BRANCHES.has(branch)) return 'central';
+  if (PROVINCE_BRANCHES.has(branch)) return 'province';
+  return 'unknown';
+}
+let CURRENT_DIVISION = 'all';
+let CURRENT_YEAR = 'all';
+let TIER_MODE = 'value';
+let AREA_MODE = 'value';
+let ALL_TIER_MODE = 'value';
+const ACTIVE_TIERS = new Set(['S','M','L','XL']);
+
+function toggleTier(t) {
+  if (ACTIVE_TIERS.has(t)) {
+    if (ACTIVE_TIERS.size === 1) return;
+    ACTIVE_TIERS.delete(t);
+  } else {
+    ACTIVE_TIERS.add(t);
+  }
+  document.querySelectorAll('.tier-pill-btn').forEach(b => b.classList.toggle('active', ACTIVE_TIERS.has(b.dataset.tier)));
+  renderOverview();
+}
+function toggleInfo(id) {
+  const el = document.getElementById(id);
+  if (el) el.classList.toggle('open');
+  const doResize = () => {
+    Object.values(charts).forEach(c => {
+      try {
+        if (!c || !c.canvas) return;
+        c.canvas.style.height = '';
+        c.canvas.style.width = '';
+        c.canvas.removeAttribute('height');
+        c.canvas.removeAttribute('width');
+        c.resize();
+      } catch(e){}
+    });
+  };
+  // Resize instantly (close is instant) + one more after open animation
+  requestAnimationFrame(doResize);
+  setTimeout(doResize, 400);
+}
+function resetTiers() {
+  ACTIVE_TIERS.clear();
+  ['S','M','L','XL'].forEach(t => ACTIVE_TIERS.add(t));
+  document.querySelectorAll('.tier-pill-btn').forEach(b => b.classList.add('active'));
+  renderOverview();
+}
+
+function scopeRow(r) {
+  if (ACTIVE_TIERS.size === 4) return r;
+  const custMap = { S: r.s1+r.s3, M: r.m1+r.m3, L: r.l1+r.l3, XL: r.xl1+r.xl3 };
+  const valMap  = { S: r.vS,       M: r.vM,       L: r.vL,       XL: r.vXL };
+  let cust = 0, val = 0;
+  ACTIVE_TIERS.forEach(t => { cust += custMap[t]; val += valMap[t]; });
+  return { ...r,
+    cust, value: val,
+    vS: ACTIVE_TIERS.has('S') ? r.vS : 0,
+    vM: ACTIVE_TIERS.has('M') ? r.vM : 0,
+    vL: ACTIVE_TIERS.has('L') ? r.vL : 0,
+    vXL: ACTIVE_TIERS.has('XL') ? r.vXL : 0,
+    s1: ACTIVE_TIERS.has('S') ? r.s1 : 0, s3: ACTIVE_TIERS.has('S') ? r.s3 : 0,
+    m1: ACTIVE_TIERS.has('M') ? r.m1 : 0, m3: ACTIVE_TIERS.has('M') ? r.m3 : 0,
+    l1: ACTIVE_TIERS.has('L') ? r.l1 : 0, l3: ACTIVE_TIERS.has('L') ? r.l3 : 0,
+    xl1: ACTIVE_TIERS.has('XL') ? r.xl1 : 0, xl3: ACTIVE_TIERS.has('XL') ? r.xl3 : 0,
+  };
+}
+
+// === URL Deep Link ===
+function syncURL() {
+  try {
+  const p = new URLSearchParams();
+  const m = document.getElementById('f-month')?.value;
+  const a = document.getElementById('f-area')?.value;
+  const b = document.getElementById('f-branch')?.value;
+  const mt = document.getElementById('f-metric')?.value;
+  if (m) p.set('m', m);
+  if (a && a !== 'all') p.set('area', a);
+  if (b && b !== 'all') p.set('branch', b);
+  if (mt && mt !== 'value') p.set('sort', mt);
+  if (CURRENT_DIVISION !== 'all') p.set('div', CURRENT_DIVISION);
+  if (CURRENT_YEAR !== 'all') p.set('year', CURRENT_YEAR);
+  if (ACTIVE_TIERS.size < 4) p.set('tiers', [...ACTIVE_TIERS].join(''));
+  const qs = p.toString();
+  history.replaceState(null, '', qs ? '?' + qs : location.pathname);
+  } catch(e) {}
+}
+function loadFromURL() {
+  const p = new URLSearchParams(location.search);
+  if (p.get('div')) CURRENT_DIVISION = p.get('div');
+  if (p.get('year')) CURRENT_YEAR = p.get('year');
+  const tiersParam = p.get('tiers');
+  if (tiersParam) {
+    ACTIVE_TIERS.clear();
+    ['S','M','L','XL'].forEach(t => { if (tiersParam.includes(t.replace('XL','X'))) ACTIVE_TIERS.add(t); });
+    // Better: match XL first
+    ACTIVE_TIERS.clear();
+    if (tiersParam.includes('XL')) ACTIVE_TIERS.add('XL');
+    const p2 = tiersParam.replace(/XL/g,'');
+    ['S','M','L'].forEach(t => { if (p2.includes(t)) ACTIVE_TIERS.add(t); });
+    if (ACTIVE_TIERS.size === 0) ['S','M','L','XL'].forEach(t => ACTIVE_TIERS.add(t));
+  }
+  const m = p.get('m'), a = p.get('area'), b = p.get('branch'), sort = p.get('sort');
+  return { m, a, b, sort };
+}
+function applyURLFilters(u) {
+  if (u.m && document.getElementById('f-month').querySelector(`option[value="${u.m}"]`)) {
+    document.getElementById('f-month').value = u.m;
+  }
+  if (u.a) {
+    populateAreaOptions();
+    if (document.getElementById('f-area').querySelector(`option[value="${u.a}"]`)) {
+      document.getElementById('f-area').value = u.a;
+      updateBranchOptions();
+    }
+  }
+  if (u.b && document.getElementById('f-branch').querySelector(`option[value="${u.b}"]`)) {
+    document.getElementById('f-branch').value = u.b;
+  }
+  if (u.sort) document.getElementById('f-metric').value = u.sort;
+  document.querySelectorAll('.division-btn').forEach(x => x.classList.toggle('active', x.dataset.div === CURRENT_DIVISION));
+  document.querySelectorAll('.tier-pill-btn').forEach(x => x.classList.toggle('active', ACTIVE_TIERS.has(x.dataset.tier)));
+}
+
+function setTierMode(mode) {
+  TIER_MODE = mode;
+  document.querySelectorAll('[data-tier-mode]').forEach(b => b.classList.toggle('active', b.dataset.tierMode === mode));
+  const month = document.getElementById('f-month').value;
+  const area = document.getElementById('f-area').value;
+  const branch = document.getElementById('f-branch').value;
+  const rows = filterRows(month, area, branch);
+  renderTier(rows);
+}
+function setAreaMode(mode) {
+  AREA_MODE = mode;
+  document.querySelectorAll('[data-area-mode]').forEach(b => b.classList.toggle('active', b.dataset.areaMode === mode));
+  const month = document.getElementById('f-month').value;
+  renderArea(month);
+}
+function setAllTierMode(mode) {
+  ALL_TIER_MODE = mode;
+  document.querySelectorAll('[data-alltier-mode]').forEach(b => b.classList.toggle('active', b.dataset.alltierMode === mode));
+  const month = document.getElementById('f-month').value;
+  const area = document.getElementById('f-area').value;
+  const branch = document.getElementById('f-branch').value;
+  const rows = filterRows(month, area, branch);
+  renderAllTier(rows);
+}
+
+function getVisibleMonths() {
+  if (CURRENT_YEAR === 'all') return MONTHS;
+  return MONTHS.filter(m => m.endsWith('.' + CURRENT_YEAR));
+}
+function applyDivision(rows) {
+  if (CURRENT_DIVISION === 'all') return rows;
+  return rows.filter(r => getDivision(r.branch) === CURRENT_DIVISION);
+}
+function switchDivision(div) {
+  CURRENT_DIVISION = div;
+  document.querySelectorAll('.division-btn').forEach(b => b.classList.toggle('active', b.dataset.div === div));
+  // Reset area/branch filters since divisions have different areas
+  document.getElementById('f-area').value = 'all';
+  populateAreaOptions();
+  updateBranchOptions();
+  renderOverview();
+  // Also refresh VS mode if currently active
+  populateVSSides();
+  if (document.getElementById('vs-container').classList.contains('active')) renderVS();
+}
+
+function getDivisionBranches() {
+  if (CURRENT_DIVISION === 'central') return ALL_BRANCHES.filter(b => CENTRAL_BRANCHES.has(b));
+  if (CURRENT_DIVISION === 'province') return ALL_BRANCHES.filter(b => PROVINCE_BRANCHES.has(b));
+  return ALL_BRANCHES;
+}
+function getDivisionAreas() {
+  // Areas that contain at least one branch in current division
+  const branches = getDivisionBranches();
+  const areaSet = new Set();
+  MONTHS.forEach(m => (DATA[m]||[]).forEach(r => { if (branches.includes(r.branch)) areaSet.add(r.area); }));
+  return AREAS.filter(a => areaSet.has(a));
+}
+
+
+const TIER_COLORS = {};
+
+const fmt = (n) => {
+  if (!n) return '0';
+  if (n >= 1e6) return (n/1e6).toFixed(2) + 'M';
+  if (n >= 1e3) return (n/1e3).toFixed(1) + 'K';
+  return n.toFixed(0);
+};
+const fmtFull = (n) => new Intl.NumberFormat('th-TH', {maximumFractionDigits: 0}).format(n || 0);
+const fmtPct = (n) => (n >= 0 ? '+' : '') + n.toFixed(1) + '%';
+
+const COLOR = {};
+function readTokens() {
+  const cs = getComputedStyle(document.documentElement);
+  const g = (n) => cs.getPropertyValue(n).trim();
+  Object.assign(COLOR, {
+    primary: g('--series'), primarySoft: g('--series-soft'), light: g('--series-2'),
+    pos: g('--pos'), neg: g('--neg'), red: g('--neg'),
+    posSoft: g('--pos-soft'), negSoft: g('--neg-soft'), flatSoft: g('--flat-soft'),
+    neutral: g('--neutral'), neutral2: g('--neutral-2'),
+    text: g('--t1'), muted: g('--t3'), border: g('--line'), grid: g('--grid'),
+    tipBg: g('--tip-bg'), tipInk: g('--tip-ink'), heat: g('--heat'), onHeat: g('--on-heat'),
+    bg: g('--bg'), card: g('--card')
+  });
+  Object.assign(TIER_COLORS, { S: g('--tier-s'), M: g('--tier-m'), L: g('--tier-l'), XL: g('--tier-xl') });
+  if (window.Chart) {
+    Chart.defaults.color = COLOR.muted;
+    Chart.defaults.borderColor = COLOR.grid;
+    Chart.defaults.font.family = '"Noto Sans Thai", system-ui, sans-serif';
+    Chart.defaults.font.size = 12;
+  }
+}
+readTokens();
+
+let charts = {};
+
+function switchMode(mode) {
+  document.querySelectorAll('.mode-btn').forEach(b => b.classList.toggle('active', b.dataset.mode === mode));
+  document.getElementById('overview-container').style.display = mode === 'overview' ? '' : 'none';
+  document.getElementById('vs-container').classList.toggle('active', mode === 'vs');
+  if (mode === 'vs') renderVS();
+}
+
+function populateAreaOptions() {
+  const fArea = document.getElementById('f-area');
+  const cur = fArea.value;
+  fArea.innerHTML = '<option value="all">ทุกเขต</option>';
+  getDivisionAreas().forEach(a => {
+    const o = document.createElement('option'); o.value = a; o.textContent = a; fArea.appendChild(o);
+  });
+  fArea.value = [...fArea.options].some(o => o.value === cur) ? cur : 'all';
+}
+
+function updateDivisionCounts() {
+  document.getElementById('cnt-all').textContent = '(' + ALL_BRANCHES.length + ')';
+  document.getElementById('cnt-central').textContent = '(' + ALL_BRANCHES.filter(b => CENTRAL_BRANCHES.has(b)).length + ')';
+  document.getElementById('cnt-province').textContent = '(' + ALL_BRANCHES.filter(b => PROVINCE_BRANCHES.has(b)).length + ')';
+}
+
+function initFilters() {
+  const fMonth = document.getElementById('f-month');
+  MONTHS.slice().reverse().forEach(m => {
+    const o = document.createElement('option'); o.value = m; o.textContent = m; fMonth.appendChild(o);
+  });
+  fMonth.value = MONTHS[MONTHS.length - 1];
+
+  populateAreaOptions();
+  updateBranchOptions();
+  updateDivisionCounts();
+
+  ['f-month','f-area','f-branch','f-metric'].forEach(id => {
+    document.getElementById(id).addEventListener('change', () => {
+      if (id === 'f-area') updateBranchOptions();
+      renderOverview();
+    });
+  });
+}
+
+function updateBranchOptions() {
+  const area = document.getElementById('f-area').value;
+  const fBranch = document.getElementById('f-branch');
+  fBranch.innerHTML = '<option value="all">ทุกสาขา</option>';
+  const divBranches = getDivisionBranches();
+  const branches = area === 'all'
+    ? divBranches
+    : [...new Set(MONTHS.flatMap(m => DATA[m].filter(r => r.area === area).map(r => r.branch)))].filter(b => divBranches.includes(b));
+  branches.forEach(b => {
+    const o = document.createElement('option'); o.value = b; o.textContent = b; fBranch.appendChild(o);
+  });
+}
+
+function filterRows(month, area, branch) {
+  let rows = DATA[month] || [];
+  const manualMiss = new Set(MANUAL_MISSING[month] || []);
+  if (manualMiss.size) rows = rows.filter(r => !manualMiss.has(r.branch));
+  rows = applyDivision(rows);
+  if (area !== 'all') rows = rows.filter(r => r.area === area);
+  if (branch !== 'all') rows = rows.filter(r => r.branch === branch);
+  return rows.map(scopeRow).filter(r => r.cust > 0 || r.value > 0);
+}
+
+// Mini sparkline drawing
+function computeTrend(values) {
+  // linear regression slope on non-zero tail values
+  const vals = values.filter(v => v > 0);
+  if (vals.length < 2) return { slope: 0, pct: 0 };
+  const n = vals.length;
+  let sumX=0, sumY=0, sumXY=0, sumXX=0;
+  vals.forEach((y, i) => { sumX += i; sumY += y; sumXY += i*y; sumXX += i*i; });
+  const slope = (n*sumXY - sumX*sumY) / (n*sumXX - sumX*sumX);
+  const mean = sumY / n;
+  const pct = mean ? (slope / mean) * 100 : 0;
+  // Also recent change: avg last 3 vs prior 3
+  const tail = vals.slice(-3), head = vals.slice(-6, -3);
+  const tailAvg = tail.reduce((s,v)=>s+v,0)/Math.max(tail.length,1);
+  const headAvg = head.length ? head.reduce((s,v)=>s+v,0)/head.length : tailAvg;
+  const recentPct = headAvg ? ((tailAvg - headAvg)/headAvg) * 100 : 0;
+  return { slope, pct, recentPct };
+}
+
+function drawSpark(canvas, values, forceColor) {
+  const ctx = canvas.getContext('2d');
+  const W = 72, H = 28;
+  canvas.width = W * window.devicePixelRatio;
+  canvas.height = H * window.devicePixelRatio;
+  canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
+  ctx.scale(window.devicePixelRatio, window.devicePixelRatio);
+  if (!values.length) return;
+  const max = Math.max(...values), min = Math.min(...values);
+  const range = max - min || 1;
+  const trend = computeTrend(values);
+  // Color: green if trending up, red if down, gray if flat
+  let color = forceColor;
+  if (!color) {
+    if (trend.slope > 0 && trend.recentPct > 2) color = COLOR.pos;
+    else if (trend.slope < 0 && trend.recentPct < -2) color = COLOR.neg;
+    else color = COLOR.muted;
+  }
+  const pad = 3;
+  const innerW = W - pad*2;
+  const innerH = H - pad*2;
+  // Area fill
+  ctx.beginPath();
+  values.forEach((v, i) => {
+    const x = (i / (values.length - 1)) * innerW + pad;
+    const y = H - pad - ((v - min) / range) * innerH;
+    if (i === 0) { ctx.moveTo(x, H-pad); ctx.lineTo(x, y); } else ctx.lineTo(x, y);
+  });
+  ctx.lineTo(W - pad, H - pad);
+  ctx.closePath();
+  const fillColor = color === COLOR.pos ? COLOR.posSoft : color === COLOR.neg ? COLOR.negSoft : COLOR.flatSoft;
+  ctx.fillStyle = fillColor;
+  ctx.fill();
+  // Line
+  ctx.beginPath();
+  ctx.strokeStyle = color; ctx.lineWidth = 1.8;
+  values.forEach((v, i) => {
+    const x = (i / (values.length - 1)) * innerW + pad;
+    const y = H - pad - ((v - min) / range) * innerH;
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  });
+  ctx.stroke();
+  // Min/Max dots
+  const maxIdx = values.indexOf(max);
+  const minIdx = values.indexOf(min);
+  const drawDot = (idx, v, dotColor) => {
+    const x = (idx / (values.length - 1)) * innerW + pad;
+    const y = H - pad - ((v - min) / range) * innerH;
+    ctx.beginPath(); ctx.arc(x, y, 2, 0, Math.PI*2);
+    ctx.fillStyle = dotColor; ctx.fill();
+  };
+  drawDot(maxIdx, max, COLOR.pos);
+  if (minIdx !== maxIdx) drawDot(minIdx, min, COLOR.neg);
+  return trend;
+}
+
+function renderOverview() {
+  const month = document.getElementById('f-month').value;
+  const area = document.getElementById('f-area').value;
+  const branch = document.getElementById('f-branch').value;
+  const metric = document.getElementById('f-metric').value;
+  const target = parseFloat(document.getElementById('target-value').value) || 0;
+  const targetCust = parseFloat(document.getElementById('target-cust').value) || 0;
+  const search = (document.getElementById('search-branch').value || '').toLowerCase();
+
+  const rows = filterRows(month, area, branch);
+  const totalValue = rows.reduce((s,r) => s + r.value, 0);
+  const totalCust = rows.reduce((s,r) => s + r.cust, 0);
+
+  const prevMonthIdx = MONTHS.indexOf(month) - 1;
+  let momPct = 0;
+  if (prevMonthIdx >= 0) {
+    const prev = filterRows(MONTHS[prevMonthIdx], area, branch).reduce((s,r) => s + r.value, 0);
+    if (prev) momPct = ((totalValue - prev) / prev) * 100;
+  }
+
+  const yoyMonth = MONTHS.find(m => m.startsWith(month.slice(0,3)) && m !== month);
+  let yoyPct = 0;
+  if (yoyMonth) {
+    const y = filterRows(yoyMonth, area, branch).reduce((s,r) => s + r.value, 0);
+    if (y) yoyPct = ((totalValue - y) / y) * 100;
+  }
+
+  const sorted = [...rows].sort((a,b) => b.value - a.value);
+  const top = sorted[0];
+
+  const valPct = target ? (totalValue / target * 100) : 0;
+  const custPct = targetCust ? (totalCust / targetCust * 100) : 0;
+
+  document.getElementById('kpis').innerHTML = `
+    <div class="kpi-card">
+      <div class="kpi-label">มูลค่ารวม</div>
+      <div class="kpi-value">฿${fmt(totalValue)}</div>
+      <div class="kpi-change ${momPct >= 0 ? 'up' : 'down'}">${momPct >= 0 ? '▲' : '▼'} ${fmtPct(momPct)} MoM</div>
+      <div class="target-bar"><div class="target-bar-fill" style="width:${Math.min(valPct, 100)}%"></div></div>
+      <div class="kpi-sub">${valPct.toFixed(1)}% ของเป้า ฿${fmt(target)}</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">จำนวนลูกค้า</div>
+      <div class="kpi-value">${fmtFull(totalCust)}</div>
+      <div class="kpi-change ${yoyPct >= 0 ? 'up' : 'down'}">${yoyMonth ? (yoyPct >= 0 ? '▲' : '▼') + ' ' + fmtPct(yoyPct) + ' YoY' : '—'}</div>
+      <div class="target-bar"><div class="target-bar-fill" style="width:${Math.min(custPct, 100)}%"></div></div>
+      <div class="kpi-sub">${custPct.toFixed(1)}% ของเป้า ${fmtFull(targetCust)}</div>
+    </div>
+    <div class="kpi-card" onclick="openDrillDown('${top ? top.branch.replace(/'/g, "&#39;") : ''}', '${month}')" style="cursor:pointer;">
+      <div class="kpi-label">สาขาดีที่สุด</div>
+      <div class="kpi-value sm">${top ? top.branch : '—'}</div>
+      <div class="kpi-change up">฿${top ? fmt(top.value) : 0}</div>
+      <div class="kpi-sub link">คลิกดูรายละเอียด</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">จำนวนสาขา</div>
+      <div class="kpi-value">${rows.length}</div>
+      <div class="kpi-change up">เฉลี่ย ฿${fmt(rows.length ? totalValue/rows.length : 0)}/สาขา</div>
+    </div>
+  `;
+
+  renderTrend(area, branch, target);
+  renderRanking(rows, metric, month, search);
+  renderTier(rows);
+  renderAllTier(rows);
+  renderArea(month);
+  renderHeatmap();
+  renderMovement(month, area);
+  renderDivisionCompare(month);
+  renderInsights(month, area);
+  renderMissingBanner(month);
+  renderAreaChangeNote(month);
+  syncURL();
+}
+
+function renderAreaChangeNote(month) {
+  // Show note when month is JUN.26 or later (any 2026 month >= JUN)
+  const note = document.getElementById('area-change-note');
+  if (!note) return;
+  const monthMap = { JAN:1, FEB:2, MAR:3, APR:4, MAY:5, JUN:6, JUL:7, AUG:8, SEP:9, OCT:10, NOV:11, DEC:12 };
+  const [mm, yy] = month.split('.');
+  const y = parseInt(yy);
+  const m = monthMap[mm] || 0;
+  const show = (y > 26) || (y === 26 && m >= 6);
+  note.classList.toggle('active', show);
+}
+
+function renderTrend(area, branch, target) {
+  const visMonths = getVisibleMonths();
+  const labels = [...visMonths];
+  const actual = visMonths.map(m => filterRows(m, area, branch).reduce((s,r) => s + r.value, 0));
+
+  // YoY overlay: for each visible month, find same month prev year
+  const yoyLine = visMonths.map(m => {
+    const [mm, yy] = m.split('.');
+    const prevYear = String(parseInt(yy) - 1).padStart(2, '0');
+    const prevMonth = mm + '.' + prevYear;
+    if (!DATA[prevMonth]) return null;
+    return filterRows(prevMonth, area, branch).reduce((s,r) => s + r.value, 0) || null;
+  });
+
+  const forecast = [...actual];
+  for (let i = 1; i <= 3; i++) {
+    labels.push('F+' + i);
+    const slice = forecast.slice(-3);
+    forecast.push(slice.reduce((s,v) => s+v, 0) / slice.length);
+  }
+  const actualPadded = [...actual, ...Array(3).fill(null)];
+  const forecastLine = Array(actual.length - 1).fill(null).concat(forecast.slice(actual.length - 1));
+  const yoyPadded = [...yoyLine, ...Array(3).fill(null)];
+
+  if (charts.trend) charts.trend.destroy();
+  charts.trend = new Chart(document.getElementById('trendChart'), {
+    type: 'line',
+    data: { labels, datasets: [
+      { label: 'มูลค่าจริง', data: actualPadded, borderColor: COLOR.primary, backgroundColor: COLOR.primarySoft, fill: true, tension: 0.3, borderWidth: 2.5, pointRadius: 0, pointHoverRadius: 5 },
+      { label: 'YoY (ปีก่อน)', data: yoyPadded, borderColor: COLOR.neutral, borderDash: [4,3], fill: false, tension: 0.3, borderWidth: 1.5, pointRadius: 0, pointHoverRadius: 4 },
+      { label: 'Forecast', data: forecastLine, borderColor: COLOR.light, borderDash: [6,4], fill: false, tension: 0.3, borderWidth: 2, pointRadius: 3 },
+      { label: 'เป้า', data: Array(labels.length).fill(target), borderColor: COLOR.red, borderDash: [3,3], fill: false, borderWidth: 1.5, pointRadius: 0 }
+    ]},
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: { legend: { display: false }, tooltip: { backgroundColor: COLOR.tipBg, titleColor: COLOR.tipInk, bodyColor: COLOR.tipInk, borderColor: COLOR.primary, borderWidth: 1, callbacks: { label: (ctx) => ctx.dataset.label + ': ฿' + (ctx.parsed.y ? fmtFull(ctx.parsed.y) : 0) } } },
+      scales: {
+        x: { grid: { display: false }, ticks: { color: COLOR.muted, font: { size: 11 } } },
+        y: { grid: { color: COLOR.grid }, ticks: { color: COLOR.muted, callback: (v) => '฿' + fmt(v) }, min: (CURRENT_DIVISION === 'all' || CURRENT_DIVISION === 'central') ? 100000000 : undefined }
+      }
+    }
+  });
+}
+
+// Pinned branches (persisted in memory only)
+const PINNED = new Set();
+function togglePin(branch) {
+  if (PINNED.has(branch)) PINNED.delete(branch);
+  else PINNED.add(branch);
+  renderOverview();
+  event.stopPropagation();
+}
+
+function renderRanking(rows, metric, month, search) {
+  let sortedRows;
+  const prevMonthIdx = MONTHS.indexOf(month) - 1;
+  if (metric === 'growth') {
+    sortedRows = rows.map(r => {
+      let g = 0;
+      if (prevMonthIdx >= 0) {
+        const prev = DATA[MONTHS[prevMonthIdx]].find(p => p.branch === r.branch);
+        if (prev && prev.value) g = ((r.value - prev.value) / prev.value) * 100;
+      }
+      return { ...r, growth: g };
+    }).sort((a,b) => b.growth - a.growth);
+  } else {
+    sortedRows = [...rows].sort((a,b) => b[metric] - a[metric]);
+  }
+
+  if (search) sortedRows = sortedRows.filter(r => r.branch.toLowerCase().includes(search) || (r.area && r.area.toLowerCase().includes(search)));
+
+  // Pre-compute series + trend for each, count up/down/flat
+  const enriched = sortedRows.map(r => {
+    const series = MONTHS.map(m => {
+      const row = (DATA[m] || []).find(x => x.branch === r.branch);
+      return row ? row.value : 0;
+    });
+    const trend = computeTrend(series);
+    return { ...r, series, trend };
+  });
+
+  let upCount = 0, downCount = 0, flatCount = 0;
+  enriched.forEach(r => {
+    if (r.trend.recentPct > 2) upCount++;
+    else if (r.trend.recentPct < -2) downCount++;
+    else flatCount++;
+  });
+
+  // Avg value for status dot threshold
+  const avgVal = enriched.length ? enriched.reduce((s,r)=>s+r.value,0) / enriched.length : 0;
+
+  // Reorder: pinned first
+  enriched.sort((a, b) => {
+    const ap = PINNED.has(a.branch) ? 0 : 1;
+    const bp = PINNED.has(b.branch) ? 0 : 1;
+    if (ap !== bp) return ap - bp;
+    return 0; // keep existing order
+  });
+
+  // Summary bar
+  document.getElementById('ranking-summary').innerHTML = `
+    <div class="summary-pill up"><span class="ico">▲</span><span class="num">${upCount}</span><span>ขึ้น</span></div>
+    <div class="summary-pill down"><span class="ico">▼</span><span class="num">${downCount}</span><span>ลง</span></div>
+    <div class="summary-pill flat"><span class="ico">●</span><span class="num">${flatCount}</span><span>นิ่ง</span></div>
+    <div class="total">รวม ${enriched.length}/43 สาขา</div>
+  `;
+
+  // Status dot: high / mid / low vs avg
+  const statusOf = (v) => v >= avgVal * 1.2 ? 'high' : v >= avgVal * 0.6 ? 'mid' : 'low';
+
+  const html = enriched.map((r, i) => {
+    // Anomaly z-score: current value vs mean/stddev of last 6 months (excluding current)
+    const baseline = r.series.slice(-7, -1).filter(v => v > 0);
+    let anomaly = null;
+    if (baseline.length >= 3) {
+      const mean = baseline.reduce((s,v)=>s+v,0) / baseline.length;
+      const variance = baseline.reduce((s,v)=>s+(v-mean)**2, 0) / baseline.length;
+      const std = Math.sqrt(variance);
+      if (std > 0 && r.value > 0) {
+        const z = (r.value - mean) / std;
+        if (z > 2) anomaly = { type: 'hot', z: z.toFixed(1) };
+        else if (z < -2) anomaly = { type: 'cold', z: z.toFixed(1) };
+      }
+    }
+    // Original sort index for rank number
+    const origIdx = sortedRows.findIndex(x => x.branch === r.branch);
+    let display;
+    if (metric === 'growth') display = `<span style="color:${r.growth >= 0 ? COLOR.pos : COLOR.neg}">${fmtPct(r.growth)}</span>`;
+    else if (metric === 'value') display = '฿' + fmt(r.value);
+    else display = fmtFull(r.cust) + ' ราย';
+    const rankClass = origIdx === 0 ? 'top1' : origIdx === 1 ? 'top2' : origIdx === 2 ? 'top3' : '';
+    const sparkId = 'spark-' + i;
+    const isPinned = PINNED.has(r.branch);
+    const trendCls = r.trend.recentPct > 2 ? 'up' : r.trend.recentPct < -2 ? 'down' : 'flat';
+    const trendArrow = trendCls === 'up' ? '▲' : trendCls === 'down' ? '▼' : '●';
+    const status = statusOf(r.value);
+    const safeName = r.branch.replace(/'/g, "&#39;");
+    return `<div class="ranking-item ${isPinned ? 'pinned' : ''}" onclick="openDrillDown('${safeName}', '${month}')">
+      <div class="rank-num ${rankClass}">${origIdx + 1}</div>
+      <div class="rank-info">
+        <div class="rank-name-line">
+          <span class="rank-status-dot ${status}" title="${status === 'high' ? 'สูงกว่าค่าเฉลี่ย' : status === 'mid' ? 'ใกล้ค่าเฉลี่ย' : 'ต่ำกว่าค่าเฉลี่ย'}"></span>
+          <span class="rank-name">${r.branch}</span>
+          <span class="trend-badge ${trendCls}">${trendArrow} ${fmtPct(r.trend.recentPct)}</span>
+          ${anomaly ? `<span class="anomaly-badge ${anomaly.type}" title="z-score ${anomaly.z}σ vs 6 เดือน">${anomaly.type === 'hot' ? 'outlier สูง' : 'outlier ต่ำ'}</span>` : ''}
+        </div>
+        <div class="rank-meta">${r.area} • ${r.cust} ราย</div>
+      </div>
+      <canvas class="rank-spark" id="${sparkId}"></canvas>
+      <div class="rank-value">${display}</div>
+      <button class="pin-btn ${isPinned ? 'active' : ''}" onclick="togglePin('${safeName}')" title="${isPinned ? 'ยกเลิก pin' : 'Pin สาขานี้'}"><svg viewBox="0 0 24 24"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9L12 3Z"/></svg></button>
+    </div>`;
+  }).join('');
+  document.getElementById('ranking').innerHTML = html || '<div class="empty-state">ไม่พบสาขาที่ตรงกับการค้นหา</div>';
+
+  // Draw sparklines
+  enriched.forEach((r, i) => {
+    const canvas = document.getElementById('spark-' + i);
+    if (canvas) drawSpark(canvas, r.series);
+  });
+}
+
+function renderTier(rows) {
+  const top = [...rows].sort((a,b) => b.value - a.value).slice(0, 10);
+  const labels = top.map(r => r.branch);
+  const isVal = TIER_MODE === 'value';
+  const dataS = top.map(r => isVal ? r.vS : (r.s1+r.s3));
+  const dataM = top.map(r => isVal ? r.vM : (r.m1+r.m3));
+  const dataL = top.map(r => isVal ? r.vL : (r.l1+r.l3));
+  const dataXL = top.map(r => isVal ? r.vXL : (r.xl1+r.xl3));
+  const fmtVal = (v) => isVal ? '฿' + fmtFull(v) : fmtFull(v) + ' ราย';
+  if (charts.tier) charts.tier.destroy();
+  charts.tier = new Chart(document.getElementById('tierChart'), {
+    type: 'bar',
+    data: { labels, datasets: [
+      { label: 'S', data: dataS, backgroundColor: TIER_COLORS.S },
+      { label: 'M', data: dataM, backgroundColor: TIER_COLORS.M },
+      { label: 'L', data: dataL, backgroundColor: TIER_COLORS.L },
+      { label: 'XL', data: dataXL, backgroundColor: TIER_COLORS.XL }
+    ]},
+    options: {
+      indexAxis: 'y', responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false }, tooltip: { backgroundColor: COLOR.tipBg, titleColor: COLOR.tipInk, bodyColor: COLOR.tipInk, callbacks: { label: (ctx) => ctx.dataset.label + ': ' + fmtVal(ctx.parsed.x) } } },
+      scales: {
+        x: { stacked: true, grid: { color: COLOR.grid }, ticks: { color: COLOR.muted, callback: (v) => isVal ? '฿' + fmt(v) : fmt(v) } },
+        y: { stacked: true, grid: { display: false }, ticks: { color: COLOR.text, font: { size: 11 } } }
+      }
+    }
+  });
+}
+
+function renderAllTier(rows) {
+  const isVal = ALL_TIER_MODE === 'value';
+  const sorted = [...rows].sort((a,b) => isVal ? b.value - a.value : (b.s1+b.s3+b.m1+b.m3+b.l1+b.l3+b.xl1+b.xl3) - (a.s1+a.s3+a.m1+a.m3+a.l1+a.l3+a.xl1+a.xl3));
+  const labels = sorted.map(r => r.branch);
+  const fmtTip = (v) => isVal ? '฿' + fmtFull(v) : fmtFull(v) + ' ราย';
+  if (charts.allTier) charts.allTier.destroy();
+  charts.allTier = new Chart(document.getElementById('allTierChart'), {
+    type: 'bar',
+    data: { labels, datasets: [
+      { label: 'S', data: sorted.map(r => isVal ? r.vS : (r.s1+r.s3)), backgroundColor: TIER_COLORS.S },
+      { label: 'M', data: sorted.map(r => isVal ? r.vM : (r.m1+r.m3)), backgroundColor: TIER_COLORS.M },
+      { label: 'L', data: sorted.map(r => isVal ? r.vL : (r.l1+r.l3)), backgroundColor: TIER_COLORS.L },
+      { label: 'XL', data: sorted.map(r => isVal ? r.vXL : (r.xl1+r.xl3)), backgroundColor: TIER_COLORS.XL }
+    ]},
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false }, tooltip: { backgroundColor: COLOR.tipBg, titleColor: COLOR.tipInk, bodyColor: COLOR.tipInk, callbacks: { label: (ctx) => ctx.dataset.label + ': ' + fmtTip(ctx.parsed.y) } } },
+      scales: {
+        x: { stacked: true, grid: { display: false }, ticks: { color: COLOR.muted, font: { size: 11 }, maxRotation: 45, minRotation: 45 } },
+        y: { stacked: true, grid: { color: COLOR.grid }, ticks: { color: COLOR.muted, callback: (v) => isVal ? '฿' + fmt(v) : fmt(v) } }
+      }
+    }
+  });
+}
+
+function renderArea(month) {
+  const isVal = AREA_MODE === 'value';
+  const divBranches = getDivisionBranches();
+  const rows = (DATA[month] || []).filter(r => divBranches.includes(r.branch));
+  const byAreaVal = {}, byAreaCust = {};
+  rows.forEach(r => {
+    byAreaVal[r.area] = (byAreaVal[r.area] || 0) + r.value;
+    byAreaCust[r.area] = (byAreaCust[r.area] || 0) + r.cust;
+  });
+  const divAreas = getDivisionAreas();
+  const labels = divAreas.filter(a => byAreaVal[a]);
+  const values = labels.map(a => isVal ? byAreaVal[a] : byAreaCust[a]);
+
+  if (charts.area) charts.area.destroy();
+  charts.area = new Chart(document.getElementById('areaChart'), {
+    type: 'bar',
+    data: { labels, datasets: [{ label: isVal ? 'มูลค่า' : 'จำนวน', data: values, backgroundColor: COLOR.primary, borderRadius: 4 }]},
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      onClick: (e, items) => { if (items.length) { const a = labels[items[0].index]; document.getElementById('f-area').value = a; updateBranchOptions(); renderOverview(); } },
+      plugins: { legend: { display: false }, tooltip: { backgroundColor: COLOR.tipBg, titleColor: COLOR.tipInk, bodyColor: COLOR.tipInk, callbacks: { label: (ctx) => isVal ? '฿' + fmtFull(ctx.parsed.y) : fmtFull(ctx.parsed.y) + ' ราย' } } },
+      scales: {
+        x: { grid: { display: false }, ticks: { color: COLOR.muted, font: { size: 11 } } },
+        y: { grid: { color: COLOR.grid }, ticks: { color: COLOR.muted, callback: (v) => isVal ? '฿' + fmt(v) : fmt(v) } }
+      }
+    }
+  });
+}
+
+function renderHeatmap() {
+  const divAreas = getDivisionAreas();
+  const divBranches = getDivisionBranches();
+  const matrix = {};
+  const visMonths = getVisibleMonths();
+  divAreas.forEach(a => {
+    matrix[a] = visMonths.map(m => {
+      return (DATA[m] || []).filter(r => r.area === a && divBranches.includes(r.branch)).reduce((s,r) => s + r.value, 0);
+    });
+  });
+  const allVals = Object.values(matrix).flat();
+  const max = Math.max(...allVals);
+
+  let html = '<table class="heatmap-table"><thead><tr><th class="label">เขต</th>';
+  visMonths.forEach(m => html += `<th>${m}</th>`);
+  html += '</tr></thead><tbody>';
+  divAreas.forEach(a => {
+    html += `<tr><td class="label" onclick="document.getElementById('f-area').value='${a}'; updateBranchOptions(); renderOverview();">${a}</td>`;
+    matrix[a].forEach((v, i) => {
+      const intensity = max ? v / max : 0;
+      const bg = `rgba(${COLOR.heat}, ${0.08 + intensity * 0.85})`;
+      const color = intensity > 0.55 ? COLOR.onHeat : COLOR.text;
+      html += `<td class="cell" style="background:${bg}; color:${color};" title="${a} • ${visMonths[i]} • ฿${fmtFull(v)}" onclick="document.getElementById('f-month').value='${visMonths[i]}'; document.getElementById('f-area').value='${a}'; updateBranchOptions(); renderOverview();">${fmt(v)}</td>`;
+    });
+    html += '</tr>';
+  });
+  html += '</tbody></table>';
+  document.getElementById('heatmap').innerHTML = html;
+}
+
+// Customer Movement
+function renderMovement(month, area) {
+  const prevIdx = MONTHS.indexOf(month) - 1;
+  if (prevIdx < 0) {
+    document.getElementById('movement').innerHTML = '<div class="empty-state" style="grid-column:1/-1">เดือนแรก ไม่มีเดือนก่อนหน้าให้เปรียบเทียบ</div>';
+    if (charts.movement) charts.movement.destroy();
+    return;
+  }
+  const curRows = applyDivision((DATA[month] || []).filter(r => area === 'all' || r.area === area));
+  const prevRows = applyDivision((DATA[MONTHS[prevIdx]] || []).filter(r => area === 'all' || r.area === area));
+
+  // Branch-level: New = active this month, lower active prev; Stay = active both; Lost = inactive
+  // Since data is branch-level (not customer-level), use customer count as proxy:
+  // For each branch: stay = min(cur, prev), new = max(cur-prev, 0), lost = max(prev-cur, 0)
+  let totalNew = 0, totalStay = 0, totalLost = 0;
+  curRows.forEach(c => {
+    const p = prevRows.find(x => x.branch === c.branch);
+    const prevC = p ? p.cust : 0;
+    totalStay += Math.min(c.cust, prevC);
+    if (c.cust > prevC) totalNew += c.cust - prevC;
+  });
+  prevRows.forEach(p => {
+    const c = curRows.find(x => x.branch === p.branch);
+    const curC = c ? c.cust : 0;
+    if (p.cust > curC) totalLost += p.cust - curC;
+  });
+
+  document.getElementById('movement').innerHTML = `
+    <div class="movement-card new"><div class="movement-num">+${fmtFull(totalNew)}</div><div class="movement-label">New / Upgraded</div></div>
+    <div class="movement-card stay"><div class="movement-num">${fmtFull(totalStay)}</div><div class="movement-label">Stay / Active</div></div>
+    <div class="movement-card lost"><div class="movement-num">−${fmtFull(totalLost)}</div><div class="movement-label">Lost / Downgraded</div></div>
+  `;
+
+  // Stacked bar: last 6 months movement
+  const last6 = MONTHS.slice(-7);
+  const newSeries = [], staySeries = [], lostSeries = [];
+  for (let i = 1; i < last6.length; i++) {
+    const c = applyDivision((DATA[last6[i]] || []).filter(r => area === 'all' || r.area === area));
+    const p = applyDivision((DATA[last6[i-1]] || []).filter(r => area === 'all' || r.area === area));
+    let n=0, s=0, l=0;
+    c.forEach(x => { const pp = p.find(y => y.branch === x.branch); const pc = pp ? pp.cust : 0; s += Math.min(x.cust, pc); if (x.cust > pc) n += x.cust - pc; });
+    p.forEach(x => { const cc = c.find(y => y.branch === x.branch); const cv = cc ? cc.cust : 0; if (x.cust > cv) l += x.cust - cv; });
+    newSeries.push(n); staySeries.push(s); lostSeries.push(-l);
+  }
+
+  if (charts.movement) charts.movement.destroy();
+  charts.movement = new Chart(document.getElementById('movementChart'), {
+    type: 'bar',
+    data: { labels: last6.slice(1), datasets: [
+      { label: 'New', data: newSeries, backgroundColor: COLOR.pos },
+      { label: 'Stay', data: staySeries, backgroundColor: COLOR.neutral },
+      { label: 'Lost', data: lostSeries, backgroundColor: COLOR.neg }
+    ]},
+    options: { responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: { x: { stacked: true, grid: { display: false }, ticks: { color: COLOR.muted, font: { size: 11 } } }, y: { stacked: true, grid: { color: COLOR.grid }, ticks: { color: COLOR.muted } } }
+    }
+  });
+}
+
+// VS Mode
+function initVS() {
+  const vsMonth = document.getElementById('vs-month');
+  MONTHS.slice().reverse().forEach(m => {
+    const o = document.createElement('option'); o.value = m; o.textContent = m; vsMonth.appendChild(o);
+  });
+  vsMonth.value = MONTHS[MONTHS.length - 1];
+
+  ['vs-type','vs-month','vs-left','vs-right'].forEach(id => {
+    document.getElementById(id).addEventListener('change', () => {
+      if (id === 'vs-type') populateVSSides();
+      renderVS();
+    });
+  });
+  populateVSSides();
+}
+
+function populateVSSides() {
+  const type = document.getElementById('vs-type').value;
+  const left = document.getElementById('vs-left');
+  const right = document.getElementById('vs-right');
+  left.innerHTML = ''; right.innerHTML = '';
+  let opts = [];
+  if (type === 'branch') opts = getDivisionBranches();
+  else if (type === 'month') opts = MONTHS;
+  else if (type === 'area') opts = getDivisionAreas();
+  opts.forEach(v => {
+    const o1 = document.createElement('option'); o1.value = v; o1.textContent = v; left.appendChild(o1);
+    const o2 = document.createElement('option'); o2.value = v; o2.textContent = v; right.appendChild(o2);
+  });
+  left.value = opts[0]; right.value = opts[1] || opts[0];
+  document.getElementById('vs-month').disabled = (type === 'month');
+}
+
+function getVSData(side) {
+  const type = document.getElementById('vs-type').value;
+  const month = document.getElementById('vs-month').value;
+  const val = document.getElementById(side).value;
+  let rows = [];
+  let label = val;
+  if (type === 'branch') {
+    const row = (DATA[month] || []).find(r => r.branch === val);
+    rows = row ? [row] : [];
+    label = val + ' (' + month + ')';
+  } else if (type === 'month') {
+    rows = applyDivision(DATA[val] || []);
+    label = val;
+  } else if (type === 'area') {
+    rows = applyDivision((DATA[month] || []).filter(r => r.area === val));
+    label = val + ' (' + month + ')';
+  }
+  return { rows, label, type, month, val };
+}
+
+function aggregate(rows) {
+  return {
+    value: rows.reduce((s,r) => s + r.value, 0),
+    cust: rows.reduce((s,r) => s + r.cust, 0),
+    vS: rows.reduce((s,r) => s + r.vS, 0),
+    vM: rows.reduce((s,r) => s + r.vM, 0),
+    vL: rows.reduce((s,r) => s + r.vL, 0),
+    vXL: rows.reduce((s,r) => s + r.vXL, 0),
+    branches: rows.length
+  };
+}
+
+function renderVS() {
+  const L = getVSData('vs-left');
+  const R = getVSData('vs-right');
+  const aggL = aggregate(L.rows);
+  const aggR = aggregate(R.rows);
+
+  document.getElementById('vs-left-title').textContent = L.label;
+  document.getElementById('vs-right-title').textContent = R.label;
+
+  const renderMetrics = (id, agg) => {
+    document.getElementById(id).innerHTML = `
+      <div class="vs-metric"><span class="vs-metric-label">มูลค่ารวม</span><span class="vs-metric-value">฿${fmt(agg.value)}</span></div>
+      <div class="vs-metric"><span class="vs-metric-label">จำนวนลูกค้า</span><span class="vs-metric-value">${fmtFull(agg.cust)}</span></div>
+      <div class="vs-metric"><span class="vs-metric-label">มูลค่าเฉลี่ย/ลูกค้า</span><span class="vs-metric-value">฿${fmt(agg.cust ? agg.value/agg.cust : 0)}</span></div>
+      <div class="vs-metric"><span class="vs-metric-label">จำนวนสาขา</span><span class="vs-metric-value">${agg.branches}</span></div>
+    `;
+  };
+  renderMetrics('vs-left-metrics', aggL);
+  renderMetrics('vs-right-metrics', aggR);
+
+  const renderTierChart = (canvasId, agg) => {
+    if (charts[canvasId]) charts[canvasId].destroy();
+    charts[canvasId] = new Chart(document.getElementById(canvasId), {
+      type: 'doughnut',
+      data: { labels: ['S','M','L','XL'], datasets: [{ data: [agg.vS, agg.vM, agg.vL, agg.vXL], backgroundColor: [TIER_COLORS.S, TIER_COLORS.M, TIER_COLORS.L, TIER_COLORS.XL], borderWidth: 0 }]},
+      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { color: COLOR.muted, font: { size: 11 } } }, tooltip: { callbacks: { label: (ctx) => ctx.label + ': ฿' + fmtFull(ctx.parsed) } } } }
+    });
+  };
+  renderTierChart('vsLeftChart', aggL);
+  renderTierChart('vsRightChart', aggR);
+
+  const diff = (a, b) => b ? ((a - b) / b) * 100 : 0;
+  const diffVal = aggL.value - aggR.value;
+  const diffCust = aggL.cust - aggR.cust;
+  const diffAvg = (aggL.cust ? aggL.value/aggL.cust : 0) - (aggR.cust ? aggR.value/aggR.cust : 0);
+  document.getElementById('vs-diff').innerHTML = `
+    <div class="vs-diff-title">ฝั่งซ้าย เทียบกับ ฝั่งขวา</div>
+    <div class="vs-diff-row"><span class="vs-diff-label">มูลค่ารวม</span><span class="vs-diff-val ${diffVal >= 0 ? 'up' : 'down'}">${diffVal >= 0 ? '▲' : '▼'} ฿${fmt(Math.abs(diffVal))} (${fmtPct(diff(aggL.value, aggR.value))})</span></div>
+    <div class="vs-diff-row"><span class="vs-diff-label">จำนวนลูกค้า</span><span class="vs-diff-val ${diffCust >= 0 ? 'up' : 'down'}">${diffCust >= 0 ? '▲' : '▼'} ${fmtFull(Math.abs(diffCust))} ราย (${fmtPct(diff(aggL.cust, aggR.cust))})</span></div>
+    <div class="vs-diff-row"><span class="vs-diff-label">มูลค่าเฉลี่ย/ลูกค้า</span><span class="vs-diff-val ${diffAvg >= 0 ? 'up' : 'down'}">${diffAvg >= 0 ? '▲' : '▼'} ฿${fmt(Math.abs(diffAvg))}</span></div>
+  `;
+}
+
+// Drill-down
+function openDrillDown(branch, month) {
+  if (!branch) return;
+  document.getElementById('modal-title').textContent = branch + ' • ' + month;
+  const cur = (DATA[month] || []).find(r => r.branch === branch);
+  if (!cur) { closeModal(); return; }
+
+  const trend = MONTHS.map(m => {
+    const r = (DATA[m] || []).find(x => x.branch === branch);
+    return { month: m, value: r ? r.value : 0, cust: r ? r.cust : 0 };
+  });
+  const prev = MONTHS.indexOf(month) > 0 ? (DATA[MONTHS[MONTHS.indexOf(month)-1]] || []).find(r => r.branch === branch) : null;
+  const mom = prev && prev.value ? ((cur.value - prev.value)/prev.value)*100 : 0;
+
+  document.getElementById('modal-body').innerHTML = `
+    <div class="modal-stat-grid">
+      <div class="modal-stat"><div class="modal-stat-label">เขต</div><div class="modal-stat-value" style="font-size:16px;">${cur.area}</div></div>
+      <div class="modal-stat"><div class="modal-stat-label">มูลค่ารวม</div><div class="modal-stat-value">฿${fmt(cur.value)}</div></div>
+      <div class="modal-stat"><div class="modal-stat-label">จำนวนลูกค้า</div><div class="modal-stat-value">${fmtFull(cur.cust)}</div></div>
+      <div class="modal-stat"><div class="modal-stat-label">MoM</div><div class="modal-stat-value" style="color:${mom>=0?COLOR.pos:COLOR.neg}">${fmtPct(mom)}</div></div>
+    </div>
+    <div class="modal-h">Tier breakdown</div>
+    <div class="tier-pills">
+      <div class="tier-pill S"><span style="width:8px;height:8px;border-radius:50%;background:${TIER_COLORS.S}"></span>S: ${cur.s1+cur.s3} ราย • ฿${fmt(cur.vS)}</div>
+      <div class="tier-pill M"><span style="width:8px;height:8px;border-radius:50%;background:${TIER_COLORS.M}"></span>M: ${cur.m1+cur.m3} ราย • ฿${fmt(cur.vM)}</div>
+      <div class="tier-pill L"><span style="width:8px;height:8px;border-radius:50%;background:${TIER_COLORS.L}"></span>L: ${cur.l1+cur.l3} ราย • ฿${fmt(cur.vL)}</div>
+      <div class="tier-pill XL"><span style="width:8px;height:8px;border-radius:50%;background:${TIER_COLORS.XL}"></span>XL: ${cur.xl1+cur.xl3} ราย • ฿${fmt(cur.vXL)}</div>
+    </div>
+    <div class="modal-h">Trend 16 เดือน</div>
+    <div style="height:200px; position:relative;"><canvas id="modalTrendChart"></canvas></div>
+    <div class="modal-h">Size detail (จำนวนราย)</div>
+    <div style="height:160px; position:relative;"><canvas id="modalTierChart"></canvas></div>
+  `;
+
+  document.getElementById('modal-backdrop').classList.add('active');
+
+  setTimeout(() => {
+    new Chart(document.getElementById('modalTrendChart'), {
+      type: 'line',
+      data: { labels: trend.map(t => t.month), datasets: [
+        { label: 'มูลค่า', data: trend.map(t => t.value), borderColor: COLOR.primary, backgroundColor: COLOR.primarySoft, fill: true, tension: 0.3, borderWidth: 2 }
+      ]},
+      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { ticks: { font: { size: 11 } } }, y: { ticks: { callback: v => '฿' + fmt(v) } } } }
+    });
+    new Chart(document.getElementById('modalTierChart'), {
+      type: 'bar',
+      data: { labels: ['S','M','L','XL'], datasets: [{ data: [cur.s1+cur.s3, cur.m1+cur.m3, cur.l1+cur.l3, cur.xl1+cur.xl3], backgroundColor: [TIER_COLORS.S, TIER_COLORS.M, TIER_COLORS.L, TIER_COLORS.XL], borderRadius: 4 }]},
+      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+    });
+  }, 50);
+}
+
+function closeModal() {
+  document.getElementById('modal-backdrop').classList.remove('active');
+}
+
+// Export PNG
+async function exportPNG() {
+  const btn = event.currentTarget;
+  const label = btn.querySelector('.btn-text');
+  const setLabel = (t) => { label.textContent = t; };
+  setLabel('กำลังบันทึก...');
+  try {
+    // Load html2canvas dynamically
+    if (!window.html2canvas) {
+      await new Promise((res, rej) => {
+        const s = document.createElement('script');
+        s.src = 'https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js';
+        s.onload = res; s.onerror = rej;
+        document.head.appendChild(s);
+      });
+    }
+    const canvas = await html2canvas(document.getElementById('capture-area'), { backgroundColor: COLOR.bg, scale: 1.5 });
+    const link = document.createElement('a');
+    link.download = 'sales-dashboard-' + new Date().toISOString().slice(0,10) + '.png';
+    link.href = canvas.toDataURL('image/png');
+    link.click();
+    setLabel('บันทึกแล้ว');
+    setTimeout(() => setLabel('Export PNG'), 2000);
+  } catch (e) {
+    setLabel('ลองใหม่');
+    setTimeout(() => setLabel('Export PNG'), 2000);
+  }
+}
+
+// === Division Comparison ===
+function renderDivisionCompare(month) {
+  const all = DATA[month] || [];
+  const central = all.filter(r => CENTRAL_BRANCHES.has(r.branch));
+  const province = all.filter(r => PROVINCE_BRANCHES.has(r.branch));
+  const sum = (arr, k) => arr.reduce((s,r) => s + r[k], 0);
+  const totalVal = sum(central, 'value') + sum(province, 'value');
+  const totalCust = sum(central, 'cust') + sum(province, 'cust');
+
+  const stat = (rows, total) => {
+    const v = sum(rows, 'value'), c = sum(rows, 'cust');
+    return { value: v, cust: c, branches: rows.length, avgPerBranch: rows.length ? v/rows.length : 0, avgPerCust: c ? v/c : 0, pctVal: total ? (v/total)*100 : 0 };
+  };
+  const sC = stat(central, totalVal);
+  const sP = stat(province, totalVal);
+
+  document.getElementById('division-compare-grid').innerHTML = `
+    <div class="division-stat central">
+      <div class="division-stat-head">
+        <span class="division-stat-name">ส่วนกลาง</span>
+        <span class="division-stat-pct">${sC.pctVal.toFixed(1)}% ของมูลค่ารวม</span>
+      </div>
+      <div class="division-stat-row"><span class="lbl">มูลค่ารวม</span><span class="val">฿${fmt(sC.value)}</span></div>
+      <div class="division-stat-row"><span class="lbl">จำนวนลูกค้า</span><span class="val">${fmtFull(sC.cust)}</span></div>
+      <div class="division-stat-row"><span class="lbl">จำนวนสาขา</span><span class="val">${sC.branches}</span></div>
+      <div class="division-stat-row"><span class="lbl">เฉลี่ย/สาขา</span><span class="val">฿${fmt(sC.avgPerBranch)}</span></div>
+      <div class="division-stat-row"><span class="lbl">เฉลี่ย/ลูกค้า</span><span class="val">฿${fmt(sC.avgPerCust)}</span></div>
+    </div>
+    <div class="division-stat province">
+      <div class="division-stat-head">
+        <span class="division-stat-name">ต่างจังหวัด</span>
+        <span class="division-stat-pct">${sP.pctVal.toFixed(1)}% ของมูลค่ารวม</span>
+      </div>
+      <div class="division-stat-row"><span class="lbl">มูลค่ารวม</span><span class="val">฿${fmt(sP.value)}</span></div>
+      <div class="division-stat-row"><span class="lbl">จำนวนลูกค้า</span><span class="val">${fmtFull(sP.cust)}</span></div>
+      <div class="division-stat-row"><span class="lbl">จำนวนสาขา</span><span class="val">${sP.branches}</span></div>
+      <div class="division-stat-row"><span class="lbl">เฉลี่ย/สาขา</span><span class="val">฿${fmt(sP.avgPerBranch)}</span></div>
+      <div class="division-stat-row"><span class="lbl">เฉลี่ย/ลูกค้า</span><span class="val">฿${fmt(sP.avgPerCust)}</span></div>
+    </div>
+  `;
+
+  // Stacked grouped chart: trend by division over visible months
+  const visMonths = getVisibleMonths();
+  const cSeries = visMonths.map(m => (DATA[m]||[]).filter(r => CENTRAL_BRANCHES.has(r.branch)).reduce((s,r)=>s+r.value,0));
+  const pSeries = visMonths.map(m => (DATA[m]||[]).filter(r => PROVINCE_BRANCHES.has(r.branch)).reduce((s,r)=>s+r.value,0));
+  if (charts.divCompare) charts.divCompare.destroy();
+  charts.divCompare = new Chart(document.getElementById('divisionCompareChart'), {
+    type: 'bar',
+    data: { labels: visMonths, datasets: [
+      { label: 'ส่วนกลาง', data: cSeries, backgroundColor: COLOR.primary, borderRadius: 4 },
+      { label: 'ต่างจังหวัด', data: pSeries, backgroundColor: COLOR.neutral, borderRadius: 4 }
+    ]},
+    options: { responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { position: 'top', labels: { color: COLOR.muted, font: { size: 11 } } }, tooltip: { callbacks: { label: (ctx) => ctx.dataset.label + ': ฿' + fmtFull(ctx.parsed.y) } } },
+      scales: { x: { grid: { display: false }, ticks: { color: COLOR.muted, font: { size: 11 } } }, y: { grid: { color: COLOR.grid }, ticks: { color: COLOR.muted, callback: v => '฿' + fmt(v) } } }
+    }
+  });
+}
+
+// === Auto Insights (division + area aware) ===
+function renderInsights(month, area) {
+  const insights = [];
+  const allRows = DATA[month] || [];
+  const divRows = applyDivision(allRows);
+  const scopedRows = area === 'all' ? divRows : divRows.filter(r => r.area === area);
+
+  const divLabel = CURRENT_DIVISION === 'all' ? 'ทั้งประเทศ' :
+                   CURRENT_DIVISION === 'central' ? 'ส่วนกลาง' : 'ต่างจังหวัด';
+  const scopeLabel = area === 'all' ? divLabel : `${divLabel} • ${area}`;
+
+  const totalCountry = allRows.reduce((s,r) => s+r.value, 0);
+  const totalScope = scopedRows.reduce((s,r) => s+r.value, 0);
+
+  // 1. Contribution — different logic for all vs scoped
+  if (CURRENT_DIVISION === 'all' && area === 'all') {
+    const central = allRows.filter(r => CENTRAL_BRANCHES.has(r.branch)).reduce((s,r)=>s+r.value,0);
+    const province = allRows.filter(r => PROVINCE_BRANCHES.has(r.branch)).reduce((s,r)=>s+r.value,0);
+    if (totalCountry) {
+      const cPct = (central/totalCountry)*100;
+      insights.push(`ส่วนกลางทำรายได้ ${cPct.toFixed(1)}% (${fmt(central)}฿) ของทั้งประเทศ • ต่างจังหวัด ${(100-cPct).toFixed(1)}% (${fmt(province)}฿)`);
+    }
+  } else {
+    const pct = totalCountry ? (totalScope/totalCountry)*100 : 0;
+    insights.push(`<b>${scopeLabel}</b> ทำรายได้ ฿${fmt(totalScope)} = ${pct.toFixed(1)}% ของทั้งประเทศ (${scopedRows.length} สาขา)`);
+  }
+
+  // 2-3. Top growth / drop within scope
+  const prevIdx = MONTHS.indexOf(month) - 1;
+  if (prevIdx >= 0 && scopedRows.length) {
+    const prevAll = DATA[MONTHS[prevIdx]] || [];
+    const prevDiv = applyDivision(prevAll);
+    const prevScoped = area === 'all' ? prevDiv : prevDiv.filter(r => r.area === area);
+    const prevMap = {};
+    prevScoped.forEach(r => prevMap[r.branch] = r.value);
+    const growths = scopedRows.map(r => ({
+      branch: r.branch, area: r.area,
+      growth: prevMap[r.branch] ? ((r.value - prevMap[r.branch])/prevMap[r.branch])*100 : 0
+    })).filter(x => prevMap[x.branch]);
+    const topGrow = [...growths].sort((a,b)=>b.growth-a.growth)[0];
+    const topDrop = [...growths].sort((a,b)=>a.growth-b.growth)[0];
+    if (topGrow && topGrow.growth > 0) insights.push(`สาขาโตเร็วสุด: <b>${topGrow.branch}</b> (${topGrow.area}) +${topGrow.growth.toFixed(1)}% MoM`);
+    if (topDrop && topDrop.growth < 0) insights.push(`สาขาลดมากสุด: <b>${topDrop.branch}</b> (${topDrop.area}) ${topDrop.growth.toFixed(1)}% MoM`);
+  }
+
+  // 4. Top area within scope (skip if area already filtered — only 1 area)
+  if (area === 'all') {
+    const byArea = {};
+    scopedRows.forEach(r => { byArea[r.area] = (byArea[r.area] || 0) + r.value; });
+    const sortedAreas = Object.entries(byArea).sort((a,b)=>b[1]-a[1]);
+    if (sortedAreas.length && totalScope) {
+      insights.push(`เขตที่ทำรายได้สูงสุด: <b>${sortedAreas[0][0]}</b> (฿${fmt(sortedAreas[0][1])}, ${((sortedAreas[0][1]/totalScope)*100).toFixed(1)}% ของ${divLabel})`);
+    }
+  }
+
+  // 5. Dominant tier
+  const totals = {
+    S: scopedRows.reduce((s,r)=>s+r.vS, 0),
+    M: scopedRows.reduce((s,r)=>s+r.vM, 0),
+    L: scopedRows.reduce((s,r)=>s+r.vL, 0),
+    XL: scopedRows.reduce((s,r)=>s+r.vXL, 0)
+  };
+  const tierTotal = totals.S + totals.M + totals.L + totals.XL;
+  if (tierTotal) {
+    const dominant = Object.entries(totals).sort((a,b)=>b[1]-a[1])[0];
+    insights.push(`Tier หลัก: <b>${dominant[0]}</b> (${((dominant[1]/tierTotal)*100).toFixed(1)}% ของมูลค่า)`);
+  }
+
+  // Update title to reflect scope
+  const titleEl = document.querySelector('.insights-title');
+  if (titleEl) titleEl.innerHTML = `Auto-generated Insights <span class="scope">(${scopeLabel})</span>`;
+
+  document.getElementById('insights-panel').style.display = insights.length ? '' : 'none';
+  document.getElementById('insights-list').innerHTML = insights.map((t, i) => `<div class="insight-item"><span class="bullet">${i+1}</span><span>${t}</span></div>`).join('');
+}
+
+// === Year Selector ===
+function initYearSelector() {
+  const years = [...new Set(MONTHS.map(m => m.split('.')[1]))].sort();
+  const el = document.getElementById('year-select');
+  let buttons = `<button class="year-btn ${CURRENT_YEAR === 'all' ? 'active' : ''}" onclick="setYear('all')">ทั้งหมด</button>`;
+  years.forEach(y => {
+    buttons += `<button class="year-btn ${CURRENT_YEAR === y ? 'active' : ''}" onclick="setYear('${y}')">${y}</button>`;
+  });
+  el.innerHTML = buttons;
+}
+function setYear(y) {
+  CURRENT_YEAR = y;
+  initYearSelector();
+  // Reset month if not in visible months
+  const vis = getVisibleMonths();
+  const fMonth = document.getElementById('f-month');
+  if (!vis.includes(fMonth.value)) fMonth.value = vis[vis.length-1] || MONTHS[MONTHS.length-1];
+  // Also rebuild month dropdown
+  fMonth.innerHTML = '';
+  vis.slice().reverse().forEach(m => {
+    const o = document.createElement('option'); o.value = m; o.textContent = m; fMonth.appendChild(o);
+  });
+  fMonth.value = vis[vis.length-1];
+  renderOverview();
+}
+
+// === Missing Data Banner ===
+function renderMissingBanner(month) {
+  const banner = document.getElementById('missing-banner');
+  const monthRows = DATA[month] || [];
+  const monthBranches = new Set(monthRows.map(r => r.branch));
+  const manualMiss = new Set(MANUAL_MISSING[month] || []);
+  const allDivisionBranches = getDivisionBranches();
+  const missing = allDivisionBranches.filter(b => !monthBranches.has(b) || manualMiss.has(b));
+  const have = allDivisionBranches.length - missing.length;
+  const total = allDivisionBranches.length;
+  const pct = total ? (have / total) * 100 : 0;
+
+  if (missing.length === 0) {
+    banner.classList.remove('active');
+    return;
+  }
+
+  banner.classList.add('active');
+  // Critical if less than 50% filled
+  banner.classList.toggle('critical', pct < 50);
+
+  const divLabel = CURRENT_DIVISION === 'all' ? 'ทั้งประเทศ' :
+                   CURRENT_DIVISION === 'central' ? 'ส่วนกลาง' : 'ต่างจังหวัด';
+
+  document.getElementById('missing-icon').dataset.level = pct < 50 ? 'critical' : 'warn';
+  document.getElementById('missing-title').textContent =
+    `เดือน ${month} ยังขาดข้อมูล ${missing.length} สาขา`;
+  document.getElementById('missing-subtitle').textContent =
+    `(${divLabel}) ​​กรอกข้อมูลแล้ว ${have} จาก ${total} สาขา • โปรดติดตามจากหน่วยงานที่รับผิดชอบ`;
+  document.getElementById('missing-count').textContent = `${have} / ${total} สาขา`;
+  document.getElementById('missing-pct').textContent = `${pct.toFixed(1)}%`;
+  document.getElementById('missing-progress').style.width = pct + '%';
+
+  // Show chips if missing list is reasonable size
+  const list = document.getElementById('missing-list');
+  const chips = document.getElementById('missing-chips');
+  if (missing.length > 0 && missing.length <= 50) {
+    list.style.display = '';
+    // Group missing by area for organized display
+    const byArea = {};
+    missing.forEach(b => {
+      // Find the area of this branch from any month that has it
+      let area = 'ไม่ทราบเขต';
+      for (const m of MONTHS) {
+        const row = (DATA[m] || []).find(r => r.branch === b);
+        if (row) { area = row.area; break; }
+      }
+      if (!byArea[area]) byArea[area] = [];
+      byArea[area].push(b);
+    });
+    const sortedAreas = Object.keys(byArea).sort((a,b) => {
+      const na = parseInt(a.replace(/\D/g,'')) || 999;
+      const nb = parseInt(b.replace(/\D/g,'')) || 999;
+      return na - nb;
+    });
+    chips.innerHTML = sortedAreas.map(a => {
+      const branches = byArea[a].map(b => `<span class="missing-chip">${b}</span>`).join('');
+      return `<span class="missing-area"><span class="missing-area-label">${a}</span>${branches}</span>`;
+    }).join('');
+  } else {
+    list.style.display = 'none';
+  }
+}
+
+// === Live Data Loader ===
+const DRIVE_FILE_ID = '1_KWEHuxTBJRrFHaFXtfzE4GHDfyAoiD1';
+function updateTimestamp(text, cls) {
+  const badge = document.getElementById('ts-badge');
+  badge.className = 'timestamp-badge ' + (cls || '');
+  document.getElementById('ts-text').textContent = text;
+}
+
+async function reloadData() {
+  if (!window.cowork || !window.cowork.callMcpTool) {
+    updateTimestamp('Live update ไม่พร้อม — ใช้ embedded data', 'error');
+    return;
+  }
+  updateTimestamp('กำลังโหลดข้อมูลล่าสุด...', 'loading');
+  try {
+    // Load SheetJS first
+    if (!window.XLSX) {
+      await new Promise((res, rej) => {
+        const s = document.createElement('script');
+        s.src = 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
+        s.onload = res; s.onerror = rej;
+        document.head.appendChild(s);
+      });
+    }
+    const result = null;
+    if (!result) throw new Error('MCP not available in artifact context');
+    const parsed = JSON.parse(result.content || result);
+    const b64 = parsed.content;
+    const bin = atob(b64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    const wb = XLSX.read(bytes, { type: 'array' });
+    const newData = parseWorkbook(wb);
+    if (Object.keys(newData).length) {
+      Object.keys(DATA).forEach(k => delete DATA[k]);
+      Object.assign(DATA, newData);
+      MONTHS.length = 0;
+      Object.keys(newData).forEach(m => MONTHS.push(m));
+      initYearSelector();
+      const fMonth = document.getElementById('f-month');
+      fMonth.innerHTML = '';
+      getVisibleMonths().slice().reverse().forEach(m => {
+        const o = document.createElement('option'); o.value = m; o.textContent = m; fMonth.appendChild(o);
+      });
+      fMonth.value = getVisibleMonths()[getVisibleMonths().length-1];
+      renderOverview();
+      updateTimestamp('อัพเดทล่าสุด: ' + new Date().toLocaleString('th-TH'));
+    }
+  } catch (e) {
+    console.error(e);
+    updateTimestamp('บอก Claude ว่า "อัพเดท dashboard" เพื่อสั่ง rebuild', 'error');
+  }
+}
+
+function parseWorkbook(wb) {
+  const out = {};
+  const monthSheets = wb.SheetNames.filter(s => /^[A-Z]{3}\.\d{2}$/.test(s));
+  for (const sheet of monthSheets) {
+    const ws = wb.Sheets[sheet];
+    const rows = XLSX.utils.sheet_to_json(ws, { header: 1 });
+    let currentArea = null;
+    const branches = [];
+    for (let r = 2; r < Math.min(60, rows.length); r++) {
+      const row = rows[r] || [];
+      const a = row[0], b = row[1];
+      if (a && typeof a === 'string' && a.startsWith('เขต')) currentArea = a.trim();
+      if (b && typeof b === 'string' && b !== 'TOTAL' && b !== 'BRANCH') {
+        const cust = +row[10] || 0;
+        const value = +row[23] || 0;
+        if (cust > 0) {
+          branches.push({
+            area: currentArea, branch: b.trim(),
+            s1: +row[2]||0, s3: +row[3]||0, m1: +row[4]||0, m3: +row[5]||0,
+            l1: +row[6]||0, l3: +row[7]||0, xl1: +row[8]||0, xl3: +row[9]||0,
+            cust, vS: +row[13]||0, vM: +row[16]||0, vL: +row[19]||0, vXL: +row[22]||0, value
+          });
+        }
+      }
+    }
+    const total = branches.reduce((s,r) => s+r.value, 0);
+    if (total > 0) out[sheet] = branches;
+  }
+  return out;
+}
+
+// Auto-resize charts when their panel container size changes (fix Chart.js shrink bug)
+if (typeof ResizeObserver !== 'undefined') {
+  const observedWraps = new WeakSet();
+  const setupChartResizeObserver = () => {
+    document.querySelectorAll('.chart-wrap').forEach(wrap => {
+      if (observedWraps.has(wrap)) return;
+      observedWraps.add(wrap);
+      new ResizeObserver(() => {
+        const canvas = wrap.querySelector('canvas');
+        if (!canvas) return;
+        const chart = Chart.getChart && Chart.getChart(canvas);
+        if (chart) try { chart.resize(); } catch(e) {}
+      }).observe(wrap);
+    });
+  };
+  setTimeout(setupChartResizeObserver, 100);
+  setTimeout(setupChartResizeObserver, 800);
+}
+
+
+// ===== THEME (light / dark) =====
+function setTheme(t, rerender) {
+  document.documentElement.setAttribute('data-theme', t);
+  try { localStorage.setItem('aga-theme', t); } catch (e) {}
+  readTokens();
+  if (rerender) {
+    try { renderOverview(); } catch (e) {}
+    try { if (document.getElementById('vs-container').classList.contains('active')) renderVS(); } catch (e) {}
+  }
+}
+function toggleTheme() { setTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark', true); }
+(function () {
+  let s = null;
+  try { s = localStorage.getItem('aga-theme'); } catch (e) {}
+  if (!s) s = (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+  setTheme(s, false);
+})();
+
+// Init
+const _urlState = loadFromURL();
+initFilters();
+initVS();
+initYearSelector();
+applyURLFilters(_urlState);
+renderOverview();
+const _latestMonth = MONTHS[MONTHS.length - 1];
+if (_latestMonth) updateTimestamp('Snapshot: ' + _latestMonth + ' • อัพเดทล่าสุด: 5 พ.ย. 2026');
+
+</script>
+</body>
+</html>

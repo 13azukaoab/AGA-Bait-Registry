@@ -69,6 +69,40 @@ th{color:var(--t1);font-weight:500;border-top:0}
 <div class="col"><span class="tag">ข2 สว่าง 375</span><a class="shot m" href="shots/b2-light-375.png"><img src="shots/b2-light-375.png" alt="ข2 สว่าง 375"></a><a class="full" href="shots/b2-light-375.png">ดูภาพเต็ม</a></div><div class="col"><span class="tag">ข2 มืด 375</span><a class="shot m" href="shots/b2-dark-375.png"><img src="shots/b2-dark-375.png" alt="ข2 มืด 375"></a><a class="full" href="shots/b2-dark-375.png">ดูภาพเต็ม</a></div><div class="col"><span class="tag">ข2 เลือกสาขาพัฒนาการ 375</span><a class="shot m" href="shots/b2-branch-375.png"><img src="shots/b2-branch-375.png" alt="ข2 เลือกสาขาพัฒนาการ 375"></a><a class="full" href="shots/b2-branch-375.png">ดูภาพเต็ม</a></div>
 </div>
 
+<h2>ทดลองกับ AGA Bait Dashboard (หน้าสาธารณะ) · ฟีเจอร์ครบทุกอย่าง</h2>
+<p>ใช้สกิล unslop ออกแบบหน้า <a href="https://aga-bait-dashboard.netlify.app/?m=OCT.26">aga-bait-dashboard.netlify.app</a> ใหม่ โดยคัดลอก JS คำนวณของเดิมมาทั้งหมด เปลี่ยนเฉพาะรูปลักษณ์ ทดสอบเทียบ 25 state ตัวเลขตรงกันทุกข้อ (รายการฟีเจอร์ครบ + ผลทดสอบอยู่ใน <a href="dashboard/FEATURES.md">dashboard/FEATURES.md</a>)</p>
+<p class="links"><a href="dashboard/index.html">เปิดหน้า Dashboard แบบใหม่</a><a href="dashboard/index.html?m=OCT.26&amp;div=province&amp;tiers=L">ตัวอย่าง: ต่างจังหวัด + Tier L</a></p>
+<div class="grid">
+<div class="col"><span class="tag">ของจริงตอนนี้ 1440</span><a class="shot" href="dashboard/shots/orig-1440.png"><img src="dashboard/shots/orig-1440.png" alt="Dashboard ของจริง 1440"></a><a class="full" href="dashboard/shots/orig-1440.png">ดูภาพเต็ม</a></div>
+<div class="col"><span class="tag">แบบใหม่ สว่าง 1440</span><a class="shot" href="dashboard/shots/new-light-1440.png"><img src="dashboard/shots/new-light-1440.png" alt="Dashboard แบบใหม่ สว่าง 1440"></a><a class="full" href="dashboard/shots/new-light-1440.png">ดูภาพเต็ม</a></div>
+<div class="col"><span class="tag">แบบใหม่ มืด 1440</span><a class="shot" href="dashboard/shots/new-dark-1440.png"><img src="dashboard/shots/new-dark-1440.png" alt="Dashboard แบบใหม่ มืด 1440"></a><a class="full" href="dashboard/shots/new-dark-1440.png">ดูภาพเต็ม</a></div>
+</div>
+<div class="grid" style="margin-top:16px">
+<div class="col"><span class="tag">ของจริงตอนนี้ 375 (เลื่อนข้างได้ กว้าง 399)</span><a class="shot m" href="dashboard/shots/orig-375.png"><img src="dashboard/shots/orig-375.png" alt="Dashboard ของจริง 375"></a><a class="full" href="dashboard/shots/orig-375.png">ดูภาพเต็ม</a></div>
+<div class="col"><span class="tag">แบบใหม่ สว่าง 375</span><a class="shot m" href="dashboard/shots/new-light-375.png"><img src="dashboard/shots/new-light-375.png" alt="Dashboard แบบใหม่ 375"></a><a class="full" href="dashboard/shots/new-light-375.png">ดูภาพเต็ม</a></div>
+<div class="col"><span class="tag">แบบใหม่ VS Mode 1440</span><a class="shot m" href="dashboard/shots/new-vs-1440.png"><img src="dashboard/shots/new-vs-1440.png" alt="Dashboard แบบใหม่ VS Mode"></a><a class="full" href="dashboard/shots/new-vs-1440.png">ดูภาพเต็ม</a></div>
+</div>
+<div class="notes" style="margin-top:16px">
+<div class="box"><h3>audit: slop ที่สกิลเจอในหน้าจริง</h3>
+<ul>
+<li>emoji เป็นไอคอนเกือบทุกจุด (หัวการ์ด ปุ่ม แบนเนอร์ outlier 🔥❄️ ธง 🇹🇭) และปุ่ม "📥 Export PNG"</li>
+<li>พื้นหลัง gradient + ปุ่มเปิดใช้งานเป็น gradient ส้ม มีเงาเรืองแสงและกระจกฝ้า (glass) ทั้งหน้า</li>
+<li>กล่อง Insights เป็นพื้นเหลือง กล่องหมายเหตุเขตเป็นพื้นฟ้า กล่องส่วนกลาง/ต่างจังหวัดย้อมสี: พื้นผิวเป็นสีหลายแบบ</li>
+<li>หัวข้อตัวพิมพ์ใหญ่ห่าง ๆ (TIER BREAKDOWN) ตัวหนา 700 และตัวเล็ก 10px หลายจุด</li>
+<li>กราฟแท่งเขตใช้สีเขียวไล่ระดับต่างกันทุกแท่ง, กราฟ Division ใช้ฟ้า/ส้มซึ่งไปซ้ำกับสี Tier S/XL, จุดทุกเดือนบนเส้น trend</li>
+<li>มือถือ 375 เลื่อนข้างได้ทั้งหน้า (กว้าง 399)</li>
+</ul></div>
+<div class="box"><h3>ทิศทางที่ใช้ และสิ่งที่ทำ</h3>
+<ul class="dir">
+<li><b>ผลิตภัณฑ์:</b> ดูมูลค่าและลูกค้าระบบเหยื่อรายเดือนของ 43 สาขา สำหรับผู้บริหารและหัวหน้าเขต</li>
+<li><b>บุคลิก:</b> นิ่ง แม่นตัวเลข อบอุ่นนิดเดียว</li>
+<li><b>โลก:</b> รายงานสิ้นเดือน กระดาษเทา หมึกเขียวโลโก้ AGA</li>
+<li><b>จุดเด่น:</b> กราฟ Trend + Forecast ใบใหญ่ใบเดียว (เส้นเขียวเส้นเดียว ที่เหลือเป็นเทา) และ heatmap สีเดียว</li>
+<li><b>ลายเซ็น:</b> จุดสถานะ snapshot ข้างวันที่ข้อมูล</li>
+<li>การ์ดตัวเลขเหลือแค่ ป้าย ตัวเลขใหญ่ การเปลี่ยนแปลง และแถบเป้าบาง ๆ</li>
+</ul></div>
+</div>
+
 <h2>บันทึก audit ของสกิล</h2>
 <div class="notes">
 <div class="box"><h3>สิ่งที่สกิลมองว่าเป็น "slop" ในหน้าเรา</h3>
