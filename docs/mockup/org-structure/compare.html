@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>เทียบผัง A · B · A+B</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="shared.css">
+<style>
+/*
+  หน้าเทียบผังองค์กร 3 แบบ (A ต้นไม้ · B รายการซ้อน · A+B แบบที่เลือก)
+  - แต่ละช่องเป็น iframe ของหน้าจริงใน mockup (กดเล่นได้)
+  - สลับขนาดจอ คอม (1440 ย่อส่วน) / มือถือ (375 ขนาดจริง)
+  - ใช้ token จาก shared.css เท่านั้น ไม่มี hex
+*/
+body { margin: 0; font-family: "Noto Sans Thai", sans-serif; background: var(--bg); color: var(--fg); }
+.cmp-wrap { padding: 16px; max-width: 1800px; margin: 0 auto; }
+.cmp-head { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.cmp-head h1 { font-size: 20px; margin: 0; }
+.cmp-head p { margin: 4px 0 0; color: var(--fg-muted); font-size: 14px; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+.seg button { font: inherit; font-size: 14px; padding: 8px 16px; border: 0; background: var(--surface); color: var(--fg); cursor: pointer; min-height: 44px; }
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); font-weight: 600; }
+.cmp-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.cmp-col { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 12px; min-width: 0; }
+.cmp-col h2 { font-size: 16px; margin: 0 0 4px; }
+.cmp-col .sub { font-size: 13px; color: var(--fg-muted); margin: 0 0 10px; }
+.cmp-col a { font-size: 13px; color: var(--accent); }
+.frame-box { position: relative; overflow: hidden; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); }
+.frame-box iframe { border: 0; display: block; transform-origin: 0 0; }
+.notes { margin: 10px 0 0; padding-left: 18px; font-size: 13px; line-height: 1.6; }
+.notes .good::marker { content: "+  "; }
+.notes .bad::marker { content: "−  "; }
+.chosen { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft, var(--border)); }
+@media (max-width: 1100px) { .cmp-grid { grid-template-columns: minmax(0, 1fr); } }
+</style>
+</head>
+<body>
+<div class="cmp-wrap">
+  <div class="cmp-head">
+    <div>
+      <h1>เทียบผังองค์กร: A · B · A+B</h1>
+      <p>ทุกช่องเป็นหน้าจริงของ mockup กดเล่นได้ · ข้อมูลทั้งหมดเป็นชื่อสมมติ · <a href="index.html">กลับหน้าเทียบแบบทั้งหมด</a></p>
+    </div>
+    <div class="seg" role="group" aria-label="ขนาดจอ">
+      <button type="button" data-w="1440" aria-pressed="true">จอคอม (1440)</button>
+      <button type="button" data-w="375" aria-pressed="false">มือถือ (375)</button>
+    </div>
+  </div>
+
+  <div class="cmp-grid">
+    <section class="cmp-col">
+      <h2>A · ผังต้นไม้บนลงล่าง</h2>
+      <p class="sub">ใช้แบบเดียวทุกจอ · <a href="chart-a-tree.html" target="_blank">เปิดเต็มจอ</a></p>
+      <div class="frame-box"><iframe title="ผัง A" data-src="chart-a-tree.html"></iframe></div>
+      <ul class="notes">
+        <li class="good">เห็นภาพ "ผัง" รวมชัด ใครอยู่ใต้ใคร</li>
+        <li class="good">ซูม/ลากเลื่อนได้</li>
+        <li class="bad">บนมือถือตัวเล็ก ต้องซูมและเลื่อนเยอะ</li>
+      </ul>
+    </section>
+
+    <section class="cmp-col">
+      <h2>B · รายการซ้อน พับ/กางได้</h2>
+      <p class="sub">ใช้แบบเดียวทุกจอ · <a href="chart-b-outline.html" target="_blank">เปิดเต็มจอ</a></p>
+      <div class="frame-box"><iframe title="ผัง B" data-src="chart-b-outline.html"></iframe></div>
+      <ul class="notes">
+        <li class="good">อ่านง่ายบนมือถือ มีค้นหา + กรอง "ยังไม่มีสาย"</li>
+        <li class="bad">บนคอมไม่เห็นภาพผังรวม เป็นรายการยาว</li>
+      </ul>
+    </section>
+
+    <section class="cmp-col chosen">
+      <h2>A+B · แบบที่เลือก</h2>
+      <p class="sub">คอม = A · มือถือ = B (สลับเองตามขนาดจอ) · มีแท็บจัดสายงาน · <a href="final.html" target="_blank">เปิดเต็มจอ</a></p>
+      <div class="frame-box"><iframe title="ผัง A+B" data-src="final.html#chart"></iframe></div>
+      <ul class="notes">
+        <li class="good">ได้ข้อดีของทั้งสองแบบ ตามขนาดจอ</li>
+        <li class="good">รวมแท็บ "จัดสายงาน" ในหน้าเดียว แก้แล้วผังเปลี่ยนตาม</li>
+        <li class="bad">ต้องดูแลโค้ด 2 มุมมอง (ทำงานมากกว่าแบบเดียวเล็กน้อย)</li>
+      </ul>
+    </section>
+  </div>
+</div>
+<script>
+// ย่อ iframe ให้พอดีช่อง: ตั้งความกว้างจริง (1440 หรือ 375) แล้ว scale ลงตามความกว้างช่อง
+(function () {
+  const frames = Array.from(document.querySelectorAll('.frame-box iframe'));
+  let W = 1440;
+  const H = { 1440: 900, 375: 760 };
+  function fit() {
+    frames.forEach(f => {
+      const box = f.parentElement;
+      const scale = Math.min(1, box.clientWidth / W);
+      f.style.width = W + 'px';
+      f.style.height = H[W] + 'px';
+      f.style.transform = 'scale(' + scale + ')';
+      box.style.height = Math.round(H[W] * scale) + 'px';
+    });
+  }
+  function load() { frames.forEach(f => { f.src = f.dataset.src; }); }
+  document.querySelectorAll('.seg button').forEach(b => b.addEventListener('click', () => {
+    W = Number(b.dataset.w);
+    document.querySelectorAll('.seg button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+    fit();
+    load(); // โหลดใหม่ให้หน้าใน iframe วัดขนาดจอใหม่ (A+B สลับเป็น B ที่ 375)
+  }));
+  window.addEventListener('resize', fit);
+  fit(); load();
+})();
+</script>
+</body>
+</html>
