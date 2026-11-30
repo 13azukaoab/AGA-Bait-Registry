@@ -36,9 +36,9 @@ import {
   assertJobBatch,
   centralBranchOptions,
   checkJobRowCounts,
+  dbLookupContractNos,
   excludeRows,
   JOB_IMPORT_BATCH_1DEC,
-  linkCandidates,
   planJobOpeningImport,
   summarizeJobPlan,
   unlinkedRenewalsMarkdown,
@@ -131,9 +131,7 @@ async function main(): Promise<void> {
   const ctx = setupScript("import-job-openings");
   const log: Record<string, unknown> = { status: "error", batch };
   try {
-    const linkNos = rows.flatMap((r) => linkCandidates(r));
-    const ovLinks = Object.values(overrides.links ?? {}).filter((v): v is string => typeof v === "string").map((v) => normalizeContractNo(v).value);
-    const dbCtx = await loadDbJobContext(ctx.client, [...rowNos, ...linkNos, ...ovLinks], centralBranchOptions().map((b) => b.name));
+    const dbCtx = await loadDbJobContext(ctx.client, dbLookupContractNos(rows, overrides), centralBranchOptions().map((b) => b.name));
     const plan = planJobOpeningImport(rows, { system: dbCtx.system, systemNameKeys: dbCtx.systemNameKeys, unlinkedOpen: dbCtx.unlinkedOpen, overrides });
     const summary = summarizeJobPlan(plan, rows.length);
     const inputLabel = mode.kind === "input" ? `--input (${mode.expectedRows} แถว)` : `ชุด 1 ธ.ค.${mode.withTerm ? "" : " (--no-term)"}`;

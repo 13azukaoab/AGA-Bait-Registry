@@ -513,6 +513,20 @@ export function linkCandidates(row: Pick<JobInputRow, "instruction" | "keyNote">
   return [];
 }
 
+/**
+ * เลขสัญญาที่ต้องอ่านจาก DB ก่อนวางแผน: เลขของแถว + เลขเดิมที่จะผูก (คำสั่ง/หมายเหตุ + overrides.links)
+ * + เลขของลูกค้ารายเดิมใน overrides.reuseCustomer (2.141 · ไม่อ่าน = แผนเห็นว่า "ไม่มีในระบบ" แล้วแถวไม่ผ่าน)
+ */
+export function dbLookupContractNos(rows: readonly JobInputRow[], overrides: JobImportOverrides): string[] {
+  const nos = [
+    ...rows.map((r) => txt(r.cells.contractNo)),
+    ...rows.flatMap((r) => linkCandidates(r)),
+    ...Object.values(overrides.links ?? {}).filter((v): v is string => typeof v === "string"),
+    ...Object.values(overrides.reuseCustomer ?? {}),
+  ];
+  return [...new Set(nos.map((n) => normalizeContractNo(n).value).filter(Boolean))];
+}
+
 function instructedBranch(instruction: string): string | null {
   const m = /เลือกสาขา\s*"([^"]+)"/.exec(instruction);
   return m ? m[1]!.trim() : null;

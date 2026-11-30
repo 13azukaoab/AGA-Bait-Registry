@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import {
   assertJobBatch,
   checkJobRowCounts,
+  dbLookupContractNos,
   EXPECTED_ROWS_1DEC,
   EXPECTED_TERM_ROWS_1DEC,
   excludeRows,
@@ -78,6 +79,25 @@ describe("readJobInputRows", () => {
     expect(readJobInputRows(hq, null, []).map((r) => r.source)).toEqual(["hq"]);
     expect(() => readJobInputRows(hq, null, ["36"])).toThrow(/ชีตต้องแก้/);
     expect(() => readJobInputRows(hq, null)).toThrow(/ชีตต้องแก้/);
+  });
+});
+
+describe("dbLookupContractNos (2.141)", () => {
+  it("รวมเลขของแถว + ผูกตามคำสั่ง + overrides.links + overrides.reuseCustomer · ไม่ซ้ำ", () => {
+    const rows = [
+      row({ "ลำดับ": "1", "เลขที่สัญญา": "CT26-0000001" }, "• ผูกกับสัญญาเดิม CT25-0000100"),
+      row({ "ลำดับ": "2", "เลขที่สัญญา": "CT26-0000002" }),
+      row({ "ลำดับ": "3", "เลขที่สัญญา": "CT26-0000003" }),
+    ];
+    const nos = dbLookupContractNos(rows, { links: { "CT26-0000002": "CT25-0000200", "CT26-0000003": null }, reuseCustomer: { "CT26-0000003": "CT23-0000300" } });
+    expect(nos.sort()).toEqual(["CT23-0000300", "CT25-0000100", "CT25-0000200", "CT26-0000001", "CT26-0000002", "CT26-0000003"]);
+  });
+  it("reuseCustomer ที่อ่านจาก DB แล้ว → ใช้ลูกค้ารายเดิม · ยังเป็น Renew ไม่ผูก", () => {
+    const r = row({ "ลำดับ": "1", "เลขที่สัญญา": "CT26-0000001", "New/Renew": "Renew" });
+    const plan = planJobOpeningImport([r], ctx({ overrides: { reuseCustomer: { "CT26-0000001": OLD.contractNo } } }));
+    expect(plan.ready[0]).toMatchObject({ reuseCustomerOf: [OLD.contractNo], renewedFromContractNo: null, renewUnlinkedReason: UNLINKED_REASON });
+    const missing = planJobOpeningImport([r], ctx({ system: new Map(), overrides: { reuseCustomer: { "CT26-0000001": OLD.contractNo } } }));
+    expect(missing.rejected[0]!.reasons.join(" ")).toMatch(/ไม่มีในระบบ/);
   });
 });
 
