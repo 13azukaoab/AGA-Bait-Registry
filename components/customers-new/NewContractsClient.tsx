@@ -54,6 +54,7 @@ import {
   monthOfDate,
 } from "./editRow";
 import { applyFilters, type FilterableRow, type StatusFilter } from "./filters";
+import { rowBgClass } from "./rowStyle";
 import { CalendarSection } from "./CalendarSection";
 import type { CalendarJob } from "./calendar";
 import { DuplicateCustomerDialog } from "./DuplicateCustomerDialog";
@@ -799,7 +800,7 @@ export function NewContractsClient({
               }
               const editBlocked = contractEditBlockReason(s.status, role);
               return (
-                <tr key={s.contractId}>
+                <tr key={s.contractId} className={rowBgClass({})}>
                   <td className={cx(TD, "num text-center text-fg-muted")}>{idx + 1}</td>
                   <td className={cx(TD, "num")}>{s.contractNo}</td>
                   <td className={TD}>
@@ -1241,11 +1242,7 @@ function DraftTableRow({
   return (
     <>
       <tr
-        className={cx(
-          isEdit && "bg-accent-soft",
-          showErrors && hasErrors && "bg-danger-soft",
-          warn && !hasErrors && "bg-warn-soft",
-        )}
+        className={rowBgClass({ isEdit, showError: showErrors && hasErrors, warn: !!warn && !hasErrors })}
       >
         <td className={cx(TD, "num text-center text-fg-muted")}>{rowNo}</td>
         <td className={TD}>
