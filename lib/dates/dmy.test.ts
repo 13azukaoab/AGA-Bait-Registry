@@ -22,7 +22,8 @@ describe("parseDmy", () => {
   });
   it("พ.ศ. (>= 2400) ลบ 543", () => {
     expect(iso("17/11/2569")).toBe("2026-11-17");
-    expect(iso("01/01/2400")).toBe("1857-01-01");
+    expect(iso("29/02/2543")).toBe("2000-02-29");
+    expect(iso("29/02/2568")).toBe("invalid");
   });
   it("ว่าง → empty", () => {
     expect(iso("")).toBe("empty");
@@ -95,6 +96,28 @@ describe("autoSlashDmy", () => {
     expect(autoSlashDmy("17")).toBe("17");
   });
   it("ว่าง", () => expect(autoSlashDmy("")).toBe(""));
+});
+
+describe("ทำให้แข็งแรงขึ้น (harden)", () => {
+  it("วาง ISO ปีนำหน้า → วว/ดด/ปปปป ไม่ใช่ 1112-10-20", () => {
+    expect(autoSlashDmy("2010-11-12")).toBe("12/11/2010");
+    expect(autoSlashDmy("2026/1/5")).toBe("05/01/2026");
+    expect(autoSlashDmy("2026.11.17")).toBe("17/11/2026");
+    expect(evaluateDmyText(autoSlashDmy("2010-11-12")).iso).toBe("2010-11-12");
+  });
+  it("เลขไทย / เลขเต็มความกว้าง", () => {
+    expect(iso("1๗/11/2026")).toBe("2026-11-17");
+    expect(iso("๑๗/๑๑/๒๕๖๙")).toBe("2026-11-17");
+    expect(iso("１７/１１/２０２６")).toBe("2026-11-17");
+    expect(autoSlashDmy("๑๗๑๑๒๐๒๖")).toBe("17/11/2026");
+  });
+  it("ปีนอกช่วง 2000–2100 (หลังแปลง พ.ศ.) → invalid", () => {
+    expect(iso("17/11/1026")).toBe("invalid");
+    expect(iso("17/11/2399")).toBe("invalid");
+    expect(iso("17/11/2400")).toBe("invalid");
+    expect(iso("17/11/2101")).toBe("invalid");
+    expect(evaluateDmyText("17/11/1026").error).toContain("ปีไม่ถูกต้อง");
+  });
 });
 
 describe("isWithin", () => {

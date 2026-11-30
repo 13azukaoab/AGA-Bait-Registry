@@ -14,7 +14,9 @@
 
 export type ParseDmyResult =
   | { ok: true; iso: string }
-  | { ok: false; reason: "empty" | "format" | "invalid" };
+  | { ok: false; reason: "empty" | "format" }
+  /** field: "year" = ปีอยู่นอกช่วง 2000–2100 · "date" = วัน/เดือนไม่มีจริง */
+  | { ok: false; reason: "invalid"; field: "year" | "date" };
 
 const DMY_RE = /^(\d{1,2})[/\-.](\d{1,2})[/\-.](\d{2}|\d{4})$/;
 const ISO_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
@@ -30,9 +32,26 @@ export function daysInMonth(y: number, m: number): number {
   return [4, 6, 9, 11].includes(m) ? 30 : 31;
 }
 
+/** ช่วงปี ค.ศ. ที่รับ (หลังแปลง พ.ศ. แล้ว) — นอกช่วงถือว่าพิมพ์ผิด เช่น 1026 / 2399 */
+export const MIN_YEAR = 2000;
+export const MAX_YEAR = 2100;
+
+/** กติกาปี 2 หลัก (จุดเดียวที่ต้องแก้ถ้าเจ้าของเปลี่ยนกติกา): yy → 2000 + yy */
+export function expandTwoDigitYear(yy: number): number {
+  return 2000 + yy;
+}
+
+/** แปลงเลขไทย ๐–๙ และเลขเต็มความกว้าง ０–９ เป็นเลข ASCII */
+export function normalizeDigits(s: string): string {
+  return (s ?? "").replace(/[๐-๙０-９]/g, (ch) => {
+    const c = ch.charCodeAt(0);
+    return String(c >= 0xff10 ? c - 0xff10 : c - 0x0e50);
+  });
+}
+
 /** แปลงข้อความ D/M/YYYY เป็น ISO — ปฏิเสธวันที่ที่ไม่มีจริง */
 export function parseDmy(text: string): ParseDmyResult {
-  const t = (text ?? "").trim();
+  const t = normalizeDigits(text ?? "").trim();
   if (t === "") return { ok: false, reason: "empty" };
   const m = DMY_RE.exec(t);
   if (!m) return { ok: false, reason: "format" };
@@ -40,10 +59,11 @@ export function parseDmy(text: string): ParseDmyResult {
   const month = Number(m[2]);
   const yearText = m[3] ?? "";
   let year = Number(yearText);
-  if (yearText.length === 2) year += 2000;
+  if (yearText.length === 2) year = expandTwoDigitYear(year);
   else if (year >= 2400) year -= 543;
-  if (year < 1000 || month < 1 || month > 12 || day < 1 || day > daysInMonth(year, month)) {
-    return { ok: false, reason: "invalid" };
+  if (year < MIN_YEAR || year > MAX_YEAR) return { ok: false, reason: "invalid", field: "year" };
+  if (month < 1 || month > 12 || day < 1 || day > daysInMonth(year, month)) {
+    return { ok: false, reason: "invalid", field: "date" };
   }
   return { ok: true, iso: `${pad(year, 4)}-${pad(month, 2)}-${pad(day, 2)}` };
 }
@@ -65,11 +85,15 @@ export function formatDmy(iso: string): string {
  * - ถ้าผู้ใช้พิมพ์ตัวคั่นเอง (/ - .) จะนับเป็น "/" และข้ามไปส่วนถัดไป
  * - จำกัด วัน 2 หลัก · เดือน 2 หลัก · ปี 4 หลัก · ตัวอักษรอื่นถูกตัดทิ้ง
  */
-export function autoSlashDmy(raw: string): string {
+export function autoSlashDmy(rawInput: string): string {
+  const raw = normalizeDigits(rawInput ?? "");
+  // วางแบบปีนำหน้า (2010-11-12 / 2010/11/12 / 2010.11.12) → สลับเป็น วว/ดด/ปปปป ก่อนพิมพ์ต่อ
+  const ymd = /^\s*(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})\s*$/.exec(raw);
+  if (ymd) return `${pad(Number(ymd[3]), 2)}/${pad(Number(ymd[2]), 2)}/${ymd[1]}`;
   const limits = [2, 2, 4];
   const parts: string[] = [""];
   let trailingSep = false;
-  for (const ch of raw ?? "") {
+  for (const ch of raw) {
     if (ch >= "0" && ch <= "9") {
       let i = parts.length - 1;
       if ((parts[i] ?? "").length >= (limits[i] ?? 4)) {
@@ -114,7 +138,7 @@ export function evaluateDmyText(
   text: string,
   opts: { min?: string; max?: string; final?: boolean } = {},
 ): EvaluateDmyResult {
-  const t = text.trim();
+  const t = normalizeDigits(text).trim();
   if (t === "") return { iso: "", error: null, complete: false };
   const complete = DMY_RE.test(t);
   const r = parseDmy(t);
@@ -126,6 +150,9 @@ export function evaluateDmyText(
       return { iso: "", error: `ต้องไม่หลัง ${formatDmy(opts.max)}`, complete };
     }
     return { iso: r.iso, error: null, complete };
+  }
+  if (r.reason === "invalid" && r.field === "year") {
+    return { iso: "", error: `ปีไม่ถูกต้อง (รับปี ${MIN_YEAR}–${MAX_YEAR} หรือ พ.ศ. ${MIN_YEAR + 543}–${MAX_YEAR + 543})`, complete };
   }
   if (r.reason === "invalid") {
     const m = DMY_RE.exec(t);

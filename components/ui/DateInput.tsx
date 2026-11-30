@@ -83,8 +83,21 @@ export function DateInput({
       setError(null);
     }
     // text ตั้งใจไม่อยู่ใน deps: ซิงก์เฉพาะตอนผู้เรียกเปลี่ยน value (ไม่ทับสิ่งที่กำลังพิมพ์)
+    // min/max ไม่ใส่ใน deps: การเปลี่ยนช่วงจัดการแยกด้านล่าง (ตรวจข้อความเดิมซ้ำ ไม่รีเซ็ตข้อความ)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [value, min, max]);
+  }, [value]);
+
+  // min/max เปลี่ยน → ตรวจข้อความปัจจุบันใหม่ แล้วส่งผล (นอกช่วงแล้ว = แจ้งผิด + ส่ง "") ไม่ค้าง ISO เดิมเงียบๆ
+  const prevRange = useRef({ min, max });
+  useEffect(() => {
+    if (prevRange.current.min === min && prevRange.current.max === max) return;
+    prevRange.current = { min, max };
+    const r = evaluateDmyText(text, { min, max });
+    setError(r.complete ? r.error : null);
+    if (r.iso !== value) onChange(r.iso);
+    // เจตนาให้รันเฉพาะตอน min/max เปลี่ยน
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [min, max]);
 
   function handleText(raw: string) {
     const next = autoSlashDmy(raw);
@@ -115,9 +128,12 @@ export function DateInput({
   }
 
   function handlePicked(iso: string) {
-    setText(formatDmy(iso));
-    setError(null);
-    if (iso !== value) onChange(iso);
+    // ปฏิทินของเบราว์เซอร์ถูกจำกัดด้วย min/max อยู่แล้ว แต่ตรวจซ้ำกันกรณีเบราว์เซอร์ไม่บังคับ
+    const text2 = formatDmy(iso);
+    const r = evaluateDmyText(text2, { min, max, final: true });
+    setText(text2);
+    setError(r.error);
+    if (r.iso !== value) onChange(r.iso);
   }
 
   const invalid = ariaInvalidProp || error !== null;
