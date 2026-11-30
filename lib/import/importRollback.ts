@@ -17,6 +17,12 @@
  *        PostgREST 1 คำขอ = 1 transaction แต่ทั้งงานไม่ใช่ transaction เดียว → พังกลางทาง = throw RollbackIncompleteError
  *        พร้อม id ลูกค้าที่สัญญาถูกลบแล้วแต่ลูกค้ายังค้าง (uuid ไม่ใช่ข้อมูลส่วนบุคคล · สคริปต์เขียนลง log) · สัญญาที่เหลือรันซ้ำได้
  *     3. ตรวจหลังลบ: สัญญาของ batch = 0 และลูกค้าของ batch = 0
+ *   โหมดเก็บลูกค้าที่ใช้ร่วม (opt-in `keepSharedCustomers` · ค่าเริ่มต้นปิด = พฤติกรรมเดิมทุกข้อ):
+ *     สำหรับ batch งานเปิดใหม่ (jobs-…) ที่ Renew ผูกใช้ลูกค้าของสัญญานำเข้ารอบก่อน (DECISIONS 2.135)
+ *     - สัญญานอก batch บนลูกค้าของ batch ที่เป็น "สัญญานำเข้า batch อื่น" (import_batch มีค่า) = ไม่ใช่ด่านหยุด
+ *       → ลูกค้านั้น = ลูกค้าใช้ร่วม: ลบเฉพาะสัญญาของ batch นี้ ไม่ลบลูกค้า (sharedCustomers)
+ *     - สัญญาที่เปิดในแอป (import_batch NULL) บนลูกค้าของ batch ยังเป็นด่านหยุดเหมือนเดิม
+ *     - ตรวจหลังลบ: ลูกค้าที่ไม่ใช่ลูกค้าใช้ร่วม = 0 · ลูกค้าใช้ร่วมยังอยู่ครบ
  *
  * Logic summary — legacy (monthly_branch_snapshots source='legacy' เดือน 2025-01 … 2026-09 · แผน 5.2):
  *   planLegacyRollback นับแถว legacy / จำนวนเดือน / แถว source อื่นในช่วง (ไม่ลบ · ไม่แตะ)
@@ -95,10 +101,18 @@ async function readBatchContracts(client: SupabaseClient, batch: string): Promis
 // ทะเบียน
 // ---------------------------------------------------------------------
 
+export interface RegistryRollbackOptions {
+  /** เก็บลูกค้าที่มีสัญญานำเข้า batch อื่นด้วย (ดู Logic summary) · ค่าเริ่มต้น false = เดิม */
+  keepSharedCustomers?: boolean;
+}
+
 export interface RegistryRollbackPlan {
   batch: string;
   contracts: number;
+  /** ลูกค้าที่จะลบ */
   customers: number;
+  /** (keepSharedCustomers) ลูกค้าใช้ร่วมที่เก็บไว้ ไม่ลบ · โหมดเดิม = 0 */
+  sharedCustomers: number;
   /** มีค่า > 0 ตัวใดตัวหนึ่ง = ห้ามลบ */
   blockers: { visits: number; otherContractsOnCustomers: number; renewalsFromOutside: number };
   /** จะหายตาม ON DELETE CASCADE */
@@ -117,16 +131,25 @@ export interface RegistryRollbackPlan {
 interface PlanWithIds {
   plan: RegistryRollbackPlan;
   contracts: { id: string; customerId: string }[];
+  /** ลูกค้าใช้ร่วม (ไม่ลบ) */
+  shared: Set<string>;
 }
 
-async function buildPlan(client: SupabaseClient, batch: string): Promise<PlanWithIds> {
+async function buildPlan(client: SupabaseClient, batch: string, opts: RegistryRollbackOptions = {}): Promise<PlanWithIds> {
   const contracts = await readBatchContracts(client, batch);
   const contractIds = contracts.map((c) => c.id);
   const customerIds = [...new Set(contracts.map((c) => c.customerId))];
 
   const visits = await countIn(client, "visits", "contract_id", contractIds);
-  const onCustomers = await selectIn(client, "contracts", "id, import_batch", "customer_id", customerIds);
-  const otherContractsOnCustomers = onCustomers.filter((r) => r.import_batch !== batch).length;
+  const onCustomers = await selectIn(client, "contracts", "id, customer_id, import_batch", "customer_id", customerIds);
+  const others = onCustomers.filter((r) => r.import_batch !== batch);
+  const shared = new Set<string>();
+  let otherContractsOnCustomers = others.length;
+  if (opts.keepSharedCustomers) {
+    const imported = others.filter((r) => typeof r.import_batch === "string" && r.import_batch !== "");
+    for (const r of imported) shared.add(String(r.customer_id));
+    otherContractsOnCustomers = others.length - imported.length; // เหลือเฉพาะสัญญาเปิดในแอป = ด่านหยุด
+  }
   const renewals = await selectIn(client, "contracts", "id, import_batch", "renewed_from_contract_id", contractIds);
   const renewalsFromOutside = renewals.filter((r) => r.import_batch !== batch).length;
 
@@ -135,16 +158,19 @@ async function buildPlan(client: SupabaseClient, batch: string): Promise<PlanWit
   const stationTransfers = new Set([...transfers, ...transfersTo].map((r) => String(r.id))).size;
 
   const blockers = { visits, otherContractsOnCustomers, renewalsFromOutside };
+  const deletable = customerIds.filter((id) => !shared.has(id));
   return {
     contracts,
+    shared,
     plan: {
       batch,
       contracts: contracts.length,
-      customers: customerIds.length,
+      customers: deletable.length,
+      sharedCustomers: shared.size,
       blockers,
       cascades: {
         contractTeams: await countIn(client, "contract_teams", "contract_id", contractIds),
-        customerPhones: await countIn(client, "customer_phones", "customer_id", customerIds),
+        customerPhones: await countIn(client, "customer_phones", "customer_id", deletable),
         stations: await countIn(client, "stations", "contract_id", contractIds),
         contractFiles: await countIn(client, "contract_files", "contract_id", contractIds),
         missedServiceResolutions: await countIn(client, "missed_service_resolutions", "contract_id", contractIds),
@@ -157,8 +183,12 @@ async function buildPlan(client: SupabaseClient, batch: string): Promise<PlanWit
 }
 
 /** dry-run ของการถอยทะเบียน (อ่านอย่างเดียว) */
-export async function planRegistryRollback(client: SupabaseClient, batch: string): Promise<RegistryRollbackPlan> {
-  return (await buildPlan(client, assertImportBatch(batch))).plan;
+export async function planRegistryRollback(
+  client: SupabaseClient,
+  batch: string,
+  opts: RegistryRollbackOptions = {},
+): Promise<RegistryRollbackPlan> {
+  return (await buildPlan(client, assertImportBatch(batch), opts)).plan;
 }
 
 export function describeBlockers(b: RegistryRollbackPlan["blockers"]): string {
@@ -183,8 +213,9 @@ export async function applyRegistryRollback(
   client: SupabaseClient,
   batch: string,
   expectedContracts: number,
-): Promise<{ deletedContracts: number; deletedCustomers: number }> {
-  const { plan, contracts } = await buildPlan(client, assertImportBatch(batch));
+  opts: RegistryRollbackOptions = {},
+): Promise<{ deletedContracts: number; deletedCustomers: number; keptSharedCustomers?: number }> {
+  const { plan, contracts, shared } = await buildPlan(client, assertImportBatch(batch), opts);
   if (plan.blocked) {
     throw new Error(`ถอย: หยุด ไม่ลบ — มีข้อมูลที่ผู้ใช้สร้างอ้างสัญญานำเข้า (${describeBlockers(plan.blockers)}) → ใช้ทางกู้จากสำรอง`);
   }
@@ -194,7 +225,7 @@ export async function applyRegistryRollback(
 
   // ลูกค้า → จำนวนสัญญาใน batch ที่ยังไม่ถูกลบ
   const remaining = new Map<string, number>();
-  for (const c of contracts) remaining.set(c.customerId, (remaining.get(c.customerId) ?? 0) + 1);
+  for (const c of contracts) if (!shared.has(c.customerId)) remaining.set(c.customerId, (remaining.get(c.customerId) ?? 0) + 1);
   const orphans = new Set<string>();
   let deletedContracts = 0;
   let deletedCustomers = 0;
@@ -217,6 +248,7 @@ export async function applyRegistryRollback(
     }
     deletedContracts += part.length;
     for (const c of part) {
+      if (shared.has(c.customerId)) continue; // ลูกค้าใช้ร่วม: ไม่ลบ
       const left = (remaining.get(c.customerId) ?? 1) - 1;
       remaining.set(c.customerId, left);
       if (left === 0) orphans.add(c.customerId);
@@ -235,10 +267,15 @@ export async function applyRegistryRollback(
   const leftContracts = await client.from("contracts").select("id", { count: "exact", head: true }).eq("import_batch", batch);
   if (leftContracts.error) throw new Error(`ถอย: ตรวจหลังลบไม่สำเร็จ: ${safeDbError(leftContracts.error)}`);
   const leftCustomers = await countIn(client, "customers", "id", [...remaining.keys()]);
-  if ((leftContracts.count ?? 0) !== 0 || leftCustomers !== 0) {
-    throw new Error(`ถอย: ตรวจหลังลบไม่ผ่าน (สัญญาของ batch เหลือ ${String(leftContracts.count)} · ลูกค้าเหลือ ${leftCustomers})`);
+  const keptShared = shared.size ? await countIn(client, "customers", "id", [...shared]) : 0;
+  if ((leftContracts.count ?? 0) !== 0 || leftCustomers !== 0 || keptShared !== shared.size) {
+    throw new Error(
+      `ถอย: ตรวจหลังลบไม่ผ่าน (สัญญาของ batch เหลือ ${String(leftContracts.count)} · ลูกค้าเหลือ ${leftCustomers}` +
+        ` · ลูกค้าใช้ร่วมอยู่ ${keptShared}/${shared.size})`,
+    );
   }
-  return { deletedContracts, deletedCustomers };
+  // โหมดเดิมคืนรูปเดิม (2 ช่อง) · โหมดเก็บลูกค้าใช้ร่วมเพิ่มจำนวนที่เก็บไว้
+  return opts.keepSharedCustomers ? { deletedContracts, deletedCustomers, keptSharedCustomers: keptShared } : { deletedContracts, deletedCustomers };
 }
 
 // ---------------------------------------------------------------------

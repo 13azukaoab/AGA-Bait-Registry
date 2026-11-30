@@ -288,3 +288,48 @@ describe("legacy rollback", () => {
     expect(f.calls.deletes).toEqual([]);
   });
 });
+
+describe("โหมดเก็บลูกค้าใช้ร่วม (keepSharedCustomers · batch งานเปิดใหม่)", () => {
+  const JOBS = "jobs-TEST";
+  /** seed(3) + batch jobs: 1 สัญญาลูกค้าใหม่ + 1 Renew ผูกที่ใช้ลูกค้า cu-1 ของ batch ทะเบียน */
+  function seedJobs(): Db {
+    const db = seed(3);
+    db.customers!.push({ id: "cu-j1", branch_id: "b1" });
+    db.contracts!.push({ id: "ct-j1", customer_id: "cu-j1", import_batch: JOBS, renewed_from_contract_id: null });
+    db.contracts!.push({ id: "ct-j2", customer_id: "cu-1", import_batch: JOBS, renewed_from_contract_id: "ct-1" });
+    db.contract_teams!.push({ contract_id: "ct-j2", team_id: "t-A" });
+    return db;
+  }
+
+  it("ค่าเริ่มต้น (โหมดเดิม): ลูกค้าที่มีสัญญานำเข้า batch อื่น = ด่านหยุด เหมือนเดิม", async () => {
+    const plan = await planRegistryRollback(fakeClient(seedJobs()).client, JOBS);
+    expect(plan.blockers.otherContractsOnCustomers).toBe(1);
+    expect(plan.blocked).toBe(true);
+    expect(plan.sharedCustomers).toBe(0);
+  });
+
+  it("เปิดโหมด: ไม่หยุด · ลบแค่สัญญาของ batch + ลูกค้าที่สร้างใหม่ · ลูกค้าใช้ร่วมและสัญญาเดิมอยู่ครบ", async () => {
+    const f = fakeClient(seedJobs());
+    const plan = await planRegistryRollback(f.client, JOBS, { keepSharedCustomers: true });
+    expect(plan).toMatchObject({ contracts: 2, customers: 1, sharedCustomers: 1, blocked: false });
+    const res = await applyRegistryRollback(f.client, JOBS, 2, { keepSharedCustomers: true });
+    expect(res).toEqual({ deletedContracts: 2, deletedCustomers: 1, keptSharedCustomers: 1 });
+    expect(f.db.contracts!.map((c) => c.id)).toEqual(["ct-app", "ct-1", "ct-2", "ct-3"]);
+    expect(f.db.customers!.some((c) => c.id === "cu-1")).toBe(true);
+    expect(f.db.customers!.some((c) => c.id === "cu-j1")).toBe(false);
+  });
+
+  it("เปิดโหมด: สัญญาที่เปิดในแอปบนลูกค้าของ batch ยังเป็นด่านหยุด", async () => {
+    const db = seedJobs();
+    db.contracts!.push({ id: "ct-app2", customer_id: "cu-j1", import_batch: null, renewed_from_contract_id: null });
+    const plan = await planRegistryRollback(fakeClient(db).client, JOBS, { keepSharedCustomers: true });
+    expect(plan.blockers.otherContractsOnCustomers).toBe(1);
+    expect(plan.blocked).toBe(true);
+  });
+
+  it("batch ทะเบียนที่ถูก Renew ผูกจาก batch jobs = ยังหยุด (ต้องถอย jobs ก่อน)", async () => {
+    const plan = await planRegistryRollback(fakeClient(seedJobs()).client, BATCH);
+    expect(plan.blockers.renewalsFromOutside).toBe(1);
+    expect(plan.blocked).toBe(true);
+  });
+});

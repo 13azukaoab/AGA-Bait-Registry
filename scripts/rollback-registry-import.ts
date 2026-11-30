@@ -5,6 +5,8 @@
  * 2 แบบ (เลือกอย่างใดอย่างหนึ่ง):
  *   --batch registry-OCT26   ถอยทะเบียน: ลบสัญญาของ import_batch นั้น (ทีมหายตาม) → ลูกค้าของสัญญาเหล่านั้น (เบอร์หายตาม)
  *                            หยุดถ้ามี visits / สัญญาในแอปบนลูกค้านำเข้า / สัญญาต่ออายุที่อ้างสัญญานำเข้า
+ *   --batch jobs-…           ถอยงานเปิดใหม่ (scripts/import-job-openings.ts): เหมือนทะเบียน แต่เปิดโหมดเก็บลูกค้าใช้ร่วม
+ *                            (ลูกค้าของ Renew ผูกที่มีสัญญานำเข้ารอบก่อน = ลบแค่สัญญา ไม่ลบลูกค้า · importRollback.ts)
  *   --legacy                 ถอย legacy: ลบ monthly_branch_snapshots source='legacy' เดือน 2025-01 … 2026-09
  *
  * วิธีรัน — ฐานข้อมูลในเครื่อง (ต้องได้คิว DB local จาก HQ ก่อน):
@@ -40,6 +42,7 @@ import { errorText, flag, hasFlag, setupScript, type ScriptContext } from "./_cl
 function describeRegistry(p: RegistryRollbackPlan): string {
   return (
     `[dry-run] batch ${p.batch}: จะลบ สัญญา ${p.contracts} · ลูกค้า ${p.customers}` +
+    (p.sharedCustomers ? ` · เก็บลูกค้าใช้ร่วม (ไม่ลบ) ${p.sharedCustomers}` : "") +
     ` · หายตาม: ทีม ${p.cascades.contractTeams} · เบอร์ ${p.cascades.customerPhones} · สถานี ${p.cascades.stations}` +
     ` · ไฟล์สัญญา ${p.cascades.contractFiles} · ตกบริการ(ผลแก้) ${p.cascades.missedServiceResolutions}` +
     ` · ตกบริการ(โน้ต) ${p.cascades.missedServiceNotes} · ย้ายสถานี ${p.cascades.stationTransfers}` +
@@ -52,15 +55,18 @@ function describeLegacy(p: LegacyRollbackPlan): string {
 }
 
 function rollbackRegistry(ctx: ScriptContext, batch: string) {
+  // งานเปิดใหม่ (jobs-…): Renew ผูกใช้ลูกค้าของสัญญานำเข้ารอบก่อน → เก็บลูกค้านั้นไว้ · batch อื่น = โหมดเดิม
+  const opts = { keepSharedCustomers: batch.startsWith("jobs-") };
   return runGuarded({
     target: ctx.target,
     apply: ctx.apply,
     action: "rollback",
-    dryRun: () => planRegistryRollback(ctx.client, batch),
+    dryRun: () => planRegistryRollback(ctx.client, batch, opts),
     confirmCount: (p) => (p.blocked ? 0 : p.contracts), // blocked = ไม่ถาม ไม่ลบ
     describe: describeRegistry,
     // cloud: ล็อกจำนวนที่คนพิมพ์ยืนยัน · local --apply: จำนวน ณ ตอนนี้ (ด่าน blocked ยังทำงานใน apply)
-    write: async (dry) => applyRegistryRollback(ctx.client, batch, (dry ?? (await planRegistryRollback(ctx.client, batch))).contracts),
+    write: async (dry) =>
+      applyRegistryRollback(ctx.client, batch, (dry ?? (await planRegistryRollback(ctx.client, batch, opts))).contracts, opts),
     ask: ctx.ask,
     isTTY: ctx.isTTY,
     forceConfirm: ctx.forceConfirm,
