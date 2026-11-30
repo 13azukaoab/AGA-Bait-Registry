@@ -69,6 +69,7 @@ import { canReviewUnlinked, unlinkedStateOf } from "./unlinkedReview";
 import { deleteContract, findLinkedRenewals, saveDraft, type SaveResult } from "./save";
 import { describeTypeMismatch } from "./saveRules";
 import { DateInput } from "@/components/ui/DateInput";
+import { countPendingFiles } from "./pendingFiles";
 import { TeamPicker } from "./TeamPicker";
 import { endDateWarning, formatMoney, tierFor } from "./rowCalc";
 import type {
@@ -536,6 +537,7 @@ export function NewContractsClient({
   const fileBlock = savedForDialog ? contractFileBlockReason(savedForDialog.status, role) : null;
 
   const readyCount = draftChecks.filter(canSave).length;
+  const pendingFileCount = countPendingFiles(drafts);
 
   return (
     <div className="flex flex-col gap-3">
@@ -986,8 +988,13 @@ export function NewContractsClient({
             ) : null}
           </tbody>
         </table>
+      </div>
 
-        <div className="flex flex-wrap items-center gap-3 border-t border-border bg-surface px-3 py-2">
+      {/* แถบบันทึก: อยู่นอกกล่องเลื่อนแนวนอนของตาราง เพื่อให้เห็นปุ่มเสมอแม้เลื่อนตารางไปขวาสุด */}
+      <div
+        data-testid="save-bar"
+        className="flex flex-wrap items-center gap-3 rounded-[var(--radius-card)] border border-border bg-surface px-3 py-2"
+      >
           <Button variant="add" onClick={() => setDrafts((r) => [...r, createDraft()])}>
             เพิ่มแถว
           </Button>
@@ -1005,7 +1012,11 @@ export function NewContractsClient({
           >
             บันทึกเข้าทะเบียน
           </Button>
-        </div>
+          {pendingFileCount > 0 ? (
+            <span className="basis-full text-right text-[12px] font-semibold text-warn" role="status">
+              มีไฟล์รอบันทึก {pendingFileCount} ไฟล์ — กด &quot;บันทึกเข้าทะเบียน&quot; เพื่อบันทึกจริง
+            </span>
+          ) : null}
       </div>
 
       <p className="m-0 text-[11.5px] text-fg-muted">
