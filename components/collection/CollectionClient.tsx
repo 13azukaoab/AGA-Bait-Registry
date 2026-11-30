@@ -211,8 +211,10 @@ export function CollectionClient({
           <div className="flex flex-col gap-1">
             <span className={LABEL}>ช่วงเดือนที่หมดสัญญา</span>
             <div className="flex items-center gap-2 text-[13px]">
+              {/* eslint-disable-next-line no-restricted-syntax -- type="month" แสดงชื่อเดือนเต็ม ไม่กำกวมแบบวัน/เดือน · ยังไม่มี MonthInput (งานต่อ) */}
               <input type="month" aria-label="ตั้งแต่เดือน" value={from} onChange={(e) => setFrom(e.target.value)} className={CONTROL} />
               <span>ถึง</span>
+              {/* eslint-disable-next-line no-restricted-syntax -- เหตุผลเดียวกับช่อง "ตั้งแต่เดือน" ด้านบน */}
               <input type="month" aria-label="ถึงเดือน" value={to} onChange={(e) => setTo(e.target.value)} className={CONTROL} />
             </div>
           </div>
