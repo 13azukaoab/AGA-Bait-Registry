@@ -53,11 +53,21 @@ async function selectAll(client: SupabaseClient, table: string, columns: string)
   }
 }
 
-async function selectIn(client: SupabaseClient, table: string, columns: string, col: string, values: readonly string[]): Promise<Row[]> {
+/** contract_teams ไม่มีคอลัมน์ id (PK = contract_id + team_id) → ส่ง orderBy เอง */
+async function selectIn(
+  client: SupabaseClient,
+  table: string,
+  columns: string,
+  col: string,
+  values: readonly string[],
+  orderBy: readonly string[] = ["id"],
+): Promise<Row[]> {
   const out: Row[] = [];
   for (const part of chunks([...new Set(values)])) {
     for (let from = 0; ; from += PAGE) {
-      const { data, error } = await client.from(table).select(columns).in(col, part).order("id").range(from, from + PAGE - 1);
+      let q = client.from(table).select(columns).in(col, part);
+      for (const o of orderBy) q = q.order(o);
+      const { data, error } = await q.range(from, from + PAGE - 1);
       if (error) throw new Error(`งานเปิดใหม่: อ่าน ${table} ไม่สำเร็จ: ${safeDbError(error)}`);
       const rows = (data ?? []) as unknown as Row[];
       out.push(...rows);
@@ -329,6 +339,8 @@ export async function importJobPlan(client: SupabaseClient, plan: JobImportPlan,
   };
 }
 
+const TEAM_ORDER = ["contract_id", "team_id"] as const;
+
 const CONTRACT_COLS =
   "id, customer_id, contract_no, start_date, end_date, term_months, value_total, sale_type, sale_name, am_name, is_urgent, renewed_from_contract_id, renew_unlinked_reason, mail_received_date, first_service_date, first_service_time, note, import_batch";
 const EXACT_KEYS = [
@@ -372,7 +384,7 @@ async function readBack(client: SupabaseClient, rows: Built): Promise<void> {
     const w = wantCust.get(String(g.id))!;
     for (const k of ["branch_id", "name", "customer_type"]) if ((g[k] ?? null) !== (w[k] ?? null)) mismatches++;
   }
-  const teams = want.size ? await selectIn(client, "contract_teams", "id, contract_id", "contract_id", [...want.keys()]) : [];
+  const teams = want.size ? await selectIn(client, "contract_teams", "contract_id, team_id", "contract_id", [...want.keys()], TEAM_ORDER) : [];
   if (got.length !== want.size || gotCust.length !== wantCust.size || teams.length !== rows.contractTeams.length || mismatches > 0) {
     throw new Error(
       `งานเปิดใหม่: อ่านกลับไม่ตรง (สัญญา ${got.length}/${want.size} · ลูกค้าใหม่ ${gotCust.length}/${wantCust.size}` +
@@ -415,7 +427,7 @@ export async function verifyJobBatch(client: SupabaseClient, plan: JobImportPlan
   const custs = custIds.length ? await selectIn(client, "customers", "id, branch_id", "id", custIds) : [];
   const custBranch = new Map(custs.map((c) => [String(c.id), branchName.get(String(c.branch_id)) ?? "?"]));
   const olds = await findContractsByNo(client, plan.ready.flatMap((p) => (p.renewedFromContractNo ? [p.renewedFromContractNo] : [])));
-  const teams = contracts.length ? await selectIn(client, "contract_teams", "id, contract_id", "contract_id", contracts.map((c) => String(c.id))) : [];
+  const teams = contracts.length ? await selectIn(client, "contract_teams", "contract_id, team_id", "contract_id", contracts.map((c) => String(c.id)), TEAM_ORDER) : [];
   const teamCount = new Map<string, number>();
   for (const t of teams) teamCount.set(String(t.contract_id), (teamCount.get(String(t.contract_id)) ?? 0) + 1);
 

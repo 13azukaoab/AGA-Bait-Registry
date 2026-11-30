@@ -144,6 +144,14 @@ async function main(): Promise<void> {
       return;
     }
 
+    if (plan.ready.length === 0) {
+      // รันซ้ำหลังนำเข้าแล้ว = ทุกเลขมีในระบบ → ไม่มีอะไรเขียน (กันซ้ำ)
+      log.status = "nothing-to-import";
+      writeOutputs(report, null);
+      console.log(`ไม่มีแถวที่จะนำเข้า (ข้ามเพราะมีในระบบแล้ว ${summary.skippedExisting})`);
+      return;
+    }
+
     const describe = (d: JobDbImportResult) =>
       `[dry-run · batch ${batch}] สัญญา ${d.planned.contracts} · ลูกค้าใหม่ ${d.planned.customers} · Renew ผูก ${d.planned.linkedRenewals} · ใช้ลูกค้ารายเดิม ${d.planned.reusedCustomers}` +
       ` · ทีม ${d.planned.contractTeams} · ทีมที่ผูกไม่ได้ ${d.teamDrops.length} · ข้ามเพราะมีแล้ว ${summary.skippedExisting}` +

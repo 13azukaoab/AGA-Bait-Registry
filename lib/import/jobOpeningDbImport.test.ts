@@ -23,12 +23,18 @@ function fakeClient(db: Db, opts: { failInsert?: string; rpc?: Record<string, un
       let head = false;
       let range: [number, number] | null = null;
       let payload: Row[] = [];
+      let cols = "";
+      const orders: string[] = [];
       const exec = () => {
         if (mode === "insert") {
           calls.inserts.push(table);
           if (opts.failInsert === table) return { data: null, error: { code: "23514", message: "check violation" } };
           db[table] = [...(db[table] ?? []), ...payload.map((r) => ({ ...r, ...(table === "contracts" && r.first_service_time ? { first_service_time: `${String(r.first_service_time)}:00` } : {}) }))];
           return { data: null, error: null };
+        }
+        // ตาราง contract_teams จริงไม่มีคอลัมน์ id (PK = contract_id + team_id) — ขอ id = error แบบ PostgREST
+        if (table === "contract_teams" && (cols.split(",").map((c) => c.trim()).includes("id") || orders.includes("id"))) {
+          return { data: null, error: { code: "42703", message: "column contract_teams.id does not exist" } };
         }
         const t = db[table] ?? [];
         const hit = t.filter((r) => filters.every((f) => f(r)));
@@ -41,7 +47,8 @@ function fakeClient(db: Db, opts: { failInsert?: string; rpc?: Record<string, un
         return { data: range ? hit.slice(range[0], range[1] + 1) : hit, error: null };
       };
       const q = {
-        select(_c?: string, o?: { head?: boolean }) {
+        select(c?: string, o?: { head?: boolean }) {
+          cols = c ?? "";
           if (o?.head) head = true;
           return q;
         },
@@ -53,7 +60,10 @@ function fakeClient(db: Db, opts: { failInsert?: string; rpc?: Record<string, un
           filters.push((r) => vals.includes(r[col]));
           return q;
         },
-        order: () => q,
+        order(col: string) {
+          orders.push(col);
+          return q;
+        },
         range(a: number, b: number) {
           range = [a, b];
           return q;
