@@ -3,6 +3,14 @@ import { describe, expect, it } from "vitest";
 
 import { countPendingFiles } from "./pendingFiles";
 
+describe("หัวตารางค้าง (sticky header)", () => {
+  const src = readFileSync(new URL("./NewContractsClient.tsx", import.meta.url), "utf8");
+  it("th ใช้ sticky top-0 พื้นทึบ และกล่องตารางจำกัดความสูง + เลื่อนแนวตั้ง", () => {
+    expect(src).toMatch(/const TH =\s*"sticky top-0 z-10[^"]*bg-surface-2/);
+    expect(src).toMatch(/const TABLE_BOX =\s*"[^"]*md:max-h-\[calc\(100dvh-var\(--topbar-h\)[^"]*md:overflow-y-auto/);
+  });
+});
+
 describe("countPendingFiles", () => {
   it("นับเฉพาะแถวที่มีไฟล์รอบันทึก", () => {
     expect(countPendingFiles([])).toBe(0);
@@ -14,7 +22,7 @@ describe("countPendingFiles", () => {
 describe("แถบบันทึกต้องไม่อยู่ในกล่องเลื่อนแนวนอน (บั๊กปุ่มบันทึกหายเมื่อเลื่อนตารางไปขวา)", () => {
   const src = readFileSync(new URL("./NewContractsClient.tsx", import.meta.url), "utf8");
   it("แถบบันทึกมาหลังปิดกล่อง overflow-x-auto ของตาราง", () => {
-    const scrollOpen = src.indexOf("relative overflow-x-auto rounded-[var(--radius-card)]");
+    const scrollOpen = src.indexOf("className={TABLE_BOX}");
     const tableEnd = src.indexOf("</table>", scrollOpen);
     const barStart = src.indexOf('data-testid="save-bar"');
     expect(scrollOpen).toBeGreaterThan(-1);

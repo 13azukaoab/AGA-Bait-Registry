@@ -91,7 +91,13 @@ type Props = {
 
 const INPUT =
   "w-full min-w-0 rounded-md border bg-surface px-1.5 py-1 text-[13px] text-fg placeholder:text-fg-faint focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-accent disabled:bg-surface-2 disabled:text-fg-faint";
-const TH = "whitespace-nowrap border-b border-border bg-surface-2 px-2 py-2 text-left text-[12px] font-semibold text-fg-muted";
+// sticky top-0: หัวตารางค้างบนสุดของกล่องเลื่อน (ดูกล่อง TABLE_BOX) · พื้นทึบ + เงาเส้นล่าง เพราะ border-collapse ทำให้ border ของ th เลื่อนหายตอน sticky
+const TH =
+  "sticky top-0 z-10 whitespace-nowrap border-b border-border bg-surface-2 px-2 py-2 text-left text-[12px] font-semibold text-fg-muted shadow-[inset_0_-1px_0_var(--border)]";
+// กล่องตาราง: จอ md ขึ้นไปจำกัดความสูง = ความสูงจอ − topbar − แถบบันทึก/ขอบ (~9rem) แล้วเลื่อนในกล่อง เพื่อให้หัวตารางค้าง
+// มือถือ (< md) ไม่จำกัดความสูง: ปล่อยหน้าเลื่อนปกติ (กล่องเลื่อนซ้อนในหน้าจอเล็กใช้ยาก) หัวตารางจึงไม่ค้าง
+const TABLE_BOX =
+  "relative overflow-x-auto md:max-h-[calc(100dvh-var(--topbar-h)-9rem)] md:overflow-y-auto rounded-[var(--radius-card)] border border-border bg-surface";
 const TD = "border-b border-border px-1.5 py-1 align-middle";
 
 const border = (bad: boolean) => (bad ? "border-danger" : "border-border-strong");
@@ -693,7 +699,7 @@ export function NewContractsClient({
 
       {/* ---------- ตาราง ---------- */}
       {/* relative: ให้ sr-only (absolute) ในตารางถูกกักในกล่องเลื่อน ไม่ดันหน้าให้เลื่อนแนวนอน */}
-      <div data-clarity-mask="True" className="relative overflow-x-auto rounded-[var(--radius-card)] border border-border bg-surface">
+      <div data-clarity-mask="True" className={TABLE_BOX}>
         <datalist id="branch-list">
           {master.branches.map((b) => (
             <option key={b.id} value={b.name} />
