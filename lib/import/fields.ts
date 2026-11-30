@@ -113,7 +113,28 @@ export function parseSourceDate(raw: string): DateResult {
 export interface TeamResult {
   teams: string[];
   fixes: string[];
+  /** เตือน (นำเข้าได้) — เช่น ทีม Sup ที่ถูกยกเลิก (M47) */
+  warnings: string[];
   error?: string;
+}
+
+/**
+ * M47 (DECISIONS 2.130 + HQ 30 พ.ย. 2026): ทีม Sup ถูกยกเลิก — ค่าในไฟล์ที่หมายถึง Sup ("sup" ทุกตัวพิมพ์ · "หนง." · "หน."
+ * เว้นวรรค/จุดท้ายต่างกันได้) **ไม่ใช่ error**: ตัดทิ้งเฉพาะค่านั้น แถวนำเข้าได้ (ทีมไม่บังคับตอนเปิดงาน) + เตือน
+ * ทีมอื่นในช่องเดียวกันยังนำเข้าตามปกติ · ตัดสินก่อนเทียบ knownCodes เสมอ (แม้ภายหลังจะมีทีมรหัส "SUP" ก็ไม่ผูก)
+ */
+const RETIRED_SUP_KEYS = new Set(["sup", "หนง", "หน"]);
+
+/** ข้อความเตือนเมื่อตัดทีม Sup (ขึ้นต้นเหมือนกันทุกครั้ง — ใช้ isRetiredTeamWarning หาแถว) */
+export const RETIRED_TEAM_WARNING = "ทีม Sup ถูกยกเลิกแล้ว — นำเข้าโดยไม่ระบุทีม";
+
+export function isRetiredTeamToken(token: string): boolean {
+  const key = token.replace(/\s+/g, "").replace(/\.+$/, "").toLowerCase();
+  return RETIRED_SUP_KEYS.has(key);
+}
+
+export function isRetiredTeamWarning(warning: string): boolean {
+  return warning.startsWith(RETIRED_TEAM_WARNING);
 }
 
 /**
@@ -127,7 +148,8 @@ const DEFAULT_TEAM_CODES: readonly string[] = [
 
 /**
  * normalize ช่องทีม — รองรับหลายทีมคั่นด้วย ,
- * - ตัวเล็ก a → A · M47: ไม่มีทีม Sup แล้ว — "sup" / "หนง." เป็นทีมไม่รู้จัก (error ให้แก้เอง)
+ * - ตัวเล็ก a → A
+ * - M47: "sup" / "หนง." / "หน." (ทีม Sup ที่ถูกยกเลิก) → ตัดค่านั้นทิ้ง + warnings (แถวนำเข้าได้ ไม่ใช่ error)
  * - "หลายทีม" (ไม่ระบุว่าทีมไหน) → error
  * - ทีมไม่รู้จัก → error
  * - ว่าง → teams:[] (ยังไม่นัด ไม่ใช่ error)
@@ -137,16 +159,22 @@ const DEFAULT_TEAM_CODES: readonly string[] = [
 export function normalizeTeams(raw: string, knownCodes: readonly string[] = DEFAULT_TEAM_CODES): TeamResult {
   const byUpper = new Map(knownCodes.map((c) => [c.toUpperCase(), c]));
   const trimmed = (raw ?? "").trim();
-  if (!trimmed) return { teams: [], fixes: [] };
+  if (!trimmed) return { teams: [], fixes: [], warnings: [] };
   if (trimmed === "หลายทีม") {
-    return { teams: [], fixes: [], error: `"หลายทีม" ต้องระบุว่าทีมไหนบ้าง` };
+    return { teams: [], fixes: [], warnings: [], error: `"หลายทีม" ต้องระบุว่าทีมไหนบ้าง` };
   }
 
   const teams: string[] = [];
   const fixes: string[] = [];
+  const warnings: string[] = [];
   for (const rawToken of trimmed.split(",")) {
     const token = rawToken.trim();
     if (!token) continue;
+
+    if (isRetiredTeamToken(token)) {
+      warnings.push(`${RETIRED_TEAM_WARNING} (ค่าในไฟล์ "${token}")`);
+      continue;
+    }
 
     const code = byUpper.get(token.toUpperCase());
     if (code !== undefined) {
@@ -155,10 +183,10 @@ export function normalizeTeams(raw: string, knownCodes: readonly string[] = DEFA
       continue;
     }
 
-    return { teams: [], fixes: [], error: `ไม่รู้จักทีม "${token}"` };
+    return { teams: [], fixes: [], warnings: [], error: `ไม่รู้จักทีม "${token}"` };
   }
 
-  return { teams, fixes };
+  return { teams, fixes, warnings };
 }
 
 // ---------- ระยะสัญญา + มูลค่า ----------

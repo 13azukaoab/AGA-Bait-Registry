@@ -37,6 +37,7 @@ import { loadCentralRegistry, loadSellerIndex, hasAllCentralFiles } from "../lib
 import { runGuarded } from "../lib/import/cloudGuard";
 import { importRegistryPlan, safeDbError, verifyRegistryImport, type RegistryDbImportResult } from "../lib/import/registryDbImport";
 import { REGISTRY_IMPORT_BATCH_OCT26 } from "../lib/import/centralRegistrySheets";
+import { RETIRED_TEAM_WARNING } from "../lib/import/fields";
 import { planRegistryImport, type RegistryImportPlan } from "../lib/import/registryImportPlan";
 import { TIER_RULE_COLUMNS, toTierRules, type TierRuleRow } from "../lib/tierRules";
 import { errorText, flag, hasFlag, setupScript } from "./_cloudCli";
@@ -68,6 +69,10 @@ function planSummary(plan: RegistryImportPlan, skipped: string[]): Record<string
       excludedRows: plan.branches
         .filter((b) => b.excludedRows.length)
         .map((b) => `${b.branch}: ${b.excludedRows.map((x) => `แถว ${x.excelRow} ${x.contractNo}`).join(", ")}`),
+      // M47: แถวที่ทีม Sup (ยกเลิกแล้ว) ถูกตัดทิ้ง — นำเข้าโดยไม่ระบุทีมนั้น (ไม่มีข้อมูลลูกค้า)
+      retiredTeamRows: plan.branches
+        .filter((b) => b.retiredTeamRows.length)
+        .flatMap((b) => b.retiredTeamRows.map((n) => `${b.branch} แถว ${n}: ${RETIRED_TEAM_WARNING}`)),
       // 2.102: จำนวนเท่านั้น
       addresses: {
         withAddress: plan.totals.withAddress,
