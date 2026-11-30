@@ -81,6 +81,34 @@ describe("readJobInputRows", () => {
   });
 });
 
+describe("allowNoSeller (2.140)", () => {
+  const noSeller = (no: string) => row({ "ลำดับ": "9", "เลขที่สัญญา": no, "ผู้ขาย": "", "ตำแหน่ง": "" });
+  it("ค่าเริ่มต้น: ไม่มีผู้ขาย = ไม่ผ่าน (ด่านหน้าเว็บ)", () => {
+    const plan = planJobOpeningImport([noSeller("CT26-0000009")], ctx());
+    expect(plan.ready).toEqual([]);
+    expect(plan.rejected[0]!.reasons.join(" ")).toMatch(/ผู้ขาย/);
+  });
+  it("ระบุเลข = ข้ามเฉพาะเงื่อนไขผู้ขายของเลขนั้น · ผู้ขายว่างทั้ง 2 ช่อง · แถวอื่นยังบังคับ", () => {
+    const plan = planJobOpeningImport([noSeller("CT26-0000009"), noSeller("CT26-0000010")], ctx({ overrides: { allowNoSeller: ["CT26-0000009"] } }));
+    expect(plan.ready.map((p) => p.contractNo)).toEqual(["CT26-0000009"]);
+    expect(plan.ready[0]).toMatchObject({ saleName: null, amName: null });
+    expect(plan.ready[0]!.defaults.join(" ")).toMatch(/2\.140/);
+    expect(plan.rejected.map((r) => r.contractNo)).toEqual(["CT26-0000010"]);
+  });
+  it("ระบุเลขแต่แถวมีผู้ขาย = ไม่ผ่าน (กันค่าค้าง) · ด่านอื่นของหน้าเว็บยังบังคับ", () => {
+    const withSeller = planJobOpeningImport([row({ "ลำดับ": "1", "เลขที่สัญญา": "CT26-0000001" })], ctx({ overrides: { allowNoSeller: ["CT26-0000001"] } }));
+    expect(withSeller.rejected[0]!.reasons.join(" ")).toMatch(/allowNoSeller/);
+    const noName = planJobOpeningImport([row({ "ลำดับ": "9", "เลขที่สัญญา": "CT26-0000009", "ผู้ขาย": "", "ชื่อลูกค้า": "" })], ctx({ overrides: { allowNoSeller: ["CT26-0000009"] } }));
+    expect(noName.ready).toEqual([]);
+  });
+  it("validateOverrides: เลขผิดรูป / ไม่อยู่ในชุด = หยุด", () => {
+    const nos = new Set(["CT26-0000009"]);
+    expect(validateOverrides({ allowNoSeller: ["CT26-0000009"] }, nos)).toEqual([]);
+    expect(validateOverrides({ allowNoSeller: ["CT26-0000099"] }, nos).join()).toMatch(/ไม่มีเลข/);
+    expect(validateOverrides({ allowNoSeller: ["abc"] }, nos).join()).toMatch(/ไม่ใช่เลขสัญญา/);
+  });
+});
+
 describe("resolveJobInputMode / checkJobRowCounts (2.139)", () => {
   const base = { noFix: false, noTerm: false };
   const hqRows = (n: number) => Array.from({ length: n }, (_, i) => row({ "ลำดับ": String(i + 1), "เลขที่สัญญา": `CT26-${String(i + 1).padStart(7, "0")}` }));

@@ -363,6 +363,12 @@ export interface JobImportOverrides {
    * (สาขาเดียวกันเท่านั้น · ไม่ใช้กับ Renew ผูก ซึ่งใช้ลูกค้าของสัญญาเดิมอยู่แล้ว)
    */
   reuseCustomer?: Record<string, string>;
+  /**
+   * เลขสัญญาที่เจ้าของยอมรับให้ "ไม่มีผู้ขาย" (DECISIONS 2.140 · CLI --allow-no-seller)
+   * ข้ามเฉพาะเงื่อนไข "ใส่ชื่อผู้ขาย" ของ checkDraft สำหรับเลขที่ระบุ · ด่านอื่นของหน้าเว็บยังบังคับครบ
+   * (DB: sale_name / am_name ว่างได้ ไม่มี CHECK) · เลขที่ระบุแต่แถวมีผู้ขาย = ไม่ผ่าน (กันค่าค้าง)
+   */
+  allowNoSeller?: string[];
 }
 
 export interface JobPlanContext {
@@ -400,6 +406,10 @@ export function validateOverrides(o: JobImportOverrides, rowNos: ReadonlySet<str
     if (!rowNos.has(k)) errs.push(`reuseCustomer: ไม่มีเลข ${k} ในชุดนำเข้า`);
     if (!isNo(v)) errs.push(`reuseCustomer: ${k} → "${v}" ไม่ใช่เลขสัญญา`);
     if (o.links?.[k]) errs.push(`reuseCustomer: ${k} เป็น Renew ผูกใน links อยู่แล้ว (ใช้ลูกค้าของสัญญาเดิม)`);
+  }
+  for (const k of o.allowNoSeller ?? []) {
+    if (!isNo(k)) errs.push(`allowNoSeller: "${k}" ไม่ใช่เลขสัญญา`);
+    else if (!rowNos.has(normalizeContractNo(k).value)) errs.push(`allowNoSeller: ไม่มีเลข ${k} ในชุดนำเข้า`);
   }
   for (const [k, v] of Object.entries(o.serviceTime ?? {})) {
     if (!rowNos.has(k)) errs.push(`serviceTime: ไม่มีเลข ${k} ในชุดนำเข้า`);
@@ -737,6 +747,14 @@ export function planJobOpeningImport(rows: readonly JobInputRow[], ctx: JobPlanC
       saveError: null,
     };
     const chk = checkDraft(draft, branches, noErrors.get(i), { policy: { unlinkedOpen: ctx.unlinkedOpen, unlinkedUntil: null }, isEdit: false });
+    const noSellerAllowed = (ov.allowNoSeller ?? []).some((n) => normalizeContractNo(n).value === contractNo);
+    if (noSellerAllowed) {
+      if (sellerName) reasons.push("allowNoSeller ระบุเลขนี้ แต่แถวมีชื่อผู้ขาย — เอาเลขออกจาก --allow-no-seller");
+      else if (chk.errors.saleName) {
+        delete chk.errors.saleName;
+        defaults.push("ไม่มีผู้ขาย — เจ้าของยอมรับ (2.140 · --allow-no-seller) · ผู้ขายว่างในระบบ");
+      }
+    }
     for (const [field, msg] of Object.entries(chk.errors)) {
       const text = `หน้าเว็บไม่ให้บันทึก (${field}): ${msg}`;
       if (!reasons.some((r) => r.includes(msg))) reasons.push(text);

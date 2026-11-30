@@ -19,6 +19,7 @@
  *   · --unlinked-md <path> (เขียนรายการ Renew ไม่ผูกให้ host ตรวจ) · --hq / --fix / --term (ชื่อไฟล์อื่น)
  *   · --input <xlsx> --expected-rows N --no-fix --no-term (ไฟล์เดียว ชีต "คีย์เข้าระบบ" หัวตารางเหมือนไฟล์ HQ · เช่น jobs-admin-30nov
  *     3 สัญญาของ 2.139 · ต้องใส่ครบทั้ง 4 flag ไม่งั้นหยุด · path สัมพัทธ์ = ใน --fixtures · ใช้ --offline ไม่ได้)
+ *   · --allow-no-seller CT…,CT… (2.140: ข้ามเงื่อนไข "ใส่ชื่อผู้ขาย" ของหน้าเว็บเฉพาะเลขที่ระบุ · แถวมีผู้ขาย/เลขไม่อยู่ในชุด = หยุด)
  *   · --offline-unlinked-closed (dry-run ไม่ต่อ DB: สมมติว่าช่วง Renew ไม่ผูกปิดแล้ว · ค่าเริ่มต้น = เปิด ตาม allow_unlinked_renew_until 2027-04-01)
  * env (ตั้งในเทอร์มินัลเท่านั้น ห้าม commit · ไม่ต้องใช้ตอน --offline): NEXT_PUBLIC_SUPABASE_URL · SUPABASE_SERVICE_ROLE_KEY
  *   · (cloud) AGA_CLOUD_PROJECT_REF · AGA_IMPORT_LOG_DIR หรือ --log-dir
@@ -86,6 +87,9 @@ async function main(): Promise<void> {
   if (!dir) throw new Error("ต้องระบุ --fixtures <โฟลเดอร์ fixtures> (หรือ env AGA_FIXTURES_DIR)");
   const batch = assertJobBatch(flag("--batch") ?? JOB_IMPORT_BATCH_1DEC);
   const overrides = readOverrides(flag("--overrides"));
+  // --allow-no-seller CT..,CT.. : เลขที่เจ้าของยอมรับให้ไม่มีผู้ขาย (2.140) · ระบุเลขชัดเท่านั้น · รวมกับ overrides.allowNoSeller
+  const noSeller = (flag("--allow-no-seller") ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+  if (noSeller.length) overrides.allowNoSeller = [...(overrides.allowNoSeller ?? []), ...noSeller];
   const mode = resolveJobInputMode({
     input: flag("--input"),
     expectedRows: flag("--expected-rows"),
