@@ -1,0 +1,142 @@
+/**
+ * ตัวช่วยวันที่รูปแบบ วว/ดด/ปปปป (DD/MM/YYYY) — pure function ไม่แตะ DOM ไม่ใช้ timezone
+ *
+ * ทำไมต้องมี: <input type="date"> แสดงรูปแบบตามภาษาของเบราว์เซอร์ (en-US = mm/dd/yyyy)
+ * แอดมินพิมพ์ 01/12 (1 ธ.ค.) แล้วระบบอ่านเป็น 12 ม.ค. เงียบๆ → ใช้ DateInput ที่แสดง/รับ DD/MM/YYYY เสมอ
+ * ค่าที่ส่งต่อให้ระบบยังเป็น ISO `YYYY-MM-DD` เหมือนเดิม
+ *
+ * ข้อตกลง:
+ *  - ปี 2 หลัก (yy) → 2000 + yy  (งานสัญญาใช้ปีปัจจุบัน/อนาคตเท่านั้น: 26 → 2026)
+ *  - ปี 4 หลักที่ >= 2400 ถือเป็น พ.ศ. → ลบ 543 (2569 → 2026) กันแอดมินพิมพ์ปีไทย
+ *  - ตัวคั่นรับ "/" "-" "." · ตัดช่องว่างหัวท้าย
+ *  - ตรวจวันที่ที่ไม่มีจริงด้วยคณิตศาสตร์ล้วน (ไม่ใช้ new Date) กัน timezone เพี้ยน
+ */
+
+export type ParseDmyResult =
+  | { ok: true; iso: string }
+  | { ok: false; reason: "empty" | "format" | "invalid" };
+
+const DMY_RE = /^(\d{1,2})[/\-.](\d{1,2})[/\-.](\d{2}|\d{4})$/;
+const ISO_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+const pad = (n: number, len: number) => String(n).padStart(len, "0");
+
+export function isLeapYear(y: number): boolean {
+  return (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
+}
+
+export function daysInMonth(y: number, m: number): number {
+  if (m === 2) return isLeapYear(y) ? 29 : 28;
+  return [4, 6, 9, 11].includes(m) ? 30 : 31;
+}
+
+/** แปลงข้อความ D/M/YYYY เป็น ISO — ปฏิเสธวันที่ที่ไม่มีจริง */
+export function parseDmy(text: string): ParseDmyResult {
+  const t = (text ?? "").trim();
+  if (t === "") return { ok: false, reason: "empty" };
+  const m = DMY_RE.exec(t);
+  if (!m) return { ok: false, reason: "format" };
+  const day = Number(m[1]);
+  const month = Number(m[2]);
+  const yearText = m[3] ?? "";
+  let year = Number(yearText);
+  if (yearText.length === 2) year += 2000;
+  else if (year >= 2400) year -= 543;
+  if (year < 1000 || month < 1 || month > 12 || day < 1 || day > daysInMonth(year, month)) {
+    return { ok: false, reason: "invalid" };
+  }
+  return { ok: true, iso: `${pad(year, 4)}-${pad(month, 2)}-${pad(day, 2)}` };
+}
+
+/** ISO → วว/ดด/ปปปป · ค่าว่างหรือไม่ใช่ ISO ที่ถูกต้อง → "" */
+export function formatDmy(iso: string): string {
+  const m = ISO_RE.exec((iso ?? "").trim());
+  if (!m) return "";
+  const y = Number(m[1]);
+  const mo = Number(m[2]);
+  const d = Number(m[3]);
+  if (mo < 1 || mo > 12 || d < 1 || d > daysInMonth(y, mo)) return "";
+  return `${m[3]}/${m[2]}/${m[1]}`;
+}
+
+/**
+ * ช่วยพิมพ์เฉพาะตัวเลข: "1711" → "17/11", "17112026" → "17/11/2026"
+ * - เติม "/" เมื่อมีตัวเลขของส่วนถัดไปตามมาเท่านั้น (ไม่เติมท้าย) เพื่อให้กด Backspace ลบได้ปกติ
+ * - ถ้าผู้ใช้พิมพ์ตัวคั่นเอง (/ - .) จะนับเป็น "/" และข้ามไปส่วนถัดไป
+ * - จำกัด วัน 2 หลัก · เดือน 2 หลัก · ปี 4 หลัก · ตัวอักษรอื่นถูกตัดทิ้ง
+ */
+export function autoSlashDmy(raw: string): string {
+  const limits = [2, 2, 4];
+  const parts: string[] = [""];
+  let trailingSep = false;
+  for (const ch of raw ?? "") {
+    if (ch >= "0" && ch <= "9") {
+      let i = parts.length - 1;
+      if ((parts[i] ?? "").length >= (limits[i] ?? 4)) {
+        if (i === 2) continue; // ปีเต็มแล้ว
+        parts.push("");
+        i += 1;
+      }
+      parts[i] = (parts[i] ?? "") + ch;
+      trailingSep = false;
+    } else if (ch === "/" || ch === "-" || ch === ".") {
+      if (parts[parts.length - 1] === "" || parts.length >= 3) continue;
+      parts.push("");
+      trailingSep = true;
+    }
+  }
+  const joined = parts.filter((p) => p !== "").join("/");
+  return trailingSep ? `${joined}/` : joined;
+}
+
+/** ISO ตรวจช่วง: ว่าง = ผ่าน · เทียบแบบ string ได้เพราะ ISO เรียงตามตัวอักษร = เรียงตามวัน */
+export function isWithin(iso: string, min?: string, max?: string): boolean {
+  if (!iso) return true;
+  if (min && iso < min) return false;
+  if (max && iso > max) return false;
+  return true;
+}
+
+export type EvaluateDmyResult = {
+  /** ISO เมื่อถูกต้องและอยู่ในช่วง · นอกนั้น "" (ไม่ส่งค่าผิดเงียบๆ ให้ผู้เรียก) */
+  iso: string;
+  /** ข้อความผิดพลาดภาษาไทย หรือ null */
+  error: string | null;
+  /** พิมพ์ครบรูปแบบแล้ว (วว/ดด/ปปปป หรือ ปี 2 หลัก) */
+  complete: boolean;
+};
+
+/**
+ * ตัดสินข้อความที่พิมพ์ในช่อง — ใช้ร่วมกันระหว่างคอมโพเนนต์กับเทส
+ * @param final true = ตอน blur (ข้อความไม่ครบถือว่าผิดรูปแบบ) · false = ระหว่างพิมพ์ (ยังไม่ครบ ไม่แจ้งผิด)
+ */
+export function evaluateDmyText(
+  text: string,
+  opts: { min?: string; max?: string; final?: boolean } = {},
+): EvaluateDmyResult {
+  const t = text.trim();
+  if (t === "") return { iso: "", error: null, complete: false };
+  const complete = DMY_RE.test(t);
+  const r = parseDmy(t);
+  if (r.ok) {
+    if (opts.min && r.iso < opts.min) {
+      return { iso: "", error: `ต้องไม่ก่อน ${formatDmy(opts.min)}`, complete };
+    }
+    if (opts.max && r.iso > opts.max) {
+      return { iso: "", error: `ต้องไม่หลัง ${formatDmy(opts.max)}`, complete };
+    }
+    return { iso: r.iso, error: null, complete };
+  }
+  if (r.reason === "invalid") {
+    const m = DMY_RE.exec(t);
+    const dd = m ? pad(Number(m[1]), 2) : "";
+    const mm = m ? pad(Number(m[2]), 2) : "";
+    return { iso: "", error: `วันที่ไม่ถูกต้อง (${dd}/${mm} ไม่มีจริง)`, complete };
+  }
+  // format ผิด: ระหว่างพิมพ์ยังไม่แจ้ง (ผู้ใช้พิมพ์ไม่เสร็จ) · ตอน blur แจ้ง
+  return {
+    iso: "",
+    error: opts.final ? "รูปแบบต้องเป็น วว/ดด/ปปปป เช่น 17/11/2026" : null,
+    complete,
+  };
+}

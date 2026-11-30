@@ -68,6 +68,7 @@ import { hasUnsavedCustomers } from "./unsavedWork";
 import { canReviewUnlinked, unlinkedStateOf } from "./unlinkedReview";
 import { deleteContract, findLinkedRenewals, saveDraft, type SaveResult } from "./save";
 import { describeTypeMismatch } from "./saveRules";
+import { DateInput } from "@/components/ui/DateInput";
 import { TeamPicker } from "./TeamPicker";
 import { endDateWarning, formatMoney, tierFor } from "./rowCalc";
 import type {
@@ -1483,12 +1484,11 @@ function DraftTableRow({
           </select>
         </td>
         <td className={TD}>
-          <input
-            type="date"
+          <DateInput
             aria-label="วันเริ่มสัญญา"
             value={d.startDate}
-            onChange={(e) => onPatch({ startDate: e.target.value })}
-            className={cx(INPUT, "num", border(err("startDate")))}
+            onChange={(iso) => onPatch({ startDate: iso })}
+            aria-invalid={err("startDate")}
           />
         </td>
         <td className={TD}>
