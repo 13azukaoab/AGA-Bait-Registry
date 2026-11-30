@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   assertJobBatch,
+  excludeRows,
   linkCandidates,
   parsePriceCell,
   parseTermCell,
@@ -273,6 +274,16 @@ describe("ชุดแก้ระยะและราคา (2.136)", () => {
     expect(plan.ready[1]!.defaults.join()).toMatch(/New/);
     const s = summarizeJobPlan(plan, rows.length);
     expect(s.bySource["term (แก้ระยะ/ราคา)"]).toEqual({ contracts: 3, value: 219545 });
+  });
+});
+
+describe("excludeRows (--exclude)", () => {
+  it("ตัดตามเลข · เลขไม่อยู่ในชุด = หยุด", () => {
+    const rows = [row({ "เลขที่สัญญา": "CT26-0000090" }), row({ "เลขที่สัญญา": "CT26-0000091" })];
+    const out = excludeRows(rows, ["CT26-0000091"]);
+    expect(out.kept.map((r) => r.cells.contractNo)).toEqual(["CT26-0000090"]);
+    expect(out.excluded).toEqual(["CT26-0000091"]);
+    expect(() => excludeRows(rows, ["CT26-0000099"])).toThrow(/CT26-0000099/);
   });
 });
 

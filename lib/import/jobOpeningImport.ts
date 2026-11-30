@@ -260,6 +260,19 @@ export function readTermPriceRows(
   return out;
 }
 
+/**
+ * ตัดแถวตามคำสั่ง HQ (--exclude · เช่น #9 ยังไม่มีชื่อผู้ขาย) — ไม่ใช่การเดาค่า
+ * ทุกเลขต้องอยู่ในชุด (พิมพ์ผิด = หยุด) · คืนแถวที่เหลือ + เลขที่ตัด
+ */
+export function excludeRows(rows: readonly JobInputRow[], contractNos: readonly string[]): { kept: JobInputRow[]; excluded: string[] } {
+  const want = new Set(contractNos.map((n) => normalizeContractNo(n).value));
+  const noOf = (r: JobInputRow) => normalizeContractNo(txt(r.cells.contractNo)).value;
+  const present = new Set(rows.map(noOf));
+  const missing = [...want].filter((n) => !present.has(n));
+  if (missing.length) throw new Error(`--exclude: ไม่มีเลข ${missing.join(", ")} ในชุดนำเข้า — หยุด`);
+  return { kept: rows.filter((r) => !want.has(noOf(r))), excluded: [...want] };
+}
+
 // ---------------------------------------------------------------------
 // บริบทของระบบ + overrides
 // ---------------------------------------------------------------------
@@ -812,8 +825,14 @@ export function unlinkedRenewalsMarkdown(summary: JobPlanSummary, batch: string,
     "",
     `สร้างจากแผนนำเข้า (dry-run) วันที่ ${generatedOn} · ${rows.length} สัญญา · ไม่มีชื่อลูกค้า (PDPA)`,
     "",
-    "สัญญานำเข้า (import_batch มีค่า) **ไม่ขึ้นในหน้าตรวจ Renew ไม่ผูกของ host** (`list_unlinked_renewals` กรอง `import_batch IS NULL`)",
-    "จึงใช้เอกสารนี้ตรวจแทน · ถ้าพบสัญญาเดิม ให้ host ผูกย้อนหลังในแอป · ข้อปรับหลัง go-live: ให้ `list_unlinked_renewals` รวมสัญญานำเข้า",
+    "สัญญานำเข้า (import_batch มีค่า) **ไม่ขึ้นในหน้าตรวจ Renew ไม่ผูกของ host** (`list_unlinked_renewals` กรอง `import_batch IS NULL`) จึงใช้เอกสารนี้ตรวจแทน",
+    "",
+    "⚠ **ตอนนี้ผูกย้อนหลังในแอปยังไม่ได้** สำหรับสัญญาที่นำเข้าเป็นลูกค้าใหม่: `link_renewal_contract` ตั้งแค่ `renewed_from_contract_id` ไม่ย้ายลูกค้า",
+    "และ trigger `contracts_renewal_same_customer` บังคับว่าสัญญาเดิมต้องเป็นลูกค้ารายเดียวกัน → ผูกแล้วจะ error (P0001)",
+    "ยกเว้นแถวที่นำเข้าโดยใช้ลูกค้ารายเดิมอยู่แล้ว (เช่น สัญญาที่มีสัญญาเดิมให้เลือกหลายตัวและทุกตัวเป็นลูกค้ารายเดียวกัน)",
+    "→ ระหว่างนี้ให้ host ตรวจและจดเลขสัญญาเดิมที่พบไว้ในเอกสารนี้ก่อน",
+    "",
+    "ข้อปรับหลัง go-live: (1) ให้ `list_unlinked_renewals` รวมสัญญานำเข้า (2) ให้ `link_renewal_contract` ย้ายสัญญาไปลูกค้าของสัญญาเดิม แล้วลบลูกค้าที่ไม่เหลือสัญญา",
     "",
     "| # | เลขสัญญา | สาขา | เดือนเริ่ม | เหตุผล |",
     "|---|---|---|---|---|",

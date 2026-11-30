@@ -15,7 +15,7 @@
  *      --apply บน cloud: dry-run ก่อน แล้วต้องพิมพ์ `นำเข้า <จำนวนสัญญา>` ตรงตัว
  *   ถอย: scripts/rollback-registry-import.ts --batch jobs-1dec-27nov (เก็บลูกค้าใช้ร่วมของ Renew ผูกอัตโนมัติ)
  *
- * ตัวเลือก: --batch (ค่าเริ่มต้น jobs-1dec-27nov) · --overrides <json การตัดสินของ HQ> · --no-term (ไม่รวมชุดแก้ระยะ/ราคา)
+ * ตัวเลือก: --exclude CT26-…,CT26-… (ตัดแถวตามคำสั่ง HQ · แสดงในรายงาน) · --batch (ค่าเริ่มต้น jobs-1dec-27nov) · --overrides <json การตัดสินของ HQ> · --no-term (ไม่รวมชุดแก้ระยะ/ราคา)
  *   · --unlinked-md <path> (เขียนรายการ Renew ไม่ผูกให้ host ตรวจ) · --hq / --fix / --term (ชื่อไฟล์อื่น)
  *   · --offline-unlinked-closed (dry-run ไม่ต่อ DB: สมมติว่าช่วง Renew ไม่ผูกปิดแล้ว · ค่าเริ่มต้น = เปิด ตาม allow_unlinked_renew_until 2027-04-01)
  * env (ตั้งในเทอร์มินัลเท่านั้น ห้าม commit · ไม่ต้องใช้ตอน --offline): NEXT_PUBLIC_SUPABASE_URL · SUPABASE_SERVICE_ROLE_KEY
@@ -32,6 +32,7 @@ import { JOB_IMPORT_FILES_1DEC, loadOfflineSystem, readJobImportFiles } from "..
 import {
   assertJobBatch,
   centralBranchOptions,
+  excludeRows,
   EXPECTED_ROWS_1DEC,
   EXPECTED_TERM_ROWS_1DEC,
   JOB_IMPORT_BATCH_1DEC,
@@ -82,7 +83,9 @@ async function main(): Promise<void> {
   if (!dir) throw new Error("ต้องระบุ --fixtures <โฟลเดอร์ fixtures> (หรือ env AGA_FIXTURES_DIR)");
   const batch = assertJobBatch(flag("--batch") ?? JOB_IMPORT_BATCH_1DEC);
   const overrides = readOverrides(flag("--overrides"));
-  const rows = readRows(dir);
+  const allRows = readRows(dir);
+  // --exclude CT..,CT.. : ตัดแถวตามคำสั่ง HQ (เช่น #9 ยังไม่มีชื่อผู้ขาย) · แสดงในรายงาน
+  const { kept: rows, excluded } = excludeRows(allRows, (flag("--exclude") ?? "").split(",").map((s) => s.trim()).filter(Boolean));
   const rowNos = new Set(rows.map((r) => normalizeContractNo(String(r.cells.contractNo ?? "")).value));
   const ovErrors = validateOverrides(overrides, rowNos);
   if (ovErrors.length) throw new Error(`--overrides ไม่ถูกต้อง: ${ovErrors.join(" · ")}`);
@@ -99,7 +102,7 @@ async function main(): Promise<void> {
     });
     const summary = summarizeJobPlan(plan, rows.length);
     writeOutputs(
-      { mode: "offline dry-run (ไม่ต่อ DB · ภาพในระบบจาก fixtures 2,457)", batch, summary },
+      { mode: "offline dry-run (ไม่ต่อ DB · ภาพในระบบจาก fixtures 2,457)", batch, excluded, summary },
       unlinkedRenewalsMarkdown(summary, batch, today()),
     );
     console.log(`rows ${rows.length} · ready ${summary.ready} · rejected ${summary.rejected} · skipped ${summary.skippedExisting}`);
@@ -116,7 +119,8 @@ async function main(): Promise<void> {
     const dbCtx = await loadDbJobContext(ctx.client, [...rowNos, ...linkNos, ...ovLinks], centralBranchOptions().map((b) => b.name));
     const plan = planJobOpeningImport(rows, { system: dbCtx.system, systemNameKeys: dbCtx.systemNameKeys, unlinkedOpen: dbCtx.unlinkedOpen, overrides });
     const summary = summarizeJobPlan(plan, rows.length);
-    const report: Record<string, unknown> = { batch, unlinkedOpen: dbCtx.unlinkedOpen, summary };
+    const report: Record<string, unknown> = { batch, excluded, unlinkedOpen: dbCtx.unlinkedOpen, summary };
+    log.excluded = excluded;
     log.summary = { ready: summary.ready, rejected: summary.rejected, skippedExisting: summary.skippedExisting, totalValue: summary.totalValue };
 
     if (hasFlag("--verify-only")) {
