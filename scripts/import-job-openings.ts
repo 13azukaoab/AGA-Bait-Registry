@@ -17,6 +17,9 @@
  *
  * ตัวเลือก: --exclude CT26-…,CT26-… (ตัดแถวตามคำสั่ง HQ · แสดงในรายงาน) · --batch (ค่าเริ่มต้น jobs-1dec-27nov) · --overrides <json การตัดสินของ HQ> · --no-term (ไม่รวมชุดแก้ระยะ/ราคา)
  *   · --unlinked-md <path> (เขียนรายการ Renew ไม่ผูกให้ host ตรวจ) · --hq / --fix / --term (ชื่อไฟล์อื่น)
+ *   · --input <xlsx> --expected-rows N --no-fix --no-term (ไฟล์เดียว ชีต "คีย์เข้าระบบ" หัวตารางเหมือนไฟล์ HQ · เช่น jobs-admin-30nov
+ *     3 สัญญาของ 2.139 · ต้องใส่ครบทั้ง 4 flag ไม่งั้นหยุด · path สัมพัทธ์ = ใน --fixtures · ใช้ --offline ไม่ได้)
+ *   · --allow-no-seller CT…,CT… (2.140: ข้ามเงื่อนไข "ใส่ชื่อผู้ขาย" ของหน้าเว็บเฉพาะเลขที่ระบุ · แถวมีผู้ขาย/เลขไม่อยู่ในชุด = หยุด)
  *   · --offline-unlinked-closed (dry-run ไม่ต่อ DB: สมมติว่าช่วง Renew ไม่ผูกปิดแล้ว · ค่าเริ่มต้น = เปิด ตาม allow_unlinked_renew_until 2027-04-01)
  * env (ตั้งในเทอร์มินัลเท่านั้น ห้าม commit · ไม่ต้องใช้ตอน --offline): NEXT_PUBLIC_SUPABASE_URL · SUPABASE_SERVICE_ROLE_KEY
  *   · (cloud) AGA_CLOUD_PROJECT_REF · AGA_IMPORT_LOG_DIR หรือ --log-dir
@@ -24,24 +27,25 @@
  * รายงาน/log: สาขา · ลำดับ · เลขสัญญา · จำนวน · ยอด · uuid — ไม่มีชื่อ เบอร์ ที่อยู่ ผู้ขาย
  */
 import { readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { isAbsolute, join } from "node:path";
 
 import { runGuarded } from "../lib/import/cloudGuard";
 import { importJobPlan, loadDbJobContext, verifyJobBatch, type JobDbImportResult } from "../lib/import/jobOpeningDbImport";
-import { JOB_IMPORT_FILES_1DEC, loadOfflineSystem, readJobImportFiles } from "../lib/import/jobOpeningFiles";
+import { JOB_IMPORT_FILES_1DEC, loadOfflineSystem, readJobImportFiles, readJobInputSheet } from "../lib/import/jobOpeningFiles";
 import {
   assertJobBatch,
   centralBranchOptions,
+  checkJobRowCounts,
   excludeRows,
-  EXPECTED_ROWS_1DEC,
-  EXPECTED_TERM_ROWS_1DEC,
   JOB_IMPORT_BATCH_1DEC,
   linkCandidates,
   planJobOpeningImport,
   summarizeJobPlan,
   unlinkedRenewalsMarkdown,
+  resolveJobInputMode,
   validateOverrides,
   type JobImportOverrides,
+  type JobInputMode,
   type JobInputRow,
 } from "../lib/import/jobOpeningImport";
 import { normalizeContractNo } from "../lib/import/fields";
@@ -54,16 +58,16 @@ function readOverrides(path: string | undefined): JobImportOverrides {
   return o;
 }
 
-function readRows(dir: string): JobInputRow[] {
-  const rows = readJobImportFiles({
-    hq: join(dir, flag("--hq") ?? JOB_IMPORT_FILES_1DEC.hq),
-    fix: join(dir, flag("--fix") ?? JOB_IMPORT_FILES_1DEC.fix),
-    term: hasFlag("--no-term") ? undefined : join(dir, flag("--term") ?? JOB_IMPORT_FILES_1DEC.term),
-  });
-  const base = rows.filter((r) => r.source !== "term").length;
-  const term = rows.length - base;
-  if (base !== EXPECTED_ROWS_1DEC) throw new Error(`ชุดหลักได้ ${base} แถว ≠ ${EXPECTED_ROWS_1DEC} — ไฟล์เปลี่ยน? หยุด`);
-  if (!hasFlag("--no-term") && term !== EXPECTED_TERM_ROWS_1DEC) throw new Error(`ชุดแก้ระยะ/ราคาได้ ${term} แถว ≠ ${EXPECTED_TERM_ROWS_1DEC} — หยุด`);
+function readRows(dir: string, mode: JobInputMode): JobInputRow[] {
+  const rows =
+    mode.kind === "input"
+      ? readJobInputSheet(isAbsolute(mode.path) ? mode.path : join(dir, mode.path))
+      : readJobImportFiles({
+          hq: join(dir, flag("--hq") ?? JOB_IMPORT_FILES_1DEC.hq),
+          fix: join(dir, flag("--fix") ?? JOB_IMPORT_FILES_1DEC.fix),
+          term: mode.withTerm ? join(dir, flag("--term") ?? JOB_IMPORT_FILES_1DEC.term) : undefined,
+        });
+  checkJobRowCounts(rows, mode);
   return rows;
 }
 
@@ -83,7 +87,20 @@ async function main(): Promise<void> {
   if (!dir) throw new Error("ต้องระบุ --fixtures <โฟลเดอร์ fixtures> (หรือ env AGA_FIXTURES_DIR)");
   const batch = assertJobBatch(flag("--batch") ?? JOB_IMPORT_BATCH_1DEC);
   const overrides = readOverrides(flag("--overrides"));
-  const allRows = readRows(dir);
+  // --allow-no-seller CT..,CT.. : เลขที่เจ้าของยอมรับให้ไม่มีผู้ขาย (2.140) · ระบุเลขชัดเท่านั้น · รวมกับ overrides.allowNoSeller
+  const noSeller = (flag("--allow-no-seller") ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+  if (noSeller.length) overrides.allowNoSeller = [...(overrides.allowNoSeller ?? []), ...noSeller];
+  const mode = resolveJobInputMode({
+    input: flag("--input"),
+    expectedRows: flag("--expected-rows"),
+    noFix: hasFlag("--no-fix"),
+    noTerm: hasFlag("--no-term"),
+    hq: flag("--hq"),
+    fix: flag("--fix"),
+    term: flag("--term"),
+  });
+  if (mode.kind === "input" && hasFlag("--offline")) throw new Error("--offline ใช้กับ --input ไม่ได้ (ภาพในระบบ offline = 2,457 เก่าแล้ว) — ตรวจกับ DB แทน");
+  const allRows = readRows(dir, mode);
   // --exclude CT..,CT.. : ตัดแถวตามคำสั่ง HQ (เช่น #9 ยังไม่มีชื่อผู้ขาย) · แสดงในรายงาน
   const { kept: rows, excluded } = excludeRows(allRows, (flag("--exclude") ?? "").split(",").map((s) => s.trim()).filter(Boolean));
   const rowNos = new Set(rows.map((r) => normalizeContractNo(String(r.cells.contractNo ?? "")).value));
@@ -119,7 +136,9 @@ async function main(): Promise<void> {
     const dbCtx = await loadDbJobContext(ctx.client, [...rowNos, ...linkNos, ...ovLinks], centralBranchOptions().map((b) => b.name));
     const plan = planJobOpeningImport(rows, { system: dbCtx.system, systemNameKeys: dbCtx.systemNameKeys, unlinkedOpen: dbCtx.unlinkedOpen, overrides });
     const summary = summarizeJobPlan(plan, rows.length);
-    const report: Record<string, unknown> = { batch, excluded, unlinkedOpen: dbCtx.unlinkedOpen, summary };
+    const inputLabel = mode.kind === "input" ? `--input (${mode.expectedRows} แถว)` : `ชุด 1 ธ.ค.${mode.withTerm ? "" : " (--no-term)"}`;
+    const report: Record<string, unknown> = { batch, input: inputLabel, excluded, unlinkedOpen: dbCtx.unlinkedOpen, summary };
+    log.input = inputLabel;
     log.excluded = excluded;
     log.summary = { ready: summary.ready, rejected: summary.rejected, skippedExisting: summary.skippedExisting, totalValue: summary.totalValue };
 

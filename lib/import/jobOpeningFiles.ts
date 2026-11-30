@@ -51,6 +51,11 @@ export function readJobImportFiles(p: JobImportFilePaths): JobInputRow[] {
   return rows;
 }
 
+/** โหมด --input: ไฟล์เดียว ชีต "คีย์เข้าระบบ" (หัวตารางเหมือนไฟล์ HQ) · ไม่มีชีตต้องแก้/แก้ระยะ */
+export function readJobInputSheet(path: string): JobInputRow[] {
+  return readJobInputRows(sheetOf(path, "คีย์เข้าระบบ"), null, []);
+}
+
 export interface OfflineSystem {
   system: Map<string, SystemContract>;
   nameKeys: Map<string, Map<string, number>>;

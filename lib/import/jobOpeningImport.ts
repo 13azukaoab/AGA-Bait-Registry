@@ -155,7 +155,7 @@ function rowCells(row: readonly CellValue[], idx: Map<string, number>): Record<C
  */
 export function readJobInputRows(
   hqGrid: readonly (readonly CellValue[])[],
-  fixGrid: readonly (readonly CellValue[])[],
+  fixGrid: readonly (readonly CellValue[])[] | null,
   fixSeqs: readonly string[] = FIX_SHEET_SEQS,
 ): JobInputRow[] {
   const out: JobInputRow[] = [];
@@ -165,6 +165,11 @@ export function readJobInputRows(
     const row = hqGrid[r] ?? [];
     if (row.every((c) => txt(c) === "")) continue;
     out.push({ source: "hq", sheetRow: r + 1, cells: rowCells(row, hqIdx), instruction: String(row[hqIdx.get(INSTR)!] ?? ""), keyNote: "" });
+  }
+  // ไม่มีชีตต้องแก้ (โหมด --input · ไฟล์เดียว) → ห้ามขอลำดับจากชีตนั้น
+  if (fixGrid === null) {
+    if (fixSeqs.length) throw new Error("ไม่มีชีตต้องแก้ แต่ขอลำดับจากชีตนั้น — หยุด");
+    return out;
   }
   const NOTE = "หมายเหตุเพิ่ม (ไม่บล็อก)";
   const fixIdx = headerIndex(fixGrid[0] ?? [], "ชีตต้องแก้", [NOTE]);
@@ -185,6 +190,57 @@ export function readJobInputRows(
 /** ลำดับในไฟล์แก้ระยะและราคาที่ยังรอแอดมิน (ไม่นำเข้ารอบนี้ · 2.136) */
 export const TERM_FIX_EXCLUDED_SEQS: readonly string[] = ["32+42", "47"];
 export const EXPECTED_TERM_ROWS_1DEC = 14;
+
+/**
+ * แหล่งแถวเข้าของสคริปต์ (DECISIONS 2.139)
+ * - "1dec" (ค่าเริ่มต้นเดิม · ไม่เปลี่ยน): ไฟล์ HQ + ชีตต้องแก้ 5 ลำดับ (= 140) + ไฟล์แก้ระยะ/ราคา (= 14 · เว้นถ้า --no-term)
+ * - "input": ไฟล์เดียวชีต "คีย์เข้าระบบ" (เช่น 13 สัญญาที่แอดมินแก้ 30 พ.ย.) · ต้องระบุจำนวนแถวที่คาด
+ *   และต้องปิดชุดอื่นชัดๆ (--no-fix --no-term) — กันลืม flag แล้วได้ชุด 1 ธ.ค. ปนมา
+ */
+export type JobInputMode =
+  | { kind: "1dec"; withTerm: boolean }
+  | { kind: "input"; path: string; expectedRows: number };
+
+export interface JobInputFlags {
+  input?: string;
+  expectedRows?: string;
+  noFix: boolean;
+  noTerm: boolean;
+  /** ระบุชื่อไฟล์ของชุด 1 ธ.ค. (--hq / --fix / --term) */
+  hq?: string;
+  fix?: string;
+  term?: string;
+}
+
+/** แปลง flag → โหมด (ค่าผิด/ขัดกัน = หยุด · ไม่เดา) */
+export function resolveJobInputMode(f: JobInputFlags): JobInputMode {
+  if (f.input === undefined) {
+    if (f.expectedRows !== undefined) throw new Error("--expected-rows ใช้คู่กับ --input เท่านั้น — หยุด");
+    if (f.noFix) throw new Error("--no-fix ใช้คู่กับ --input เท่านั้น (ชุด 1 ธ.ค. ต้องมีชีตต้องแก้) — หยุด");
+    return { kind: "1dec", withTerm: !f.noTerm };
+  }
+  if (f.input.trim() === "") throw new Error("--input ต้องระบุไฟล์ — หยุด");
+  if (f.hq !== undefined || f.fix !== undefined || f.term !== undefined) throw new Error("--input ใช้ร่วมกับ --hq / --fix / --term ไม่ได้ — หยุด");
+  if (!f.noFix || !f.noTerm) throw new Error("--input ต้องใส่ --no-fix และ --no-term (ยืนยันว่าไม่รวมชุด 1 ธ.ค.) — หยุด");
+  if (f.expectedRows === undefined || !/^[1-9]\d{0,3}$/.test(f.expectedRows)) {
+    throw new Error("--input ต้องระบุ --expected-rows <จำนวนแถว ≥ 1> — หยุด");
+  }
+  return { kind: "input", path: f.input, expectedRows: Number(f.expectedRows) };
+}
+
+/** ด่านจำนวนแถวตามโหมด (ไม่ตรง = ไฟล์เปลี่ยน → หยุด) */
+export function checkJobRowCounts(rows: readonly JobInputRow[], mode: JobInputMode): void {
+  const base = rows.filter((r) => r.source !== "term").length;
+  const term = rows.length - base;
+  if (mode.kind === "input") {
+    if (term !== 0 || rows.some((r) => r.source !== "hq")) throw new Error("โหมด --input ต้องมีแต่แถวจากชีตคีย์เข้าระบบ — หยุด");
+    if (rows.length !== mode.expectedRows) throw new Error(`ไฟล์ --input ได้ ${rows.length} แถว ≠ --expected-rows ${mode.expectedRows} — หยุด`);
+    return;
+  }
+  if (base !== EXPECTED_ROWS_1DEC) throw new Error(`ชุดหลักได้ ${base} แถว ≠ ${EXPECTED_ROWS_1DEC} — ไฟล์เปลี่ยน? หยุด`);
+  if (mode.withTerm && term !== EXPECTED_TERM_ROWS_1DEC) throw new Error(`ชุดแก้ระยะ/ราคาได้ ${term} แถว ≠ ${EXPECTED_TERM_ROWS_1DEC} — หยุด`);
+  if (!mode.withTerm && term !== 0) throw new Error("--no-term แต่มีแถวแก้ระยะ/ราคา — หยุด");
+}
 
 /** "12" / "12 เดือน" → 12 · นอก 1–36 / อ่านไม่ออก = null (ไม่เดา) */
 export function parseTermCell(v: CellValue | undefined): number | null {
@@ -307,6 +363,12 @@ export interface JobImportOverrides {
    * (สาขาเดียวกันเท่านั้น · ไม่ใช้กับ Renew ผูก ซึ่งใช้ลูกค้าของสัญญาเดิมอยู่แล้ว)
    */
   reuseCustomer?: Record<string, string>;
+  /**
+   * เลขสัญญาที่เจ้าของยอมรับให้ "ไม่มีผู้ขาย" (DECISIONS 2.140 · CLI --allow-no-seller)
+   * ข้ามเฉพาะเงื่อนไข "ใส่ชื่อผู้ขาย" ของ checkDraft สำหรับเลขที่ระบุ · ด่านอื่นของหน้าเว็บยังบังคับครบ
+   * (DB: sale_name / am_name ว่างได้ ไม่มี CHECK) · เลขที่ระบุแต่แถวมีผู้ขาย = ไม่ผ่าน (กันค่าค้าง)
+   */
+  allowNoSeller?: string[];
 }
 
 export interface JobPlanContext {
@@ -344,6 +406,10 @@ export function validateOverrides(o: JobImportOverrides, rowNos: ReadonlySet<str
     if (!rowNos.has(k)) errs.push(`reuseCustomer: ไม่มีเลข ${k} ในชุดนำเข้า`);
     if (!isNo(v)) errs.push(`reuseCustomer: ${k} → "${v}" ไม่ใช่เลขสัญญา`);
     if (o.links?.[k]) errs.push(`reuseCustomer: ${k} เป็น Renew ผูกใน links อยู่แล้ว (ใช้ลูกค้าของสัญญาเดิม)`);
+  }
+  for (const k of o.allowNoSeller ?? []) {
+    if (!isNo(k)) errs.push(`allowNoSeller: "${k}" ไม่ใช่เลขสัญญา`);
+    else if (!rowNos.has(normalizeContractNo(k).value)) errs.push(`allowNoSeller: ไม่มีเลข ${k} ในชุดนำเข้า`);
   }
   for (const [k, v] of Object.entries(o.serviceTime ?? {})) {
     if (!rowNos.has(k)) errs.push(`serviceTime: ไม่มีเลข ${k} ในชุดนำเข้า`);
@@ -681,6 +747,14 @@ export function planJobOpeningImport(rows: readonly JobInputRow[], ctx: JobPlanC
       saveError: null,
     };
     const chk = checkDraft(draft, branches, noErrors.get(i), { policy: { unlinkedOpen: ctx.unlinkedOpen, unlinkedUntil: null }, isEdit: false });
+    const noSellerAllowed = (ov.allowNoSeller ?? []).some((n) => normalizeContractNo(n).value === contractNo);
+    if (noSellerAllowed) {
+      if (sellerName) reasons.push("allowNoSeller ระบุเลขนี้ แต่แถวมีชื่อผู้ขาย — เอาเลขออกจาก --allow-no-seller");
+      else if (chk.errors.saleName) {
+        delete chk.errors.saleName;
+        defaults.push("ไม่มีผู้ขาย — เจ้าของยอมรับ (2.140 · --allow-no-seller) · ผู้ขายว่างในระบบ");
+      }
+    }
     for (const [field, msg] of Object.entries(chk.errors)) {
       const text = `หน้าเว็บไม่ให้บันทึก (${field}): ${msg}`;
       if (!reasons.some((r) => r.includes(msg))) reasons.push(text);

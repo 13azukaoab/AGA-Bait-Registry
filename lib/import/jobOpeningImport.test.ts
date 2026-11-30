@@ -5,6 +5,9 @@ import { describe, expect, it } from "vitest";
 
 import {
   assertJobBatch,
+  checkJobRowCounts,
+  EXPECTED_ROWS_1DEC,
+  EXPECTED_TERM_ROWS_1DEC,
   excludeRows,
   linkCandidates,
   parsePriceCell,
@@ -12,6 +15,7 @@ import {
   planJobOpeningImport,
   readJobInputRows,
   readTermPriceRows,
+  resolveJobInputMode,
   summarizeJobPlan,
   unlinkedRenewalsMarkdown,
   UNLINKED_REASON,
@@ -68,6 +72,80 @@ describe("readJobInputRows", () => {
   });
   it("ขาดคอลัมน์ = หยุด", () => {
     expect(() => readJobInputRows([BASE_H], [FIX_H])).toThrow(/ต้องทำอะไรตอนคีย์/);
+  });
+  it("ไม่มีชีตต้องแก้ (null) = อ่านแค่ชีต HQ · แต่ขอลำดับจากชีตต้องแก้ = หยุด", () => {
+    const hq = [HQ_H, gridRow(HQ_H, { "ลำดับ": "1", "เลขที่สัญญา": "CT26-0000001" })];
+    expect(readJobInputRows(hq, null, []).map((r) => r.source)).toEqual(["hq"]);
+    expect(() => readJobInputRows(hq, null, ["36"])).toThrow(/ชีตต้องแก้/);
+    expect(() => readJobInputRows(hq, null)).toThrow(/ชีตต้องแก้/);
+  });
+});
+
+describe("allowNoSeller (2.140)", () => {
+  const noSeller = (no: string) => row({ "ลำดับ": "9", "เลขที่สัญญา": no, "ผู้ขาย": "", "ตำแหน่ง": "" });
+  it("ค่าเริ่มต้น: ไม่มีผู้ขาย = ไม่ผ่าน (ด่านหน้าเว็บ)", () => {
+    const plan = planJobOpeningImport([noSeller("CT26-0000009")], ctx());
+    expect(plan.ready).toEqual([]);
+    expect(plan.rejected[0]!.reasons.join(" ")).toMatch(/ผู้ขาย/);
+  });
+  it("ระบุเลข = ข้ามเฉพาะเงื่อนไขผู้ขายของเลขนั้น · ผู้ขายว่างทั้ง 2 ช่อง · แถวอื่นยังบังคับ", () => {
+    const plan = planJobOpeningImport([noSeller("CT26-0000009"), noSeller("CT26-0000010")], ctx({ overrides: { allowNoSeller: ["CT26-0000009"] } }));
+    expect(plan.ready.map((p) => p.contractNo)).toEqual(["CT26-0000009"]);
+    expect(plan.ready[0]).toMatchObject({ saleName: null, amName: null });
+    expect(plan.ready[0]!.defaults.join(" ")).toMatch(/2\.140/);
+    expect(plan.rejected.map((r) => r.contractNo)).toEqual(["CT26-0000010"]);
+  });
+  it("ระบุเลขแต่แถวมีผู้ขาย = ไม่ผ่าน (กันค่าค้าง) · ด่านอื่นของหน้าเว็บยังบังคับ", () => {
+    const withSeller = planJobOpeningImport([row({ "ลำดับ": "1", "เลขที่สัญญา": "CT26-0000001" })], ctx({ overrides: { allowNoSeller: ["CT26-0000001"] } }));
+    expect(withSeller.rejected[0]!.reasons.join(" ")).toMatch(/allowNoSeller/);
+    const noName = planJobOpeningImport([row({ "ลำดับ": "9", "เลขที่สัญญา": "CT26-0000009", "ผู้ขาย": "", "ชื่อลูกค้า": "" })], ctx({ overrides: { allowNoSeller: ["CT26-0000009"] } }));
+    expect(noName.ready).toEqual([]);
+  });
+  it("validateOverrides: เลขผิดรูป / ไม่อยู่ในชุด = หยุด", () => {
+    const nos = new Set(["CT26-0000009"]);
+    expect(validateOverrides({ allowNoSeller: ["CT26-0000009"] }, nos)).toEqual([]);
+    expect(validateOverrides({ allowNoSeller: ["CT26-0000099"] }, nos).join()).toMatch(/ไม่มีเลข/);
+    expect(validateOverrides({ allowNoSeller: ["abc"] }, nos).join()).toMatch(/ไม่ใช่เลขสัญญา/);
+  });
+});
+
+describe("resolveJobInputMode / checkJobRowCounts (2.139)", () => {
+  const base = { noFix: false, noTerm: false };
+  const hqRows = (n: number) => Array.from({ length: n }, (_, i) => row({ "ลำดับ": String(i + 1), "เลขที่สัญญา": `CT26-${String(i + 1).padStart(7, "0")}` }));
+  const termRows = (n: number) => hqRows(n).map((r) => ({ ...r, source: "term" as const, term: { months: 12, value: 1, endFromFile: false } }));
+
+  it("ค่าเริ่มต้นเดิม (ไม่มี flag ใหม่) = ชุด 1 ธ.ค. บังคับ 140 + 14", () => {
+    const mode = resolveJobInputMode(base);
+    expect(mode).toEqual({ kind: "1dec", withTerm: true });
+    expect(() => checkJobRowCounts([...hqRows(EXPECTED_ROWS_1DEC), ...termRows(EXPECTED_TERM_ROWS_1DEC)], mode)).not.toThrow();
+    expect(() => checkJobRowCounts([...hqRows(EXPECTED_ROWS_1DEC - 1), ...termRows(EXPECTED_TERM_ROWS_1DEC)], mode)).toThrow(/140/);
+    expect(() => checkJobRowCounts([...hqRows(EXPECTED_ROWS_1DEC), ...termRows(13)], mode)).toThrow(/14/);
+  });
+  it("--no-term = 140 และห้ามมีแถวแก้ระยะ", () => {
+    const mode = resolveJobInputMode({ ...base, noTerm: true });
+    expect(mode).toEqual({ kind: "1dec", withTerm: false });
+    expect(() => checkJobRowCounts(hqRows(EXPECTED_ROWS_1DEC), mode)).not.toThrow();
+    expect(() => checkJobRowCounts([...hqRows(EXPECTED_ROWS_1DEC), ...termRows(1)], mode)).toThrow(/--no-term/);
+  });
+  it("flag ใหม่ที่ไม่มี --input = หยุด", () => {
+    expect(() => resolveJobInputMode({ ...base, expectedRows: "3" })).toThrow(/--input/);
+    expect(() => resolveJobInputMode({ ...base, noFix: true })).toThrow(/--input/);
+  });
+  it("--input ต้องมีครบ --expected-rows --no-fix --no-term และห้ามปน --hq/--fix/--term", () => {
+    const ok = { input: "a.xlsx", expectedRows: "3", noFix: true, noTerm: true };
+    expect(resolveJobInputMode(ok)).toEqual({ kind: "input", path: "a.xlsx", expectedRows: 3 });
+    expect(() => resolveJobInputMode({ ...ok, expectedRows: undefined })).toThrow(/--expected-rows/);
+    for (const bad of ["0", "-1", "3x", "2.5"]) expect(() => resolveJobInputMode({ ...ok, expectedRows: bad })).toThrow(/--expected-rows/);
+    expect(() => resolveJobInputMode({ ...ok, noFix: false })).toThrow(/--no-fix/);
+    expect(() => resolveJobInputMode({ ...ok, noTerm: false })).toThrow(/--no-term/);
+    expect(() => resolveJobInputMode({ ...ok, hq: "x.xlsx" })).toThrow(/--hq/);
+    expect(() => resolveJobInputMode({ ...ok, input: " " })).toThrow(/--input/);
+  });
+  it("--input: จำนวนแถวต้องเท่า --expected-rows และมีแต่แถว HQ", () => {
+    const mode = resolveJobInputMode({ input: "a.xlsx", expectedRows: "3", noFix: true, noTerm: true });
+    expect(() => checkJobRowCounts(hqRows(3), mode)).not.toThrow();
+    expect(() => checkJobRowCounts(hqRows(2), mode)).toThrow(/≠ --expected-rows 3/);
+    expect(() => checkJobRowCounts([...hqRows(2), ...termRows(1)], mode)).toThrow(/คีย์เข้าระบบ/);
   });
 });
 
