@@ -64,7 +64,8 @@ import { describeTeamsByKind, isTeamAssignableToContract } from "@/lib/service/t
 import { PdfIcon } from "./PdfIcon";
 import { RenewalDialog } from "./RenewalDialog";
 import { UnlinkedReviewDialog } from "./UnlinkedReviewDialog";
-import { hasUnsavedCustomers } from "./unsavedWork";
+import { useLeaveGuard } from "./leaveGuard";
+import { countUnsavedCustomers } from "./unsavedWork";
 import { canReviewUnlinked, unlinkedStateOf } from "./unlinkedReview";
 import { deleteContract, findLinkedRenewals, saveDraft, type SaveResult } from "./save";
 import { describeTypeMismatch } from "./saveRules";
@@ -164,7 +165,10 @@ export function NewContractsClient({
   const [reloadingId, setReloadingId] = useState<string | null>(null);
   const [showErrors, setShowErrors] = useState(false);
   // M34: บอกแถบแจ้งเวอร์ชันใหม่ว่ามีข้อมูลที่ยังไม่บันทึก (ไม่กระทบ logic บันทึก)
-  useUnsavedWork(hasUnsavedCustomers(drafts, edits));
+  const unsavedCount = countUnsavedCustomers(drafts, edits);
+  useUnsavedWork(unsavedCount > 0);
+  // เตือนก่อนปิดหน้า/คลิกลิงก์ในแอป/เปลี่ยนเดือน เมื่อมีแถวค้าง (ถอดเองเมื่อบันทึกจนไม่เหลือแถวค้าง)
+  const confirmLeave = useLeaveGuard(unsavedCount);
 
   // ข้อมูลจาก server ชุดใหม่ (หลัง router.refresh) ถูกต้องที่สุด → ล้างค่าชั่วคราวทิ้ง
   useEffect(() => {
@@ -562,7 +566,9 @@ export function NewContractsClient({
             <select
               {...c}
               value={month}
-              onChange={(e) => router.push(`/customers/new?month=${e.target.value}`)}
+              onChange={(e) => {
+                if (confirmLeave()) router.push(`/customers/new?month=${e.target.value}`);
+              }}
             >
               {monthChoices.map((m) => (
                 <option key={m} value={m}>
