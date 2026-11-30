@@ -54,6 +54,9 @@ import {
   monthOfDate,
 } from "./editRow";
 import { applyFilters, type FilterableRow, type StatusFilter } from "./filters";
+import { rowBgClass } from "./rowStyle";
+import { CalendarSection } from "./CalendarSection";
+import type { CalendarJob } from "./calendar";
 import { DuplicateCustomerDialog } from "./DuplicateCustomerDialog";
 import type { DuplicateChoice, DuplicateCustomerMatch } from "./duplicateCustomer";
 import { FileDialog } from "./FileDialog";
@@ -197,6 +200,25 @@ export function NewContractsClient({
   } | null>(null);
 
   const branchById = useMemo(() => new Map(master.branches.map((b) => [b.id, b])), [master]);
+  /** งานบนปฏิทิน: สัญญาของเดือนที่โหลดมา (รวมสัญญานำเข้า · ตัดที่ยกเลิก) ตามวันนัดบริการครั้งแรก */
+  const calendarJobs = useMemo<CalendarJob[]>(
+    () =>
+      saved
+        .filter((s) => s.status !== "cancelled")
+        .map((s) => ({
+          id: s.contractId,
+          contractNo: s.contractNo,
+          customerName: s.customerName,
+          branchName: branchById.get(s.branchId)?.name ?? "",
+          saleType: s.saleType,
+          date: s.firstServiceDate,
+          time: s.firstServiceTime,
+          tier: tierFor(s.valueTotal, s.termMonths, master.tierRules)?.tier ?? null,
+          termMonths: s.termMonths,
+          imported: !!s.importBatch,
+        })),
+    [saved, branchById, master.tierRules],
+  );
   const typeLabel = useMemo(
     () => new Map(master.customerTypes.map((t) => [t.code, t.label])),
     [master],
@@ -793,7 +815,7 @@ export function NewContractsClient({
               }
               const editBlocked = contractEditBlockReason(s.status, role);
               return (
-                <tr key={s.contractId}>
+                <tr key={s.contractId} className={rowBgClass({})}>
                   <td className={cx(TD, "num text-center text-fg-muted")}>{idx + 1}</td>
                   <td className={cx(TD, "num")}>{s.contractNo}</td>
                   <td className={TD}>
@@ -1036,6 +1058,8 @@ export function NewContractsClient({
         ระบบคำนวณให้ (ไม่ต้องกรอก)
       </p>
 
+      <CalendarSection month={month} jobs={calendarJobs} />
+
       {/* ---------- กล่องโต้ตอบ ---------- */}
       {draftForDialog ? (
         <FileDialog
@@ -1242,11 +1266,7 @@ function DraftTableRow({
   return (
     <>
       <tr
-        className={cx(
-          isEdit && "bg-accent-soft",
-          showErrors && hasErrors && "bg-danger-soft",
-          warn && !hasErrors && "bg-warn-soft",
-        )}
+        className={rowBgClass({ isEdit, showError: showErrors && hasErrors, warn: !!warn && !hasErrors })}
       >
         <td className={cx(TD, "num text-center text-fg-muted")}>{rowNo}</td>
         <td className={TD}>
