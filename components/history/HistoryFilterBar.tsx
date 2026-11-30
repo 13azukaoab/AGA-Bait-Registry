@@ -13,6 +13,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { Button, cx } from "@/components/ui";
+import { DateInput } from "@/components/ui/DateInput";
 
 import { HistoryIcon } from "./HistoryIcons";
 import { countActiveFilters, defaultFilters } from "./historyFilters";
@@ -210,11 +211,12 @@ export function HistoryFilterBar({ filters, refs, todayYmd, contractLabel, range
       >
         <label className="flex flex-col gap-1 max-[600px]:w-full">
           <span className="text-xs text-fg-muted">ตั้งแต่วันที่</span>
-          <input type="date" className={FIELD_CLASS} value={filters.from} max={filters.to} onChange={(e) => e.target.value && set({ from: e.target.value })} />
+          {/* เหมือนเดิม: ค่าว่าง/ยังพิมพ์ไม่ครบ ไม่เปลี่ยนตัวกรอง (ล้างตัวกรองใช้ปุ่มล้างของแถบนี้) */}
+          <DateInput aria-label="ตั้งแต่วันที่" value={filters.from} max={filters.to} onChange={(iso) => iso && set({ from: iso })} />
         </label>
         <label className="flex flex-col gap-1 max-[600px]:w-full">
           <span className="text-xs text-fg-muted">ถึงวันที่</span>
-          <input type="date" className={FIELD_CLASS} value={filters.to} min={filters.from} max={todayYmd} onChange={(e) => e.target.value && set({ to: e.target.value })} />
+          <DateInput aria-label="ถึงวันที่" value={filters.to} min={filters.from} max={todayYmd} onChange={(iso) => iso && set({ to: iso })} />
         </label>
         <MultiSelect label="ใคร" allLabel="ทุกคน" options={peopleOpts} selected={filters.people} onChange={(v) => set({ people: v })} />
         <MultiSelect

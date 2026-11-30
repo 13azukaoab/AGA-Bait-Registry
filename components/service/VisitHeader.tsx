@@ -12,6 +12,7 @@
 import { useRef } from "react";
 
 import { cx } from "@/components/ui/cx";
+import { DateInput } from "@/components/ui/DateInput";
 
 import { showsInternalInspection } from "./buildPayload";
 import { INPUT, INVALID, LABEL } from "./styles";
@@ -73,12 +74,11 @@ export function VisitHeader({
         <label htmlFor="sv-date" className={LABEL}>
           {dateLabel}
         </label>
-        <input
+        <DateInput
           id="sv-date"
-          type="date"
           value={form.visitDate}
-          onChange={(e) => onChange({ visitDate: e.target.value })}
-          className={cx(INPUT, bad(issues.header.date))}
+          onChange={(iso) => onChange({ visitDate: iso })}
+          aria-invalid={showIssues && Boolean(issues.header.date)}
         />
         {dateHint ? <span className="text-[11px] text-fg-muted">{dateHint}</span> : null}
       </div>

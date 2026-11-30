@@ -1423,29 +1423,27 @@ function DraftTableRow({
           )}
         </td>
         <td className={TD}>
-          <input
-            type="date"
+          <DateInput
+            compact
             aria-label={isLateRenewal(d.saleType, d.mailReceivedDate) ? "วันที่รับ Mail (ต่อสัญญาล่าช้า)" : "วันที่รับ Mail"}
             value={d.mailReceivedDate}
-            onChange={(e) => onPatch({ mailReceivedDate: e.target.value })}
+            onChange={(iso) => onPatch({ mailReceivedDate: iso })}
             title={isLateRenewal(d.saleType, d.mailReceivedDate) ? "ต่อสัญญาล่าช้า" : undefined}
-            className={cx(INPUT, "num", border(err("mailDate")), isLateRenewal(d.saleType, d.mailReceivedDate) && "font-semibold text-danger")}
+            aria-invalid={err("mailDate")}
+            className={isLateRenewal(d.saleType, d.mailReceivedDate) ? "font-semibold text-danger" : undefined}
           />
         </td>
         <td className={TD}>
-          <input
-            type="date"
+          <DateInput
+            compact
             aria-label="วันที่บริการ"
             value={d.firstServiceDate}
             title="ยังไม่นัด = ปล่อยว่าง (สถานะ รอนัดบริการ) เติมทีหลังได้"
-            onChange={(e) =>
-              onPatch(
-                e.target.value
-                  ? { firstServiceDate: e.target.value }
-                  : { firstServiceDate: "", firstServiceTime: "" },
-              )
+            onChange={(iso) =>
+              onPatch(iso ? { firstServiceDate: iso } : { firstServiceDate: "", firstServiceTime: "" })
             }
-            className={cx(INPUT, "num", border(err("serviceDate")), !d.firstServiceDate && "border-warn")}
+            aria-invalid={err("serviceDate")}
+            tone={d.firstServiceDate ? "default" : "warn"}
           />
         </td>
         <td className={TD}>
@@ -1500,16 +1498,18 @@ function DraftTableRow({
             value={d.startDate}
             onChange={(iso) => onPatch({ startDate: iso })}
             aria-invalid={err("startDate")}
+            compact
           />
         </td>
         <td className={TD}>
-          <input
-            type="date"
+          <DateInput
+            compact
             aria-label="วันสิ้นสุดสัญญา"
             value={d.endDate}
             title={warn ?? "ระบบเติมให้ = วันเริ่ม + ระยะสัญญา − 1 วัน แก้ได้"}
-            onChange={(e) => onPatch({ endDate: e.target.value, endTouched: true })}
-            className={cx(INPUT, "num", err("endDate") ? "border-danger" : warn ? "border-warn" : "border-border-strong")}
+            onChange={(iso) => onPatch({ endDate: iso, endTouched: true })}
+            aria-invalid={err("endDate")}
+            tone={warn ? "warn" : "default"}
           />
         </td>
         <td className={TD}>

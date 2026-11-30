@@ -40,6 +40,13 @@ export type DateInputProps = {
   disabled?: boolean;
   required?: boolean;
   onBlur?: () => void;
+  /** สีขอบเมื่อไม่ผิด: "warn" = เตือน (เช่น ค่าที่ระบบเติมให้/ยังไม่กรอก) · ผิดจริงเป็นสีแดงเสมอ */
+  tone?: "default" | "warn";
+  /**
+   * โหมดแถวตาราง: ไม่แสดงข้อความผิดใต้ช่อง (กันแถวสูงขึ้น) — ใช้ขอบแดง + aria-invalid
+   * + ข้อความใน sr-only (aria-describedby) + tooltip (title) แทน
+   */
+  compact?: boolean;
 };
 
 // className เดียวกับช่องวันที่เดิมใน NewContractsClient (INPUT) — ตัด w-full ออกเพราะอยู่ใน flex กับปุ่มปฏิทิน
@@ -60,6 +67,8 @@ export function DateInput({
   disabled,
   required,
   onBlur,
+  tone = "default",
+  compact = false,
 }: DateInputProps) {
   const [text, setText] = useState(() => formatDmy(value));
   const [error, setError] = useState<string | null>(null);
@@ -126,14 +135,14 @@ export function DateInput({
           aria-invalid={invalid || undefined}
           aria-describedby={error ? errId : undefined}
           aria-required={required || undefined}
-          title={title}
+          title={compact && error ? error : title}
           disabled={disabled}
           placeholder="วว/ดด/ปปปป"
           maxLength={10}
           value={text}
           onChange={(e) => handleText(e.target.value)}
           onBlur={handleBlur}
-          className={cx(DATE_INPUT_BASE, "num", invalid ? "border-danger" : "border-border-strong", className)}
+          className={cx(DATE_INPUT_BASE, "num", invalid ? "border-danger" : tone === "warn" ? "border-warn" : "border-border-strong", className)}
         />
         <button
           type="button"
@@ -163,7 +172,11 @@ export function DateInput({
         className="pointer-events-none absolute bottom-0 right-0 h-px w-px opacity-0"
       />
       {error ? (
-        <p id={errId} role="alert" className="mt-0.5 text-[12px] leading-snug text-danger">
+        <p
+          id={errId}
+          role="alert"
+          className={compact ? "sr-only" : "mt-0.5 text-[12px] leading-snug text-danger"}
+        >
           {error}
         </p>
       ) : null}
