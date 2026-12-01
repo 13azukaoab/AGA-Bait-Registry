@@ -100,6 +100,23 @@ describe("แก้สัญญาแล้วชื่อผู้ขายท�
     expect(p.p_am_name).toBeNull();
   });
 
+  it("สัญญาที่มีแต่ AM แล้วเปลี่ยนชื่อ → เปลี่ยนเฉพาะ am", () => {
+    const d = { ...draftOf(saved({ sellerName: "เอเอ็มเดี่ยว", sellerRole: "am", keptAmName: "" })), saleName: "เอเอ็มคนใหม่" };
+    const p = buildSaveParams(d, VALUES, edit);
+    expect(p.p_sale_name).toBeNull();
+    expect(p.p_am_name).toBe("เอเอ็มคนใหม่");
+  });
+
+  it("สลับตำแหน่ง AM → Sale → ชื่อย้ายไป sale · am ว่าง", () => {
+    const d = {
+      ...draftOf(saved({ sellerName: "เอเอ็มเดี่ยว", sellerRole: "am", keptAmName: "" })),
+      sellerRole: "sale" as const,
+    };
+    const p = buildSaveParams(d, VALUES, edit);
+    expect(p.p_sale_name).toBe("เอเอ็มเดี่ยว");
+    expect(p.p_am_name).toBeNull();
+  });
+
   it("นัดบริการด่วน → ส่ง sale และ am เดิมทั้งคู่", () => {
     const d = buildQuickAppointmentDraft(
       saved({}),
