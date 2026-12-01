@@ -156,7 +156,7 @@ SELECT ok(NOT has_table_privilege('anon', 'public.sellers', 'SELECT'), 'anon has
 -- =====================================================================
 SELECT is((SELECT count(*)::int FROM pg_proc WHERE proname = 'save_job_opening' AND pronamespace = 'public'::regnamespace),
   1, 'still exactly one save_job_opening');
-SELECT is((SELECT prosecdef FROM pg_proc WHERE oid = 'public.save_job_opening(uuid, text, text, text, date, date, numeric, public.sale_type, uuid[], uuid, uuid, boolean, text, text, boolean, uuid, date, date, time, text, timestamptz, text, integer)'::regprocedure),
+SELECT is((SELECT prosecdef FROM pg_proc WHERE oid = 'public.save_job_opening(uuid, text, text, text, date, date, numeric, public.sale_type, uuid[], uuid, uuid, boolean, text, text, boolean, uuid, date, date, time, text, timestamptz, text, integer, text, text, jsonb)'::regprocedure),
   false, 'save_job_opening still SECURITY INVOKER');
 
 SET LOCAL ROLE authenticated;

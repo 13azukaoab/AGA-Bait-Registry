@@ -50,13 +50,13 @@ SELECT is((SELECT count(*)::int FROM pg_proc WHERE proname = 'save_job_opening' 
 SELECT has_function('public', 'save_job_opening',
   ARRAY['uuid', 'text', 'text', 'text', 'date', 'date', 'numeric', 'sale_type', 'uuid[]', 'uuid', 'uuid', 'boolean',
         'text', 'text', 'boolean', 'uuid', 'date', 'date', 'time without time zone', 'text',
-        'timestamp with time zone', 'text', 'integer'],
-  'save_job_opening ends with p_term_months (no p_term_years)');
+        'timestamp with time zone', 'text', 'integer', 'text', 'text', 'jsonb'],
+  'save_job_opening: p_term_months then M49 contact params (no p_term_years)');
 SELECT ok(has_function_privilege('authenticated',
-    'public.save_job_opening(uuid, text, text, text, date, date, numeric, public.sale_type, uuid[], uuid, uuid, boolean, text, text, boolean, uuid, date, date, time, text, timestamptz, text, integer)',
+    'public.save_job_opening(uuid, text, text, text, date, date, numeric, public.sale_type, uuid[], uuid, uuid, boolean, text, text, boolean, uuid, date, date, time, text, timestamptz, text, integer, text, text, jsonb)',
     'EXECUTE')
   AND NOT has_function_privilege('anon',
-    'public.save_job_opening(uuid, text, text, text, date, date, numeric, public.sale_type, uuid[], uuid, uuid, boolean, text, text, boolean, uuid, date, date, time, text, timestamptz, text, integer)',
+    'public.save_job_opening(uuid, text, text, text, date, date, numeric, public.sale_type, uuid[], uuid, uuid, boolean, text, text, boolean, uuid, date, date, time, text, timestamptz, text, integer, text, text, jsonb)',
     'EXECUTE'),
   'save_job_opening: authenticated yes, anon no');
 SELECT ok(has_function_privilege('authenticated', 'public.list_unlinked_renewals(uuid)', 'EXECUTE')
