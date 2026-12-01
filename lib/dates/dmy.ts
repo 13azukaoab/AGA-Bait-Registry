@@ -68,15 +68,79 @@ export function parseDmy(text: string): ParseDmyResult {
   return { ok: true, iso: `${pad(year, 4)}-${pad(month, 2)}-${pad(day, 2)}` };
 }
 
-/** ISO → วว/ดด/ปปปป · ค่าว่างหรือไม่ใช่ ISO ที่ถูกต้อง → "" */
-export function formatDmy(iso: string): string {
-  const m = ISO_RE.exec((iso ?? "").trim());
+const BANGKOK_OFFSET_MS = 7 * 3_600_000;
+/** 'YYYY-MM-DDTHH:mm…' หรือ 'YYYY-MM-DD HH:mm…' (ผลจาก timestamptz ของ Postgres) */
+const TS_RE = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}):(\d{2})/;
+/** ส่วนเวลามี Z หรือ ±hh[:mm] ต่อท้าย = ระบุ timezone ชัดเจน */
+const TZ_TAIL_RE = /(?:[zZ]|[+-]\d{2}(?::?\d{2})?)$/;
+
+type Parts = { date: string; hh: string; mm: string };
+
+/**
+ * แยก ISO date หรือ timestamp เป็น วันที่ (เวลาไทย) + ชั่วโมง:นาที · อ่านไม่ได้ → null
+ * - ISO date ล้วน (คอลัมน์ `date`) → ไม่เลื่อน timezone · ไม่มีเวลา
+ * - timestamp มี Z/offset (คอลัมน์ `timestamptz`) → แปลงเป็นเวลา Asia/Bangkok (+7) ก่อนเสมอ
+ * - timestamp ไม่มี offset → ถือเป็นเวลาไทยอยู่แล้ว ไม่เลื่อน
+ */
+function bangkokParts(input: string | number | Date | null | undefined): (Parts & { hasTime: boolean }) | null {
+  if (input === null || input === undefined) return null;
+  if (typeof input === "string") {
+    const t = input.trim();
+    const dm = ISO_RE.exec(t);
+    if (dm) return { date: t, hh: "00", mm: "00", hasTime: false };
+    const tm = TS_RE.exec(t);
+    if (!tm) return null;
+    if (!TZ_TAIL_RE.test(t.slice(11))) return { date: tm[1] ?? "", hh: tm[2] ?? "00", mm: tm[3] ?? "00", hasTime: true };
+  }
+  const ms = input instanceof Date ? input.getTime() : typeof input === "number" ? input : Date.parse(input.trim());
+  if (!Number.isFinite(ms)) return null;
+  const d = new Date(ms + BANGKOK_OFFSET_MS);
+  return {
+    date: `${pad(d.getUTCFullYear(), 4)}-${pad(d.getUTCMonth() + 1, 2)}-${pad(d.getUTCDate(), 2)}`,
+    hh: pad(d.getUTCHours(), 2),
+    mm: pad(d.getUTCMinutes(), 2),
+    hasTime: true,
+  };
+}
+
+/**
+ * ใช้เลือกฟังก์ชัน (กฎของทั้งแอป — ข้อความที่ผู้ใช้อ่านต้องเป็น วว/ดด/ปปปป ค.ศ. เสมอ):
+ *  - คอลัมน์ `date` (visit_date, start_date, end_date …) → `formatDmy("2026-12-01")` ไม่เลื่อน timezone
+ *  - คอลัมน์ `timestamptz` (created_at, changed_at, uploaded_at …) → `formatDmy(ts)` ได้วันที่ไทย
+ *    หรือ `formatDmyDateTime(ts)` ได้ วว/ดด/ปปปป ชช:นน เวลาไทย
+ */
+
+/**
+ * ISO date หรือ timestamp → วว/ดด/ปปปป · ค่าว่างหรืออ่านไม่ได้ → ""
+ * timestamp ที่มี offset ถูกแปลงเป็นวันที่ไทยก่อน (2026-11-30T20:00:00Z → 01/12/2026)
+ */
+export function formatDmy(iso: string | null | undefined): string {
+  const p = bangkokParts(iso);
+  if (!p) return "";
+  const m = ISO_RE.exec(p.date);
   if (!m) return "";
   const y = Number(m[1]);
   const mo = Number(m[2]);
   const d = Number(m[3]);
   if (mo < 1 || mo > 12 || d < 1 || d > daysInMonth(y, mo)) return "";
   return `${m[3]}/${m[2]}/${m[1]}`;
+}
+
+/**
+ * timestamp (ISO string / Date / epoch ms) → "วว/ดด/ปปปป ชช:นน" เวลาไทย (Asia/Bangkok)
+ * อ่านไม่ได้ → "" · ส่ง ISO date ล้วนมา → ได้เฉพาะวันที่ (ไม่ใส่ 00:00 ปลอม)
+ */
+export function formatDmyDateTime(ts: string | number | Date | null | undefined): string {
+  const p = bangkokParts(ts);
+  if (!p) return "";
+  const date = formatDmy(p.date);
+  if (!date) return "";
+  return p.hasTime ? `${date} ${p.hh}:${p.mm}` : date;
+}
+
+/** timestamp → วันที่ไทย 'YYYY-MM-DD' (ใช้จัดกลุ่ม/เทียบวัน ไม่ใช่แสดงผล) · อ่านไม่ได้ → "" */
+export function bangkokDateIso(ts: string | number | Date | null | undefined): string {
+  return bangkokParts(ts)?.date ?? "";
 }
 
 /**

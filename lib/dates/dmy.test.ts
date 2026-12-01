@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { autoSlashDmy, evaluateDmyText, formatDmy, isWithin, parseDmy, resolveDmyInput } from "./dmy";
+import { autoSlashDmy, bangkokDateIso, evaluateDmyText, formatDmy, formatDmyDateTime, isWithin, parseDmy, resolveDmyInput } from "./dmy";
 
 const iso = (t: string) => {
   const r = parseDmy(t);
@@ -181,5 +181,54 @@ describe("evaluateDmyText", () => {
     expect(evaluateDmyText("01/01/2026", { min: "2026-11-01" }).error).toBe("ต้องไม่ก่อน 01/11/2026");
     expect(evaluateDmyText("01/12/2026", { max: "2026-11-30" }).error).toBe("ต้องไม่หลัง 30/11/2026");
     expect(evaluateDmyText("01/12/2026", { max: "2026-11-30" }).iso).toBe("");
+  });
+});
+
+describe("formatDmy กับ timestamp (timestamptz → วันที่ไทย)", () => {
+  it("คอลัมน์ date ไม่เลื่อน timezone", () => expect(formatDmy("2026-12-01")).toBe("01/12/2026"));
+  it("ข้าม UTC เที่ยงคืน: 20:00Z ของ 30 พ.ย. = 01/12 เวลาไทย", () => {
+    expect(formatDmy("2026-11-30T20:00:00Z")).toBe("01/12/2026");
+    expect(formatDmy("2026-11-30T16:59:59+00:00")).toBe("30/11/2026");
+    expect(formatDmy("2026-11-30T17:00:00+00:00")).toBe("01/12/2026");
+  });
+  it("offset +07 อยู่ในวันเดิม · ไม่มี offset ถือเป็นเวลาไทยไม่เลื่อน", () => {
+    expect(formatDmy("2026-12-01T00:30:00+07:00")).toBe("01/12/2026");
+    expect(formatDmy("2026-12-01T23:30:00")).toBe("01/12/2026");
+    expect(formatDmy("2026-12-01 10:00:00+00")).toBe("01/12/2026");
+  });
+  it("null/undefined/ผิดรูปแบบ → ''", () => {
+    expect(formatDmy(null)).toBe("");
+    expect(formatDmy(undefined)).toBe("");
+    expect(formatDmy("2026-13-01T00:00:00Z")).toBe("");
+  });
+});
+
+describe("formatDmyDateTime", () => {
+  it("ข้าม UTC เที่ยงคืน → 01/12/2026 03:00", () => {
+    expect(formatDmyDateTime("2026-11-30T20:00:00Z")).toBe("01/12/2026 03:00");
+  });
+  it("รับ Date / epoch ms", () => {
+    expect(formatDmyDateTime(new Date("2026-11-05T23:30:00Z"))).toBe("06/11/2026 06:30");
+    expect(formatDmyDateTime(Date.parse("2026-12-31T17:00:00Z"))).toBe("01/01/2027 00:00");
+  });
+  it("รูปแบบ Postgres (เว้นวรรค + microseconds + +00)", () => {
+    expect(formatDmyDateTime("2026-11-30 20:00:00.123456+00")).toBe("01/12/2026 03:00");
+  });
+  it("timestamp ไม่มี offset = เวลาไทยอยู่แล้ว · ISO date ล้วนได้แค่วันที่", () => {
+    expect(formatDmyDateTime("2026-12-01T09:05:00")).toBe("01/12/2026 09:05");
+    expect(formatDmyDateTime("2026-12-01")).toBe("01/12/2026");
+  });
+  it("ว่าง/ผิด → ''", () => {
+    expect(formatDmyDateTime(null)).toBe("");
+    expect(formatDmyDateTime("bad")).toBe("");
+    expect(formatDmyDateTime(Number.NaN)).toBe("");
+  });
+});
+
+describe("bangkokDateIso", () => {
+  it("timestamp → YYYY-MM-DD ไทย", () => {
+    expect(bangkokDateIso("2026-11-30T20:00:00Z")).toBe("2026-12-01");
+    expect(bangkokDateIso("2026-12-01")).toBe("2026-12-01");
+    expect(bangkokDateIso("x")).toBe("");
   });
 });
