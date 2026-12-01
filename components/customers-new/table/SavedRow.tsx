@@ -194,7 +194,15 @@ export function SavedRow({
           ) : v.warn ? (
             <Chip tone="pend">{v.warn}</Chip>
           ) : v.filterable.pendingService ? (
-            <Chip tone="pend">รอนัดบริการ</Chip>
+            <QuickAppointment
+              s={s}
+              teams={teams}
+              label="รอนัดบริการ"
+              ariaSuffix=" (จากช่องสถานะ)"
+              blockReason={quickAppointmentBlockReason({ status: s.status, role, anotherRowEditing })}
+              onSubmit={onQuickAppoint}
+              onReload={onQuickReload}
+            />
           ) : (
             <Chip tone="ok">ครบ</Chip>
           )}

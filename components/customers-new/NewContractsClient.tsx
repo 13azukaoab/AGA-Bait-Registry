@@ -671,11 +671,6 @@ export function NewContractsClient({
       {/* ---------- ตาราง ---------- */}
       {/* relative: ให้ sr-only (absolute) ในตารางถูกกักในกล่องเลื่อน ไม่ดันหน้าให้เลื่อนแนวนอน */}
       <div data-clarity-mask="True" className={TABLE_BOX}>
-        <datalist id="branch-list">
-          {master.branches.map((b) => (
-            <option key={b.id} value={b.name} />
-          ))}
-        </datalist>
         <table className="w-full min-w-[2620px] border-collapse text-[13px]">
           <caption className="sr-only">ตารางเปิดงานของ {monthLabel(month)}</caption>
           <TableHeader />

@@ -185,6 +185,8 @@ export function QuickAppointment({
   blockReason,
   onSubmit,
   onReload,
+  label = "รอนัด",
+  ariaSuffix = "",
 }: {
   s: SavedContract;
   teams: readonly TeamOption[];
@@ -193,6 +195,10 @@ export function QuickAppointment({
   onSubmit: (s: SavedContract, input: QuickAppointmentInput) => Promise<QuickAppointmentResult>;
   /** โหลดสัญญาใบนี้ใหม่หลัง AG008 — คืน error (null = สำเร็จ) */
   onReload: (s: SavedContract) => Promise<string | null>;
+  /** ข้อความบนชิป (ช่องสถานะใช้ "รอนัดบริการ") */
+  label?: string;
+  /** ต่อท้ายชื่อปุ่ม เมื่อแถวเดียวมีชิปมากกว่าหนึ่งจุด */
+  ariaSuffix?: string;
 }) {
   const chipRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -318,13 +324,13 @@ export function QuickAppointment({
           disabled={blocked}
           aria-haspopup="dialog"
           aria-expanded={open}
-          aria-label={`นัดบริการสัญญา ${s.contractNo}`}
+          aria-label={`นัดบริการสัญญา ${s.contractNo}${ariaSuffix}`}
           title={blockReason ?? QUICK_APPOINTMENT_TITLE}
           onClick={() => setOpen((v) => !v)}
           className={chipClass}
         >
           <CalendarIcon />
-          รอนัด
+          {label}
         </button>
       </span>
       {open && typeof document !== "undefined"

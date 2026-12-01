@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useId, useMemo, useState } from "react";
 
 import { selectableTypes } from "@/components/settings/settingsLogic";
 import { Button, Chip, TierBadge, cx } from "@/components/ui";
@@ -13,6 +13,7 @@ import { SERVICE_TIME_SLOTS, canSave, missingLabel, withInvalidDate } from "../d
 import { EDIT_LOCK_REASONS } from "../editRow";
 import { formatMoney, tierFor } from "../rowCalc";
 import { rowBgClass } from "../rowStyle";
+import { BranchInput } from "../BranchInput";
 import { SellerInput } from "../SellerInput";
 import { TeamPicker } from "../TeamPicker";
 import type { CustomerTypeOption, DraftRow, MasterData } from "../types";
@@ -69,7 +70,11 @@ export function DraftTableRow({
   onRemove: () => void;
 }) {
   const hasErrors = !canSave(c);
+  const [noTouched, setNoTouched] = useState(false);
+  const noErrorId = useId();
   const isEdit = mode === "edit";
+  const showNoError =
+    (noTouched || showErrors || isEdit) && d.contractNo.trim() !== "" && Boolean(c.errors.contractNo);
   const termLocked1 = d.value3y.trim() !== "";
   const termLocked3 = d.value1y.trim() !== "";
   const groups = useMemo(() => {
@@ -84,13 +89,25 @@ export function DraftTableRow({
   // ช่องมูลค่า: 1 = ช่อง "1 ปี" (รวม Custom) · 3 = ช่อง "3 ปี"
   const money = (value: string, term: 1 | 3) => {
     const lock = term === 1 ? termLocked1 : termLocked3;
+    // กรอกมูลค่าอีกช่องแล้ว = สัญญาเป็นอีกแบบ → ไม่แสดงช่องที่ไม่ใช้ (ล้างช่องที่กรอกเพื่อเปลี่ยนแบบ)
+    if (lock && value.trim() === "") {
+      const other = term === 1 ? "3 ปี" : d.customTermMonths !== null ? "Custom" : "1 ปี";
+      return (
+        <span
+          title={`สัญญานี้เป็นแบบ ${other} — ล้างช่องมูลค่า ${term === 1 ? "3 ปี" : "1 ปี"} หากจะเปลี่ยน`}
+          className="block text-right text-fg-faint"
+        >
+          —
+        </span>
+      );
+    }
     return (
       <input
         inputMode="decimal"
         disabled={lock}
         aria-label={`มูลค่าสัญญา ${term} ปี`}
         value={value}
-        placeholder={lock ? "" : "ยังไม่ใส่"}
+        placeholder={lock ? "" : term === 1 && d.customTermMonths !== null ? "มูลค่า" : `สัญญา ${term} ปี`}
         onChange={(e) =>
           onPatch(term === 1 ? { value1y: e.target.value } : { value3y: e.target.value, customTermMonths: null })
         }
@@ -126,8 +143,16 @@ export function DraftTableRow({
             autoComplete="off"
             title={c.errors.contractNo ?? ""}
             onChange={(e) => onPatch({ contractNo: normalizeContractNo(e.target.value) })}
+            onBlur={() => setNoTouched(true)}
+            aria-describedby={showNoError ? noErrorId : undefined}
             className={cx(INPUT, "num", border(err("contractNo") || (d.contractNo !== "" && Boolean(c.errors.contractNo))))}
           />
+          {/* บอกเหตุผลใต้ช่อง (เดิมมีแค่ใน title) — แสดงหลังออกจากช่อง/กดบันทึก ไม่ขึ้นระหว่างพิมพ์ตัวแรกๆ */}
+          {showNoError ? (
+            <p id={noErrorId} className="m-0 mt-0.5 max-w-[150px] whitespace-normal text-[11px] leading-tight text-danger">
+              {c.errors.contractNo}
+            </p>
+          ) : null}
         </td>
         <td className={TD}>
           <input
@@ -288,24 +313,22 @@ export function DraftTableRow({
           </select>
         </td>
         <td className={TD}>
-          <input
+          <BranchInput
             aria-label="สาขา"
-            list="branch-list"
             value={d.branchText}
-            autoComplete="off"
-            placeholder="พิมพ์ชื่อสาขา…"
+            branches={master.branches}
             readOnly={isEdit || d.renewal !== null}
+            invalid={branchBad}
             title={
               isEdit
                 ? EDIT_LOCK_REASONS.branch
                 : d.renewal
                   ? "สาขาของลูกค้าเดิม — แก้ไม่ได้"
                   : branchBad
-                    ? "ไม่พบสาขานี้ในรายการ — เลือกจากที่ระบบเดาให้"
+                    ? "ไม่พบสาขานี้ในรายการ — เลือกจากรายการ"
                     : ""
             }
-            onFocus={(e) => e.currentTarget.select()}
-            onChange={(e) => onPatch({ branchText: e.target.value })}
+            onChange={(name) => onPatch({ branchText: name })}
             className={cx(INPUT, border(branchBad), (isEdit || d.renewal) && "bg-surface-2 text-fg-muted")}
           />
         </td>

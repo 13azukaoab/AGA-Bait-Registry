@@ -15,7 +15,7 @@ export function TableHeader() {
         <th scope="col" className={cx(TH, "w-[150px]")}>ลูกค้าเดิม (Renew)</th>
         <th scope="col" className={cx(TH, "w-[180px]")}>ผู้ขาย</th>
         <th scope="col" className={cx(TH, "w-[92px]")}>ตำแหน่ง</th>
-        <th scope="col" className={cx(TH, "w-[130px]")}>สาขา</th>
+        <th scope="col" className={cx(TH, "w-[130px] min-w-[130px]")}>สาขา</th>
         <th scope="col" className={cx(TH, "w-[64px]")}>เขต</th>
         <th scope="col" className={cx(TH, "w-[130px]")}>วันที่รับ Mail</th>
         <th scope="col" className={cx(TH, "w-[130px]")}>วันที่บริการ</th>
@@ -24,8 +24,8 @@ export function TableHeader() {
         <th scope="col" className={cx(TH, "w-[170px]")}>ประเภท</th>
         <th scope="col" className={cx(TH, "w-[130px]")}>เริ่มสัญญา</th>
         <th scope="col" className={cx(TH, "w-[130px]")}>สิ้นสุด</th>
-        <th scope="col" className={cx(TH, "w-[120px] text-right")}>มูลค่า 1 ปี</th>
-        <th scope="col" className={cx(TH, "w-[120px] text-right")}>มูลค่า 3 ปี</th>
+        <th scope="col" className={cx(TH, "w-[130px] min-w-[130px] text-right")}>มูลค่า 1 ปี</th>
+        <th scope="col" className={cx(TH, "w-[130px] min-w-[130px] text-right")}>มูลค่า 3 ปี</th>
         <th scope="col" data-tour="new-tier" className={cx(TH, "w-[64px] text-center")}>Tier</th>
         <th scope="col" className={cx(TH, "w-[184px]")}>หมายเหตุ</th>
         <th scope="col" data-tour="cust-upload" className={cx(TH, "w-[100px] text-center")}>ไฟล์แนบ</th>

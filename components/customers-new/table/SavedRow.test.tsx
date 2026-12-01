@@ -90,11 +90,17 @@ describe("SavedRow — แก้ทีละแถว", () => {
   });
   it("มีแถวอื่นกำลังแก้: ปุ่ม แก้ · ✕ · ชิป รอนัด ปิดพร้อม title เดียวกัน และแถวจางไม่มี hover", () => {
     const html = render({ anotherRowEditing: true });
-    // ชิป รอนัด มี title 2 ที่ (ห่อ span + ปุ่ม) + ปุ่ม แก้ + ปุ่ม ✕
-    expect(html.split(LOCK_TITLE).length - 1).toBe(4);
+    // ชิปนัด 2 จุด (ช่องวันที่บริการ + ช่องสถานะ) จุดละ 2 title (ห่อ span + ปุ่ม) + ปุ่ม แก้ + ปุ่ม ✕
+    expect(html.split(LOCK_TITLE).length - 1).toBe(6);
     expect(html).toContain("opacity-60");
     expect(html).toContain('<tr class="opacity-60">');
     expect(html).not.toContain("คลิกเพื่อนัดบริการ");
+  });
+  it("ชิป รอนัดบริการ ในช่องสถานะเป็นปุ่มเปิดกล่องนัดด่วน (ไม่ใช่ข้อความเฉยๆ)", () => {
+    const html = render();
+    expect(html).toContain('aria-label="นัดบริการสัญญา CT26-0000001 (จากช่องสถานะ)"'.replace("CT26-0000001", s.contractNo));
+    expect(html).toContain("รอนัดบริการ</button>");
+    expect(html).toContain("รอนัด</button>");
   });
   it("สัญญาปิดที่ไม่ใช่ host: ชิป รอนัด ปิดและบอกเหตุผลสัญญาปิด · host ยังกดได้", () => {
     const closed = { ...s, status: "closed" } as SavedContract;

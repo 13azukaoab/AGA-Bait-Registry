@@ -39,6 +39,9 @@ export type DraftField =
 /** ข้อความของช่องวันที่ที่พิมพ์ไม่ถูก (ใช้ทั้งเป็น error ของช่อง และในชิปสถานะแถว) */
 export const INVALID_DATE_MESSAGE = "วันที่ไม่ถูกต้อง";
 
+/** ยังไม่ใส่เลขที่สัญญา = "ขาด" · error อื่นของช่องนี้ (รูปแบบผิด/ซ้ำ) แสดงข้อความของมันเอง */
+const CONTRACT_NO_MISSING_ERROR = "ใส่เลขที่สัญญา";
+
 /** ช่องวันที่ใน DraftRow → คีย์ error ใน DraftCheck */
 export const DATE_FIELD_ERROR_KEY: Record<DraftDateField, DraftField> = {
   startDate: "startDate",
@@ -169,7 +172,7 @@ export function checkDraft(
   const warnings: string[] = [];
 
   const no = normalizeContractNo(draft.contractNo);
-  if (!no) errors.contractNo = "ใส่เลขที่สัญญา";
+  if (!no) errors.contractNo = CONTRACT_NO_MISSING_ERROR;
   else if (contractNoError) errors.contractNo = contractNoError;
 
   if (!draft.customerName.trim()) errors.customerName = "ใส่ชื่อลูกค้า";
@@ -273,11 +276,13 @@ export function missingLabel(check: DraftCheck): string {
   // ช่องวันที่ที่พิมพ์ไม่ถูก แยกข้อความออกจาก "ขาด" (ไม่ได้ขาด แต่ผิด)
   const bad = keys.filter((f) => check.errors[f] === INVALID_DATE_MESSAGE);
   // ข้อมูลติดต่อ: "ขาด" เฉพาะส่วนที่ขาดจริง (ที่อยู่ · เบอร์โทร) · ผิดรูปแบบแสดงข้อความของมันเอง
+  const wrongNo = keys.includes("contractNo") && check.errors.contractNo !== CONTRACT_NO_MISSING_ERROR;
   const missing = keys
-    .filter((f) => !bad.includes(f) && f !== "contact" && f !== "contactFormat")
+    .filter((f) => !bad.includes(f) && f !== "contact" && f !== "contactFormat" && !(wrongNo && f === "contractNo"))
     .map((f) => names[f]);
   if (keys.includes("contact")) missing.push(...contactMissingParts(check.contactMissing));
   const parts: string[] = [];
+  if (wrongNo) parts.push(check.errors.contractNo ?? "");
   if (missing.length) parts.push(`ขาด ${missing.join(" · ")}`);
   if (bad.length) parts.push(`${INVALID_DATE_MESSAGE} (${bad.map((f) => names[f]).join(" · ")})`);
   if (keys.includes("contactFormat")) parts.push(check.errors.contactFormat ?? "ข้อมูลติดต่อไม่ถูกต้อง");
