@@ -24,10 +24,10 @@ INSERT INTO auth.users (id, instance_id, aud, role, email)
 SELECT pg_temp.id(s), '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', s || '@test.local'
   FROM unnest(ARRAY['a1','a2','a3','a4']) s;
 INSERT INTO profiles (user_id, display_name, username, role, division_scope) VALUES
-  (pg_temp.id('a1'), 'โฮสต์ ทดสอบ',   'ag-90001', 'host',     NULL),
+  (pg_temp.id('a1'), 'โฮสต์ ทดสอบ',   'ag-90001', 'host',     '{central,province}'),
   (pg_temp.id('a2'), 'แอดมิน ทดสอบ',  'ag-90002', 'admin',    '{central}'),
-  (pg_temp.id('a3'), 'ผู้บันทึก ทดสอบ', 'ag-90003', 'recorder', NULL),
-  (pg_temp.id('a4'), 'ผู้ชม ทดสอบ',    'ag-90004', 'viewer',   NULL);
+  (pg_temp.id('a3'), 'ผู้บันทึก ทดสอบ', 'ag-90003', 'recorder', '{central}'),
+  (pg_temp.id('a4'), 'ผู้ชม ทดสอบ',    'ag-90004', 'viewer',   '{central}');
 
 INSERT INTO customers (id, branch_id, name) VALUES (pg_temp.id('c1'), pg_temp.b1(), 'ลูกค้าสมมติ ผู้ขาย'),
   (pg_temp.id('c2'), pg_temp.b2(), 'ลูกค้าสมมติ สาขาสอง');
