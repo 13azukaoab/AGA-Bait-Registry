@@ -164,7 +164,15 @@ export interface DraftRow {
   pendingPdf: PendingFile | null;
   /** ผลบันทึกรอบล่าสุดของแถวนี้ (error ภาษาไทย) */
   saveError: string | null;
+  /**
+   * ช่องวันที่ที่ข้อความในช่อง "ไม่ว่างแต่ใช้ไม่ได้" (พิมพ์ผิด/ไม่ครบ/นอกช่วง) — บล็อกการบันทึกแถว (checkDraft)
+   * ค่าวันที่จริงในแถวยังเป็นค่าล่าสุดที่ถูกต้อง (ไม่ถูกทับด้วย "") · ไม่มี/ว่าง = ไม่มีช่องผิด
+   */
+  invalidDates?: DraftDateField[];
 }
+
+/** ช่องวันที่ในตารางที่ผูกกับ DateInput (ชื่อตรงกับคีย์ใน DraftRow) */
+export type DraftDateField = "startDate" | "endDate" | "mailReceivedDate" | "firstServiceDate";
 
 /** ไฟล์ที่ตรวจ/บีบแล้ว พร้อมอัปโหลด */
 export interface PendingFile {

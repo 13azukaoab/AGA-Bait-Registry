@@ -20,7 +20,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 
-import { autoSlashDmy, evaluateDmyText, formatDmy } from "@/lib/dates/dmy";
+import { autoSlashDmy, formatDmy, resolveDmyInput } from "@/lib/dates/dmy";
 
 import { cx } from "./cx";
 
@@ -47,6 +47,16 @@ export type DateInputProps = {
    * + ข้อความใน sr-only (aria-describedby) + tooltip (title) แทน
    */
   compact?: boolean;
+  /**
+   * บอกผู้เรียกว่าข้อความในช่อง "ไม่ว่างแต่ใช้ไม่ได้" (ผิด/ไม่ครบ/นอกช่วง) หรือไม่ — เรียกเมื่อสถานะเปลี่ยน
+   * ถ้าส่ง prop นี้ = โหมด "คงค่าล่าสุดที่ถูกต้อง": ข้อความผิดจะ **ไม่** ส่ง "" ทับค่าเดิม (ผู้เรียกเอา flag ไปบล็อกการบันทึกเอง)
+   * ล้างช่องจนว่างยังส่ง "" ตามปกติ
+   */
+  onValidityChange?: (invalid: boolean) => void;
+  /** ตอน blur ถ้าข้อความผิด ให้เปลี่ยนกลับเป็นค่าปัจจุบัน (value) แทนการค้างข้อความผิด (ใช้กับตัวกรองที่ไม่รับค่าว่าง) */
+  revertInvalidOnBlur?: boolean;
+  /** เปลี่ยนค่า prop นี้ = สั่งรีเซ็ตข้อความในช่องให้ตรงกับ value (แม้ value ไม่เปลี่ยน เช่น ล้างข้อความผิดที่ค้าง) */
+  resetSignal?: string | number;
 };
 
 // className เดียวกับช่องวันที่เดิมใน NewContractsClient (INPUT) — ตัด w-full ออกเพราะอยู่ใน flex กับปุ่มปฏิทิน
@@ -69,49 +79,103 @@ export function DateInput({
   onBlur,
   tone = "default",
   compact = false,
+  onValidityChange,
+  revertInvalidOnBlur = false,
+  resetSignal,
 }: DateInputProps) {
   const [text, setText] = useState(() => formatDmy(value));
   const [error, setError] = useState<string | null>(null);
   const pickerRef = useRef<HTMLInputElement>(null);
   const errId = useId();
 
-  // ซิงก์จากผู้เรียก: ถ้า value ต่างจากที่ข้อความปัจจุบันแปลได้ → แสดงตาม value (เช่นระบบเติมให้ / รีเซ็ตฟอร์ม)
+  const hold = onValidityChange !== undefined;
+  const lastInvalid = useRef(false);
+  const syncedThisCommit = useRef(false);
+
+  /** แจ้งผู้เรียกเฉพาะตอนสถานะ ผิด/ไม่ผิด เปลี่ยนจริง */
+  function reportValidity(next: boolean) {
+    if (lastInvalid.current === next) return;
+    lastInvalid.current = next;
+    onValidityChange?.(next);
+  }
+
+  /** ค่าล่าสุดที่คอมโพเนนต์ส่งให้ผู้เรียกเอง — ใช้แยก "value เปลี่ยนเพราะเราส่ง" ออกจาก "ผู้เรียกเปลี่ยนเอง" */
+  const lastEmitted = useRef(value);
+  function emit(iso: string) {
+    lastEmitted.current = iso;
+    onChange(iso);
+  }
+
+  // ซิงก์จากผู้เรียก: value เปลี่ยนโดยที่ไม่ใช่ค่าที่เราเพิ่งส่ง (ระบบเติมให้ / รีเซ็ตฟอร์ม) → แสดงตาม value และล้างข้อความผิดที่ค้าง
+  // (ถ้าเป็นค่าที่เราส่งเอง ไม่แตะข้อความ เพื่อไม่ทับสิ่งที่กำลังพิมพ์)
   useEffect(() => {
-    const current = evaluateDmyText(text, { min, max }).iso;
-    if (value !== current) {
+    if (value !== lastEmitted.current) {
+      lastEmitted.current = value;
       setText(formatDmy(value));
       setError(null);
+      reportValidity(false);
+      syncedThisCommit.current = true;
     }
     // text ตั้งใจไม่อยู่ใน deps: ซิงก์เฉพาะตอนผู้เรียกเปลี่ยน value (ไม่ทับสิ่งที่กำลังพิมพ์)
     // min/max ไม่ใส่ใน deps: การเปลี่ยนช่วงจัดการแยกด้านล่าง (ตรวจข้อความเดิมซ้ำ ไม่รีเซ็ตข้อความ)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value]);
 
-  // min/max เปลี่ยน → ตรวจข้อความปัจจุบันใหม่ แล้วส่งผล (นอกช่วงแล้ว = แจ้งผิด + ส่ง "") ไม่ค้าง ISO เดิมเงียบๆ
+  // สั่งรีเซ็ตจากผู้เรียก (เช่น ล้างตัวกรอง): ข้อความกลับเป็นค่า value แม้ value ไม่เปลี่ยน (ล้างข้อความผิดที่ค้าง)
+  const firstReset = useRef(true);
+  useEffect(() => {
+    if (firstReset.current) {
+      firstReset.current = false;
+      return;
+    }
+    setText(formatDmy(value));
+    setError(null);
+    reportValidity(false);
+    syncedThisCommit.current = true;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [resetSignal]);
+
+  // min/max เปลี่ยน → ตรวจข้อความปัจจุบันใหม่ แล้วส่งผล (นอกช่วงแล้ว = แจ้งผิด) ไม่ค้าง ISO เดิมเงียบๆ
+  // ข้ามรอบที่ value เพิ่งเปลี่ยน/ถูกรีเซ็ตใน commit เดียวกัน: ตอนนั้น text ใน closure ยังเป็นค่าเก่า (ถ้าอ่านจะดึงค่าเก่ากลับมา)
   const prevRange = useRef({ min, max });
   useEffect(() => {
     if (prevRange.current.min === min && prevRange.current.max === max) return;
     prevRange.current = { min, max };
-    const r = evaluateDmyText(text, { min, max });
-    setError(r.complete ? r.error : null);
-    if (r.iso !== value) onChange(r.iso);
+    if (syncedThisCommit.current) return;
+    const r = resolveDmyInput(text, { min, max, hold });
+    setError(r.error);
+    reportValidity(r.invalid);
+    if (r.emit !== null && r.emit !== value) emit(r.emit);
     // เจตนาให้รันเฉพาะตอน min/max เปลี่ยน
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [min, max]);
+  // ต้องอยู่หลัง effect ข้างบน: ล้างธงทุก commit
+  useEffect(() => {
+    syncedThisCommit.current = false;
+  });
 
   function handleText(raw: string) {
     const next = autoSlashDmy(raw);
     setText(next);
-    const r = evaluateDmyText(next, { min, max });
-    // แสดงข้อผิดทันทีเมื่อพิมพ์ครบรูปแบบ · ยังไม่ครบ = ล้างข้อผิดเก่า รอ blur
-    setError(r.complete ? r.error : null);
-    if (r.iso !== value) onChange(r.iso);
+    const r = resolveDmyInput(next, { min, max, hold });
+    setError(r.error);
+    reportValidity(r.invalid);
+    if (r.emit !== null && r.emit !== value) emit(r.emit);
   }
 
   function handleBlur() {
-    const r = evaluateDmyText(text, { min, max, final: true });
-    setError(r.error);
-    if (r.iso !== value) onChange(r.iso);
+    const r = resolveDmyInput(text, { min, max, final: true, hold });
+    if (r.invalid && revertInvalidOnBlur) {
+      // ตัวกรอง: ข้อความผิดไม่ใช้งาน → กลับเป็นค่าที่ใช้อยู่จริง ไม่ให้หน้าจอบอกวันหนึ่งแต่ตัวกรองใช้อีกวัน
+      setText(formatDmy(value));
+      setError(null);
+      reportValidity(false);
+    } else {
+      if (r.rewriteText !== null) setText(r.rewriteText); // 17/11/26 → 17/11/2026
+      setError(r.error);
+      reportValidity(r.invalid);
+      if (r.emit !== null && r.emit !== value) emit(r.emit);
+    }
     onBlur?.();
   }
 
@@ -130,10 +194,11 @@ export function DateInput({
   function handlePicked(iso: string) {
     // ปฏิทินของเบราว์เซอร์ถูกจำกัดด้วย min/max อยู่แล้ว แต่ตรวจซ้ำกันกรณีเบราว์เซอร์ไม่บังคับ
     const text2 = formatDmy(iso);
-    const r = evaluateDmyText(text2, { min, max, final: true });
+    const r = resolveDmyInput(text2, { min, max, final: true, hold });
     setText(text2);
     setError(r.error);
-    if (r.iso !== value) onChange(r.iso);
+    reportValidity(r.invalid);
+    if (r.emit !== null && r.emit !== value) emit(r.emit);
   }
 
   const invalid = ariaInvalidProp || error !== null;

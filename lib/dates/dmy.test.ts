@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { autoSlashDmy, evaluateDmyText, formatDmy, isWithin, parseDmy } from "./dmy";
+import { autoSlashDmy, evaluateDmyText, formatDmy, isWithin, parseDmy, resolveDmyInput } from "./dmy";
 
 const iso = (t: string) => {
   const r = parseDmy(t);
@@ -117,6 +117,38 @@ describe("ทำให้แข็งแรงขึ้น (harden)", () => {
     expect(iso("17/11/2400")).toBe("invalid");
     expect(iso("17/11/2101")).toBe("invalid");
     expect(evaluateDmyText("17/11/1026").error).toContain("ปีไม่ถูกต้อง");
+  });
+});
+
+describe("resolveDmyInput", () => {
+  it("ว่าง → emit '' ไม่ผิด", () => {
+    expect(resolveDmyInput("")).toEqual({ emit: "", error: null, invalid: false, rewriteText: null });
+  });
+  it("ปีไม่ครบ 4 หลักระหว่างพิมพ์ → ไม่ส่งค่า (กัน 17/11/20 → 2020-11-17 ชั่วคราว) แต่ถือว่ายังไม่ครบ", () => {
+    for (const t of ["17/11/2", "17/11/20", "17/11/202"]) {
+      expect(resolveDmyInput(t)).toMatchObject({ emit: null, invalid: true, error: null });
+    }
+    expect(resolveDmyInput("17/11/2026")).toMatchObject({ emit: "2026-11-17", invalid: false });
+  });
+  it("blur ปี 2 หลัก → ส่งค่า + เขียนทับเป็นปีเต็ม", () => {
+    expect(resolveDmyInput("17/11/26", { final: true })).toEqual({
+      emit: "2026-11-17",
+      error: null,
+      invalid: false,
+      rewriteText: "17/11/2026",
+    });
+  });
+  it("ผิด: โหมดเดิมส่ง '' · โหมด hold ไม่ส่ง (ไม่ทับวันที่เดิม)", () => {
+    expect(resolveDmyInput("31/04/2026")).toMatchObject({ emit: "", invalid: true });
+    expect(resolveDmyInput("31/04/2026", { hold: true })).toMatchObject({ emit: null, invalid: true });
+    expect(resolveDmyInput("31/04/2026", { hold: true }).error).toContain("วันที่ไม่ถูกต้อง");
+  });
+  it("พิมพ์ไม่ครบ (17/11) ตอน blur → ผิดรูปแบบ แต่ระหว่างพิมพ์ไม่แจ้ง", () => {
+    expect(resolveDmyInput("17/11")).toMatchObject({ invalid: true, error: null });
+    expect(resolveDmyInput("17/11", { final: true }).error).toContain("วว/ดด/ปปปป");
+  });
+  it("นอกช่วง min/max = invalid", () => {
+    expect(resolveDmyInput("01/12/2026", { max: "2026-11-30", hold: true })).toMatchObject({ emit: null, invalid: true });
   });
 });
 

@@ -139,6 +139,8 @@ function monthOptions(todayYmd: string, refs: HistoryRefs): Opt[] {
 
 export function HistoryFilterBar({ filters, refs, todayYmd, contractLabel, rangeClamped, onChange, onFindContract, onReset }: FilterBarProps) {
   const [open, setOpen] = useState(false);
+  // เพิ่มค่าเมื่อสั่งล้างตัวกรอง → ช่องวันที่ล้างข้อความผิดที่ค้างอยู่ด้วย (แม้ค่าตัวกรองไม่เปลี่ยน)
+  const [dateReset, setDateReset] = useState(0);
   const [contractInput, setContractInput] = useState("");
   const [contractMsg, setContractMsg] = useState<string | null>(null);
   const [finding, setFinding] = useState(false);
@@ -174,7 +176,7 @@ export function HistoryFilterBar({ filters, refs, todayYmd, contractLabel, range
   const chips: { key: string; text: string; remove: () => void; tone?: "warn" }[] = [];
   const base = defaultFilters(todayYmd);
   if (filters.from !== base.from || filters.to !== base.to) {
-    chips.push({ key: "range", text: `ช่วงเวลา: ${filters.from} ถึง ${filters.to}`, remove: () => set({ from: base.from, to: base.to }) });
+    chips.push({ key: "range", text: `ช่วงเวลา: ${filters.from} ถึง ${filters.to}`, remove: () => { setDateReset((n) => n + 1); set({ from: base.from, to: base.to }); } });
   }
   const labelOf = (opts: Opt[], v: string) => opts.find((o) => o.value === v)?.label ?? v;
   filters.people.forEach((v) => chips.push({ key: `p${v}`, text: `ใคร: ${labelOf(peopleOpts, v)}`, remove: () => set({ people: filters.people.filter((x) => x !== v) }) }));
@@ -212,11 +214,11 @@ export function HistoryFilterBar({ filters, refs, todayYmd, contractLabel, range
         <label className="flex flex-col gap-1 max-[600px]:w-full">
           <span className="text-xs text-fg-muted">ตั้งแต่วันที่</span>
           {/* เหมือนเดิม: ค่าว่าง/ยังพิมพ์ไม่ครบ ไม่เปลี่ยนตัวกรอง (ล้างตัวกรองใช้ปุ่มล้างของแถบนี้) */}
-          <DateInput aria-label="ตั้งแต่วันที่" value={filters.from} max={filters.to} onChange={(iso) => iso && set({ from: iso })} />
+          <DateInput aria-label="ตั้งแต่วันที่" value={filters.from} max={filters.to} revertInvalidOnBlur resetSignal={dateReset} onChange={(iso) => iso && set({ from: iso })} />
         </label>
         <label className="flex flex-col gap-1 max-[600px]:w-full">
           <span className="text-xs text-fg-muted">ถึงวันที่</span>
-          <DateInput aria-label="ถึงวันที่" value={filters.to} min={filters.from} max={todayYmd} onChange={(iso) => iso && set({ to: iso })} />
+          <DateInput aria-label="ถึงวันที่" value={filters.to} min={filters.from} max={todayYmd} revertInvalidOnBlur resetSignal={dateReset} onChange={(iso) => iso && set({ to: iso })} />
         </label>
         <MultiSelect label="ใคร" allLabel="ทุกคน" options={peopleOpts} selected={filters.people} onChange={(v) => set({ people: v })} />
         <MultiSelect
@@ -285,7 +287,7 @@ export function HistoryFilterBar({ filters, refs, todayYmd, contractLabel, range
               </button>
             </span>
           ))}
-          <button type="button" onClick={onReset} className="ml-1 min-h-7 rounded-md px-2 text-xs text-accent-strong hover:bg-surface-2 max-[767px]:min-h-11">
+          <button type="button" onClick={() => { setDateReset((n) => n + 1); onReset(); }} className="ml-1 min-h-7 rounded-md px-2 text-xs text-accent-strong hover:bg-surface-2 max-[767px]:min-h-11">
             ล้างตัวกรองทั้งหมด
           </button>
         </div>

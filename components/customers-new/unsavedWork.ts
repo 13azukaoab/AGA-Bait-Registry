@@ -11,7 +11,7 @@ import { createDraft } from "./draftRow";
 import type { DraftRow } from "./types";
 
 function comparable(row: DraftRow): string {
-  return JSON.stringify({ ...row, key: "", saveError: undefined });
+  return JSON.stringify({ ...row, key: "", saveError: undefined, invalidDates: undefined });
 }
 
 /** แถวใหม่นี้มีข้อมูลที่ผู้ใช้กรอกไหม */

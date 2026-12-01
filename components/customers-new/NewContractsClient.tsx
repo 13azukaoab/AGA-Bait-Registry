@@ -42,6 +42,7 @@ import {
   checkDraft,
   createDraft,
   missingLabel,
+  withInvalidDate,
 } from "./draftRow";
 import { buildDeleteConfirmText, contractDeleteBlockReason } from "./deleteRules";
 import { loadContractById } from "./data";
@@ -1460,6 +1461,7 @@ function DraftTableRow({
             aria-label={isLateRenewal(d.saleType, d.mailReceivedDate) ? "วันที่รับ Mail (ต่อสัญญาล่าช้า)" : "วันที่รับ Mail"}
             value={d.mailReceivedDate}
             onChange={(iso) => onPatch({ mailReceivedDate: iso })}
+            onValidityChange={(bad) => onPatch({ invalidDates: withInvalidDate(d.invalidDates, "mailReceivedDate", bad) })}
             title={isLateRenewal(d.saleType, d.mailReceivedDate) ? "ต่อสัญญาล่าช้า" : undefined}
             aria-invalid={err("mailDate")}
             className={isLateRenewal(d.saleType, d.mailReceivedDate) ? "font-semibold text-danger" : undefined}
@@ -1475,6 +1477,7 @@ function DraftTableRow({
               onPatch(iso ? { firstServiceDate: iso } : { firstServiceDate: "", firstServiceTime: "" })
             }
             aria-invalid={err("serviceDate")}
+            onValidityChange={(bad) => onPatch({ invalidDates: withInvalidDate(d.invalidDates, "firstServiceDate", bad) })}
             tone={d.firstServiceDate ? "default" : "warn"}
           />
         </td>
@@ -1529,6 +1532,7 @@ function DraftTableRow({
             aria-label="วันเริ่มสัญญา"
             value={d.startDate}
             onChange={(iso) => onPatch({ startDate: iso })}
+            onValidityChange={(bad) => onPatch({ invalidDates: withInvalidDate(d.invalidDates, "startDate", bad) })}
             aria-invalid={err("startDate")}
             compact
           />
@@ -1540,6 +1544,7 @@ function DraftTableRow({
             value={d.endDate}
             title={warn ?? "ระบบเติมให้ = วันเริ่ม + ระยะสัญญา − 1 วัน แก้ได้"}
             onChange={(iso) => onPatch({ endDate: iso, endTouched: true })}
+            onValidityChange={(bad) => onPatch({ invalidDates: withInvalidDate(d.invalidDates, "endDate", bad) })}
             aria-invalid={err("endDate")}
             tone={warn ? "warn" : "default"}
           />

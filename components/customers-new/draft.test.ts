@@ -8,7 +8,9 @@ import {
   createDraft,
   missingLabel,
   termFromValues,
+  withInvalidDate,
 } from "./draftRow";
+import { isDraftTouched } from "./unsavedWork";
 import { sanitizeSearch } from "./renewal";
 import { describeDbError } from "./errors";
 import { currentBangkokMonth, monthChoices, monthLabel, monthRange, resolveMonth } from "@/lib/service/months";
@@ -30,6 +32,42 @@ function filled() {
     value1y: "99,510.00",
   };
 }
+
+describe("ช่องวันที่ที่พิมพ์ไม่ถูก (invalidDates) บล็อกการบันทึก", () => {
+  it("แถวครบแต่มีช่องวันที่ผิด → บันทึกไม่ได้ + ข้อความ วันที่ไม่ถูกต้อง", () => {
+    const row = { ...filled(), mailReceivedDate: "2026-10-05", invalidDates: ["mailReceivedDate" as const] };
+    const c = checkDraft(row, branches, undefined);
+    expect(canSave(c)).toBe(false);
+    expect(c.errors.mailDate).toBe("วันที่ไม่ถูกต้อง");
+    expect(missingLabel(c)).toBe("วันที่ไม่ถูกต้อง (วันที่รับ Mail)");
+  });
+  it("ครบทั้ง 4 ช่อง + ปนกับช่องที่ขาด", () => {
+    const row = {
+      ...createDraft(),
+      invalidDates: ["startDate", "endDate", "mailReceivedDate", "firstServiceDate"] as const,
+    };
+    const c = checkDraft({ ...row, invalidDates: [...row.invalidDates] }, branches, undefined);
+    expect(c.errors.startDate).toBe("วันที่ไม่ถูกต้อง");
+    expect(c.errors.endDate).toBe("วันที่ไม่ถูกต้อง");
+    expect(c.errors.mailDate).toBe("วันที่ไม่ถูกต้อง");
+    expect(c.errors.serviceDate).toBe("วันที่ไม่ถูกต้อง");
+    expect(missingLabel(c)).toMatch(/^ขาด .* · วันที่ไม่ถูกต้อง \(/);
+  });
+  it("ไม่มีธง → บันทึกได้เหมือนเดิม", () => {
+    expect(canSave(checkDraft({ ...filled(), invalidDates: undefined }, branches, undefined))).toBe(true);
+  });
+  it("withInvalidDate เปิด/ปิดธงแบบไม่แก้ของเดิม", () => {
+    const a = withInvalidDate(undefined, "startDate", true);
+    expect(a).toEqual(["startDate"]);
+    expect(withInvalidDate(a, "endDate", true)).toEqual(["startDate", "endDate"]);
+    expect(withInvalidDate(a, "startDate", true)).toEqual(["startDate"]);
+    expect(withInvalidDate(a, "startDate", false)).toBeUndefined();
+    expect(a).toEqual(["startDate"]);
+  });
+  it("ธงอย่างเดียวไม่นับเป็นแถวที่กรอก (ไม่เตือนออกจากหน้า)", () => {
+    expect(isDraftTouched({ ...createDraft(), invalidDates: ["startDate"] })).toBe(false);
+  });
+});
 
 describe("checkDraft", () => {
   it("แถวเปล่า: ขาดช่องจำเป็นครบ", () => {

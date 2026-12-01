@@ -167,3 +167,41 @@ export function evaluateDmyText(
     complete,
   };
 }
+
+export type ResolveDmyResult = {
+  /** ค่าที่ควรส่งให้ผู้เรียก · null = ไม่ส่ง (คงค่าล่าสุดที่ถูกต้องไว้) */
+  emit: string | null;
+  /** ข้อความผิดที่ควรแสดง (null = ไม่แสดง) */
+  error: string | null;
+  /** ข้อความที่พิมพ์ไว้ "ไม่ว่าง แต่ใช้ไม่ได้" (ผิด/ไม่ครบ/นอกช่วง/ปียังพิมพ์ไม่ครบ) */
+  invalid: boolean;
+  /** ตอน blur และถูกต้อง: ข้อความที่ควรเขียนทับช่อง (ปีเต็ม 4 หลัก) · นอกนั้น null */
+  rewriteText: string | null;
+};
+
+/**
+ * ตัดสินการพิมพ์ในช่องวันที่ในจุดเดียว (pure — DateInput เรียก, เทสได้)
+ *  - ช่องว่าง → emit "" (ผู้ใช้ล้างเอง) ไม่ผิด
+ *  - ระหว่างพิมพ์ (final=false) ปียังไม่ครบ 4 หลัก (เช่น 17/11/20) → ไม่ส่งค่า (กัน 2020-11-17 โผล่ชั่วคราว) ถือเป็น invalid รอ blur
+ *  - blur (final=true) แล้วถูกต้อง → ส่งค่า + rewriteText = ปีเต็ม (17/11/26 → 17/11/2026)
+ *  - ผิด: hold=true → ไม่ส่งค่า (ไม่ทับวันที่เดิมด้วย "") · hold=false → ส่ง "" (พฤติกรรมเดิม)
+ */
+export function resolveDmyInput(
+  text: string,
+  opts: { min?: string; max?: string; final?: boolean; hold?: boolean } = {},
+): ResolveDmyResult {
+  const t = normalizeDigits(text ?? "").trim();
+  if (t === "") return { emit: "", error: null, invalid: false, rewriteText: null };
+  const final = opts.final === true;
+  if (!final && /^\d{1,2}[/\-.]\d{1,2}[/\-.]\d{1,3}$/.test(t)) {
+    return { emit: null, error: null, invalid: true, rewriteText: null };
+  }
+  const r = evaluateDmyText(t, { min: opts.min, max: opts.max, final });
+  if (r.iso) return { emit: r.iso, error: null, invalid: false, rewriteText: final ? formatDmy(r.iso) : null };
+  return {
+    emit: opts.hold ? null : "",
+    error: final ? r.error : r.complete ? r.error : null,
+    invalid: true,
+    rewriteText: null,
+  };
+}
