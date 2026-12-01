@@ -23,42 +23,32 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
-import { CustomerLink } from "@/components/links/CustomerLink";
-import { selectableTypes } from "@/components/settings/settingsLogic";
 import { useUnsavedWork } from "@/components/shell/unsaved-work";
 
-import { Alert, Button, Chip, Field, TierBadge, Toast, cx } from "@/components/ui";
+import { Alert, Toast } from "@/components/ui";
 import type { UserRole } from "@/lib/db/types";
-import { customerLinkContexts } from "@/lib/links/customerLink";
-import { isLateRenewal } from "@/lib/rules/lateRenewal";
 import { createClient } from "@/lib/supabase/client";
 
 import { resolveBranch } from "./branchMatch";
-import { ContactSubRow, ContactToggle } from "./ContactFields";
 import { applyPickedCustomer, describeMissingAfterSave } from "./contactRules";
 import { fetchExistingContact } from "./existingContact";
-import { checkContractNos, normalizeContractNo } from "./contractNo";
+import { checkContractNos } from "./contractNo";
 import {
-  SERVICE_TIME_SLOTS,
   applyDraftPatch,
   canSave,
   checkDraft,
   createDraft,
   missingLabel,
-  withInvalidDate,
 } from "./draftRow";
 import { buildDeleteConfirmText, contractDeleteBlockReason } from "./deleteRules";
 import { loadContractById } from "./data";
 import {
-  EDIT_LOCK_REASONS,
-  contractEditBlockReason,
   contractFileBlockReason,
   draftFromSaved,
   isEditUnchanged,
   monthOfDate,
 } from "./editRow";
 import { applyFilters, type FilterableRow, type StatusFilter } from "./filters";
-import { rowBgClass } from "./rowStyle";
 import { CalendarSection } from "./CalendarSection";
 import { sortByOpenOrder } from "./openOrder";
 import type { CalendarJob } from "./calendar";
@@ -69,22 +59,24 @@ import { uploadAfterSave } from "./uploadAfterSave";
 import { HistoryDialog } from "./HistoryDialog";
 import { monthLabel } from "@/lib/service/months";
 import { describeTeamsByKind, isTeamAssignableToContract } from "@/lib/service/teamKind";
-import { PdfIcon } from "./PdfIcon";
 import { RenewalDialog } from "./RenewalDialog";
 import { UnlinkedReviewDialog } from "./UnlinkedReviewDialog";
 import { useLeaveGuard } from "./leaveGuard";
 import { countUnsavedCustomers } from "./unsavedWork";
-import { canReviewUnlinked, unlinkedStateOf } from "./unlinkedReview";
 import { deleteContract, findLinkedRenewals, saveDraft, type SaveResult } from "./save";
 import { describeTypeMismatch } from "./saveRules";
-import { DateInput } from "@/components/ui/DateInput";
-import { positionToRole, toSellerOption, type SellerOption, type SellerRow } from "@/lib/sellers/match";
-import { SellerInput } from "./SellerInput";
 import { countPendingFiles } from "./pendingFiles";
-import { TeamPicker } from "./TeamPicker";
-import { endDateWarning, formatMoney, tierFor } from "./rowCalc";
+import { endDateWarning, tierFor } from "./rowCalc";
+import { FilterBar } from "./FilterBar";
+import { SaveBar } from "./SaveBar";
+import { SummaryChips } from "./SummaryChips";
+import { useSellers } from "./hooks/useSellers";
+import { DraftTableRow } from "./table/DraftTableRow";
+import { SavedRow } from "./table/SavedRow";
+import { TableHeader } from "./table/TableHeader";
+import { TABLE_BOX } from "./table/columns";
+import type { EditState, FileTarget, RenewalTarget } from "./table/tableTypes";
 import type {
-  CustomerTypeOption,
   DraftRow,
   MasterData,
   RenewalLink,
@@ -100,26 +92,6 @@ type Props = {
   truncated: boolean;
 };
 
-const INPUT =
-  "w-full min-w-0 rounded-md border bg-surface px-1.5 py-1 text-[13px] text-fg placeholder:text-fg-faint focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-accent disabled:bg-surface-2 disabled:text-fg-faint";
-// sticky top-0: หัวตารางค้างบนสุดของกล่องเลื่อน (ดูกล่อง TABLE_BOX) · พื้นทึบ + เงาเส้นล่าง เพราะ border-collapse ทำให้ border ของ th เลื่อนหายตอน sticky
-const TH =
-  "sticky top-0 z-10 whitespace-nowrap border-b border-border bg-surface-2 px-2 py-2 text-left text-[12px] font-semibold text-fg-muted shadow-[inset_0_-1px_0_var(--border)]";
-// กล่องตาราง: จอ md ขึ้นไปจำกัดความสูง = ความสูงจอ − topbar − แถบบันทึก/ขอบ (~9rem) แล้วเลื่อนในกล่อง เพื่อให้หัวตารางค้าง
-// มือถือ (< md) ไม่จำกัดความสูง: ปล่อยหน้าเลื่อนปกติ (กล่องเลื่อนซ้อนในหน้าจอเล็กใช้ยาก) หัวตารางจึงไม่ค้าง
-// @container: ให้แถวย่อย "ข้อมูลติดต่อ" ใช้ความกว้างที่มองเห็นของกล่อง (100cqw) แล้ว sticky left-0 ไม่เลื่อนหายตอนเลื่อนแนวนอน (ContactFields.tsx)
-const TABLE_BOX =
-  "@container relative overflow-x-auto md:max-h-[calc(100dvh-var(--topbar-h)-9rem)] md:overflow-y-auto rounded-[var(--radius-card)] border border-border bg-surface";
-const TD = "border-b border-border px-1.5 py-1 align-middle";
-
-const border = (bad: boolean) => (bad ? "border-danger" : "border-border-strong");
-
-/**
- * แถวที่กำลังแก้: `draft` = ค่าที่กำลังพิมพ์ · `original` = ค่าตอนกดแก้ (ไว้เทียบว่าแก้อะไรหรือยัง)
- * `expectedUpdatedAt` = เวลาแก้ล่าสุดของสัญญาตอนกดแก้ (ส่งเป็น `p_expected_updated_at` — M12 กันเขียนทับ)
- * `conflict` = บันทึกแล้วเจอ AG008 (มีคนแก้ไปก่อน) → แสดงปุ่ม "โหลดแถวใหม่"
- */
-type EditState = { draft: DraftRow; original: DraftRow; expectedUpdatedAt: string; conflict: boolean };
 
 /** เวลา a ใหม่กว่า b ไหม (สตริงจาก DB — อ่านไม่ออก = ถือว่าเก่ากว่า) */
 function isNewer(a: string, b: string): boolean {
@@ -128,13 +100,6 @@ function isNewer(a: string, b: string): boolean {
   return !Number.isNaN(ta) && (Number.isNaN(tb) || ta > tb);
 }
 
-/** กล่องค้นหาสัญญาเก่าเปิดได้เฉพาะแถวใหม่ — แถวที่บันทึกแล้วล็อกการผูก (M23 / AG009) */
-type RenewalTarget = { kind: "draft"; key: string };
-
-type FileTarget =
-  | { kind: "saved"; contractId: string }
-  | { kind: "draft"; key: string }
-  | null;
 
 export function NewContractsClient({
   role,
@@ -209,27 +174,7 @@ export function NewContractsClient({
 
   const branchById = useMemo(() => new Map(master.branches.map((b) => [b.id, b])), [master]);
 
-  // 2.143: รายชื่อผู้ขายสำหรับเดาชื่อ — โหลดครั้งเดียวต่อหน้า · RLS: host/admin อ่านได้ (recorder/viewer อ่านไม่ได้)
-  // โหลดทั้งหมดรวม inactive (DB ไม่เพิ่มชื่อที่มีอยู่แม้ปิดใช้งาน จึงไม่ควรขึ้นป้าย "ใหม่") · อ่านไม่ได้/ผิดพลาด/ว่าง = ไม่มีคำแนะนำ ช่องผู้ขายเป็นช่องข้อความธรรมดา (ไม่ขึ้นป้าย "ใหม่")
-  const [sellers, setSellers] = useState<SellerOption[]>([]);
-  useEffect(() => {
-    let cancelled = false;
-    void (async () => {
-      try {
-        const { data, error } = await supabase
-          .from("sellers")
-          .select("id,name,position,branch_id,is_active");
-        if (cancelled || error || !data) return;
-        const names = new Map(master.branches.map((b) => [b.id, b.name]));
-        setSellers((data as SellerRow[]).map((r) => toSellerOption(r, names)));
-      } catch {
-        // ไม่มีตาราง/ไม่มีสิทธิ์/ออฟไลน์ → คงเป็นช่องข้อความธรรมดา
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [supabase, master.branches]);
+  const sellers = useSellers(supabase, master);
   /** งานบนปฏิทิน: สัญญาของเดือนที่โหลดมา (รวมสัญญานำเข้า · ตัดที่ยกเลิก) ตามวันนัดบริการครั้งแรก */
   const calendarJobs = useMemo<CalendarJob[]>(
     () =>
@@ -646,141 +591,26 @@ export function NewContractsClient({
       </div>
 
       {/* ---------- ตัวกรอง ---------- */}
-      <div className="flex flex-wrap items-end gap-3 rounded-[var(--radius-card)] border border-border bg-surface p-3">
-        <Field label="เดือนเปิดงาน" className="w-[160px]">
-          {(c) => (
-            <select
-              {...c}
-              value={month}
-              onChange={(e) => {
-                if (confirmLeave()) router.push(`/customers/new?month=${e.target.value}`);
-              }}
-            >
-              {monthChoices.map((m) => (
-                <option key={m} value={m}>
-                  {monthLabel(m)}
-                </option>
-              ))}
-            </select>
-          )}
-        </Field>
-        <Field label="เขต" className="w-[120px]">
-          {(c) => (
-            <select
-              {...c}
-              value={filters.zoneId}
-              onChange={(e) => setFilters((f) => ({ ...f, zoneId: e.target.value, branchId: "" }))}
-            >
-              <option value="">ทั้งหมด</option>
-              {master.zones.map((z) => (
-                <option key={z.id} value={z.id}>
-                  {z.name}
-                </option>
-              ))}
-            </select>
-          )}
-        </Field>
-        <Field label="สาขา" className="w-[150px]">
-          {(c) => (
-            <select
-              {...c}
-              value={filters.branchId}
-              onChange={(e) => setFilters((f) => ({ ...f, branchId: e.target.value }))}
-            >
-              <option value="">ทั้งหมด</option>
-              {branchChoices.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.name}
-                </option>
-              ))}
-            </select>
-          )}
-        </Field>
-        <Field label="สถานะ" className="w-[190px]">
-          {(c) => (
-            <select
-              {...c}
-              value={filters.status}
-              onChange={(e) =>
-                setFilters((f) => ({ ...f, status: e.target.value as StatusFilter }))
-              }
-            >
-              <option value="">ทั้งหมด</option>
-              <option value="ok">ครบแล้ว</option>
-              <option value="pend">รอนัดบริการ</option>
-              <option value="miss">ขาดข้อมูลจำเป็น</option>
-              <option value="nofile">ยังไม่แนบไฟล์</option>
-              <option value="warn">มีคำเตือนอื่น (ระยะสัญญา/วันที่)</option>
-            </select>
-          )}
-        </Field>
-        <Field label="กรองในตารางนี้" className="min-w-[180px] flex-1">
-          {(c) => (
-            <input
-              {...c}
-              type="search"
-              autoComplete="off"
-              value={filters.search}
-              placeholder="พิมพ์ชื่อลูกค้า / เลขที่สัญญา (เฉพาะเดือนที่เลือก)"
-              title="กรองแถวในตารางเปิดงานของเดือนที่เลือก — ค้นทั้งระบบใช้ช่องค้นหาบนแถบหัว"
-              onChange={(e) => setFilters((f) => ({ ...f, search: e.target.value }))}
-            />
-          )}
-        </Field>
-        {filtersActive ? (
-          <Button
-            size="sm"
-            onClick={() => setFilters({ zoneId: "", branchId: "", status: "", search: "" })}
-          >
-            ✕ ล้างตัวกรอง
-          </Button>
-        ) : null}
-        <Button variant="add" onClick={() => setDrafts((r) => [...r, createDraft()])}>
-          เพิ่มแถว
-        </Button>
-      </div>
+      <FilterBar
+        month={month}
+        monthChoices={monthChoices}
+        master={master}
+        filters={filters}
+        setFilters={setFilters}
+        filtersActive={filtersActive}
+        branchChoices={branchChoices}
+        confirmLeave={confirmLeave}
+        onAddRow={() => setDrafts((r) => [...r, createDraft()])}
+      />
 
       {/* ---------- ชิปสรุป (จากข้อมูลจริงของเดือนที่เลือก) ---------- */}
-      <div className="flex flex-wrap items-center gap-2">
-        <Chip tone="info">
-          เดือนนี้ <span className="num">{totals.count}</span> สัญญา
-        </Chip>
-        <Chip tone="ok">
-          New <span className="num">{totals.isNew}</span>
-        </Chip>
-        <Chip tone="na">
-          Renew <span className="num">{totals.renew}</span>
-        </Chip>
-        <Chip tone="pend">
-          เบิกด่วน <span className="num">{totals.urgent}</span>
-        </Chip>
-        <Chip tone="info">
-          มูลค่ารวม <span className="num">{formatMoney(totals.value)}</span>
-        </Chip>
-        <Chip
-          tone="pend"
-          selected={filters.status === "pend"}
-          onClick={() =>
-            setFilters((f) => ({ ...f, status: f.status === "pend" ? "" : "pend" }))
-          }
-        >
-          รอนัดบริการ <b className="num">{totals.pending}</b>
-        </Chip>
-        <Chip
-          tone="pend"
-          selected={filters.status === "nofile"}
-          onClick={() =>
-            setFilters((f) => ({ ...f, status: f.status === "nofile" ? "" : "nofile" }))
-          }
-        >
-          <PdfIcon />
-          ยังไม่แนบไฟล์ <b className="num">{totals.noFile}</b>
-        </Chip>
-        <Chip tone="na">
-          แสดง <span className="num">{visibleSaved.length}</span> จาก{" "}
-          <span className="num">{totals.count}</span> แถว
-        </Chip>
-      </div>
+      <SummaryChips
+        totals={totals}
+        filters={filters}
+        setFilters={setFilters}
+        visibleCount={visibleSaved.length}
+      />
+
 
       {truncated ? (
         <Alert variant="warn">
@@ -799,41 +629,11 @@ export function NewContractsClient({
         </datalist>
         <table className="w-full min-w-[2620px] border-collapse text-[13px]">
           <caption className="sr-only">ตารางเปิดงานของ {monthLabel(month)}</caption>
-          <thead>
-            <tr>
-              <th scope="col" className={cx(TH, "w-[44px] text-center")}>ลำดับ</th>
-              <th scope="col" className={cx(TH, "w-[140px] min-w-[140px]")}>เลขที่สัญญา</th>
-              <th scope="col" data-tour="new-form" className={cx(TH, "w-[300px] min-w-[260px]")}>รายชื่อ</th>
-              <th scope="col" className={cx(TH, "w-[52px] text-center")}>เบิกด่วน</th>
-              <th scope="col" className={cx(TH, "w-[110px]")}>ประเภทงาน</th>
-              <th scope="col" className={cx(TH, "w-[150px]")}>ลูกค้าเดิม (Renew)</th>
-              <th scope="col" className={cx(TH, "w-[180px]")}>ผู้ขาย</th>
-              <th scope="col" className={cx(TH, "w-[92px]")}>ตำแหน่ง</th>
-              <th scope="col" className={cx(TH, "w-[130px]")}>สาขา</th>
-              <th scope="col" className={cx(TH, "w-[64px]")}>เขต</th>
-              <th scope="col" className={cx(TH, "w-[130px]")}>วันที่รับ Mail</th>
-              <th scope="col" className={cx(TH, "w-[130px]")}>วันที่บริการ</th>
-              <th scope="col" className={cx(TH, "w-[90px]")}>เวลาบริการ</th>
-              <th scope="col" className={cx(TH, "w-[90px]")}>ทีม</th>
-              <th scope="col" className={cx(TH, "w-[170px]")}>ประเภท</th>
-              <th scope="col" className={cx(TH, "w-[130px]")}>เริ่มสัญญา</th>
-              <th scope="col" className={cx(TH, "w-[130px]")}>สิ้นสุด</th>
-              <th scope="col" className={cx(TH, "w-[120px] text-right")}>มูลค่า 1 ปี</th>
-              <th scope="col" className={cx(TH, "w-[120px] text-right")}>มูลค่า 3 ปี</th>
-              <th scope="col" data-tour="new-tier" className={cx(TH, "w-[64px] text-center")}>Tier</th>
-              <th scope="col" className={cx(TH, "w-[184px]")}>หมายเหตุ</th>
-              <th scope="col" data-tour="cust-upload" className={cx(TH, "w-[100px] text-center")}>ไฟล์แนบ</th>
-              <th scope="col" className={cx(TH, "w-[170px] text-center")}>สถานะ</th>
-              <th scope="col" className={cx(TH, "w-[152px]")}>
-                <span className="sr-only">ประวัติ / แก้ / ลบ</span>
-              </th>
-            </tr>
-          </thead>
+          <TableHeader />
           <tbody>
             {/* ===== แถวที่บันทึกแล้ว ===== */}
             {visibleSaved.map((v, idx) => {
               const s = v.s;
-              const tier = tierFor(s.valueTotal, s.termMonths, master.tierRules);
               const hasPdf = v.hasPdf;
               const spCount = s.files.filter((f) => f.kind === "site_plan").length;
 
@@ -878,173 +678,21 @@ export function NewContractsClient({
                   />
                 );
               }
-              const editBlocked = contractEditBlockReason(s.status, role);
               return (
-                <tr key={s.contractId} className={rowBgClass({})}>
-                  <td className={cx(TD, "num text-center text-fg-muted")}>{idx + 1}</td>
-                  <td className={cx(TD, "num whitespace-nowrap")}>{s.contractNo}</td>
-                  <td className={TD}>
-                    <span className="block min-w-0 break-words">
-                      <CustomerLink customerId={s.customerId} context={customerLinkContexts.contract(s.contractId)} role={role}>
-                        {s.customerName}
-                      </CustomerLink>
-                    </span>
-                  </td>
-                  <td className={cx(TD, "text-center")}>
-                    {s.isUrgent ? <Chip tone="pend">ด่วน</Chip> : <span className="text-fg-faint">—</span>}
-                  </td>
-                  <td className={TD}>
-                    <Chip tone={s.saleType === "renew" ? "na" : "ok"}>
-                      {s.saleType === "renew" ? "Renew" : "New"}
-                    </Chip>
-                  </td>
-                  <td className={TD}>
-                    {s.renewedFrom ? (
-                      <Chip tone="ok">
-                        🔗{" "}
-                        {s.renewedFrom.contractNo !== null ? (
-                          <span className="num">{s.renewedFrom.contractNo}</span>
-                        ) : (
-                          <span title="อ่านเลขที่สัญญาเก่าไม่ได้ ลองรีเฟรชหน้า">โหลดไม่ได้</span>
-                        )}
-                      </Chip>
-                    ) : s.saleType === "renew" ? (
-                      unlinkedStateOf(s) === "imported" ? (
-                        <Chip tone="na">— นำเข้า —</Chip>
-                      ) : unlinkedStateOf(s) === "closed" ? (
-                        <Chip
-                          tone="na"
-                          onClick={canReviewUnlinked(role, s) ? () => setReviewFor(s) : undefined}
-                        >
-                          ✓ ไม่มีสัญญาเก่า
-                        </Chip>
-                      ) : (
-                        <Chip tone="miss" onClick={canReviewUnlinked(role, s) ? () => setReviewFor(s) : undefined}>
-                          ⚠ ยังไม่ผูก{canReviewUnlinked(role, s) ? " · เชื่อมสัญญาเก่า" : ""}
-                        </Chip>
-                      )
-                    ) : (
-                      <Chip tone="na">— งานใหม่ —</Chip>
-                    )}
-                  </td>
-                  <td className={TD}>
-                    {s.sellerName || <span className="text-danger">ยังไม่ใส่</span>}
-                  </td>
-                  <td className={TD}>{s.sellerRole === "am" ? "AM" : "Sale"}</td>
-                  <td className={TD}>{v.branch?.name ?? "—"}</td>
-                  <td className={TD}>{v.branch?.zoneName.replace("เขต ", "") ?? "—"}</td>
-                  <td className={cx(TD, "num")}>
-                    {isLateRenewal(s.saleType, s.mailReceivedDate) ? (
-                      <span className="font-semibold text-danger" title="ต่อสัญญาล่าช้า" aria-label={`${s.mailReceivedDate} ต่อสัญญาล่าช้า`}>
-                        {s.mailReceivedDate}
-                      </span>
-                    ) : (
-                      s.mailReceivedDate || "—"
-                    )}
-                  </td>
-                  <td className={cx(TD, "num")}>
-                    {s.firstServiceDate || <Chip tone="pend">รอนัด</Chip>}
-                  </td>
-                  <td className={cx(TD, "num")}>{s.firstServiceTime || "—"}</td>
-                  <td className={TD}>
-                    {s.teamIds.map((id) => teamCode.get(id)).filter(Boolean).join(", ") || "—"}
-                  </td>
-                  <td className={TD}>
-                    {(s.customerTypeCode && typeLabel.get(s.customerTypeCode)) || "—"}
-                  </td>
-                  <td className={cx(TD, "num")}>{s.startDate}</td>
-                  <td className={cx(TD, "num")}>{s.endDate || "—"}</td>
-                  <td className={cx(TD, "num text-right")}>
-                    {s.termMonths !== 36 ? formatMoney(s.valueTotal) : ""}
-                  </td>
-                  <td className={cx(TD, "num text-right")}>
-                    {s.termMonths === 36 ? formatMoney(s.valueTotal) : ""}
-                  </td>
-                  <td className={cx(TD, "text-center")}>
-                    {tier ? (
-                      <TierBadge tier={tier.tier} termMonths={s.termMonths} />
-                    ) : (
-                      <Chip tone="na">—</Chip>
-                    )}
-                  </td>
-                  <td className={cx(TD, "max-w-[200px] truncate")} title={s.note}>
-                    {s.note || <span className="text-fg-faint">—</span>}
-                  </td>
-                  <td className={cx(TD, "text-center")}>
-                    <FileChip
-                      attached={hasPdf}
-                      extra={spCount}
-                      onClick={() => setFileTarget({ kind: "saved", contractId: s.contractId })}
-                    />
-                  </td>
-                  <td className={cx(TD, "text-center")}>
-                    {s.status === "closed" ? (
-                      <Chip tone="na" className="whitespace-nowrap">
-                        🔒 ปิดสัญญาแล้ว
-                      </Chip>
-                    ) : s.status === "cancelled" ? (
-                      <Chip tone="na">ยกเลิก</Chip>
-                    ) : v.filterable.missing ? (
-                      <Chip tone="miss">ขาด ผู้ขาย</Chip>
-                    ) : v.warn ? (
-                      <Chip tone="pend">{v.warn}</Chip>
-                    ) : v.filterable.pendingService ? (
-                      <Chip tone="pend">รอนัดบริการ</Chip>
-                    ) : (
-                      <Chip tone="ok">ครบ</Chip>
-                    )}
-                  </td>
-                  <td className={cx(TD, "whitespace-nowrap text-center")}>
-                    {s.auditCountFailed ? (
-                      <span
-                        title="นับจำนวนครั้งที่แก้ไขไม่สำเร็จ ลองรีเฟรชหน้า"
-                        aria-label="นับประวัติการแก้ไขไม่สำเร็จ"
-                        className="mr-1 inline-flex min-h-7 min-w-7 items-center justify-center text-[15px] text-danger max-md:min-h-11 max-md:min-w-11"
-                      >
-                        <span aria-hidden="true">⟲</span>
-                        <span aria-hidden="true" className="text-[11px]">!</span>
-                      </span>
-                    ) : s.auditCount !== null ? (
-                      <button
-                        type="button"
-                        onClick={() => setHistoryFor(s)}
-                        title={`ดูประวัติการแก้ไข ${s.contractNo}`}
-                        aria-label={`ดูประวัติการแก้ไข ${s.contractNo}`}
-                        className="relative mr-1 inline-flex min-h-7 min-w-7 cursor-pointer items-center justify-center rounded text-[15px] text-fg-muted hover:bg-surface-3 hover:text-fg focus-visible:outline-2 focus-visible:outline-accent max-md:min-h-11 max-md:min-w-11"
-                      >
-                        <span aria-hidden="true">⟲</span>
-                        {s.auditCount > 0 ? (
-                          <span
-                            aria-hidden="true"
-                            className="num absolute -right-0.5 -top-0.5 min-w-4 rounded-full bg-accent px-1 text-center text-[10px] font-semibold leading-4 text-accent-fg"
-                          >
-                            {s.auditCount}
-                          </span>
-                        ) : null}
-                      </button>
-                    ) : null}
-                    <button
-                      type="button"
-                      onClick={() => startEdit(s)}
-                      disabled={editBlocked !== null}
-                      aria-label={`แก้สัญญา ${s.contractNo}`}
-                      title={editBlocked ?? "แก้สัญญานี้ (สาขาและชื่อลูกค้าแก้ไม่ได้)"}
-                      className="mr-1 cursor-pointer rounded px-1.5 py-0.5 text-[12px] text-accent hover:bg-accent-soft focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
-                    >
-                      แก้
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => void removeSaved(s)}
-                      disabled={contractDeleteBlockReason(s.status) !== null}
-                      aria-label={`ลบสัญญา ${s.contractNo}`}
-                      title={contractDeleteBlockReason(s.status) ?? "ลบสัญญา (ได้เฉพาะที่ยังไม่มีผลบริการ)"}
-                      className="cursor-pointer rounded px-1.5 py-0.5 text-danger hover:bg-danger-soft focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
-                    >
-                      ✕
-                    </button>
-                  </td>
-                </tr>
+                <SavedRow
+                  key={s.contractId}
+                  v={v}
+                  rowNo={idx + 1}
+                  role={role}
+                  tierRules={master.tierRules}
+                  typeLabel={typeLabel}
+                  teamCode={teamCode}
+                  onReview={setReviewFor}
+                  onFile={() => setFileTarget({ kind: "saved", contractId: s.contractId })}
+                  onHistory={setHistoryFor}
+                  onEdit={startEdit}
+                  onRemove={removeSaved}
+                />
               );
             })}
 
@@ -1098,34 +746,14 @@ export function NewContractsClient({
         </table>
       </div>
 
-      {/* แถบบันทึก: อยู่นอกกล่องเลื่อนแนวนอนของตาราง เพื่อให้เห็นปุ่มเสมอแม้เลื่อนตารางไปขวาสุด */}
-      <div
-        data-testid="save-bar"
-        className="flex flex-wrap items-center gap-3 rounded-[var(--radius-card)] border border-border bg-surface px-3 py-2"
-      >
-          <Button variant="add" onClick={() => setDrafts((r) => [...r, createDraft()])}>
-            เพิ่มแถว
-          </Button>
-          <span className="flex-1" />
-          <span className="text-[12px] text-fg-muted">
-            บันทึกได้ <b className="num">{readyCount}</b> จาก <b className="num">{drafts.length}</b>{" "}
-            แถว · แถวขอบแดงขาดข้อมูลจำเป็น · ยังไม่แนบไฟล์ = เตือน แต่บันทึกต่อได้
-          </span>
-          <Button
-            data-tour="new-save"
-            variant="save"
-            loading={saving}
-            disabled={drafts.length === 0}
-            onClick={() => void saveAll()}
-          >
-            บันทึกเข้าทะเบียน
-          </Button>
-          {pendingFileCount > 0 ? (
-            <span className="basis-full text-right text-[12px] font-semibold text-warn" role="status">
-              มีไฟล์รอบันทึก {pendingFileCount} ไฟล์ — กด &quot;บันทึกเข้าทะเบียน&quot; เพื่อบันทึกจริง
-            </span>
-          ) : null}
-      </div>
+      <SaveBar
+        readyCount={readyCount}
+        draftCount={drafts.length}
+        saving={saving}
+        pendingFileCount={pendingFileCount}
+        onAddRow={() => setDrafts((r) => [...r, createDraft()])}
+        onSaveAll={() => void saveAll()}
+      />
 
       <p className="m-0 text-[11.5px] text-fg-muted">
         ทีม: <b>{describeTeamsByKind(master.teams.filter(isTeamAssignableToContract))}</b> · ช่อง เขต / Tier / วันสิ้นสุด
@@ -1215,579 +843,5 @@ export function NewContractsClient({
 
       <Toast message={toast} onClose={() => setToast("")} />
     </div>
-  );
-}
-
-/** ปุ่มไฟล์แนบ: แนบแล้ว = "[ไอคอน] PDF ✓" (ข้อความคงที่ — เจ้าของตัดสิน) · ยังไม่แนบ = เตือนสีเหลือง */
-function FileChip({
-  attached,
-  extra,
-  onClick,
-}: {
-  attached: boolean;
-  extra: number;
-  onClick: () => void;
-}) {
-  return (
-    <Chip tone={attached ? "ok" : "pend"} onClick={onClick}>
-      <PdfIcon />
-      {attached ? "PDF ✓" : "แนบ"}
-      {extra > 0 ? <span className="num">· SP {extra}</span> : null}
-    </Chip>
-  );
-}
-
-type DraftErr = (
-  f:
-    | "contractNo"
-    | "customerName"
-    | "saleName"
-    | "branch"
-    | "startDate"
-    | "endDate"
-    | "mailDate"
-    | "serviceDate"
-    | "renewLink"
-    | "renewReason"
-    | "value",
-) => boolean;
-
-/** ปุ่ม บันทึก/ยกเลิก ของแถวที่กำลังแก้ (มีเฉพาะ mode="edit") */
-type EditingControls = {
-  saving: boolean;
-  /** ยังไม่ได้แก้อะไร — ปิดปุ่มบันทึก (ไม่ส่งคำสั่งเปล่าที่จะลงประวัติโดยไม่มีอะไรเปลี่ยน) */
-  unchanged: boolean;
-  onSave: () => void;
-  onCancel: () => void;
-  /** บันทึกแล้วเจอ AG008 (มีคนแก้ไปก่อน) — แสดงปุ่ม "โหลดแถวใหม่" */
-  conflict: boolean;
-  reloading: boolean;
-  onReload: () => void;
-};
-
-function DraftTableRow({
-  mode = "draft",
-  fileAttached,
-  fileExtra = 0,
-  editing,
-  rowNo,
-  d,
-  c,
-  branchName,
-  branchBad,
-  err,
-  tier,
-  warn,
-  showErrors,
-  master,
-  sellers,
-  onPatch,
-  onFile,
-  onRenewal,
-  onRemove,
-}: {
-  /** draft = แถวใหม่ที่กำลังกรอก · edit = แถวที่บันทึกแล้วที่กำลังแก้ (ล็อกสาขา/ชื่อลูกค้า/ประเภทลูกค้า) */
-  mode?: "draft" | "edit";
-  /** แถวที่กำลังแก้ใช้ไฟล์ที่แนบไว้จริงในฐานข้อมูลแทนไฟล์รออัปโหลด */
-  fileAttached?: boolean;
-  fileExtra?: number;
-  editing?: EditingControls;
-  rowNo: number;
-  d: DraftRow;
-  c: ReturnType<typeof checkDraft>;
-  branchName: string;
-  branchBad: boolean;
-  err: DraftErr;
-  tier: ReturnType<typeof tierFor>;
-  warn: string | null;
-  showErrors: boolean;
-  master: MasterData;
-  /** รายชื่อผู้ขายสำหรับเดาชื่อ (ว่าง = โหลดไม่ได้/ไม่มีสิทธิ์ → ช่องข้อความธรรมดา) */
-  sellers: readonly SellerOption[];
-  onPatch: (patch: Partial<DraftRow>) => void;
-  onFile: () => void;
-  onRenewal: () => void;
-  onRemove: () => void;
-}) {
-  const hasErrors = !canSave(c);
-  const isEdit = mode === "edit";
-  const termLocked1 = d.value3y.trim() !== "";
-  const termLocked3 = d.value1y.trim() !== "";
-  const groups = useMemo(() => {
-    const map = new Map<string, CustomerTypeOption[]>();
-    // M38: เฉพาะประเภทที่ใช้งาน + ประเภทที่แถวนี้เลือกอยู่แล้ว (ลูกค้าเดิม/แถวแก้ไขต้องยังเห็นชื่อ แม้ประเภทถูกปิดใช้)
-    for (const t of selectableTypes(master.customerTypes, d.customerTypeCode)) {
-      map.set(t.groupLabel, [...(map.get(t.groupLabel) ?? []), t]);
-    }
-    return [...map.entries()];
-  }, [master.customerTypes, d.customerTypeCode]);
-
-  // ช่องมูลค่า: 1 = ช่อง "1 ปี" (รวม Custom) · 3 = ช่อง "3 ปี"
-  const money = (value: string, term: 1 | 3) => {
-    const lock = term === 1 ? termLocked1 : termLocked3;
-    return (
-      <input
-        inputMode="decimal"
-        disabled={lock}
-        aria-label={`มูลค่าสัญญา ${term} ปี`}
-        value={value}
-        placeholder={lock ? "" : "ยังไม่ใส่"}
-        onChange={(e) =>
-          onPatch(term === 1 ? { value1y: e.target.value } : { value3y: e.target.value, customTermMonths: null })
-        }
-        onBlur={() => {
-          const raw = value.replace(/[,\s]/g, "");
-          if (/^\d+(\.\d{1,2})?$/.test(raw) && Number(raw) > 0) {
-            const f = formatMoney(Number(raw));
-            onPatch(term === 1 ? { value1y: f } : { value3y: f });
-          }
-        }}
-        className={cx(INPUT, "num text-right", border(!lock && err("value")))}
-      />
-    );
-  };
-
-  return (
-    <>
-      <tr
-        className={rowBgClass({ isEdit, showError: showErrors && hasErrors, warn: !!warn && !hasErrors })}
-      >
-        <td className={cx(TD, "num text-center text-fg-muted")}>{rowNo}</td>
-        <td className={TD}>
-          <input
-            aria-label="เลขที่สัญญา"
-            value={d.contractNo}
-            autoComplete="off"
-            title={c.errors.contractNo ?? ""}
-            onChange={(e) => onPatch({ contractNo: normalizeContractNo(e.target.value) })}
-            className={cx(INPUT, "num", border(err("contractNo") || (d.contractNo !== "" && Boolean(c.errors.contractNo))))}
-          />
-        </td>
-        <td className={TD}>
-          <input
-            aria-label="ชื่อลูกค้า"
-            value={d.customerName}
-            autoComplete="off"
-            readOnly={isEdit || d.renewal !== null}
-            title={
-              isEdit
-                ? EDIT_LOCK_REASONS.customerName
-                : d.renewal
-                  ? "ลูกค้าเดิมตามสัญญาที่ผูกไว้ — แก้ชื่อไม่ได้"
-                  : ""
-            }
-            onChange={(e) => onPatch({ customerName: e.target.value })}
-            className={cx(
-              INPUT,
-              border(err("customerName")),
-              (isEdit || d.renewal) && "bg-surface-2 text-fg-muted",
-            )}
-          />
-          {isEdit ? null : (
-            <ContactToggle d={d} c={c} onToggle={() => onPatch({ contactOpen: !d.contactOpen })} />
-          )}
-        </td>
-        <td className={cx(TD, "text-center")}>
-          <input
-            type="checkbox"
-            aria-label="เบิกด่วน"
-            checked={d.isUrgent}
-            onChange={(e) => onPatch({ isUrgent: e.target.checked })}
-          />
-        </td>
-        <td className={TD}>
-          <div
-            role="group"
-            aria-label="ประเภทงาน"
-            title={isEdit ? EDIT_LOCK_REASONS.saleType : ""}
-            className="inline-flex overflow-hidden rounded-md border border-border-strong text-[12px]"
-          >
-            {(["new", "renew"] as const).map((t) => (
-              <button
-                key={t}
-                type="button"
-                aria-pressed={d.saleType === t}
-                disabled={isEdit}
-                onClick={() => onPatch(t === "new" ? { saleType: t, renewal: null, renewUnlinkedReason: "" } : { saleType: t })}
-                className={cx(
-                  "px-2 py-1 focus-visible:outline-2 focus-visible:outline-accent",
-                  isEdit ? "cursor-not-allowed" : "cursor-pointer",
-                  d.saleType === t
-                    ? isEdit
-                      ? "bg-surface-3 text-fg"
-                      : "bg-accent text-accent-fg"
-                    : cx("bg-surface text-fg-muted", !isEdit && "hover:bg-surface-2"),
-                )}
-              >
-                {t === "new" ? "New" : "Renew"}
-              </button>
-            ))}
-          </div>
-        </td>
-        <td className={TD}>
-          {d.saleType === "new" ? (
-            <Chip tone="na">— งานใหม่ —</Chip>
-          ) : (
-            <div className="flex flex-col gap-1">
-            <div className="flex items-center gap-1">
-              {isEdit ? (
-                // M23 / AG009: แถวที่บันทึกแล้ว แสดงสัญญาเก่าแบบอ่านอย่างเดียว (กดไม่ได้ ไม่มีปุ่มเลิกผูก)
-                <span title={EDIT_LOCK_REASONS.renewal} className="inline-flex items-center gap-1 text-fg-muted">
-                  {d.renewal ? (
-                    <>
-                      🔗 <span className="num">{d.renewal.contractNo}</span>
-                    </>
-                  ) : (
-                    "ไม่ได้ผูกสัญญาเก่า"
-                  )}
-                </span>
-              ) : (
-                <Chip tone={d.renewal ? "ok" : "miss"} onClick={onRenewal}>
-                  {d.renewal ? (
-                    <>
-                      🔗 <span className="num">{d.renewal.contractNo}</span>
-                    </>
-                  ) : (
-                    "⚠ ยังไม่ผูก · ค้นหา"
-                  )}
-                </Chip>
-              )}
-              {d.renewal && !isEdit ? (
-                <button
-                  type="button"
-                  aria-label="เลิกผูกลูกค้าเดิม"
-                  title="เลิกผูกลูกค้าเดิม"
-                  onClick={() => onPatch({ renewal: null })}
-                  className="cursor-pointer rounded px-1 text-fg-muted hover:bg-surface-3 focus-visible:outline-2 focus-visible:outline-accent"
-                >
-                  ✕
-                </button>
-              ) : null}
-            </div>
-            {/* M28: Renew ที่ไม่ผูกสัญญาเก่า — ช่วงแรกกรอกเหตุผลได้ (บังคับ) · พ้นช่วงแล้วล็อกให้ผูกสัญญาเก่า/เปิดเป็น New */}
-            {isEdit && !d.renewal && d.renewUnlinkedReason ? (
-              <span className="text-[12px] text-fg-muted" title="เหตุผลที่ไม่ผูกสัญญาเก่า (แก้ไม่ได้หลังบันทึก)">
-                เหตุผล: {d.renewUnlinkedReason}
-              </span>
-            ) : null}
-            {!isEdit && !d.renewal && master.renewPolicy.unlinkedOpen ? (
-              <input
-                aria-label="เหตุผลที่ไม่ผูกสัญญาเก่า"
-                value={d.renewUnlinkedReason}
-                autoComplete="off"
-                placeholder="เหตุผลที่ไม่ผูกสัญญาเก่า (บังคับ)"
-                onChange={(e) => onPatch({ renewUnlinkedReason: e.target.value })}
-                className={cx(INPUT, border(err("renewReason")))}
-              />
-            ) : null}
-            {!isEdit && !d.renewal && !master.renewPolicy.unlinkedOpen ? (
-              <span className="text-[12px] text-fg-muted">🔒 ช่วงเปิด Renew แบบไม่ผูกสิ้นสุดแล้ว — ต้องผูกสัญญาเก่า หรือเปิดเป็น New</span>
-            ) : null}
-            {!isEdit && c.errors.renewLink && (d.renewal || master.renewPolicy.unlinkedOpen) ? (
-              <span className="text-[12px] text-danger" role="alert">
-                🔒 {c.errors.renewLink}
-              </span>
-            ) : null}
-            </div>
-          )}
-        </td>
-        <td className={TD}>
-          <SellerInput
-            aria-label="ผู้ขาย"
-            value={d.saleName}
-            placeholder="ยังไม่ใส่"
-            options={sellers}
-            branchId={resolveBranch(d.branchText, master.branches)?.id ?? null}
-            // เลือกจากรายการ = เติมชื่อ + ตำแหน่ง · พิมพ์ตรงชื่อที่มีแล้วออกจากช่อง = เติมเฉพาะตำแหน่ง
-            onPick={(seller, source) =>
-              onPatch(
-                source === "pick"
-                  ? { saleName: seller.name, sellerRole: positionToRole(seller.position) }
-                  : { sellerRole: positionToRole(seller.position) },
-              )
-            }
-            onChange={(name) => onPatch({ saleName: name })}
-            className={cx(INPUT, border(err("saleName")))}
-          />
-        </td>
-        <td className={TD}>
-          <select
-            aria-label="ตำแหน่งผู้ขาย"
-            value={d.sellerRole}
-            onChange={(e) => onPatch({ sellerRole: e.target.value as "sale" | "am" })}
-            className={cx(INPUT, "border-border-strong")}
-          >
-            <option value="sale">Sale</option>
-            <option value="am">AM</option>
-          </select>
-        </td>
-        <td className={TD}>
-          <input
-            aria-label="สาขา"
-            list="branch-list"
-            value={d.branchText}
-            autoComplete="off"
-            placeholder="พิมพ์ชื่อสาขา…"
-            readOnly={isEdit || d.renewal !== null}
-            title={
-              isEdit
-                ? EDIT_LOCK_REASONS.branch
-                : d.renewal
-                  ? "สาขาของลูกค้าเดิม — แก้ไม่ได้"
-                  : branchBad
-                    ? "ไม่พบสาขานี้ในรายการ — เลือกจากที่ระบบเดาให้"
-                    : ""
-            }
-            onFocus={(e) => e.currentTarget.select()}
-            onChange={(e) => onPatch({ branchText: e.target.value })}
-            className={cx(INPUT, border(branchBad), (isEdit || d.renewal) && "bg-surface-2 text-fg-muted")}
-          />
-        </td>
-        <td className={cx(TD, "text-center")}>
-          {branchName ? (
-            <Chip tone="na">{branchName}</Chip>
-          ) : (
-            <span className="text-fg-faint">—</span>
-          )}
-        </td>
-        <td className={TD}>
-          <DateInput
-            compact
-            aria-label={isLateRenewal(d.saleType, d.mailReceivedDate) ? "วันที่รับ Mail (ต่อสัญญาล่าช้า)" : "วันที่รับ Mail"}
-            value={d.mailReceivedDate}
-            onChange={(iso) => onPatch({ mailReceivedDate: iso })}
-            onValidityChange={(bad) => onPatch({ invalidDates: withInvalidDate(d.invalidDates, "mailReceivedDate", bad) })}
-            title={isLateRenewal(d.saleType, d.mailReceivedDate) ? "ต่อสัญญาล่าช้า" : undefined}
-            aria-invalid={err("mailDate")}
-            className={isLateRenewal(d.saleType, d.mailReceivedDate) ? "font-semibold text-danger" : undefined}
-          />
-        </td>
-        <td className={TD}>
-          <DateInput
-            compact
-            aria-label="วันที่บริการ"
-            value={d.firstServiceDate}
-            title="ยังไม่นัด = ปล่อยว่าง (สถานะ รอนัดบริการ) เติมทีหลังได้"
-            onChange={(iso) =>
-              onPatch(iso ? { firstServiceDate: iso } : { firstServiceDate: "", firstServiceTime: "" })
-            }
-            aria-invalid={err("serviceDate")}
-            onValidityChange={(bad) => onPatch({ invalidDates: withInvalidDate(d.invalidDates, "firstServiceDate", bad) })}
-            tone={d.firstServiceDate ? "default" : "warn"}
-          />
-        </td>
-        <td className={TD}>
-          <select
-            aria-label="เวลาบริการ"
-            value={d.firstServiceTime}
-            disabled={!d.firstServiceDate}
-            onChange={(e) => onPatch({ firstServiceTime: e.target.value })}
-            className={cx(INPUT, "num border-border-strong")}
-          >
-            <option value="">— เลือก —</option>
-            {SERVICE_TIME_SLOTS.map((t) => (
-              <option key={t} value={t}>
-                {t}
-              </option>
-            ))}
-          </select>
-        </td>
-        <td className={TD}>
-          <TeamPicker
-            teams={master.teams}
-            value={d.teamIds}
-            label="ทีมที่ดูแล"
-            onChange={(ids) => onPatch({ teamIds: ids })}
-          />
-        </td>
-        <td className={TD}>
-          <select
-            aria-label="ประเภทลูกค้า"
-            value={d.customerTypeCode}
-            disabled={isEdit}
-            title={isEdit ? EDIT_LOCK_REASONS.customerType : ""}
-            onChange={(e) => onPatch({ customerTypeCode: e.target.value })}
-            className={cx(INPUT, "border-border-strong")}
-          >
-            <option value="">— เลือก —</option>
-            {groups.map(([label, items]) => (
-              <optgroup key={label} label={label}>
-                {items.map((t) => (
-                  <option key={t.code} value={t.code} title={t.hint ?? undefined}>
-                    {t.label}
-                    {t.isActive ? "" : " (ปิดใช้)"}
-                  </option>
-                ))}
-              </optgroup>
-            ))}
-          </select>
-        </td>
-        <td className={TD}>
-          <DateInput
-            aria-label="วันเริ่มสัญญา"
-            value={d.startDate}
-            onChange={(iso) => onPatch({ startDate: iso })}
-            onValidityChange={(bad) => onPatch({ invalidDates: withInvalidDate(d.invalidDates, "startDate", bad) })}
-            aria-invalid={err("startDate")}
-            compact
-          />
-        </td>
-        <td className={TD}>
-          <DateInput
-            compact
-            aria-label="วันสิ้นสุดสัญญา"
-            value={d.endDate}
-            title={warn ?? "ระบบเติมให้ = วันเริ่ม + ระยะสัญญา − 1 วัน แก้ได้"}
-            onChange={(iso) => onPatch({ endDate: iso, endTouched: true })}
-            onValidityChange={(bad) => onPatch({ invalidDates: withInvalidDate(d.invalidDates, "endDate", bad) })}
-            aria-invalid={err("endDate")}
-            tone={warn ? "warn" : "default"}
-          />
-        </td>
-        <td className={TD}>
-          {money(d.value1y, 1)}
-          {/* M30: ระยะ Custom (1–35 เดือน) — ลิงก์ใต้ช่อง 1 ปี ไม่เพิ่มคอลัมน์ (เจ้าของเลือกแบบ ข · 16 พ.ย. 2026) */}
-          {d.customTermMonths !== null ? (
-            <div className="mt-1 flex flex-col gap-0.5 text-xs text-fg-muted">
-              <div className="flex items-center gap-1.5 whitespace-nowrap">
-                <input
-                  type="number"
-                  inputMode="numeric"
-                  min={1}
-                  max={35}
-                  step={1}
-                  aria-label="ระยะสัญญา Custom (เดือน)"
-                  value={d.customTermMonths > 0 ? d.customTermMonths : ""}
-                  placeholder="เดือน"
-                  onChange={(e) => {
-                    const n = Math.trunc(Number(e.target.value));
-                    onPatch({ customTermMonths: Number.isFinite(n) && n > 0 ? n : 0 });
-                  }}
-                  className={cx(
-                    INPUT,
-                    "num w-[4.5rem]! shrink-0 text-right text-base! md:text-[13px]!",
-                    "[appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none",
-                    border(err("value")),
-                  )}
-                />
-                <span>เดือน</span>
-              </div>
-              <div className="whitespace-nowrap">
-                <span>1–35 เดือน · </span>
-                <button
-                  type="button"
-                  className="text-accent underline"
-                  onClick={() => onPatch({ customTermMonths: null })}
-                >
-                  กลับเป็น 1 ปี
-                </button>
-              </div>
-            </div>
-          ) : !termLocked1 ? (
-            <button
-              type="button"
-              className="mt-1 block text-xs text-accent underline"
-              onClick={() => onPatch({ customTermMonths: 0 })}
-            >
-              Custom…
-            </button>
-          ) : null}
-        </td>
-        <td className={TD}>{money(d.value3y, 3)}</td>
-        <td className={cx(TD, "text-center")}>
-          {tier && c.termMonths ? (
-            <TierBadge tier={tier.tier} termMonths={c.termMonths} />
-          ) : (
-            <Chip tone="na">—</Chip>
-          )}
-        </td>
-        <td className={TD}>
-          <input
-            aria-label="หมายเหตุ"
-            value={d.note}
-            maxLength={500}
-            autoComplete="off"
-            onChange={(e) => onPatch({ note: e.target.value })}
-            className={cx(INPUT, "border-border-strong")}
-          />
-        </td>
-        <td className={cx(TD, "text-center")}>
-          <FileChip
-            attached={fileAttached ?? d.pendingPdf !== null}
-            extra={fileExtra}
-            onClick={onFile}
-          />
-        </td>
-        <td className={cx(TD, "text-center")}>
-          {hasErrors ? (
-            <Chip tone="miss">{showErrors || missingLabel(c) ? missingLabel(c) : "ยังไม่ครบ"}</Chip>
-          ) : warn ? (
-            <Chip tone="pend">{warn}</Chip>
-          ) : c.pendingService ? (
-            <Chip tone="pend">รอนัดบริการ</Chip>
-          ) : (
-            <Chip tone="ok">ครบ</Chip>
-          )}
-        </td>
-        <td className={cx(TD, "text-center")}>
-          {editing ? (
-            <div className="flex flex-col gap-1">
-              <Button
-                size="sm"
-                variant="primary"
-                loading={editing.saving}
-                disabled={editing.unchanged}
-                title={editing.unchanged ? "ยังไม่ได้แก้อะไร" : "บันทึกการแก้ไขสัญญานี้"}
-                aria-label={`บันทึกการแก้ไขสัญญา ${d.contractNo}`}
-                onClick={editing.onSave}
-              >
-                บันทึก
-              </Button>
-              <Button
-                size="sm"
-                disabled={editing.saving}
-                title="ยกเลิกการแก้ — คืนค่าเดิม"
-                aria-label={`ยกเลิกการแก้สัญญา ${d.contractNo}`}
-                onClick={editing.onCancel}
-              >
-                ยกเลิก
-              </Button>
-            </div>
-          ) : (
-            <button
-              type="button"
-              onClick={onRemove}
-              aria-label={`เอาแถวที่ ${rowNo} ออก`}
-              title="เอาแถวนี้ออก (ยังไม่บันทึก)"
-              className="cursor-pointer rounded px-1.5 py-0.5 text-fg-muted hover:bg-surface-3 focus-visible:outline-2 focus-visible:outline-accent"
-            >
-              ✕
-            </button>
-          )}
-        </td>
-      </tr>
-      {!isEdit && d.contactOpen ? (
-        <ContactSubRow d={d} c={c} showErrors={showErrors} colSpan={24} onPatch={onPatch} />
-      ) : null}
-      {d.saveError ? (
-        <tr className="bg-danger-soft">
-          <td />
-          <td colSpan={23} className="px-2 py-1 text-[12.5px] text-danger" role="alert">
-            {isEdit ? "แก้สัญญานี้ไม่สำเร็จ" : "บันทึกแถวนี้ไม่สำเร็จ"}: {d.saveError}
-            {editing?.conflict ? (
-              <Button
-                size="sm"
-                className="ml-2 align-middle"
-                loading={editing.reloading}
-                onClick={editing.onReload}
-                title="อ่านสัญญานี้จากฐานข้อมูลใหม่ แล้วแสดงค่าล่าสุด (ค่าที่พิมพ์ค้างไว้จะถูกทิ้ง)"
-              >
-                โหลดแถวใหม่
-              </Button>
-            ) : null}
-          </td>
-        </tr>
-      ) : null}
-    </>
   );
 }

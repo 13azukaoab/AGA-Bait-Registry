@@ -1,0 +1,228 @@
+import { CustomerLink } from "@/components/links/CustomerLink";
+import { Chip, TierBadge, cx } from "@/components/ui";
+import type { UserRole } from "@/lib/db/types";
+import { customerLinkContexts } from "@/lib/links/customerLink";
+import { isLateRenewal } from "@/lib/rules/lateRenewal";
+
+import { contractDeleteBlockReason } from "../deleteRules";
+import { contractEditBlockReason } from "../editRow";
+import type { FilterableRow } from "../filters";
+import { formatMoney, tierFor } from "../rowCalc";
+import { rowBgClass } from "../rowStyle";
+import type { BranchOption } from "../branchMatch";
+import type { MasterData, SavedContract } from "../types";
+import { canReviewUnlinked, unlinkedStateOf } from "../unlinkedReview";
+import { TD } from "./columns";
+import { FileChip } from "./FileChip";
+
+/** แถวที่บันทึกแล้วหนึ่งแถว + ค่าที่คำนวณไว้ล่วงหน้า (savedView ใน NewContractsClient) */
+export type SavedViewItem = {
+  s: SavedContract;
+  branch: BranchOption | null;
+  warn: string | null;
+  hasPdf: boolean;
+  filterable: FilterableRow;
+};
+
+/**
+ * แถวที่บันทึกแล้ว (โหมดอ่านอย่างเดียว) — แสดงข้อมูลสัญญา + ปุ่ม ประวัติ / แก้ / ลบ
+ * จุดต่อขยาย: ช่อง "วันที่บริการ" (เซลล์ firstServiceDate) และเซลล์ปุ่มท้ายแถว (ประวัติ / แก้ / ✕)
+ */
+export function SavedRow({
+  v,
+  rowNo,
+  role,
+  tierRules,
+  typeLabel,
+  teamCode,
+  onReview,
+  onFile,
+  onHistory,
+  onEdit,
+  onRemove,
+}: {
+  v: SavedViewItem;
+  rowNo: number;
+  role: UserRole;
+  tierRules: MasterData["tierRules"];
+  typeLabel: ReadonlyMap<string, string>;
+  teamCode: ReadonlyMap<string, string>;
+  onReview: (s: SavedContract) => void;
+  onFile: () => void;
+  onHistory: (s: SavedContract) => void;
+  onEdit: (s: SavedContract) => void;
+  onRemove: (s: SavedContract) => void | Promise<void>;
+}) {
+  const s = v.s;
+  const tier = tierFor(s.valueTotal, s.termMonths, tierRules);
+  const hasPdf = v.hasPdf;
+  const spCount = s.files.filter((f) => f.kind === "site_plan").length;
+  const editBlocked = contractEditBlockReason(s.status, role);
+  return (
+      <tr key={s.contractId} className={rowBgClass({})}>
+        <td className={cx(TD, "num text-center text-fg-muted")}>{rowNo}</td>
+        <td className={cx(TD, "num whitespace-nowrap")}>{s.contractNo}</td>
+        <td className={TD}>
+          <span className="block min-w-0 break-words">
+            <CustomerLink customerId={s.customerId} context={customerLinkContexts.contract(s.contractId)} role={role}>
+              {s.customerName}
+            </CustomerLink>
+          </span>
+        </td>
+        <td className={cx(TD, "text-center")}>
+          {s.isUrgent ? <Chip tone="pend">ด่วน</Chip> : <span className="text-fg-faint">—</span>}
+        </td>
+        <td className={TD}>
+          <Chip tone={s.saleType === "renew" ? "na" : "ok"}>
+            {s.saleType === "renew" ? "Renew" : "New"}
+          </Chip>
+        </td>
+        <td className={TD}>
+          {s.renewedFrom ? (
+            <Chip tone="ok">
+              🔗{" "}
+              {s.renewedFrom.contractNo !== null ? (
+                <span className="num">{s.renewedFrom.contractNo}</span>
+              ) : (
+                <span title="อ่านเลขที่สัญญาเก่าไม่ได้ ลองรีเฟรชหน้า">โหลดไม่ได้</span>
+              )}
+            </Chip>
+          ) : s.saleType === "renew" ? (
+            unlinkedStateOf(s) === "imported" ? (
+              <Chip tone="na">— นำเข้า —</Chip>
+            ) : unlinkedStateOf(s) === "closed" ? (
+              <Chip
+                tone="na"
+                onClick={canReviewUnlinked(role, s) ? () => onReview(s) : undefined}
+              >
+                ✓ ไม่มีสัญญาเก่า
+              </Chip>
+            ) : (
+              <Chip tone="miss" onClick={canReviewUnlinked(role, s) ? () => onReview(s) : undefined}>
+                ⚠ ยังไม่ผูก{canReviewUnlinked(role, s) ? " · เชื่อมสัญญาเก่า" : ""}
+              </Chip>
+            )
+          ) : (
+            <Chip tone="na">— งานใหม่ —</Chip>
+          )}
+        </td>
+        <td className={TD}>
+          {s.sellerName || <span className="text-danger">ยังไม่ใส่</span>}
+        </td>
+        <td className={TD}>{s.sellerRole === "am" ? "AM" : "Sale"}</td>
+        <td className={TD}>{v.branch?.name ?? "—"}</td>
+        <td className={TD}>{v.branch?.zoneName.replace("เขต ", "") ?? "—"}</td>
+        <td className={cx(TD, "num")}>
+          {isLateRenewal(s.saleType, s.mailReceivedDate) ? (
+            <span className="font-semibold text-danger" title="ต่อสัญญาล่าช้า" aria-label={`${s.mailReceivedDate} ต่อสัญญาล่าช้า`}>
+              {s.mailReceivedDate}
+            </span>
+          ) : (
+            s.mailReceivedDate || "—"
+          )}
+        </td>
+        <td className={cx(TD, "num")}>
+          {s.firstServiceDate || <Chip tone="pend">รอนัด</Chip>}
+        </td>
+        <td className={cx(TD, "num")}>{s.firstServiceTime || "—"}</td>
+        <td className={TD}>
+          {s.teamIds.map((id) => teamCode.get(id)).filter(Boolean).join(", ") || "—"}
+        </td>
+        <td className={TD}>
+          {(s.customerTypeCode && typeLabel.get(s.customerTypeCode)) || "—"}
+        </td>
+        <td className={cx(TD, "num")}>{s.startDate}</td>
+        <td className={cx(TD, "num")}>{s.endDate || "—"}</td>
+        <td className={cx(TD, "num text-right")}>
+          {s.termMonths !== 36 ? formatMoney(s.valueTotal) : ""}
+        </td>
+        <td className={cx(TD, "num text-right")}>
+          {s.termMonths === 36 ? formatMoney(s.valueTotal) : ""}
+        </td>
+        <td className={cx(TD, "text-center")}>
+          {tier ? (
+            <TierBadge tier={tier.tier} termMonths={s.termMonths} />
+          ) : (
+            <Chip tone="na">—</Chip>
+          )}
+        </td>
+        <td className={cx(TD, "max-w-[200px] truncate")} title={s.note}>
+          {s.note || <span className="text-fg-faint">—</span>}
+        </td>
+        <td className={cx(TD, "text-center")}>
+          <FileChip
+            attached={hasPdf}
+            extra={spCount}
+            onClick={() => onFile()}
+          />
+        </td>
+        <td className={cx(TD, "text-center")}>
+          {s.status === "closed" ? (
+            <Chip tone="na" className="whitespace-nowrap">
+              🔒 ปิดสัญญาแล้ว
+            </Chip>
+          ) : s.status === "cancelled" ? (
+            <Chip tone="na">ยกเลิก</Chip>
+          ) : v.filterable.missing ? (
+            <Chip tone="miss">ขาด ผู้ขาย</Chip>
+          ) : v.warn ? (
+            <Chip tone="pend">{v.warn}</Chip>
+          ) : v.filterable.pendingService ? (
+            <Chip tone="pend">รอนัดบริการ</Chip>
+          ) : (
+            <Chip tone="ok">ครบ</Chip>
+          )}
+        </td>
+        <td className={cx(TD, "whitespace-nowrap text-center")}>
+          {s.auditCountFailed ? (
+            <span
+              title="นับจำนวนครั้งที่แก้ไขไม่สำเร็จ ลองรีเฟรชหน้า"
+              aria-label="นับประวัติการแก้ไขไม่สำเร็จ"
+              className="mr-1 inline-flex min-h-7 min-w-7 items-center justify-center text-[15px] text-danger max-md:min-h-11 max-md:min-w-11"
+            >
+              <span aria-hidden="true">⟲</span>
+              <span aria-hidden="true" className="text-[11px]">!</span>
+            </span>
+          ) : s.auditCount !== null ? (
+            <button
+              type="button"
+              onClick={() => onHistory(s)}
+              title={`ดูประวัติการแก้ไข ${s.contractNo}`}
+              aria-label={`ดูประวัติการแก้ไข ${s.contractNo}`}
+              className="relative mr-1 inline-flex min-h-7 min-w-7 cursor-pointer items-center justify-center rounded text-[15px] text-fg-muted hover:bg-surface-3 hover:text-fg focus-visible:outline-2 focus-visible:outline-accent max-md:min-h-11 max-md:min-w-11"
+            >
+              <span aria-hidden="true">⟲</span>
+              {s.auditCount > 0 ? (
+                <span
+                  aria-hidden="true"
+                  className="num absolute -right-0.5 -top-0.5 min-w-4 rounded-full bg-accent px-1 text-center text-[10px] font-semibold leading-4 text-accent-fg"
+                >
+                  {s.auditCount}
+                </span>
+              ) : null}
+            </button>
+          ) : null}
+          <button
+            type="button"
+            onClick={() => onEdit(s)}
+            disabled={editBlocked !== null}
+            aria-label={`แก้สัญญา ${s.contractNo}`}
+            title={editBlocked ?? "แก้สัญญานี้ (สาขาและชื่อลูกค้าแก้ไม่ได้)"}
+            className="mr-1 cursor-pointer rounded px-1.5 py-0.5 text-[12px] text-accent hover:bg-accent-soft focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
+          >
+            แก้
+          </button>
+          <button
+            type="button"
+            onClick={() => void onRemove(s)}
+            disabled={contractDeleteBlockReason(s.status) !== null}
+            aria-label={`ลบสัญญา ${s.contractNo}`}
+            title={contractDeleteBlockReason(s.status) ?? "ลบสัญญา (ได้เฉพาะที่ยังไม่มีผลบริการ)"}
+            className="cursor-pointer rounded px-1.5 py-0.5 text-danger hover:bg-danger-soft focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
+          >
+            ✕
+          </button>
+        </td>
+      </tr>
+  );
+}
