@@ -1,4 +1,3 @@
-import { useRouter } from "next/navigation";
 import type { Dispatch, SetStateAction } from "react";
 
 import { Button, Field } from "@/components/ui";
@@ -11,7 +10,7 @@ import type { MasterData } from "./types";
 /** ค่าตัวกรองของหน้าเปิดงาน (เขต/สาขา/สถานะ/ค้นหา) */
 export type NewJobFilters = { zoneId: string; branchId: string; status: StatusFilter; search: string };
 
-/** แถบตัวกรอง: เดือน (เปลี่ยน ?month=) · เขต · สาขา · สถานะ · ค้นหา · ล้างตัวกรอง · เพิ่มแถว */
+/** แถบตัวกรอง: เดือน (เปลี่ยน ?month=) · เขต · สาขา · สถานะ · ค้นหา · ล้างตัวกรอง (ปุ่มเพิ่มแถวอยู่ที่ SaveBar ใต้ตาราง) */
 export function FilterBar({
   month,
   monthChoices,
@@ -20,8 +19,7 @@ export function FilterBar({
   setFilters,
   filtersActive,
   branchChoices,
-  confirmLeave,
-  onAddRow,
+  onMonthChange,
 }: {
   month: string;
   monthChoices: string[];
@@ -30,10 +28,9 @@ export function FilterBar({
   setFilters: Dispatch<SetStateAction<NewJobFilters>>;
   filtersActive: boolean;
   branchChoices: BranchOption[];
-  confirmLeave: () => boolean;
-  onAddRow: () => void;
+  /** ผู้เรียกถามก่อนออก (มีแถวค้าง) แล้วเปลี่ยน URL */
+  onMonthChange: (month: string) => void;
 }) {
-  const router = useRouter();
   return (
 <div className="flex flex-wrap items-end gap-3 rounded-[var(--radius-card)] border border-border bg-surface p-3">
   <Field label="เดือนเปิดงาน" className="w-[160px]">
@@ -41,9 +38,7 @@ export function FilterBar({
       <select
         {...c}
         value={month}
-        onChange={(e) => {
-          if (confirmLeave()) router.push(`/customers/new?month=${e.target.value}`);
-        }}
+        onChange={(e) => onMonthChange(e.target.value)}
       >
         {monthChoices.map((m) => (
           <option key={m} value={m}>
@@ -124,9 +119,6 @@ export function FilterBar({
       ✕ ล้างตัวกรอง
     </Button>
   ) : null}
-  <Button variant="add" onClick={onAddRow}>
-    เพิ่มแถว
-  </Button>
 </div>
   );
 }

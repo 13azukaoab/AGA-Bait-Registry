@@ -9,21 +9,24 @@
  *     · "กำลังแก้" (กดปุ่ม แก้ ที่แถวบันทึกแล้ว → แถวเดิมกลายเป็นช่องกรอก ดู `editRow.ts`) · และ "ร่าง"
  *     (แถวที่กำลังกรอก ยังไม่บันทึก) — ร่างแสดงเสมอ ไม่ถูกตัวกรองซ่อน กันงานที่พิมพ์ค้างหาย
  *   * แก้แถว (รอบ 1.3): บันทึก = RPC `save_job_opening` โหมดแก้ (ส่ง `p_contract_id`) ทีละแถว · ล็อกสาขา/ชื่อลูกค้า/
- *     ประเภทลูกค้า · สัญญา closed/cancelled ปิดปุ่มแก้ยกเว้น host · แก้แล้ว trigger ลง audit_log เอง → router.refresh() ให้ตัวนับ
+ *     ประเภทลูกค้า · สัญญา closed/cancelled ปิดปุ่มแก้ยกเว้น host · แก้แล้ว trigger ลง audit_log เอง → refresh() ให้ตัวนับ
  *     "ประวัติ (n)" อัปเดต · ยกเลิก = ทิ้งแถวที่แก้ ค่ากลับเป็นของเดิมในฐานข้อมูล
  *   * ช่องคำนวณ (เขต/Tier/วันสิ้นสุด) เรียก `rowCalc.ts` → `lib/rules` · เกณฑ์ Tier มาจาก `tier_rules` ที่ server ส่งมา
  *   * ตัวกรอง เดือน = เปลี่ยน `?month=` (server โหลดใหม่) · เขต/สาขา/สถานะ/ค้นหา = กรองฝั่ง client
  *     เฉพาะแถวที่บันทึกแล้วของเดือนที่เลือก
+ *   * 2 แท็บ (ตารางเปิดงาน | ปฏิทิน) จำใน URL `?tab=calendar` (ดู `tabRoute.ts`) · แท็บที่ไม่ได้เลือกแค่ซ่อน
+ *     ระหว่างบทสอนใช้งานบังคับแสดงแท็บตาราง · refresh/เปลี่ยนเดือนที่ค้างตอนสลับแท็บถูกสั่งซ้ำ
  *   * บันทึก = ทีละแถวด้วย RPC `save_job_opening` (1 แถว = 1 transaction · RLS ตัดสินสิทธิ์) แถวที่ผ่านถูกเอาออกจากร่าง
  *     แถวที่ไม่ผ่านค้างไว้พร้อมข้อความผิดพลาด · ชื่อลูกค้าซ้ำในสาขา (AG001) → กล่อง "ใช้รายเดิม / คนละราย"
  *     แล้วส่งซ้ำตามที่เลือก (ดู `save.ts`, `DuplicateCustomerDialog.tsx`)
  *   * ลบ = RPC `delete_job_opening` · ไฟล์ใน Storage DB ลงคิวให้ cron ลบ (ไม่ลบจากหน้านี้)
  *   * ช่องที่ schema ยังไม่มี 6 ช่อง ซ่อนด้วย `SHOW_PENDING_SCHEMA_COLUMNS` (config.ts)
  */
-import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 
 import { useUnsavedWork } from "@/components/shell/unsaved-work";
+import { useTutorial } from "@/components/tutorial";
 
 import { Alert, Toast } from "@/components/ui";
 import type { UserRole } from "@/lib/db/types";
@@ -69,6 +72,8 @@ import { describeTypeMismatch } from "./saveRules";
 import { countPendingFiles } from "./pendingFiles";
 import { endDateWarning, tierFor } from "./rowCalc";
 import { FilterBar } from "./FilterBar";
+import { PageTabs, TabPanel } from "./PageTabs";
+import { newJobsHref, parseTab, redoAfterTabSwitch, type NewJobsTab } from "./tabRoute";
 import { SaveBar } from "./SaveBar";
 import { SummaryChips } from "./SummaryChips";
 import { useSellers } from "./hooks/useSellers";
@@ -144,6 +149,37 @@ export function NewContractsClient({
   useUnsavedWork(unsavedCount > 0);
   // เตือนก่อนปิดหน้า/คลิกลิงก์ในแอป/เปลี่ยนเดือน เมื่อมีแถวค้าง (ถอดเองเมื่อบันทึกจนไม่เหลือแถวค้าง)
   const confirmLeave = useLeaveGuard(unsavedCount);
+
+  // ---------- แท็บ + การโหลดจาก server ----------
+  const searchParams = useSearchParams();
+  const { snapshot: tutorial } = useTutorial();
+  // บทสอนชี้จุดในแท็บตาราง (จุดในแท็บที่ซ่อนจะถูกข้าม) → บังคับแสดงตารางระหว่างสอน ไม่แก้ URL: จบแล้วกลับแท็บเดิม
+  const tab: NewJobsTab = tutorial.running ? "table" : parseTab(searchParams.get("tab"));
+  // refresh/เปลี่ยนเดือนทั้งหมดผ่าน transition เดียว เพื่อรู้ว่ายังมีงานค้างตอนสลับแท็บ
+  const [routePending, startRoute] = useTransition();
+  const pendingMonth = useRef<string | null>(null);
+  useEffect(() => {
+    pendingMonth.current = null;
+  }, [month]);
+  const refresh = useCallback(() => startRoute(() => router.refresh()), [router]);
+  const pushMonth = (next: string) =>
+    startRoute(() => router.push(newJobsHref(window.location.search, { month: next })));
+
+  function changeMonth(next: string) {
+    if (!confirmLeave()) return;
+    pendingMonth.current = next;
+    pushMonth(next);
+  }
+
+  function changeTab(next: NewJobsTab) {
+    if (next === tab) return;
+    // replaceState: Next อัปเดต useSearchParams ให้เอง ไม่โหลดจาก server และ component ไม่ถูกสร้างใหม่
+    window.history.replaceState(null, "", newJobsHref(window.location.search, { tab: next }));
+    // แต่ Next ทิ้งงาน router ที่ยังค้างอยู่ → สั่งซ้ำ (ไม่งั้นแถวที่เพิ่งบันทึกไม่ขึ้น / เดือนไม่เปลี่ยน)
+    const redo = redoAfterTabSwitch(routePending, pendingMonth.current, month);
+    if (redo.kind === "month") pushMonth(redo.month);
+    else if (redo.kind === "refresh") refresh();
+  }
 
   // ข้อมูลจาก server ชุดใหม่ (หลัง router.refresh) ถูกต้องที่สุด → ล้างค่าชั่วคราวทิ้ง
   useEffect(() => {
@@ -348,13 +384,13 @@ export function NewContractsClient({
     cancelEdit(s.contractId);
     if (!res.row) {
       setBanner({ variant: "warn", text: `ไม่พบสัญญา ${s.contractNo} แล้ว (อาจถูกลบไป) รีเฟรชหน้า` });
-      router.refresh();
+      refresh();
       return;
     }
     const fresh = res.row;
     setReloaded((all) => ({ ...all, [s.contractId]: fresh }));
     setToast(`โหลดสัญญา ${fresh.contractNo} ล่าสุดแล้ว — กด แก้ เพื่อแก้ต่อจากค่าล่าสุด`);
-    router.refresh();
+    refresh();
   }
 
   /** M28b: เชื่อมสัญญาเก่า/ปิดรายการสำเร็จ → โหลดแถวใหม่ให้ชิปเปลี่ยนสถานะทันที (รายการที่ปิด/ผูกแล้วไม่ขึ้นเป็น "ยังไม่ผูก" อีก) */
@@ -366,7 +402,7 @@ export function NewContractsClient({
       setReloaded((all) => ({ ...all, [s.contractId]: fresh }));
     }
     setToast(message);
-    router.refresh();
+    refresh();
   }
 
   /**
@@ -398,7 +434,7 @@ export function NewContractsClient({
     await refreshRow(s.contractId);
     setSavingEditId(null);
     setToast("นัดบริการแล้ว");
-    router.refresh();
+    refresh();
     return { ok: true };
   }
 
@@ -408,13 +444,13 @@ export function NewContractsClient({
     if (res.error) return `โหลดแถวใหม่ไม่สำเร็จ ลองอีกครั้ง (${res.error})`;
     if (!res.row) {
       setBanner({ variant: "warn", text: `ไม่พบสัญญา ${s.contractNo} แล้ว (อาจถูกลบไป) รีเฟรชหน้า` });
-      router.refresh();
+      refresh();
       return null;
     }
     const fresh = res.row;
     setReloaded((all) => ({ ...all, [s.contractId]: fresh }));
     setToast(`โหลดสัญญา ${fresh.contractNo} ล่าสุดแล้ว`);
-    router.refresh();
+    refresh();
     return null;
   }
 
@@ -449,7 +485,7 @@ export function NewContractsClient({
         ? `แก้สัญญา ${no} แล้ว`
         : `แก้สัญญา ${no} แล้ว — วันเริ่มย้ายไปเดือน ${monthLabel(movedTo)} (ดูได้ที่เดือนนั้น)`,
     );
-    router.refresh();
+    refresh();
   }
 
   const removeDraft = (key: string) => setDrafts((rows) => rows.filter((r) => r.key !== key));
@@ -500,7 +536,7 @@ export function NewContractsClient({
     const jobs = drafts.map((d, i) => ({ d, c: draftChecks[i]! }));
     const ready = jobs.filter((j) => canSave(j.c));
     if (jobs.length === 0) {
-      setBanner({ variant: "warn", text: "ยังไม่มีแถวให้บันทึก — กด + เพิ่มแถว แล้วกรอกข้อมูล" });
+      setBanner({ variant: "warn", text: "ยังไม่มีแถวให้บันทึก — กดปุ่ม “เพิ่มแถว” ใต้ตาราง แล้วกรอกข้อมูล" });
       return;
     }
     // แถวที่ข้อมูลติดต่อไม่ครบ/ผิด: กางแถวย่อยให้เองเมื่อกดบันทึก (ผู้ใช้ไม่ต้องไล่หา)
@@ -570,7 +606,7 @@ export function NewContractsClient({
     const failed = failedMessages.size;
     if (okCount > 0) {
       setToast(`บันทึกเข้าทะเบียนแล้ว ${okCount} แถว`);
-      router.refresh();
+      refresh();
     }
     if (failed > 0 || skipped > 0 || fileWarn > 0 || typeWarnings.length > 0 || contactWarnings.length > 0) {
       const parts = [
@@ -613,7 +649,7 @@ export function NewContractsClient({
       return;
     }
     setToast(`ลบสัญญา ${s.contractNo} แล้ว`);
-    router.refresh();
+    refresh();
   }
 
   const openFileDialog = fileTarget;
@@ -642,14 +678,13 @@ export function NewContractsClient({
       {/* ---------- ตัวกรอง ---------- */}
       <FilterBar
         month={month}
+        onMonthChange={changeMonth}
         monthChoices={monthChoices}
         master={master}
         filters={filters}
         setFilters={setFilters}
         filtersActive={filtersActive}
         branchChoices={branchChoices}
-        confirmLeave={confirmLeave}
-        onAddRow={() => setDrafts((r) => [...r, createDraft()])}
       />
 
       {/* ---------- ชิปสรุป (จากข้อมูลจริงของเดือนที่เลือก) ---------- */}
@@ -668,147 +703,153 @@ export function NewContractsClient({
       ) : null}
       {banner ? <Alert variant={banner.variant}>{banner.text}</Alert> : null}
 
-      {/* ---------- ตาราง ---------- */}
-      {/* relative: ให้ sr-only (absolute) ในตารางถูกกักในกล่องเลื่อน ไม่ดันหน้าให้เลื่อนแนวนอน */}
-      <div data-clarity-mask="True" className={TABLE_BOX}>
-        <table className="w-full min-w-[2620px] border-collapse text-[13px]">
-          <caption className="sr-only">ตารางเปิดงานของ {monthLabel(month)}</caption>
-          <TableHeader />
-          <tbody>
-            {/* ===== แถวที่บันทึกแล้ว ===== */}
-            {visibleSaved.map((v, idx) => {
-              const s = v.s;
-              const hasPdf = v.hasPdf;
-              const spCount = s.files.filter((f) => f.kind === "site_plan").length;
+      <PageTabs tab={tab} onChange={changeTab} />
 
-              // ----- แถวที่กำลังแก้: ใช้ช่องกรอก/ตัวตรวจ/Tier ชุดเดียวกับแถวร่าง (ล็อกสาขา/ชื่อ/ประเภทลูกค้า) -----
-              const edit = edits[s.contractId];
-              const editCheck = editChecks.get(s.contractId);
-              if (edit && editCheck) {
-                const ed = edit.draft;
-                const editWarn = editCheck.termMonths
-                  ? endDateWarning(ed.startDate, ed.endDate, editCheck.termMonths)
-                  : null;
+      <TabPanel tab="table" active={tab}>
+        {/* ---------- ตาราง ---------- */}
+        {/* relative: ให้ sr-only (absolute) ในตารางถูกกักในกล่องเลื่อน ไม่ดันหน้าให้เลื่อนแนวนอน */}
+        <div data-clarity-mask="True" className={TABLE_BOX}>
+          <table className="w-full min-w-[2620px] border-collapse text-[13px]">
+            <caption className="sr-only">ตารางเปิดงานของ {monthLabel(month)}</caption>
+            <TableHeader />
+            <tbody>
+              {/* ===== แถวที่บันทึกแล้ว ===== */}
+              {visibleSaved.map((v, idx) => {
+                const s = v.s;
+                const hasPdf = v.hasPdf;
+                const spCount = s.files.filter((f) => f.kind === "site_plan").length;
+
+                // ----- แถวที่กำลังแก้: ใช้ช่องกรอก/ตัวตรวจ/Tier ชุดเดียวกับแถวร่าง (ล็อกสาขา/ชื่อ/ประเภทลูกค้า) -----
+                const edit = edits[s.contractId];
+                const editCheck = editChecks.get(s.contractId);
+                if (edit && editCheck) {
+                  const ed = edit.draft;
+                  const editWarn = editCheck.termMonths
+                    ? endDateWarning(ed.startDate, ed.endDate, editCheck.termMonths)
+                    : null;
+                  return (
+                    <DraftTableRow
+                      key={s.contractId}
+                      mode="edit"
+                      rowNo={idx + 1}
+                      d={ed}
+                      c={editCheck}
+                      branchName={v.branch?.zoneName.replace("เขต ", "") ?? ""}
+                      branchBad={false}
+                      err={(f) => Boolean(editCheck.errors[f])}
+                      tier={tierFor(editCheck.valueTotal, editCheck.termMonths, master.tierRules)}
+                      warn={editWarn}
+                      showErrors
+                      master={master}
+                      sellers={sellers}
+                      fileAttached={hasPdf}
+                      fileExtra={spCount}
+                      editing={{
+                        saving: savingEditId === s.contractId,
+                        unchanged: isEditUnchanged(edit.original, ed),
+                        onSave: () => void saveEdit(s),
+                        onCancel: () => cancelEdit(s.contractId),
+                        conflict: edit.conflict,
+                        reloading: reloadingId === s.contractId,
+                        onReload: () => void reloadEdit(s),
+                      }}
+                      onPatch={(patch) => patchEdit(s.contractId, patch)}
+                      onFile={() => setFileTarget({ kind: "saved", contractId: s.contractId })}
+                      onRenewal={() => undefined}
+                      onRemove={() => cancelEdit(s.contractId)}
+                    />
+                  );
+                }
                 return (
-                  <DraftTableRow
+                  <SavedRow
                     key={s.contractId}
-                    mode="edit"
+                    v={v}
                     rowNo={idx + 1}
-                    d={ed}
-                    c={editCheck}
-                    branchName={v.branch?.zoneName.replace("เขต ", "") ?? ""}
-                    branchBad={false}
-                    err={(f) => Boolean(editCheck.errors[f])}
-                    tier={tierFor(editCheck.valueTotal, editCheck.termMonths, master.tierRules)}
-                    warn={editWarn}
-                    showErrors
-                    master={master}
-                    sellers={sellers}
-                    fileAttached={hasPdf}
-                    fileExtra={spCount}
-                    editing={{
-                      saving: savingEditId === s.contractId,
-                      unchanged: isEditUnchanged(edit.original, ed),
-                      onSave: () => void saveEdit(s),
-                      onCancel: () => cancelEdit(s.contractId),
-                      conflict: edit.conflict,
-                      reloading: reloadingId === s.contractId,
-                      onReload: () => void reloadEdit(s),
-                    }}
-                    onPatch={(patch) => patchEdit(s.contractId, patch)}
+                    role={role}
+                    tierRules={master.tierRules}
+                    typeLabel={typeLabel}
+                    teamCode={teamCode}
+                    onReview={setReviewFor}
                     onFile={() => setFileTarget({ kind: "saved", contractId: s.contractId })}
-                    onRenewal={() => undefined}
-                    onRemove={() => cancelEdit(s.contractId)}
+                    onHistory={setHistoryFor}
+                    onEdit={startEdit}
+                    onRemove={removeSaved}
+                    teams={master.teams}
+                    anotherRowEditing={Object.keys(edits).length > 0}
+                    onQuickAppoint={quickAppoint}
+                    onQuickReload={quickReload}
                   />
                 );
-              }
-              return (
-                <SavedRow
-                  key={s.contractId}
-                  v={v}
-                  rowNo={idx + 1}
-                  role={role}
-                  tierRules={master.tierRules}
-                  typeLabel={typeLabel}
-                  teamCode={teamCode}
-                  onReview={setReviewFor}
-                  onFile={() => setFileTarget({ kind: "saved", contractId: s.contractId })}
-                  onHistory={setHistoryFor}
-                  onEdit={startEdit}
-                  onRemove={removeSaved}
-                  teams={master.teams}
-                  anotherRowEditing={Object.keys(edits).length > 0}
-                  onQuickAppoint={quickAppoint}
-                  onQuickReload={quickReload}
-                />
-              );
-            })}
+              })}
 
-            {/* ===== แถวร่าง (กำลังกรอก) ===== */}
-            {drafts.map((d, i) => {
-              const c = draftChecks[i]!;
-              const branch = resolveBranch(d.branchText, master.branches);
-              const tier = tierFor(c.valueTotal, c.termMonths, master.tierRules);
-              const warn = c.termMonths ? endDateWarning(d.startDate, d.endDate, c.termMonths) : null;
-              const err = (f: keyof typeof c.errors) => showErrors && Boolean(c.errors[f]);
-              const branchBad =
-                d.branchText.trim() !== "" && !branch ? true : showErrors && !!c.errors.branch;
-              const rowNo = visibleSaved.length + i + 1;
-              return (
-                <DraftTableRow
-                  key={d.key}
-                  rowNo={rowNo}
-                  d={d}
-                  c={c}
-                  branchName={branch?.zoneName.replace("เขต ", "") ?? ""}
-                  branchBad={branchBad}
-                  err={err}
-                  tier={tier}
-                  warn={warn}
-                  showErrors={showErrors}
-                  master={master}
-                  sellers={sellers}
-                  onPatch={(patch) => patchDraft(d.key, patch)}
-                  onFile={() => setFileTarget({ kind: "draft", key: d.key })}
-                  onRenewal={() => setRenewalFor({ kind: "draft", key: d.key })}
-                  onRemove={() => removeDraft(d.key)}
-                />
-              );
-            })}
+              {/* ===== แถวร่าง (กำลังกรอก) ===== */}
+              {drafts.map((d, i) => {
+                const c = draftChecks[i]!;
+                const branch = resolveBranch(d.branchText, master.branches);
+                const tier = tierFor(c.valueTotal, c.termMonths, master.tierRules);
+                const warn = c.termMonths ? endDateWarning(d.startDate, d.endDate, c.termMonths) : null;
+                const err = (f: keyof typeof c.errors) => showErrors && Boolean(c.errors[f]);
+                const branchBad =
+                  d.branchText.trim() !== "" && !branch ? true : showErrors && !!c.errors.branch;
+                const rowNo = visibleSaved.length + i + 1;
+                return (
+                  <DraftTableRow
+                    key={d.key}
+                    rowNo={rowNo}
+                    d={d}
+                    c={c}
+                    branchName={branch?.zoneName.replace("เขต ", "") ?? ""}
+                    branchBad={branchBad}
+                    err={err}
+                    tier={tier}
+                    warn={warn}
+                    showErrors={showErrors}
+                    master={master}
+                    sellers={sellers}
+                    onPatch={(patch) => patchDraft(d.key, patch)}
+                    onFile={() => setFileTarget({ kind: "draft", key: d.key })}
+                    onRenewal={() => setRenewalFor({ kind: "draft", key: d.key })}
+                    onRemove={() => removeDraft(d.key)}
+                  />
+                );
+              })}
 
-            {visibleSaved.length === 0 && drafts.length === 0 ? (
-              <tr>
-                <td colSpan={24} className="px-4 py-10 text-center text-[13px] text-fg-muted">
-                  {saved.length === 0 ? (
-                    <>
-                      ยังไม่มีงานที่เปิดใน <b>{monthLabel(month)}</b> — กด <b>+ เพิ่มแถว</b>{" "}
-                      เพื่อเริ่มบันทึกงานใหม่
-                    </>
-                  ) : (
-                    <>ไม่พบแถวที่ตรงกับตัวกรอง — ลองกด ✕ ล้างตัวกรอง</>
-                  )}
-                </td>
-              </tr>
-            ) : null}
-          </tbody>
-        </table>
-      </div>
+              {visibleSaved.length === 0 && drafts.length === 0 ? (
+                <tr>
+                  <td colSpan={24} className="px-4 py-10 text-center text-[13px] text-fg-muted">
+                    {saved.length === 0 ? (
+                      <>
+                        ยังไม่มีงานที่เปิดใน <b>{monthLabel(month)}</b> — กดปุ่ม <b>เพิ่มแถว</b>{" "}
+                        ใต้ตาราง เพื่อเริ่มบันทึกงานใหม่
+                      </>
+                    ) : (
+                      <>ไม่พบแถวที่ตรงกับตัวกรอง — ลองกด ✕ ล้างตัวกรอง</>
+                    )}
+                  </td>
+                </tr>
+              ) : null}
+            </tbody>
+          </table>
+        </div>
 
-      <SaveBar
-        readyCount={readyCount}
-        draftCount={drafts.length}
-        saving={saving}
-        pendingFileCount={pendingFileCount}
-        onAddRow={() => setDrafts((r) => [...r, createDraft()])}
-        onSaveAll={() => void saveAll()}
-      />
+        <SaveBar
+          readyCount={readyCount}
+          draftCount={drafts.length}
+          saving={saving}
+          pendingFileCount={pendingFileCount}
+          onAddRow={() => setDrafts((r) => [...r, createDraft()])}
+          onSaveAll={() => void saveAll()}
+        />
 
-      <p className="m-0 text-[11.5px] text-fg-muted">
-        ทีม: <b>{describeTeamsByKind(master.teams.filter(isTeamAssignableToContract))}</b> · ช่อง เขต / Tier / วันสิ้นสุด
-        ระบบคำนวณให้ (ไม่ต้องกรอก)
-      </p>
+        <p className="m-0 text-[11.5px] text-fg-muted">
+          ทีม: <b>{describeTeamsByKind(master.teams.filter(isTeamAssignableToContract))}</b> · ช่อง เขต / Tier / วันสิ้นสุด
+          ระบบคำนวณให้ (ไม่ต้องกรอก)
+        </p>
+      </TabPanel>
 
-      <CalendarSection month={month} jobs={calendarJobs} />
+      <TabPanel tab="calendar" active={tab}>
+        <CalendarSection month={month} jobs={calendarJobs} />
+      </TabPanel>
 
       {/* ---------- กล่องโต้ตอบ ---------- */}
       {draftForDialog ? (
@@ -832,7 +873,7 @@ export function NewContractsClient({
           files={savedForDialog.files}
           locked={fileBlock !== null}
           lockedReason={fileBlock ?? undefined}
-          onChanged={() => router.refresh()}
+          onChanged={refresh}
           onClose={() => setFileTarget(null)}
         />
       ) : null}
