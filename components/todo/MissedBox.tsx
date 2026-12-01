@@ -18,6 +18,7 @@ import { useState } from "react";
 import { CustomerLink } from "@/components/links/CustomerLink";
 import { makeupHref } from "@/components/service/makeup";
 import { Button } from "@/components/ui";
+import { formatDmy } from "@/lib/dates/dmy";
 import { customerLinkContexts } from "@/lib/links/customerLink";
 import { monthLabel } from "@/lib/service/months";
 import type { UserRole } from "@/lib/db/types";
@@ -198,7 +199,7 @@ export function MissedBox({
                   <div>
                     <StatusChip tone={it.kind === "waived" ? "na" : "ok"}>{it.kind === "waived" ? "ไม่ชดเชย" : "ชดเชยแล้ว"}</StatusChip>
                     <small className="mt-1 block text-[12.5px] text-fg-muted">
-                      {it.kind === "waived" ? `เหตุผล: ${it.reason ?? "-"}` : `บันทึกบริการชดเชย${it.decidedOn ? ` ${it.decidedOn}` : ""}`}
+                      {it.kind === "waived" ? `เหตุผล: ${it.reason ?? "-"}` : `บันทึกบริการชดเชย${it.decidedOn ? ` ${formatDmy(it.decidedOn)}` : ""}`}
                     </small>
                   </div>
                   <div>

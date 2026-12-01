@@ -7,6 +7,7 @@
  *   * ช่วงเดือนเริ่มต้น = 3 เดือนล่าสุด (ไม่เกินหน้าต่าง)
  *   * บรรทัดสรุปตัวกรองของแถบ sticky: "ก.ย. 2026 – พ.ย. 2026 · ทุกเขต · ทุกสาขา · ทุกคน"
  */
+import { formatDmy } from "../../lib/dates/dmy";
 import { shiftMonth } from "../../lib/service/months";
 import type { SalesFilters } from "./salesTypes";
 
@@ -25,10 +26,10 @@ export function monthShort(month: string): string {
   return `${monthName(month)} ${month.slice(0, 4)}`;
 }
 
-/** 'YYYY-MM-DD' → "16 พ.ย. 2026" · รูปแบบผิด/ว่าง → "-" */
+/** 'YYYY-MM-DD' → "16/11/2026" (DD/MM/YYYY ค.ศ. ทั้งระบบ) · รูปแบบผิด/ว่าง → "-" */
 export function formatDate(ymd: string | null): string {
   if (!ymd || !/^\d{4}-\d{2}-\d{2}$/.test(ymd)) return "-";
-  return `${Number(ymd.slice(8, 10))} ${monthName(ymd.slice(0, 7))} ${ymd.slice(0, 4)}`;
+  return formatDmy(ymd) || "-";
 }
 
 /** 12,345 */

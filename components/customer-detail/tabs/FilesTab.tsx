@@ -14,9 +14,10 @@ import { useMemo, useState } from "react";
 
 import { Button, TierBadge } from "@/components/ui";
 import { CONTRACT_FILES_BUCKET, openFile } from "@/components/customers-new/files";
+import { formatDmy } from "@/lib/dates/dmy";
 import { createClient } from "@/lib/supabase/client";
 
-import { bangkokDate, canAttachContract, CONTRACT_STATUS_LABEL, customerPermissions, filesOfContract, fmtDate, fmtSizeMb, sortContracts } from "../logic";
+import { canAttachContract, CONTRACT_STATUS_LABEL, customerPermissions, filesOfContract, fmtSizeMb, sortContracts } from "../logic";
 import { Hint, Tag } from "../parts";
 import type { CustomerDetailData, FileRow } from "../types";
 
@@ -97,7 +98,7 @@ export function FilesTab({ data, onToast }: { data: CustomerDetailData; onToast:
                 <div className="min-w-0 flex-1 text-[13px]" data-clarity-mask="True">
                   <b>สัญญา + Site plan (PDF ไฟล์เดียว)</b>
                   <span className="block break-all text-xs text-fg-muted">
-                    {pdf ? `${pdf.fileName} · ${fmtSizeMb(pdf.sizeBytes)} · แนบ ${fmtDate(bangkokDate(pdf.uploadedAt))}${pdf.uploadedByName ? ` โดย ${pdf.uploadedByName}` : ""}` : "admin ยังไม่ได้แนบตอนเปิดงาน"}
+                    {pdf ? `${pdf.fileName} · ${fmtSizeMb(pdf.sizeBytes)} · แนบ ${formatDmy(pdf.uploadedAt)}${pdf.uploadedByName ? ` โดย ${pdf.uploadedByName}` : ""}` : "admin ยังไม่ได้แนบตอนเปิดงาน"}
                   </span>
                 </div>
                 {pdf ? acts(pdf) : <Tag tone="pend">ยังไม่แนบไฟล์</Tag>}
@@ -113,7 +114,7 @@ export function FilesTab({ data, onToast }: { data: CustomerDetailData; onToast:
                       <div className="min-w-0 flex-1 text-[13px]" data-clarity-mask="True">
                         <b className="break-all">{v.fileName}</b> {i === 0 ? <Tag tone="info">ล่าสุด</Tag> : null}
                         <span className="block text-xs text-fg-muted">
-                          {fmtDate(bangkokDate(v.uploadedAt))}
+                          {formatDmy(v.uploadedAt)}
                           {v.uploadedByName ? ` · ${v.uploadedByName}` : ""}
                           {v.reason ? ` · ${v.reason}` : ""}
                         </span>

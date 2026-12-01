@@ -28,6 +28,7 @@ import { cx } from "@/components/ui/cx";
 import { isInUse } from "@/components/service/types";
 import type { UserRole } from "@/lib/db/types";
 
+import { formatDmy } from "@/lib/dates/dmy";
 import { buildBaitPayload, validateBait } from "./baitLogic";
 import type { BaitVisitLogItem } from "./data";
 import { AgPointLabelEditor } from "./AgPointLabelEditor";
@@ -36,11 +37,6 @@ export interface BaitSavedInfo {
   /** true = "บันทึกแล้วเพิ่มอีกวัน" */
   more: boolean;
 }
-
-const fmtDmy = (iso: string) => {
-  const [y, m, d] = iso.split("-");
-  return y && m && d ? `${d}/${m}/${y}` : iso;
-};
 
 export function BaitForm({
   supabase,
@@ -166,7 +162,7 @@ export function BaitForm({
     <div className="flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-surface">
       <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-3">
         <span className="text-[12px] text-fg-muted">
-          งานกล่องนอกรอบประจำเดือน{form.isExisting ? ` · แก้การเข้าวันที่ ${fmtDmy(form.visitDate)}` : log.length ? ` · รายการที่ ${log.length + 1}` : ""}
+          งานกล่องนอกรอบประจำเดือน{form.isExisting ? ` · แก้การเข้าวันที่ ${formatDmy(form.visitDate)}` : log.length ? ` · รายการที่ ${log.length + 1}` : ""}
         </span>
         <b className="text-[16px]">{item.customerName}</b>
         <TierBadge tier={item.tier} termMonths={item.termMonths} />
@@ -202,7 +198,7 @@ export function BaitForm({
             showIssues={showIssues}
             teamHint={teamHint}
             dateLabel="วันที่เข้าจริง (ตามใบงาน)"
-            dateHint={`วันที่บันทึกระบบใส่ให้เอง (${fmtDmy(today)})`}
+            dateHint={`วันที่บันทึกระบบใส่ให้เอง (${formatDmy(today)})`}
             showVisitTypeNote={false}
             onChange={onChange}
           />
@@ -241,7 +237,7 @@ export function BaitForm({
             <ul className="m-0 flex list-none flex-col gap-1 p-0">
               {log.map((e) => (
                 <li key={e.id} className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                  <b className="num">{fmtDmy(e.visitDate)}</b>
+                  <b className="num">{formatDmy(e.visitDate)}</b>
                   <span className="num text-fg-muted">
                     {e.startTime}–{e.endTime}
                   </span>
@@ -253,7 +249,7 @@ export function BaitForm({
                       size="sm"
                       onClick={() => onEditLog(e.id)}
                       disabled={saving || form.visitId === e.id}
-                      aria-label={`แก้การเข้าวันที่ ${fmtDmy(e.visitDate)}`}
+                      aria-label={`แก้การเข้าวันที่ ${formatDmy(e.visitDate)}`}
                     >
                       {form.visitId === e.id ? "กำลังแก้" : "แก้"}
                     </Button>

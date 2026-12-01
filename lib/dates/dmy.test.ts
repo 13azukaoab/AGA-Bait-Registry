@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { autoSlashDmy, evaluateDmyText, formatDmy, isWithin, parseDmy, resolveDmyInput } from "./dmy";
+import { autoSlashDmy, bangkokDateIso, evaluateDmyText, formatDmy, formatDmyDateTime, isWithin, parseDmy, resolveDmyInput } from "./dmy";
 
 const iso = (t: string) => {
   const r = parseDmy(t);
@@ -16,14 +16,18 @@ describe("parseDmy", () => {
     expect(iso("17.11.2026")).toBe("2026-11-17");
     expect(iso("  17/11/2026 ")).toBe("2026-11-17");
   });
-  it("ปี 2 หลัก → 2000+yy", () => {
-    expect(iso("17/11/26")).toBe("2026-11-17");
-    expect(iso("01/01/00")).toBe("2000-01-01");
+  it("ปี 2 หลัก / 6 หลักติด → invalid (2.145 ไม่ขยายปีให้)", () => {
+    expect(iso("17/11/26")).toBe("invalid");
+    expect(iso("17/11/69")).toBe("invalid");
+    expect(iso("01/01/00")).toBe("invalid");
+    expect(iso("171126")).toBe("format");
+    expect(evaluateDmyText(autoSlashDmy("171126"), { final: true }).iso).toBe("");
+    expect(evaluateDmyText("17/11/69", { final: true }).error).toBe("ใส่ปี ค.ศ. ให้ครบ 4 หลัก เช่น 2026");
   });
-  it("พ.ศ. (>= 2400) ลบ 543", () => {
-    expect(iso("17/11/2569")).toBe("2026-11-17");
-    expect(iso("29/02/2543")).toBe("2000-02-29");
-    expect(iso("29/02/2568")).toBe("invalid");
+  it("พ.ศ. (>= 2400) ไม่แปลง → invalid พร้อมบอกปี ค.ศ.", () => {
+    expect(iso("17/11/2569")).toBe("invalid");
+    expect(iso("29/02/2543")).toBe("invalid");
+    expect(evaluateDmyText("17/11/2569", { final: true }).error).toBe("ใช้ปี ค.ศ. — 2569 คือ 2026");
   });
   it("ว่าง → empty", () => {
     expect(iso("")).toBe("empty");
@@ -45,7 +49,7 @@ describe("parseDmy", () => {
   it("รูปแบบผิด → format", () => {
     expect(iso("abc")).toBe("format");
     expect(iso("17/11")).toBe("format");
-    expect(iso("17/11/202")).toBe("format");
+    expect(iso("17/11/202")).toBe("invalid"); // ปีไม่ครบ 4 หลัก
     expect(iso("2026-11-17")).toBe("format");
   });
 });
@@ -107,16 +111,19 @@ describe("ทำให้แข็งแรงขึ้น (harden)", () => {
   });
   it("เลขไทย / เลขเต็มความกว้าง", () => {
     expect(iso("1๗/11/2026")).toBe("2026-11-17");
-    expect(iso("๑๗/๑๑/๒๕๖๙")).toBe("2026-11-17");
+    expect(iso("๑๗/๑๑/๒๐๒๖")).toBe("2026-11-17");
+    expect(iso("๑๗/๑๑/๒๕๖๙")).toBe("invalid");
     expect(iso("１７/１１/２０２６")).toBe("2026-11-17");
     expect(autoSlashDmy("๑๗๑๑๒๐๒๖")).toBe("17/11/2026");
   });
-  it("ปีนอกช่วง 2000–2100 (หลังแปลง พ.ศ.) → invalid", () => {
+  it("ปีนอกช่วง 2000–2100 → invalid", () => {
+    expect(iso("17/11/1999")).toBe("invalid");
+    expect(evaluateDmyText("17/11/1999").error).toBe("ปีต้องอยู่ระหว่าง 2000–2100");
     expect(iso("17/11/1026")).toBe("invalid");
     expect(iso("17/11/2399")).toBe("invalid");
     expect(iso("17/11/2400")).toBe("invalid");
     expect(iso("17/11/2101")).toBe("invalid");
-    expect(evaluateDmyText("17/11/1026").error).toContain("ปีไม่ถูกต้อง");
+    expect(evaluateDmyText("17/11/1026").error).toContain("ปีต้องอยู่ระหว่าง");
   });
 });
 
@@ -130,13 +137,17 @@ describe("resolveDmyInput", () => {
     }
     expect(resolveDmyInput("17/11/2026")).toMatchObject({ emit: "2026-11-17", invalid: false });
   });
-  it("blur ปี 2 หลัก → ส่งค่า + เขียนทับเป็นปีเต็ม", () => {
+  it("blur ปี 2 หลัก → ไม่ส่งค่า + แจ้งให้ใส่ 4 หลัก", () => {
     expect(resolveDmyInput("17/11/26", { final: true })).toEqual({
-      emit: "2026-11-17",
-      error: null,
-      invalid: false,
-      rewriteText: "17/11/2026",
+      emit: "",
+      error: "ใส่ปี ค.ศ. ให้ครบ 4 หลัก เช่น 2026",
+      invalid: true,
+      rewriteText: null,
     });
+  });
+  it("blur ปี 4 หลักถูกต้อง → ส่งค่า + rewrite · พ.ศ. → ผิด", () => {
+    expect(resolveDmyInput("17/11/2026", { final: true })).toMatchObject({ emit: "2026-11-17", rewriteText: "17/11/2026" });
+    expect(resolveDmyInput("17/11/2569", { final: true }).error).toContain("2026");
   });
   it("ผิด: โหมดเดิมส่ง '' · โหมด hold ไม่ส่ง (ไม่ทับวันที่เดิม)", () => {
     expect(resolveDmyInput("31/04/2026")).toMatchObject({ emit: "", invalid: true });
@@ -181,5 +192,54 @@ describe("evaluateDmyText", () => {
     expect(evaluateDmyText("01/01/2026", { min: "2026-11-01" }).error).toBe("ต้องไม่ก่อน 01/11/2026");
     expect(evaluateDmyText("01/12/2026", { max: "2026-11-30" }).error).toBe("ต้องไม่หลัง 30/11/2026");
     expect(evaluateDmyText("01/12/2026", { max: "2026-11-30" }).iso).toBe("");
+  });
+});
+
+describe("formatDmy กับ timestamp (timestamptz → วันที่ไทย)", () => {
+  it("คอลัมน์ date ไม่เลื่อน timezone", () => expect(formatDmy("2026-12-01")).toBe("01/12/2026"));
+  it("ข้าม UTC เที่ยงคืน: 20:00Z ของ 30 พ.ย. = 01/12 เวลาไทย", () => {
+    expect(formatDmy("2026-11-30T20:00:00Z")).toBe("01/12/2026");
+    expect(formatDmy("2026-11-30T16:59:59+00:00")).toBe("30/11/2026");
+    expect(formatDmy("2026-11-30T17:00:00+00:00")).toBe("01/12/2026");
+  });
+  it("offset +07 อยู่ในวันเดิม · ไม่มี offset ถือเป็นเวลาไทยไม่เลื่อน", () => {
+    expect(formatDmy("2026-12-01T00:30:00+07:00")).toBe("01/12/2026");
+    expect(formatDmy("2026-12-01T23:30:00")).toBe("01/12/2026");
+    expect(formatDmy("2026-12-01 10:00:00+00")).toBe("01/12/2026");
+  });
+  it("null/undefined/ผิดรูปแบบ → ''", () => {
+    expect(formatDmy(null)).toBe("");
+    expect(formatDmy(undefined)).toBe("");
+    expect(formatDmy("2026-13-01T00:00:00Z")).toBe("");
+  });
+});
+
+describe("formatDmyDateTime", () => {
+  it("ข้าม UTC เที่ยงคืน → 01/12/2026 03:00", () => {
+    expect(formatDmyDateTime("2026-11-30T20:00:00Z")).toBe("01/12/2026 03:00");
+  });
+  it("รับ Date / epoch ms", () => {
+    expect(formatDmyDateTime(new Date("2026-11-05T23:30:00Z"))).toBe("06/11/2026 06:30");
+    expect(formatDmyDateTime(Date.parse("2026-12-31T17:00:00Z"))).toBe("01/01/2027 00:00");
+  });
+  it("รูปแบบ Postgres (เว้นวรรค + microseconds + +00)", () => {
+    expect(formatDmyDateTime("2026-11-30 20:00:00.123456+00")).toBe("01/12/2026 03:00");
+  });
+  it("timestamp ไม่มี offset = เวลาไทยอยู่แล้ว · ISO date ล้วนได้แค่วันที่", () => {
+    expect(formatDmyDateTime("2026-12-01T09:05:00")).toBe("01/12/2026 09:05");
+    expect(formatDmyDateTime("2026-12-01")).toBe("01/12/2026");
+  });
+  it("ว่าง/ผิด → ''", () => {
+    expect(formatDmyDateTime(null)).toBe("");
+    expect(formatDmyDateTime("bad")).toBe("");
+    expect(formatDmyDateTime(Number.NaN)).toBe("");
+  });
+});
+
+describe("bangkokDateIso", () => {
+  it("timestamp → YYYY-MM-DD ไทย", () => {
+    expect(bangkokDateIso("2026-11-30T20:00:00Z")).toBe("2026-12-01");
+    expect(bangkokDateIso("2026-12-01")).toBe("2026-12-01");
+    expect(bangkokDateIso("x")).toBe("");
   });
 });

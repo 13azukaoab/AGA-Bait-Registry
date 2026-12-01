@@ -12,6 +12,7 @@
 import Link from "next/link";
 
 import { cx } from "@/components/ui";
+import { formatDmy } from "@/lib/dates/dmy";
 import { TierBadge } from "@/components/ui";
 
 import {
@@ -188,7 +189,7 @@ export function Kpis({
           );
         })()
       ) : (
-        <Kp tone="plain" label="สถานะสัญญา" sub={k.closedAt ? `ปิดเมื่อ ${fmtDate(k.closedAt)}` : undefined}>
+        <Kp tone="plain" label="สถานะสัญญา" sub={k.closedAt ? `ปิดเมื่อ ${formatDmy(k.closedAt)}` : undefined}>
           <span className="text-base">{CONTRACT_STATUS_LABEL[k.status].text}</span>
         </Kp>
       )}

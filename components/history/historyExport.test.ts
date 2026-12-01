@@ -56,7 +56,7 @@ describe("buildCsv", () => {
     expect(lines[0]!.slice(1)).toBe(EXPORT_HEADERS.map((h) => `"${h}"`).join(","));
   });
   it("แถว audit: เวลาไทย · ตำแหน่งตอนแก้ · แก้หลังปิด · ชื่อลูกค้าที่เป็นสูตรถูกกัน", () => {
-    expect(lines[1]).toContain(`"2026-11-05","14:20","สมชาย","หัวหน้างาน","ลาดพร้าว","CT26-1","'=HYPERLINK(""x"")"`);
+    expect(lines[1]).toContain(`"05/11/2026","14:20","สมชาย","หัวหน้างาน","ลาดพร้าว","CT26-1","'=HYPERLINK(""x"")"`);
     expect(lines[1]).toContain('"มูลค่า 50,000 → 55,000"');
     expect(lines[1]).toContain('"ใช่","2026-10"');
   });
