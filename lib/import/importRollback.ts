@@ -23,6 +23,8 @@
  *       → ลูกค้านั้น = ลูกค้าใช้ร่วม: ลบเฉพาะสัญญาของ batch นี้ ไม่ลบลูกค้า (sharedCustomers)
  *     - สัญญาที่เปิดในแอป (import_batch NULL) บนลูกค้าของ batch ยังเป็นด่านหยุดเหมือนเดิม
  *     - ตรวจหลังลบ: ลูกค้าที่ไม่ใช่ลูกค้าใช้ร่วม = 0 · ลูกค้าใช้ร่วมยังอยู่ครบ
+ *     - keepAppSharedCustomers (batch old-… สัญญาเก่า 66): สัญญาในแอปบนลูกค้าของ batch ก็เป็นลูกค้าใช้ร่วม (ไม่หยุด)
+ *       สัญญาต่อที่ผูกเข้า batch ยังเป็นด่านหยุด → ถอยการผูกก่อน (import-old-contracts.ts --unlink)
  *
  * Logic summary — legacy (monthly_branch_snapshots source='legacy' เดือน 2025-01 … 2026-09 · แผน 5.2):
  *   planLegacyRollback นับแถว legacy / จำนวนเดือน / แถว source อื่นในช่วง (ไม่ลบ · ไม่แตะ)
@@ -104,6 +106,11 @@ async function readBatchContracts(client: SupabaseClient, batch: string): Promis
 export interface RegistryRollbackOptions {
   /** เก็บลูกค้าที่มีสัญญานำเข้า batch อื่นด้วย (ดู Logic summary) · ค่าเริ่มต้น false = เดิม */
   keepSharedCustomers?: boolean;
+  /**
+   * (ใช้คู่กับ keepSharedCustomers · batch old-… สัญญาเก่า 66) สัญญาที่เปิดในแอปบนลูกค้าของ batch ก็นับเป็น "ลูกค้าใช้ร่วม"
+   * (ไม่ใช่ด่านหยุด) — สัญญาเก่านำเข้าไปอยู่ใต้ลูกค้าของ Renew ที่คีย์ในแอป · ลบเฉพาะสัญญาของ batch · ค่าเริ่มต้น false = เดิม
+   */
+  keepAppSharedCustomers?: boolean;
 }
 
 export interface RegistryRollbackPlan {
@@ -146,9 +153,9 @@ async function buildPlan(client: SupabaseClient, batch: string, opts: RegistryRo
   const shared = new Set<string>();
   let otherContractsOnCustomers = others.length;
   if (opts.keepSharedCustomers) {
-    const imported = others.filter((r) => typeof r.import_batch === "string" && r.import_batch !== "");
+    const imported = opts.keepAppSharedCustomers ? others : others.filter((r) => typeof r.import_batch === "string" && r.import_batch !== "");
     for (const r of imported) shared.add(String(r.customer_id));
-    otherContractsOnCustomers = others.length - imported.length; // เหลือเฉพาะสัญญาเปิดในแอป = ด่านหยุด
+    otherContractsOnCustomers = others.length - imported.length; // เหลือเฉพาะสัญญาเปิดในแอป = ด่านหยุด (keepAppShared = 0)
   }
   const renewals = await selectIn(client, "contracts", "id, import_batch", "renewed_from_contract_id", contractIds);
   const renewalsFromOutside = renewals.filter((r) => r.import_batch !== batch).length;

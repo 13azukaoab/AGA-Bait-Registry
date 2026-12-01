@@ -333,3 +333,44 @@ describe("โหมดเก็บลูกค้าใช้ร่วม (keepS
     expect(plan.blocked).toBe(true);
   });
 });
+
+describe("โหมดสัญญาเก่า (keepAppSharedCustomers · batch old-…)", () => {
+  const OLD = "old-TEST";
+  /** seed(3) + สัญญาในแอปบนลูกค้า cu-app2 · batch old: 1 ใต้ cu-1 (ทะเบียน) · 1 ใต้ cu-app2 (ในแอป) · 1 ลูกค้าใหม่ */
+  function seedOld(): Db {
+    const db = seed(3);
+    db.customers!.push({ id: "cu-app2", branch_id: "b1" }, { id: "cu-o3", branch_id: "b1" });
+    db.contracts!.push({ id: "ct-app2", customer_id: "cu-app2", import_batch: null, renewed_from_contract_id: null });
+    db.contracts!.push({ id: "ct-o1", customer_id: "cu-1", import_batch: OLD, renewed_from_contract_id: null });
+    db.contracts!.push({ id: "ct-o2", customer_id: "cu-app2", import_batch: OLD, renewed_from_contract_id: null });
+    db.contracts!.push({ id: "ct-o3", customer_id: "cu-o3", import_batch: OLD, renewed_from_contract_id: null });
+    return db;
+  }
+
+  it("ไม่เปิด keepApp: สัญญาในแอปบนลูกค้าของ batch = ด่านหยุด (พฤติกรรมเดิม)", async () => {
+    const plan = await planRegistryRollback(fakeClient(seedOld()).client, OLD, { keepSharedCustomers: true });
+    expect(plan.blockers.otherContractsOnCustomers).toBe(1);
+    expect(plan.blocked).toBe(true);
+  });
+
+  it("เปิด keepApp: ลบแค่สัญญาของ batch + ลูกค้าที่ batch สร้าง · ลูกค้าทะเบียน/ในแอปอยู่ครบ", async () => {
+    const f = fakeClient(seedOld());
+    const opts = { keepSharedCustomers: true, keepAppSharedCustomers: true };
+    const plan = await planRegistryRollback(f.client, OLD, opts);
+    expect(plan).toMatchObject({ contracts: 3, customers: 1, sharedCustomers: 2, blocked: false });
+    const res = await applyRegistryRollback(f.client, OLD, 3, opts);
+    expect(res).toEqual({ deletedContracts: 3, deletedCustomers: 1, keptSharedCustomers: 2 });
+    expect(f.db.contracts!.some((c) => c.import_batch === OLD)).toBe(false);
+    expect(f.db.contracts!.some((c) => c.id === "ct-app2")).toBe(true);
+    expect(f.db.customers!.map((c) => c.id)).toEqual(expect.arrayContaining(["cu-1", "cu-app2"]));
+    expect(f.db.customers!.some((c) => c.id === "cu-o3")).toBe(false);
+  });
+
+  it("เปิด keepApp: Renew ที่ผูกเข้า batch ยังเป็นด่านหยุด (ต้อง --unlink ก่อน)", async () => {
+    const db = seedOld();
+    db.contracts!.find((c) => c.id === "ct-app2")!.renewed_from_contract_id = "ct-o2";
+    const plan = await planRegistryRollback(fakeClient(db).client, OLD, { keepSharedCustomers: true, keepAppSharedCustomers: true });
+    expect(plan.blockers.renewalsFromOutside).toBe(1);
+    expect(plan.blocked).toBe(true);
+  });
+});

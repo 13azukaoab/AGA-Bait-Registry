@@ -7,6 +7,8 @@
  *                            หยุดถ้ามี visits / สัญญาในแอปบนลูกค้านำเข้า / สัญญาต่ออายุที่อ้างสัญญานำเข้า
  *   --batch jobs-…           ถอยงานเปิดใหม่ (scripts/import-job-openings.ts): เหมือนทะเบียน แต่เปิดโหมดเก็บลูกค้าใช้ร่วม
  *                            (ลูกค้าของ Renew ผูกที่มีสัญญานำเข้ารอบก่อน = ลบแค่สัญญา ไม่ลบลูกค้า · importRollback.ts)
+ *   --batch old-…            ถอยสัญญาเก่า 66 (scripts/import-old-contracts.ts): ลบสัญญาของ batch · ลูกค้าที่มีสัญญาอื่น (นำเข้า/ในแอป)
+ *                            เก็บไว้ · ลบเฉพาะลูกค้าที่ batch สร้าง · ต้องถอยการผูก Renew ก่อน (import-old-contracts --unlink)
  *   --legacy                 ถอย legacy: ลบ monthly_branch_snapshots source='legacy' เดือน 2025-01 … 2026-09
  *
  * วิธีรัน — ฐานข้อมูลในเครื่อง (ต้องได้คิว DB local จาก HQ ก่อน):
@@ -56,7 +58,9 @@ function describeLegacy(p: LegacyRollbackPlan): string {
 
 function rollbackRegistry(ctx: ScriptContext, batch: string) {
   // งานเปิดใหม่ (jobs-…): Renew ผูกใช้ลูกค้าของสัญญานำเข้ารอบก่อน → เก็บลูกค้านั้นไว้ · batch อื่น = โหมดเดิม
-  const opts = { keepSharedCustomers: batch.startsWith("jobs-") };
+  // สัญญาเก่า (old-…): ลูกค้าเป็นของ Renew (นำเข้า/คีย์ในแอป) → เก็บลูกค้าทุกรายที่มีสัญญาอื่น · ถอยการผูกก่อน (--unlink)
+  const old = batch.startsWith("old-");
+  const opts = { keepSharedCustomers: batch.startsWith("jobs-") || old, keepAppSharedCustomers: old };
   return runGuarded({
     target: ctx.target,
     apply: ctx.apply,
