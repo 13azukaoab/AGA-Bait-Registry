@@ -9,12 +9,15 @@ import { contractDeleteBlockReason } from "../deleteRules";
 import { contractEditBlockReason } from "../editRow";
 import type { FilterableRow } from "../filters";
 import { formatMoney, tierFor } from "../rowCalc";
+import { quickAppointmentBlockReason } from "../quickAppointment";
+import type { QuickAppointmentInput, QuickAppointmentResult } from "../quickAppointment";
 import { rowBgClass } from "../rowStyle";
 import type { BranchOption } from "../branchMatch";
 import type { MasterData, SavedContract } from "../types";
 import { canReviewUnlinked, unlinkedStateOf } from "../unlinkedReview";
 import { TD } from "./columns";
 import { FileChip } from "./FileChip";
+import { QuickAppointment } from "./QuickAppointment";
 
 /** แถวที่บันทึกแล้วหนึ่งแถว + ค่าที่คำนวณไว้ล่วงหน้า (savedView ใน NewContractsClient) */
 export type SavedViewItem = {
@@ -41,6 +44,10 @@ export function SavedRow({
   onHistory,
   onEdit,
   onRemove,
+  teams,
+  anotherRowEditing,
+  onQuickAppoint,
+  onQuickReload,
 }: {
   v: SavedViewItem;
   rowNo: number;
@@ -53,6 +60,13 @@ export function SavedRow({
   onHistory: (s: SavedContract) => void;
   onEdit: (s: SavedContract) => void;
   onRemove: (s: SavedContract) => void | Promise<void>;
+  teams: MasterData["teams"];
+  /** มีแถวอื่นกำลังแก้อยู่ (แก้ได้ทีละแถว) */
+  anotherRowEditing: boolean;
+  /** บันทึกนัดบริการด่วนจากชิป "รอนัด" (ทางเดียวกับการแก้สัญญา) */
+  onQuickAppoint: (s: SavedContract, input: QuickAppointmentInput) => Promise<QuickAppointmentResult>;
+  /** โหลดแถวใหม่หลัง AG008 ของการนัดด่วน — คืน error (null = สำเร็จ) */
+  onQuickReload: (s: SavedContract) => Promise<string | null>;
 }) {
   const s = v.s;
   const tier = tierFor(s.valueTotal, s.termMonths, tierRules);
@@ -123,7 +137,15 @@ export function SavedRow({
           )}
         </td>
         <td className={cx(TD, "num")}>
-          {formatDmy(s.firstServiceDate) || <Chip tone="pend">รอนัด</Chip>}
+          {formatDmy(s.firstServiceDate) || (
+            <QuickAppointment
+              s={s}
+              teams={teams}
+              blockReason={quickAppointmentBlockReason({ status: s.status, role, anotherRowEditing })}
+              onSubmit={onQuickAppoint}
+              onReload={onQuickReload}
+            />
+          )}
         </td>
         <td className={cx(TD, "num")}>{s.firstServiceTime || "—"}</td>
         <td className={TD}>
