@@ -10,19 +10,25 @@ import { useEffect, useState } from "react";
 
 import { Alert } from "@/components/ui";
 
+import type { TierRule } from "@/lib/rules";
+
 import { Modal } from "./Modal";
+import { RenewOptionButton } from "./RenewOptionButton";
 import { searchRenewalCandidates } from "./renewal";
 import { renewGapBlockReason } from "./renewRules";
 import type { RenewalLink } from "./types";
 
 export function RenewalDialog({
   supabase,
+  tierRules,
   branchNameOf,
   startDate,
   onPick,
   onClose,
 }: {
   supabase: SupabaseClient;
+  /** เกณฑ์ Tier (master.tierRules) — ใช้คำนวณป้าย Tier ของสัญญาเก่า */
+  tierRules: TierRule[];
   /** วันเริ่มของสัญญาใหม่ในแถวที่กำลังเลือก ('YYYY-MM-DD' หรือว่าง) — ใช้ล็อกใบที่เกินช่วง Renew */
   startDate: string;
   branchNameOf: (branchId: string) => string;
@@ -82,17 +88,13 @@ export function RenewalDialog({
               const blocked = renewGapBlockReason(r, startDate);
               return (
                 <li key={r.contractId}>
-                  <button
-                    type="button"
-                    disabled={blocked !== null}
+                  <RenewOptionButton
+                    link={r}
+                    tierRules={tierRules}
+                    branchName={branchNameOf(r.branchId)}
+                    blocked={blocked}
                     onClick={() => onPick(r)}
-                    className="flex w-full cursor-pointer flex-wrap items-center gap-2 rounded-lg border border-border bg-surface px-3 py-2 text-left hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:bg-surface-2 disabled:text-fg-faint disabled:hover:bg-surface-2"
-                  >
-                    <span className="num font-semibold">{r.contractNo}</span>
-                    <span className="min-w-0 flex-1 break-words">{r.customerName}</span>
-                    <span className="text-fg-muted">{branchNameOf(r.branchId)}</span>
-                    {blocked ? <span className="w-full text-[12px] text-danger">🔒 {blocked}</span> : null}
-                  </button>
+                  />
                 </li>
               );
             })}

@@ -57,6 +57,7 @@ import {
 import { applyFilters, type FilterableRow, type StatusFilter } from "./filters";
 import { rowBgClass } from "./rowStyle";
 import { CalendarSection } from "./CalendarSection";
+import { sortByOpenOrder } from "./openOrder";
 import type { CalendarJob } from "./calendar";
 import { DuplicateCustomerDialog } from "./DuplicateCustomerDialog";
 import type { DuplicateChoice, DuplicateCustomerMatch } from "./duplicateCustomer";
@@ -74,6 +75,8 @@ import { canReviewUnlinked, unlinkedStateOf } from "./unlinkedReview";
 import { deleteContract, findLinkedRenewals, saveDraft, type SaveResult } from "./save";
 import { describeTypeMismatch } from "./saveRules";
 import { DateInput } from "@/components/ui/DateInput";
+import { positionToRole, toSellerOption, type SellerOption, type SellerRow } from "@/lib/sellers/match";
+import { SellerInput } from "./SellerInput";
 import { countPendingFiles } from "./pendingFiles";
 import { TeamPicker } from "./TeamPicker";
 import { endDateWarning, formatMoney, tierFor } from "./rowCalc";
@@ -182,7 +185,7 @@ export function NewContractsClient({
 
   const saved = useMemo(
     () =>
-      savedFromServer.map((s) => {
+      sortByOpenOrder(savedFromServer).map((s) => {
         let row = s;
         const fresh = reloaded[s.contractId];
         if (fresh && isNewer(fresh.updatedAt, row.updatedAt)) row = fresh;
@@ -201,6 +204,28 @@ export function NewContractsClient({
   } | null>(null);
 
   const branchById = useMemo(() => new Map(master.branches.map((b) => [b.id, b])), [master]);
+
+  // 2.143: รายชื่อผู้ขายสำหรับเดาชื่อ — โหลดครั้งเดียวต่อหน้า · RLS: host/admin อ่านได้ (recorder/viewer อ่านไม่ได้)
+  // โหลดทั้งหมดรวม inactive (DB ไม่เพิ่มชื่อที่มีอยู่แม้ปิดใช้งาน จึงไม่ควรขึ้นป้าย "ใหม่") · อ่านไม่ได้/ผิดพลาด/ว่าง = ไม่มีคำแนะนำ ช่องผู้ขายเป็นช่องข้อความธรรมดา (ไม่ขึ้นป้าย "ใหม่")
+  const [sellers, setSellers] = useState<SellerOption[]>([]);
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      try {
+        const { data, error } = await supabase
+          .from("sellers")
+          .select("id,name,position,branch_id,is_active");
+        if (cancelled || error || !data) return;
+        const names = new Map(master.branches.map((b) => [b.id, b.name]));
+        setSellers((data as SellerRow[]).map((r) => toSellerOption(r, names)));
+      } catch {
+        // ไม่มีตาราง/ไม่มีสิทธิ์/ออฟไลน์ → คงเป็นช่องข้อความธรรมดา
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [supabase, master.branches]);
   /** งานบนปฏิทิน: สัญญาของเดือนที่โหลดมา (รวมสัญญานำเข้า · ตัดที่ยกเลิก) ตามวันนัดบริการครั้งแรก */
   const calendarJobs = useMemo<CalendarJob[]>(
     () =>
@@ -744,7 +769,7 @@ export function NewContractsClient({
               <th scope="col" className={cx(TH, "w-[52px] text-center")}>เบิกด่วน</th>
               <th scope="col" className={cx(TH, "w-[110px]")}>ประเภทงาน</th>
               <th scope="col" className={cx(TH, "w-[150px]")}>ลูกค้าเดิม (Renew)</th>
-              <th scope="col" className={cx(TH, "w-[140px]")}>ผู้ขาย</th>
+              <th scope="col" className={cx(TH, "w-[180px]")}>ผู้ขาย</th>
               <th scope="col" className={cx(TH, "w-[100px]")}>ตำแหน่ง</th>
               <th scope="col" className={cx(TH, "w-[130px]")}>สาขา</th>
               <th scope="col" className={cx(TH, "w-[70px]")}>เขต</th>
@@ -796,6 +821,7 @@ export function NewContractsClient({
                     warn={editWarn}
                     showErrors
                     master={master}
+                    sellers={sellers}
                     fileAttached={hasPdf}
                     fileExtra={spCount}
                     editing={{
@@ -999,6 +1025,7 @@ export function NewContractsClient({
                   warn={warn}
                   showErrors={showErrors}
                   master={master}
+                  sellers={sellers}
                   onPatch={(patch) => patchDraft(d.key, patch)}
                   onFile={() => setFileTarget({ kind: "draft", key: d.key })}
                   onRenewal={() => setRenewalFor({ kind: "draft", key: d.key })}
@@ -1099,6 +1126,7 @@ export function NewContractsClient({
       {renewalFor ? (
         <RenewalDialog
           supabase={supabase}
+          tierRules={master.tierRules}
           branchNameOf={(id) => branchById.get(id)?.name ?? ""}
           startDate={drafts.find((d) => d.key === renewalFor.key)?.startDate ?? ""}
           onClose={() => setRenewalFor(null)}
@@ -1118,6 +1146,7 @@ export function NewContractsClient({
       {reviewFor ? (
         <UnlinkedReviewDialog
           supabase={supabase}
+          tierRules={master.tierRules}
           contract={reviewFor}
           branchNameOf={(id) => branchById.get(id)?.name ?? ""}
           onClose={() => setReviewFor(null)}
@@ -1200,6 +1229,7 @@ function DraftTableRow({
   warn,
   showErrors,
   master,
+  sellers,
   onPatch,
   onFile,
   onRenewal,
@@ -1221,6 +1251,8 @@ function DraftTableRow({
   warn: string | null;
   showErrors: boolean;
   master: MasterData;
+  /** รายชื่อผู้ขายสำหรับเดาชื่อ (ว่าง = โหลดไม่ได้/ไม่มีสิทธิ์ → ช่องข้อความธรรมดา) */
+  sellers: readonly SellerOption[];
   onPatch: (patch: Partial<DraftRow>) => void;
   onFile: () => void;
   onRenewal: () => void;
@@ -1406,12 +1438,21 @@ function DraftTableRow({
           )}
         </td>
         <td className={TD}>
-          <input
+          <SellerInput
             aria-label="ผู้ขาย"
             value={d.saleName}
-            autoComplete="off"
             placeholder="ยังไม่ใส่"
-            onChange={(e) => onPatch({ saleName: e.target.value })}
+            options={sellers}
+            branchId={resolveBranch(d.branchText, master.branches)?.id ?? null}
+            // เลือกจากรายการ = เติมชื่อ + ตำแหน่ง · พิมพ์ตรงชื่อที่มีแล้วออกจากช่อง = เติมเฉพาะตำแหน่ง
+            onPick={(seller, source) =>
+              onPatch(
+                source === "pick"
+                  ? { saleName: seller.name, sellerRole: positionToRole(seller.position) }
+                  : { sellerRole: positionToRole(seller.position) },
+              )
+            }
+            onChange={(name) => onPatch({ saleName: name })}
             className={cx(INPUT, border(err("saleName")))}
           />
         </td>
