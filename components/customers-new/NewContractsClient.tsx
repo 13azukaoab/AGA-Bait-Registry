@@ -73,7 +73,7 @@ import { countPendingFiles } from "./pendingFiles";
 import { endDateWarning, tierFor } from "./rowCalc";
 import { FilterBar } from "./FilterBar";
 import { PageTabs, TabPanel } from "./PageTabs";
-import { newJobsHref, parseTab, redoAfterTabSwitch, type NewJobsTab } from "./tabRoute";
+import { newJobsHref, parseTab, redoAfterTabSwitch, type NewJobsTab, shouldSwitchTab } from "./tabRoute";
 import { SaveBar } from "./SaveBar";
 import { SummaryChips } from "./SummaryChips";
 import { useSellers } from "./hooks/useSellers";
@@ -172,7 +172,7 @@ export function NewContractsClient({
   }
 
   function changeTab(next: NewJobsTab) {
-    if (next === tab) return;
+    if (!shouldSwitchTab(next, window.location.search, tutorial.running)) return;
     // replaceState: Next อัปเดต useSearchParams ให้เอง ไม่โหลดจาก server และ component ไม่ถูกสร้างใหม่
     window.history.replaceState(null, "", newJobsHref(window.location.search, { tab: next }));
     // แต่ Next ทิ้งงาน router ที่ยังค้างอยู่ → สั่งซ้ำ (ไม่งั้นแถวที่เพิ่งบันทึกไม่ขึ้น / เดือนไม่เปลี่ยน)

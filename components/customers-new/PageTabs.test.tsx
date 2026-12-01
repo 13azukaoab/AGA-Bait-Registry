@@ -7,7 +7,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import { PageTabs, TabPanel } from "./PageTabs";
-import { newJobsHref, parseTab, redoAfterTabSwitch, tabForKey } from "./tabRoute";
+import { newJobsHref, parseTab, redoAfterTabSwitch, shouldSwitchTab, tabForKey } from "./tabRoute";
 
 describe("parseTab", () => {
   it("ค่าเริ่มต้น = ตาราง · calendar = ปฏิทิน · ค่าอื่น = ตาราง", () => {
@@ -127,5 +127,16 @@ describe("NewContractsClient ต่อแท็บถูกต้อง", () => 
   it("refresh ทุกจุดผ่าน transition (รู้ว่ามีงานค้างตอนสลับแท็บ)", () => {
     expect(src.match(/router\.refresh\(\)/g)).toHaveLength(1);
     expect(src).toContain("startRoute(() => router.refresh())");
+  });
+});
+
+describe("shouldSwitchTab — เทียบกับ URL ปัจจุบัน", () => {
+  it("URL ยังเป็นปฏิทิน แต่กดตาราง → สลับ · กดแท็บที่ตรงกับ URL อยู่แล้ว → ไม่ทำอะไร", () => {
+    expect(shouldSwitchTab("table", "?tab=calendar", false)).toBe(true);
+    expect(shouldSwitchTab("calendar", "?tab=calendar", false)).toBe(false);
+    expect(shouldSwitchTab("calendar", "?month=2026-11", false)).toBe(true);
+  });
+  it("บทสอนกำลังเดิน → ไม่สลับ", () => {
+    expect(shouldSwitchTab("calendar", "", true)).toBe(false);
   });
 });

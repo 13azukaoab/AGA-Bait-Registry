@@ -45,6 +45,15 @@ export function tabForKey(current: NewJobsTab, key: string): NewJobsTab | null {
   return null;
 }
 
+/**
+ * ต้องสลับแท็บไหม — เทียบกับ URL "ตอนนี้" ไม่ใช่แท็บที่หน้าจอแสดงอยู่
+ * (ระหว่างโหลดเดือนใหม่ หน้าจออาจยังแสดงแท็บเก่า ถ้าเทียบกับหน้าจอ การกดแท็บรัวๆ จะถูกทิ้ง)
+ * บทสอนกำลังเดิน = บังคับแท็บตาราง ไม่ให้สลับ
+ */
+export function shouldSwitchTab(next: NewJobsTab, search: string, tutorialRunning: boolean): boolean {
+  return !tutorialRunning && parseTab(new URLSearchParams(search).get("tab")) !== next;
+}
+
 export type TabSwitchRedo = { kind: "none" } | { kind: "refresh" } | { kind: "month"; month: string };
 
 /** งาน router ที่ต้องสั่งซ้ำหลังสลับแท็บ (ดูหัวไฟล์) */
