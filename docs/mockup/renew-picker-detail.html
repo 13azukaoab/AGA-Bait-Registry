@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mockup · รายการสัญญาเก่าตอนผูก Renew (เพิ่มที่อยู่ + Tier)</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700&display=swap">
+<!--
+  Mockup: หน้าต่าง "เชื่อมสัญญาเก่า (Renew)" + ตัวเลือกสัญญาเก่าตอนเปิดงาน Renew (2 จุดหน้าตาเดียวกัน)
+  เจ้าของขอ 1 ธ.ค. 2026: ลูกค้าชื่อเดียวมีหลายสัญญา → แต่ละแถวต้องเห็นที่อยู่ + size (Tier) + ช่วงสัญญา + มูลค่า
+  ชื่อที่มีช่องว่างซ้ำ ย่อเหลือช่องเดียว (เฉพาะการแสดงผล) · ข้อมูลสมมติทั้งหมด · hex อยู่ในบล็อก token เท่านั้น
+-->
+<style>
+:root{
+  --bg:#eef2f7; --surface:#ffffff; --surface-2:#f4f7fb; --surface-3:#e9eff6;
+  --fg:#17212e; --fg-muted:#5a6b7e; --border:#d8e0ea; --border-strong:#c3cedb;
+  --accent:#1f5fa8; --accent-fg:#fff; --accent-soft:#e6f0fb;
+  --warn:#935f08; --warn-soft:#fbf0db;
+  --tier-s:#1f5fa8; --tier-s-soft:#e6f0fb; --tier-s-ink:#1f5fa8;
+  --tier-m:#157a50; --tier-m-soft:#e3f4ec; --tier-m-ink:#157a50;
+  --tier-l:#a86c07; --tier-l-soft:#fbf0db; --tier-l-ink:#976106;
+  --tier-xl:#c2561f; --tier-xl-soft:#fce6da; --tier-xl-ink:#ab4c1b;
+  --on-tier:#fff;
+  --shadow-pop:0 12px 40px rgba(20,40,70,.22);
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0e1621; --surface:#16202c; --surface-2:#1b2733; --surface-3:#222f3d;
+  --fg:#e7eef5; --fg-muted:#9fb0c1; --border:#2a3744; --border-strong:#36485a;
+  --accent:#4a90d9; --accent-fg:#0b1420; --accent-soft:#16304a;
+  --warn:#d99b3e; --warn-soft:#332713;
+  --tier-s:#4a90d9; --tier-s-soft:#16304a; --tier-s-ink:#5c9bdd;
+  --tier-m:#3bb183; --tier-m-soft:#133227; --tier-m-ink:#3bb183;
+  --tier-l:#d99b3e; --tier-l-soft:#332713; --tier-l-ink:#d99b3e;
+  --tier-xl:#e07a4e; --tier-xl-soft:#3a2016; --tier-xl-ink:#e07a4e;
+  --on-tier:#0b1420; --shadow-pop:0 12px 40px rgba(0,0,0,.6);
+}}
+:root[data-theme="dark"]{
+  --bg:#0e1621; --surface:#16202c; --surface-2:#1b2733; --surface-3:#222f3d;
+  --fg:#e7eef5; --fg-muted:#9fb0c1; --border:#2a3744; --border-strong:#36485a;
+  --accent:#4a90d9; --accent-fg:#0b1420; --accent-soft:#16304a;
+  --warn:#d99b3e; --warn-soft:#332713;
+  --tier-s:#4a90d9; --tier-s-soft:#16304a; --tier-s-ink:#5c9bdd;
+  --tier-m:#3bb183; --tier-m-soft:#133227; --tier-m-ink:#3bb183;
+  --tier-l:#d99b3e; --tier-l-soft:#332713; --tier-l-ink:#d99b3e;
+  --tier-xl:#e07a4e; --tier-xl-soft:#3a2016; --tier-xl-ink:#e07a4e;
+  --on-tier:#0b1420; --shadow-pop:0 12px 40px rgba(0,0,0,.6);
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:"Noto Sans Thai",system-ui,sans-serif;font-size:14px;line-height:1.55;overflow-x:hidden}
+header{display:flex;gap:12px;align-items:center;padding:12px 20px;background:var(--surface);border-bottom:1px solid var(--border)}
+header h1{font-size:17px;margin:0;flex:1;min-width:0}
+.badge{font-size:12px;background:var(--warn-soft);color:var(--warn);border-radius:999px;padding:3px 10px;white-space:nowrap}
+.btn{font:inherit;border:1px solid var(--border-strong);background:var(--surface-2);color:var(--fg);border-radius:9px;min-height:44px;padding:0 14px;cursor:pointer}
+main{max-width:1200px;margin:0 auto;padding:20px}
+.intro{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:14px 16px;margin-bottom:18px}
+.intro p{margin:4px 0}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+@media (max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+.col h2{font-size:16px;margin:0 0 8px}
+.dlg{background:var(--surface);border:1px solid var(--border);border-radius:14px;box-shadow:var(--shadow-pop);overflow:hidden}
+.dlg .hd{padding:14px 16px;border-bottom:1px solid var(--border)}
+.dlg .hd b{font-size:15px}
+.dlg .hd .sub{color:var(--fg-muted);font-size:13px}
+.dlg .bd{padding:12px 16px;display:flex;flex-direction:column;gap:8px}
+.search{width:100%;font:inherit;min-height:44px;border:1px solid var(--border-strong);border-radius:9px;padding:0 12px;background:var(--surface);color:var(--fg)}
+.opt{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--border);border-radius:10px;padding:10px 12px;cursor:pointer;min-height:44px;background:var(--surface)}
+.opt:hover,.opt:focus-within{background:var(--surface-3)}
+.opt.sel{border-color:var(--accent);background:var(--accent-soft)}
+.opt input{margin-top:4px;width:18px;height:18px;flex:none}
+.opt .body{min-width:0;flex:1}
+.l1{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center}
+.no{font-weight:700}
+.nm{font-weight:500}
+.l2{color:var(--fg-muted);font-size:13px;display:flex;flex-wrap:wrap;gap:2px 10px}
+.l3{color:var(--fg-muted);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.num{font-variant-numeric:tabular-nums}
+.tier{display:inline-block;font-size:12px;font-weight:700;border-radius:6px;padding:1px 8px;line-height:1.6}
+.tier.s1{background:var(--tier-s-soft);color:var(--tier-s-ink)}
+.tier.s3{background:var(--tier-s);color:var(--on-tier)}
+.tier.m1{background:var(--tier-m-soft);color:var(--tier-m-ink)}
+.tier.m3{background:var(--tier-m);color:var(--on-tier)}
+.tier.l1{background:var(--tier-l-soft);color:var(--tier-l-ink)}
+.tier.xl3{background:var(--tier-xl);color:var(--on-tier)}
+.ft{display:flex;justify-content:flex-end;gap:8px;padding:12px 16px;border-top:1px solid var(--border)}
+.btn.primary{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
+.note{font-size:13px;color:var(--fg-muted);margin-top:8px}
+</style>
+</head>
+<body>
+<header><h1>รายการสัญญาเก่าตอนผูก Renew</h1><span class="badge">ข้อมูลสมมติ</span><button class="btn" id="theme" type="button">สว่าง / มืด</button></header>
+<main>
+  <div class="intro">
+    <p><b>ปัญหา:</b> ลูกค้าชื่อเดียวมีหลายสัญญา ตอนเลือกสัญญาเก่าแยกไม่ออกว่าเป็นใบไหน</p>
+    <p><b>ปรับเป็น:</b> แต่ละแถวบอก <b>Tier (size)</b> · <b>ช่วงสัญญา</b> · <b>มูลค่า</b> · <b>ที่อยู่ลูกค้า</b> (ยาวตัด "…" ชี้เมาส์ดูเต็ม) · ชื่อที่มีช่องว่างซ้ำย่อเหลือช่องเดียว</p>
+    <p>ใช้หน้าตาเดียวกันทั้ง 2 จุด: หน้าต่าง "เชื่อมสัญญาเก่า (Renew)" และตัวเลือกสัญญาเก่าตอนเปิดงาน Renew</p>
+  </div>
+  <div class="grid">
+    <section class="col">
+      <h2>แบบเดิม</h2>
+      <div class="dlg">
+        <div class="hd"><b>เชื่อมสัญญาเก่า (Renew)</b><div class="sub">CT26-0029833 · พุทธมณฑล</div></div>
+        <div class="bd">
+          <input class="search" value="ชาญชัย" aria-label="ค้นหาสัญญาเก่า">
+          <label class="opt"><input type="radio" name="a"><div class="body"><div class="l1"><span class="no">CT23-0025549</span><span class="nm">คุณชาญชัย&nbsp;&nbsp;&nbsp;&nbsp;สมมติ</span></div><div class="l2">พุทธมณฑล</div></div></label>
+          <label class="opt"><input type="radio" name="a"><div class="body"><div class="l1"><span class="no">CT24-0031207</span><span class="nm">คุณชาญชัย&nbsp;&nbsp;&nbsp;&nbsp;สมมติ</span></div><div class="l2">พุทธมณฑล</div></div></label>
+          <label class="opt"><input type="radio" name="a"><div class="body"><div class="l1"><span class="no">CT25-0008812</span><span class="nm">คุณชาญชัย&nbsp;&nbsp;&nbsp;&nbsp;สมมติ</span></div><div class="l2">พุทธมณฑล</div></div></label>
+        </div>
+      </div>
+      <p class="note">3 แถวหน้าตาเหมือนกัน เดาไม่ได้ว่าใบไหนคือบ้านหลังไหน</p>
+    </section>
+    <section class="col">
+      <h2>แบบใหม่</h2>
+      <div class="dlg">
+        <div class="hd"><b>เชื่อมสัญญาเก่า (Renew)</b><div class="sub">CT26-0029833 · พุทธมณฑล</div></div>
+        <div class="bd">
+          <input class="search" value="ชาญชัย" aria-label="ค้นหาสัญญาเก่า">
+          <label class="opt sel"><input type="radio" name="b" checked><div class="body">
+            <div class="l1"><span class="no">CT23-0025549</span><span class="nm">คุณชาญชัย สมมติ</span><span class="tier s3">S3</span></div>
+            <div class="l2"><span class="num">01/12/2023 – 30/11/2026</span><span class="num">฿ 54,000.00</span><span>พุทธมณฑล</span></div>
+            <div class="l3" title="99/9 หมู่ 3 ถ.สมมติ ต.ศาลายา อ.พุทธมณฑล จ.นครปฐม 73170">99/9 หมู่ 3 ถ.สมมติ ต.ศาลายา อ.พุทธมณฑล จ.นครปฐม 73170</div>
+          </div></label>
+          <label class="opt"><input type="radio" name="b"><div class="body">
+            <div class="l1"><span class="no">CT24-0031207</span><span class="nm">คุณชาญชัย สมมติ</span><span class="tier m1">M1</span></div>
+            <div class="l2"><span class="num">15/03/2024 – 14/03/2025</span><span class="num">฿ 38,500.00</span><span>พุทธมณฑล</span></div>
+            <div class="l3" title="โกดังสมมติ 12/4 ถ.พุทธมณฑลสาย 5 ต.บางกระทึก อ.สามพราน จ.นครปฐม 73210 (อาคารด้านหลัง ติดลานจอดรถ)">โกดังสมมติ 12/4 ถ.พุทธมณฑลสาย 5 ต.บางกระทึก อ.สามพราน จ.นครปฐม 73210 (อาคารด้านหลัง ติดลานจอดรถ)</div>
+          </div></label>
+          <label class="opt"><input type="radio" name="b"><div class="body">
+            <div class="l1"><span class="no">CT25-0008812</span><span class="nm">คุณชาญชัย สมมติ</span><span class="tier l1">L1</span></div>
+            <div class="l2"><span class="num">01/06/2025 – 31/05/2026</span><span class="num">฿ 82,000.00</span><span>พุทธมณฑล</span></div>
+            <div class="l3">ไม่มีที่อยู่ในระบบ</div>
+          </div></label>
+        </div>
+        <div class="ft"><button class="btn" type="button">ยกเลิก</button><button class="btn primary" type="button">เชื่อมสัญญานี้</button></div>
+      </div>
+      <p class="note">เห็นทันทีว่าใบไหน size อะไร หมดอายุเมื่อไร อยู่ที่ไหน</p>
+    </section>
+  </div>
+</main>
+<script>
+(function(){
+  const b=document.getElementById('theme');
+  b.addEventListener('click',()=>{const r=document.documentElement;const dark=r.dataset.theme==='dark'||(!r.dataset.theme&&matchMedia('(prefers-color-scheme: dark)').matches);r.dataset.theme=dark?'light':'dark';});
+  document.querySelectorAll('.opt input').forEach(i=>i.addEventListener('change',()=>{document.querySelectorAll(`input[name="${i.name}"]`).forEach(x=>x.closest('.opt').classList.toggle('sel',x.checked));}));
+})();
+</script>
+</body>
+</html>
