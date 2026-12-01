@@ -724,6 +724,20 @@ export function validateNote(v: string): string | null {
   return v.trim().length > NOTE_MAX ? `หมายเหตุยาวเกิน ${NOTE_MAX} ตัวอักษร` : null;
 }
 
+export const ADDRESS_MAX = 300;
+export const ADDRESS_CLEAR_MESSAGE = "ล้างที่อยู่ไม่ได้ — แก้เป็นที่อยู่ใหม่แทน";
+
+/**
+ * ตรวจที่อยู่ (2.142/2.144) — ยาวเกิน 300 ตัวอักษร (หลัง trim) ไม่ได้ · มีที่อยู่แล้วห้ามล้างเป็นว่าง
+ * ที่อยู่ว่างอยู่เดิมแล้วปล่อยว่างต่อ = ไม่ผิด (ไม่มีการเปลี่ยน)
+ */
+export function validateAddress(next: string, current: string | null | undefined): string | null {
+  const t = next.trim();
+  if (!t && (current ?? "").trim() !== "") return ADDRESS_CLEAR_MESSAGE;
+  if (t.length > ADDRESS_MAX) return `ที่อยู่ยาวเกิน ${ADDRESS_MAX} ตัวอักษร`;
+  return null;
+}
+
 export const digitsOf = (s: string): string => s.replace(/\D/g, "");
 
 /** ตรวจเบอร์ที่เพิ่ม/แก้ — `editingId` = id ของเบอร์ที่กำลังแก้ (ไม่นับว่าซ้ำกับตัวเอง) */
@@ -738,13 +752,14 @@ export function validatePhone(phone: string, label: string, others: readonly Pic
 export type ContactEdit =
   | { field: "contact"; value: string }
   | { field: "note"; value: string }
+  | { field: "address"; value: string }
   | { field: "phone"; id: string | null; phone: string; label: string };
 
 /** สร้าง payload ของ save_customer_contact จากการแก้ 1 ช่อง — null = ไม่มีอะไรเปลี่ยน (ไม่ต้องเรียก RPC) */
 export function buildContactPayload(
   customerId: string,
   edit: ContactEdit,
-  current: { contactName: string | null; note: string | null; phones: readonly PhoneRow[] },
+  current: { contactName: string | null; note: string | null; address?: string | null; phones: readonly PhoneRow[] },
   confirmCrossTeam: boolean,
 ): Record<string, unknown> | null {
   const base: Record<string, unknown> = { customer_id: customerId, ...(confirmCrossTeam ? { confirm_cross_team: true } : {}) };
@@ -753,6 +768,13 @@ export function buildContactPayload(
   }
   if (edit.field === "note") {
     return edit.value.trim() === (current.note ?? "") ? null : { ...base, note: edit.value.trim() };
+  }
+  if (edit.field === "address") {
+    // ส่งคีย์ `address` (ใน jsonb p) เฉพาะเมื่อเปลี่ยน · ห้ามส่งว่างทับที่อยู่เดิม (RPC ตอบ CC007) — ผู้เรียกต้องผ่าน validateAddress ก่อน
+    const next = edit.value.trim();
+    if (next === (current.address ?? "").trim()) return null;
+    if (!next && (current.address ?? "").trim() !== "") return null;
+    return { ...base, address: next };
   }
   const phone = edit.phone.trim();
   const label = edit.label.trim();
@@ -790,8 +812,9 @@ export function describeContactError(error: DbErrorLike): ContactErrorInfo {
     return { message: "ลูกค้ารายนี้เป็นของทีมอื่น — ยืนยันก่อนแก้ข้อมูลติดต่อ", needsCrossTeamConfirm: true, teamCodes: teams, isBug: false };
   }
   const known: Record<string, string> = {
-    CC002: error.message ?? "ข้อมูลไม่ถูกต้อง",
+    CC002: error.message ?? "ข้อมูลไม่ถูกต้อง (ที่อยู่ยาวเกิน 300 ตัวอักษร หรือกรอกไม่ครบ)",
     CC003: "มีเบอร์นี้อยู่แล้ว",
+    CC007: "ลบที่อยู่ไม่ได้ — แก้เป็นที่อยู่ใหม่แทน",
     CC004: "ลบเบอร์สุดท้ายไม่ได้ — ลูกค้าต้องมีเบอร์โทรอย่างน้อย 1 เบอร์",
     AG004: "ไม่พบลูกค้าหรือเบอร์นี้ (อาจถูกลบไปแล้ว) รีเฟรชหน้า",
     "42501": "ไม่มีสิทธิ์แก้ข้อมูลติดต่อของลูกค้ารายนี้",

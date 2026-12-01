@@ -1,11 +1,12 @@
 "use client";
 
 /**
- * InfoPanel — แผง "ข้อมูลลูกค้า" ซ้ายมือ + แก้ข้อมูลติดต่อทีละแถว (ผู้ติดต่อ · เบอร์โทรหลายเบอร์ · หมายเหตุ)
+ * InfoPanel — แผง "ข้อมูลลูกค้า" ซ้ายมือ + แก้ข้อมูลติดต่อทีละแถว (ผู้ติดต่อ · เบอร์โทรหลายเบอร์ · ที่อยู่ · หมายเหตุ)
  *
  * Logic summary:
  *   * สิทธิ์แก้ = host · admin · หัวหน้างาน (customerPermissions.editContact) — ด่านจริงคือ RPC `save_customer_contact` (ทุก role ผ่าน RPC)
  *   * แก้ทีละช่อง: กดดินสอแถวไหน แถวนั้นเป็นช่องพิมพ์ในที่เดิม · Enter บันทึก (หมายเหตุใช้ Ctrl+Enter) · Esc ยกเลิก
+ *   * ที่อยู่ (2.142/2.144): แก้ในที่เดิมแบบหมายเหตุ ส่งคีย์ `address` เฉพาะเมื่อเปลี่ยน · มีแล้วล้างไม่ได้ (validateAddress · RPC CC007) · ใช้ท้ายแผง 'แก้ข้อมูลติดต่อล่าสุด' เดียวกัน
  *   * ส่งเฉพาะช่องที่เปลี่ยน (buildContactPayload) — ไม่เปลี่ยน = ไม่เรียก RPC แจ้ง "ไม่มีการเปลี่ยนแปลง"
  *   * หัวหน้างานแก้ลูกค้าทีมอื่น: ถามยืนยัน 1 ครั้งต่อลูกค้า (customer_contact_is_cross_team ก่อนเปิดช่องแก้ · CC001 เป็นด่านสำรองตอนบันทึก)
  *   * ลบเบอร์: ยืนยันก่อน (ปุ่มเริ่มต้น = ไม่ลบ) · ลบเบอร์สุดท้ายไม่ได้ (CC004)
@@ -29,9 +30,11 @@ import {
   fmtDate,
   latestVisit,
   sortPhones,
+  validateAddress,
   validateContactName,
   validateNote,
   validatePhone,
+  ADDRESS_MAX,
   CONTACT_NAME_MAX,
   NOTE_MAX,
   PHONE_LABEL_MAX,
@@ -41,7 +44,7 @@ import { Icon } from "./parts";
 import type { CustomerDetailData } from "./types";
 import { isContactDraftDirty } from "./unsavedContact";
 
-type EditKey = { kind: "contact" } | { kind: "note" } | { kind: "phone"; id: string | null };
+type EditKey = { kind: "contact" } | { kind: "note" } | { kind: "address" } | { kind: "phone"; id: string | null };
 type Pending = { type: "edit"; key: EditKey } | { type: "delete"; phoneId: string } | { type: "save"; edit: ContactEdit };
 
 const sameKey = (a: EditKey | null, b: EditKey): boolean =>
@@ -78,9 +81,11 @@ export function InfoPanel({ data }: { data: CustomerDetailData }) {
       ? { value: c.contactName ?? "", phone: "", label: "" }
       : edit?.kind === "note"
         ? { value: c.note ?? "", phone: "", label: "" }
-        : edit?.kind === "phone"
-          ? { value: "", phone: phones.find((x) => x.id === edit.id)?.phone ?? "", label: phones.find((x) => x.id === edit.id)?.label ?? "" }
-          : null;
+        : edit?.kind === "address"
+          ? { value: "", phone: "", label: "", address: c.address ?? "" }
+          : edit?.kind === "phone"
+            ? { value: "", phone: phones.find((x) => x.id === edit.id)?.phone ?? "", label: phones.find((x) => x.id === edit.id)?.label ?? "" }
+            : null;
   const hasUnsavedChanges = isContactDraftDirty(original, draft);
   useUnsavedWork(hasUnsavedChanges);
 
@@ -90,6 +95,7 @@ export function InfoPanel({ data }: { data: CustomerDetailData }) {
     setError(null);
     if (key.kind === "contact") setDraft({ value: c.contactName ?? "", phone: "", label: "" });
     else if (key.kind === "note") setDraft({ value: c.note ?? "", phone: "", label: "" });
+    else if (key.kind === "address") setDraft({ value: c.address ?? "", phone: "", label: "" });
     else {
       const p = phones.find((x) => x.id === key.id);
       setDraft({ value: "", phone: p?.phone ?? "", label: p?.label ?? "" });
@@ -118,7 +124,7 @@ export function InfoPanel({ data }: { data: CustomerDetailData }) {
   }
 
   async function doSave(e: ContactEdit, confirmed: boolean) {
-    const payload = buildContactPayload(c.id, e, { contactName: c.contactName, note: c.note, phones }, confirmed);
+    const payload = buildContactPayload(c.id, e, { contactName: c.contactName, note: c.note, address: c.address, phones }, confirmed);
     if (!payload) {
       setEdit(null);
       setToast("ไม่มีการเปลี่ยนแปลง");
@@ -151,6 +157,10 @@ export function InfoPanel({ data }: { data: CustomerDetailData }) {
       const bad = validateNote(draft.value);
       if (bad) return setError(bad);
       e = { field: "note", value: draft.value };
+    } else if (edit.kind === "address") {
+      const bad = validateAddress(draft.value, c.address);
+      if (bad) return setError(bad);
+      e = { field: "address", value: draft.value };
     } else {
       const bad = validatePhone(draft.phone, draft.label, phones, edit.id);
       if (bad) return setError(bad);
@@ -328,7 +338,35 @@ export function InfoPanel({ data }: { data: CustomerDetailData }) {
           </div>,
         )}
 
-        {row("ที่อยู่", c.address || <span className="text-fg-muted">—</span>)}
+        {row(
+          "ที่อยู่",
+          sameKey(edit, { kind: "address" }) ? (
+            <>
+              <div className="flex items-start gap-1">
+                <textarea
+                  autoFocus
+                  className={INPUT}
+                  rows={3}
+                  value={draft.value}
+                  maxLength={ADDRESS_MAX}
+                  aria-label="ที่อยู่"
+                  placeholder="เช่น 99/9 ถ.สุขุมวิท แขวง... เขต... กรุงเทพฯ 10110"
+                  onChange={(e) => setDraft({ ...draft, value: e.target.value })}
+                />
+                {editorButtons}
+              </div>
+              <p className="m-0 mt-1 text-xs text-fg-muted">
+                {draft.value.trim().length}/{ADDRESS_MAX} ตัวอักษร{c.address ? " · ล้างที่อยู่ไม่ได้ ต้องแก้เป็นที่อยู่ใหม่แทน" : ""}
+              </p>
+              {errNode}
+            </>
+          ) : (
+            <span className="flex items-start justify-between gap-1">
+              <span className="whitespace-pre-wrap">{c.address || <span className="text-fg-muted">—</span>}</span>
+              {pen({ kind: "address" }, "ที่อยู่")}
+            </span>
+          ),
+        )}
 
         {row(
           "หมายเหตุ",
