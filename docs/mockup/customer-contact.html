@@ -1,0 +1,638 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mockup · ที่อยู่ เบอร์โทร ผู้ติดต่อ (หน้าเปิดงาน + รายละเอียดลูกค้า)</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@300;400;500;600;700&display=swap">
+<!--
+  Mockup: ข้อมูลติดต่อลูกค้า (ที่อยู่ · เบอร์โทรหลายเบอร์ · ชื่อผู้ติดต่อ)
+  Logic summary:
+   * Part 1 = หน้าเปิดงาน /customers/new — 3 แบบ (ก คอลัมน์ในตาราง · ข ปุ่ม+ป๊อปอัป · ค แถวย่อยกางได้)
+     ทุกแบบมีแถว "ใหม่" ครบ/ขาด และแถว Renew 2 ตัวเลือก ((1) อ่านอย่างเดียว · (2) แก้ในที่เดิมได้)
+   * กฎที่เจ้าของตัดสินแล้ว (DECISIONS 2.142): ลูกค้าใหม่ต้องมีที่อยู่ + เบอร์ ≥ 1 · ชื่อผู้ติดต่อไม่บังคับ
+   * Part 2 = InfoPanel หน้ารายละเอียดลูกค้า — ปุ่ม "แก้ที่อยู่" 3 สถานะ (ดู/กำลังแก้/บันทึกแล้ว) · ทั้ง 3 บทบาทแก้ได้
+   * ท้ายหน้า = คำถามที่ยังรอเจ้าของเลือก 3 ข้อ
+  ข้อมูลทั้งหมดเป็นข้อมูลสมมติ · ห้ามใส่ hex นอกบล็อก :root (token คัดจาก customers-new-missing-popup.html)
+-->
+<style>
+:root{
+  --bg:#eef2f7; --surface:#ffffff; --surface-2:#f4f7fb; --surface-3:#e9eff6;
+  --fg:#17212e; --fg-muted:#5a6b7e; --fg-faint:#626c77;
+  --border:#d8e0ea; --border-strong:#c3cedb;
+  --accent:#1f5fa8; --accent-strong:#164a85; --accent-fg:#fff; --accent-soft:#e6f0fb;
+  --ok:#177a51; --ok-soft:#e3f4ec; --warn:#935f08; --warn-soft:#fbf0db; --danger:#be392d; --danger-soft:#fbe8e5;
+  --new:#6d47b8; --new-soft:#efeafa;
+  --radius:10px; --shadow:0 1px 2px rgba(20,40,70,.06),0 1px 3px rgba(20,40,70,.05);
+  --shadow-pop:0 12px 40px rgba(20,40,70,.28);
+  --scrim:rgba(10,20,35,.42);
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0e1621; --surface:#16202c; --surface-2:#1b2733; --surface-3:#222f3d;
+  --fg:#e7eef5; --fg-muted:#9fb0c1; --fg-faint:#8798a9;
+  --border:#2a3744; --border-strong:#36485a;
+  --accent:#4a90d9; --accent-strong:#5fa0e3; --accent-fg:#0b1420; --accent-soft:#16304a;
+  --ok:#3bb183; --ok-soft:#133227; --warn:#d99b3e; --warn-soft:#332713; --danger:#e57466; --danger-soft:#331a16;
+  --new:#a98be0; --new-soft:#2a2040;
+  --shadow:0 1px 2px rgba(0,0,0,.3); --shadow-pop:0 12px 40px rgba(0,0,0,.6); --scrim:rgba(0,0,0,.6);
+}}
+:root[data-theme="dark"]{
+  --bg:#0e1621; --surface:#16202c; --surface-2:#1b2733; --surface-3:#222f3d;
+  --fg:#e7eef5; --fg-muted:#9fb0c1; --fg-faint:#8798a9;
+  --border:#2a3744; --border-strong:#36485a;
+  --accent:#4a90d9; --accent-strong:#5fa0e3; --accent-fg:#0b1420; --accent-soft:#16304a;
+  --ok:#3bb183; --ok-soft:#133227; --warn:#d99b3e; --warn-soft:#332713; --danger:#e57466; --danger-soft:#331a16;
+  --new:#a98be0; --new-soft:#2a2040;
+  --shadow:0 1px 2px rgba(0,0,0,.3); --shadow-pop:0 12px 40px rgba(0,0,0,.6); --scrim:rgba(0,0,0,.6);
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:"Noto Sans Thai","Segoe UI",system-ui,sans-serif;font-size:14px;line-height:1.55;overflow-x:hidden}
+h1,h2,h3,h4,p{margin:0}
+.topbar{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:12px;padding:8px 20px;background:var(--surface);border-bottom:1px solid var(--border);box-shadow:var(--shadow)}
+.logo{flex:none;font-weight:700;font-size:15px;letter-spacing:.5px;color:var(--accent-fg);background:var(--accent);border-radius:8px;padding:6px 10px}
+.topbar .ttl{font-weight:600;font-size:15px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.spacer{flex:1}
+.mock-badge{font-size:12px;background:var(--warn-soft);color:var(--warn);border-radius:999px;padding:3px 10px;white-space:nowrap}
+.theme-btn{font-family:inherit;border:1px solid var(--border-strong);background:var(--surface-2);color:var(--fg);border-radius:9px;min-width:44px;min-height:44px;font-size:13px;cursor:pointer;padding:0 12px}
+main{max-width:1400px;margin:0 auto;padding:20px 20px 60px}
+section.part{margin-top:28px}
+.part>h2{font-size:20px;font-weight:700;margin-bottom:4px}
+.lead{color:var(--fg-muted);font-size:13.5px;margin-bottom:14px;max-width:80ch}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);padding:16px}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin:14px 0}
+.fact{background:var(--surface);border:1px solid var(--border);border-left:3px solid var(--accent);border-radius:10px;padding:10px 12px;font-size:13px}
+.fact b{display:block;font-size:12px;color:var(--fg-muted);font-weight:500}
+.decided{border-left:4px solid var(--ok);background:var(--ok-soft)}
+.badge-decided{display:inline-block;font-size:12px;font-weight:600;color:var(--ok);background:var(--surface);border:1px solid var(--ok);border-radius:999px;padding:2px 10px;margin-bottom:6px}
+.decided ul{margin:6px 0 0;padding-left:20px}
+.decided li{margin:3px 0}
+
+/* เปรียบเทียบ 3 แบบ */
+.cmp{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:14px 0 8px}
+.opt h3{font-size:16px;margin-bottom:2px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.opt .tag{font-size:12px;font-weight:600;border-radius:999px;padding:2px 10px;background:var(--accent-soft);color:var(--accent)}
+.opt.rec{border:2px solid var(--accent)}
+.opt .what{font-size:13px;color:var(--fg-muted);margin-bottom:8px}
+.opt h4{font-size:12.5px;margin:8px 0 3px}
+.opt h4.pro{color:var(--ok)} .opt h4.con{color:var(--danger)}
+.opt ul{margin:0;padding-left:18px;font-size:13px}
+.opt li{margin:2px 0}
+
+/* ตารางตัวอย่างหน้าเปิดงาน */
+.pv{margin-top:16px}
+.pv-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+.pv-head h3{font-size:16px}
+.tw{overflow-x:auto;border:1px solid var(--border);border-radius:10px;background:var(--surface);max-width:100%}
+table.xl{border-collapse:separate;border-spacing:0;width:100%;font-size:13px}
+table.xl th{position:sticky;top:0;background:var(--surface-3);text-align:left;font-weight:600;font-size:12px;padding:8px 8px;border-bottom:1px solid var(--border-strong);white-space:nowrap}
+table.xl th.newcol{background:var(--accent-soft);color:var(--accent)}
+table.xl td{padding:8px;border-bottom:1px solid var(--border);vertical-align:top}
+table.xl tr.badrow td{background:var(--danger-soft)}
+table.xl tr.sub td{background:var(--surface-2);padding:10px 12px}
+table.xl tr.sub.badrow td{background:var(--danger-soft)}
+.dots{color:var(--fg-faint);text-align:center}
+td.nm{min-width:170px;font-weight:600}
+input,textarea{font-family:inherit;font-size:13px;color:var(--fg);background:var(--surface);border:1px solid var(--border-strong);border-radius:6px;padding:8px 9px;min-height:44px;width:100%;min-width:0}
+textarea{resize:vertical;line-height:1.4}
+input:focus-visible,textarea:focus-visible,button:focus-visible,label:focus-within{outline:2px solid var(--accent);outline-offset:1px}
+.bad{border-color:var(--danger) !important;box-shadow:0 0 0 1px var(--danger)}
+.warnf{border-color:var(--warn) !important}
+.phones{display:flex;flex-wrap:wrap;gap:6px;align-items:center;border:1px solid transparent;border-radius:8px;padding:2px}
+.phones.bad{border:1px solid var(--danger);padding:4px}
+.phones.warnf{border:1px dashed var(--warn);padding:4px}
+.pin{display:inline-flex;align-items:center;gap:2px;width:178px}
+.pin input{width:136px}
+.x{font-family:inherit;border:0;background:transparent;color:var(--fg-muted);font-size:18px;min-width:44px;min-height:44px;border-radius:8px;cursor:pointer;line-height:1;margin-left:-6px}
+.x:hover{background:var(--surface-3);color:var(--danger)}
+.hint{font-size:12px;color:var(--fg-muted)}
+.pchip{display:inline-flex;align-items:center;font-size:12.5px;background:var(--surface-3);color:var(--fg);border-radius:999px;padding:4px 10px;margin:2px 4px 2px 0;white-space:nowrap}
+.ro{background:var(--surface-2);border:1px dashed var(--border-strong);border-radius:8px;padding:8px 10px;font-size:13px;min-height:44px}
+.ro .lock{display:inline-block;font-size:11px;background:var(--surface-3);color:var(--fg-muted);border-radius:6px;padding:0 6px;margin-right:6px}
+.chip{display:inline-flex;align-items:center;gap:5px;font-size:12px;padding:2px 9px;border-radius:999px;white-space:nowrap;max-width:100%}
+.chip.ok{background:var(--ok-soft);color:var(--ok)}
+.chip.miss{background:var(--danger-soft);color:var(--danger);font-weight:600}
+.chip.warn{background:var(--warn-soft);color:var(--warn);font-weight:600}
+.chip.new{background:var(--new-soft);color:var(--new)}
+.chip.renew{background:var(--accent-soft);color:var(--accent)}
+.err{display:block;font-size:12px;color:var(--danger);margin-top:4px;white-space:normal;min-width:150px}
+.note{font-size:12.5px;color:var(--fg-muted);margin-top:4px;white-space:normal}
+.note.warnbox{background:var(--warn-soft);color:var(--warn);border-radius:8px;padding:6px 10px;font-weight:500}
+.note.infobox{background:var(--accent-soft);color:var(--accent);border-radius:8px;padding:6px 10px}
+.btn{font-family:inherit;font-size:13px;min-height:44px;padding:0 16px;border-radius:9px;border:1px solid var(--border-strong);background:var(--surface);color:var(--fg);cursor:pointer;font-weight:500;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.btn:hover{background:var(--surface-2)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-fg);font-weight:600}
+.btn.add{border-style:dashed;color:var(--accent-strong);background:transparent;min-height:44px;padding:0 12px}
+.btn.miss{border-color:var(--danger);color:var(--danger);background:var(--surface)}
+.btn.okb{border-color:var(--ok)}
+.sum{font-size:12.5px;color:var(--fg-muted);margin:4px 0 0;max-width:230px;white-space:normal;overflow-wrap:anywhere}
+.subwrap{position:sticky;left:0;width:min(1300px,calc(100vw - 74px))}
+.subgrid{display:grid;grid-template-columns:2fr 1.5fr 1fr;gap:12px}
+.subgrid label.f>span{display:block;font-size:12px;font-weight:600;margin-bottom:3px}
+.subgrid .col{min-width:0}
+.req{color:var(--danger)}
+.tgl{font-family:inherit;display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 12px;border:1px solid var(--border-strong);border-radius:9px;background:var(--surface);color:var(--fg);font-size:13px;cursor:pointer}
+.tgl .ar{display:inline-block;transition:transform .15s}
+.tgl[aria-expanded="true"] .ar{transform:rotate(90deg)}
+
+/* กฎ + เบอร์ */
+.rules{display:grid;grid-template-columns:1.4fr 1fr;gap:12px;margin-top:16px}
+table.mini{width:100%;border-collapse:collapse;font-size:13px}
+table.mini th,table.mini td{border-bottom:1px solid var(--border);padding:8px;text-align:left;vertical-align:top}
+table.mini th{font-size:12px;color:var(--fg-muted);font-weight:600}
+.fmt-list{margin:8px 0 0;padding:0;list-style:none;display:grid;gap:4px;font-size:13px}
+.fmt-list code{font-family:inherit;background:var(--surface-3);border-radius:6px;padding:1px 8px}
+
+/* dialog */
+dialog.pop{border:1px solid var(--border);border-radius:14px;background:var(--surface);color:var(--fg);padding:0;width:min(560px,calc(100vw - 24px));max-height:88dvh;box-shadow:var(--shadow-pop);overflow:hidden}
+dialog.pop[open]{display:flex;flex-direction:column}
+dialog.pop::backdrop{background:var(--scrim)}
+.pop-head{display:flex;align-items:flex-start;gap:12px;padding:14px 16px 12px;border-bottom:1px solid var(--border)}
+.pop-head h2{font-size:16px;font-weight:700}
+.pop-head p{font-size:12.5px;color:var(--fg-muted)}
+.pop-body{flex:1 1 auto;min-height:0;overflow-y:auto;padding:12px 16px;display:grid;gap:12px}
+.pop-body label.f>span{display:block;font-size:12.5px;font-weight:600;margin-bottom:3px}
+.pop-foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:12px 16px;border-top:1px solid var(--border);background:var(--surface-2)}
+.pop-x{margin-left:auto;border:0;background:transparent;color:var(--fg-muted);font-size:18px;min-width:44px;min-height:44px;border-radius:8px;cursor:pointer}
+
+/* InfoPanel */
+.seg{display:inline-flex;border:1px solid var(--border-strong);border-radius:9px;overflow:hidden;max-width:100%;flex-wrap:wrap}
+.seg button{font-family:inherit;font-size:13px;padding:8px 16px;min-height:44px;border:0;background:var(--surface);color:var(--fg-muted);cursor:pointer}
+.seg button+button{border-left:1px solid var(--border-strong)}
+.seg button[aria-checked="true"]{background:var(--accent);color:var(--accent-fg);font-weight:600}
+.rolebar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:8px 0 14px}
+.panels{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-items:start}
+.pcap{font-size:13px;font-weight:600;margin-bottom:6px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+aside.info{background:var(--surface);border:1px solid var(--border);border-radius:12px;overflow:hidden}
+aside.info h4{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:600;padding:12px 14px;border-bottom:1px solid var(--border)}
+.pdpa{font-size:12px;font-weight:400;color:var(--fg-muted);background:var(--surface-3);border-radius:999px;padding:1px 8px}
+aside.info dl{margin:0;padding:2px 14px}
+.irow{display:grid;grid-template-columns:84px 1fr;gap:4px 8px;padding:8px 0;border-bottom:1px solid var(--border);font-size:13px}
+.irow:last-child{border-bottom:0}
+.irow dt{font-size:12px;color:var(--fg-muted)}
+.irow dd{margin:0;min-width:0;overflow-wrap:anywhere}
+.line{display:flex;justify-content:space-between;align-items:flex-start;gap:4px}
+.ibtn{flex:none;display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;margin:-8px -6px -8px 0;border-radius:8px;border:1px solid transparent;background:transparent;color:var(--fg-muted);cursor:pointer}
+.ibtn:hover{background:var(--surface-2);border-color:var(--border-strong);color:var(--fg)}
+.ibtn.hl{color:var(--accent)}
+.ibtn.ok{color:var(--ok)}
+.ibtn svg{width:16px;height:16px}
+.edrow{display:flex;gap:2px;align-items:flex-start}
+.newtag{font-size:11px;font-weight:600;color:var(--new);background:var(--new-soft);border-radius:999px;padding:0 7px;margin-left:4px}
+.ifoot{border-top:1px solid var(--border);padding:10px 14px;font-size:12px;color:var(--fg-muted)}
+.ifoot.fresh{background:var(--ok-soft);color:var(--ok);font-weight:500}
+.toastbar{margin:0;padding:8px 14px;font-size:12.5px;background:var(--ok-soft);color:var(--ok);border-bottom:1px solid var(--border);font-weight:600}
+.rolenote{font-size:12.5px;color:var(--fg-muted);margin-top:8px;max-width:90ch}
+
+/* คำถาม */
+.q{margin-top:14px}
+.q h3{font-size:15px;margin-bottom:8px}
+.choices{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
+label.ch{display:flex;gap:10px;align-items:flex-start;min-height:48px;padding:10px 12px;border:1px solid var(--border-strong);border-radius:10px;background:var(--surface);cursor:pointer}
+label.ch input{width:22px;height:22px;min-height:0;flex:none;margin:2px 0 0;accent-color:var(--accent)}
+label.ch:has(input:checked){border-color:var(--accent);background:var(--accent-soft);box-shadow:0 0 0 1px var(--accent)}
+label.ch .t{font-weight:600;font-size:14px}
+label.ch .d{font-size:12.5px;color:var(--fg-muted);display:block}
+.vis{margin-top:8px;border:1px solid var(--border);border-radius:8px;background:var(--surface);padding:8px;display:grid;gap:6px;font-size:12.5px}
+.vis .f{border:1px solid var(--border-strong);border-radius:6px;padding:6px 8px;color:var(--fg-faint);background:var(--surface)}
+.vis .f.bad{border-color:var(--danger);box-shadow:0 0 0 1px var(--danger)}
+.vis .f.amber{border-color:var(--warn);box-shadow:0 0 0 1px var(--warn)}
+.answer{margin-top:16px;border:2px dashed var(--accent);border-radius:10px;padding:12px 14px;background:var(--surface)}
+.answer pre{white-space:pre-wrap;font-family:inherit;margin:6px 0 10px;font-size:13.5px}
+
+@media (max-width:1100px){
+  .cmp,.rules,.panels{grid-template-columns:1fr}
+  .subgrid{grid-template-columns:1fr}
+}
+@media (max-width:640px){
+  .topbar{padding:8px 12px;gap:8px}
+  .topbar .ttl{font-size:13px}
+  main{padding:14px 16px 48px}
+  .mock-badge{display:none}
+  dialog.pop{width:100vw;max-height:90dvh;margin:auto 0 0;border-radius:16px 16px 0 0;border-bottom:0}
+}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <span class="logo">AGA</span>
+  <span class="ttl">AGA Bait Registry · Mockup ข้อมูลติดต่อลูกค้า</span>
+  <span class="spacer"></span>
+  <span class="mock-badge">ข้อมูลสมมติ ทั้งหน้า</span>
+  <button class="theme-btn" id="themeBtn" type="button" aria-label="สลับโหมดสว่าง/มืด">สว่าง / มืด</button>
+</header>
+
+<main>
+  <h1 style="font-size:24px;font-weight:700">ที่อยู่ · เบอร์โทร · ผู้ติดต่อ ของลูกค้า</h1>
+  <p class="lead">ข้อมูลทุกอย่างในหน้านี้เป็น <b>ข้อมูลสมมติ</b> ไว้ให้เจ้าของเลือกแบบก่อนสร้างหน้าจริง ลองพิมพ์ในช่องต่าง ๆ ได้เลย (ไม่มีอะไรถูกบันทึก)</p>
+
+  <div class="facts">
+    <div class="fact"><b>ตอนนี้ในระบบจริง (เช็ก 1 ธ.ค.)</b>ลูกค้า 2,609 ราย มีที่อยู่ 2,426 ราย (จากนำเข้าไฟล์) · ยังไม่มีหน้าจอไหนกรอกหรือแก้ที่อยู่ได้</div>
+    <div class="fact"><b>เบอร์โทร</b>เก็บได้หลายเบอร์ต่อลูกค้า · แก้ได้ที่หน้ารายละเอียดลูกค้าเท่านั้น และมีประวัติการแก้ไข</div>
+    <div class="fact"><b>หน้าเปิดงาน</b>ตอนนี้ไม่มีช่องที่อยู่ / เบอร์ / ผู้ติดต่อเลย (ตารางมี 22+ ช่องอยู่แล้ว)</div>
+  </div>
+
+  <div class="card decided">
+    <span class="badge-decided">เจ้าของตัดสินแล้ว · 1 ธ.ค. (DECISIONS 2.142)</span>
+    <ul>
+      <li>ลูกค้า<b>ใหม่</b>ที่เปิดในแอป: <b>ที่อยู่</b> และ <b>เบอร์โทรอย่างน้อย 1 เบอร์</b> เป็นช่องบังคับ ขาดแล้วบันทึกแถวไม่ได้ (ขอบแดง + ป้าย "ขาด …")</li>
+      <li><b>ชื่อผู้ติดต่อ</b> ไม่บังคับ</li>
+      <li>หน้ารายละเอียดลูกค้า: <b>แอดมิน · PM · หัวหน้างาน</b> แก้ที่อยู่และเบอร์ได้ทั้ง 3 บทบาท พร้อมบันทึก "แก้ล่าสุด … โดย …"</li>
+    </ul>
+  </div>
+
+  <!-- ===================== PART 1 ===================== -->
+  <section class="part" id="part1">
+    <h2>ส่วนที่ 1 · หน้าเปิดงาน (/customers/new)</h2>
+    <p class="lead">เพิ่ม ที่อยู่ · เบอร์โทร (หลายเบอร์) · ชื่อผู้ติดต่อ ในแถวร่างของลูกค้า มี 3 แบบให้เลือก ตัวอย่างด้านล่างย่อให้เหลือแค่ช่องสำคัญ (เครื่องหมาย "…" คือช่องเดิมอีกราว 18 ช่อง)</p>
+
+    <div class="cmp">
+      <div class="card opt">
+        <h3>แบบ ก <span class="tag">เพิ่มคอลัมน์ในตาราง</span></h3>
+        <p class="what">ที่อยู่ (ช่องกว้าง) · เบอร์โทร (ป้ายเบอร์ + ปุ่ม "เพิ่มเบอร์") · ชื่อผู้ติดต่อ เป็นคอลัมน์ใหม่ในตาราง</p>
+        <h4 class="pro">ข้อดี</h4>
+        <ul><li>เห็นและกรอกครบในแถวเดียว ไม่ต้องกดเปิดอะไร</li><li>พิมพ์ต่อเนื่องแบบ Excel ได้</li><li>เห็นทันทีว่าช่องไหนขาด</li></ul>
+        <h4 class="con">ข้อเสีย</h4>
+        <ul><li>ตารางที่กว้างอยู่แล้วจะกว้างขึ้นอีกราว 650 px ต้องเลื่อนซ้าย-ขวามาก</li><li>ที่อยู่ยาว ทำให้แถวสูงขึ้น</li><li>ใช้บนมือถือลำบากที่สุด</li></ul>
+      </div>
+      <div class="card opt">
+        <h3>แบบ ข <span class="tag">ปุ่ม "ข้อมูลติดต่อ" + ป๊อปอัป</span></h3>
+        <p class="what">แต่ละแถวมีปุ่มเดียว กดแล้วเปิดหน้าต่างเล็กมี 3 ช่อง แถวแสดงสรุปสั้น ๆ หรือป้าย ครบ / ขาดที่อยู่</p>
+        <h4 class="pro">ข้อดี</h4>
+        <ul><li>ตารางกว้างขึ้นแค่ 1 ช่อง</li><li>หน้าต่างมีที่ให้กรอกสบาย ใช้บนมือถือง่าย</li><li>ป้ายสถานะบอกชัดว่าครบหรือขาด</li></ul>
+        <h4 class="con">ข้อเสีย</h4>
+        <ul><li>ต้องกดเปิดทุกแถว ถ้าเปิดงานเยอะจะช้า</li><li>ไม่เห็นที่อยู่เต็มในตาราง ต้องเปิดดู</li><li>หน้าต่างบังตาราง เทียบแถวอื่นไม่ได้ขณะกรอก</li></ul>
+      </div>
+      <div class="card opt rec">
+        <h3>แบบ ค <span class="tag">แนะนำ · แถวย่อยกางได้</span></h3>
+        <p class="what">แต่ละแถวมีปุ่ม "ข้อมูลติดต่อ" กางแถวย่อยใต้แถวนั้นให้กรอก 3 ช่อง แถวที่ขาดจะกางให้เองอัตโนมัติ</p>
+        <h4 class="pro">ข้อดี</h4>
+        <ul><li>ตารางหลักไม่กว้างขึ้น (เพิ่มแค่ 1 ช่อง)</li><li>ไม่มีหน้าต่างบังตาราง ยังเห็นแถวอื่นอยู่</li><li>แถวที่ขาดกางเอง ไม่ต้องไล่หา</li><li>ใช้ได้ทั้งจอใหญ่และมือถือ</li></ul>
+        <h4 class="con">ข้อเสีย</h4>
+        <ul><li>แถวสูงขึ้นเมื่อกาง</li><li>ต้องพัฒนามากกว่าแบบ ข เล็กน้อย</li></ul>
+        <p class="note"><b>เหตุผลที่แนะนำ:</b> ได้ข้อดีของ ก (เห็นข้อมูลในหน้าเดียว) โดยไม่ทำให้ตารางกว้างขึ้นเหมือน ก และไม่มีหน้าต่างบังเหมือน ข</p>
+      </div>
+    </div>
+
+    <p class="lead" style="margin-top:14px">ในแต่ละแบบมี 4 แถวตัวอย่าง: (1) ลูกค้าใหม่ที่กรอกครบ · (2) ลูกค้าใหม่ที่ยังขาด (ดูขอบแดงและป้าย "ขาด …") · (3) Renew แบบ <b>(1) อ่านอย่างเดียว</b> · (4) Renew แบบ <b>(2) แก้ในที่เดิมได้</b> พร้อมคำเตือน</p>
+
+    <div class="pv" id="pv-a">
+      <div class="pv-head"><h3>แบบ ก — คอลัมน์ในตาราง</h3><span class="chip new">ข้อมูลสมมติ</span></div>
+      <div class="tw" id="tw-a"></div>
+    </div>
+    <div class="pv" id="pv-b">
+      <div class="pv-head"><h3>แบบ ข — ปุ่ม + ป๊อปอัป</h3><span class="chip new">ข้อมูลสมมติ</span></div>
+      <div class="tw" id="tw-b"></div>
+    </div>
+    <div class="pv" id="pv-c">
+      <div class="pv-head"><h3>แบบ ค — แถวย่อยกางได้ (แนะนำ)</h3><span class="chip new">ข้อมูลสมมติ</span></div>
+      <div class="tw" id="tw-c"></div>
+    </div>
+
+    <div class="rules">
+      <div class="card decided">
+        <span class="badge-decided">เจ้าของตัดสินแล้ว</span>
+        <h3 style="font-size:15px;margin-bottom:6px">กฎการกรอก และหน้าตาเวลาขาด</h3>
+        <div style="overflow-x:auto"><table class="mini">
+          <thead><tr><th>ช่อง</th><th>ลูกค้าใหม่</th><th>ตัวอย่างเมื่อขาด</th></tr></thead>
+          <tbody>
+            <tr><td>ที่อยู่</td><td><b>บังคับ</b></td><td><div class="vis" style="margin:0;max-width:260px"><div class="f bad">เลขที่ ถนน ตำบล …</div><span class="chip miss" style="justify-self:start">ขาด ที่อยู่</span></div></td></tr>
+            <tr><td>เบอร์โทร</td><td><b>บังคับ</b> อย่างน้อย 1 เบอร์</td><td><div class="vis" style="margin:0;max-width:260px"><div class="f bad">ยังไม่มีเบอร์</div><span class="chip miss" style="justify-self:start">ขาด เบอร์โทร</span></div></td></tr>
+            <tr><td>ชื่อผู้ติดต่อ</td><td>ไม่บังคับ</td><td><span class="hint">ไม่ขึ้นแดง ไม่นับเป็นขาด</span></td></tr>
+          </tbody>
+        </table></div>
+        <p class="err" style="font-size:12.5px;margin-top:8px">ข้อความที่แสดงเมื่อบันทึกไม่ได้: "ลูกค้าใหม่ต้องมีที่อยู่และเบอร์โทรอย่างน้อย 1 เบอร์"</p>
+        <p class="note">ลูกค้า Renew ที่ผูกกับลูกค้าเดิมไม่ต้องกรอกซ้ำ ใช้ข้อมูลเดิม (กรณีลูกค้าเดิมไม่มีข้อมูล ดูคำถามข้อ 3 ท้ายหน้า)</p>
+      </div>
+      <div class="card">
+        <h3 style="font-size:15px;margin-bottom:6px">ลองพิมพ์เบอร์โทร (จัดรูปแบบให้อัตโนมัติ)</h3>
+        <label class="f"><span class="hint">พิมพ์แต่ตัวเลข เช่น 0812345678 หรือ 021234567</span>
+          <input id="phoneDemo" type="tel" inputmode="tel" placeholder="08x-xxx-xxxx" aria-label="ลองพิมพ์เบอร์โทร" autocomplete="off"></label>
+        <ul class="fmt-list">
+          <li>มือถือ <code>08x-xxx-xxxx</code> · <code>09x-xxx-xxxx</code> · <code>06x-xxx-xxxx</code></li>
+          <li>กรุงเทพฯ <code>02-xxx-xxxx</code></li>
+          <li>ต่างจังหวัด <code>03x-xxx-xxx</code> · <code>04x-xxx-xxx</code> · <code>05x-xxx-xxx</code> · <code>07x-xxx-xxx</code></li>
+        </ul>
+        <p class="note">ใส่ได้หลายเบอร์ต่อลูกค้า (ปุ่ม "เพิ่มเบอร์") · เบอร์ซ้ำกันในลูกค้าเดียวกันไม่ได้</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== PART 2 ===================== -->
+  <section class="part" id="part2">
+    <h2>ส่วนที่ 2 · หน้ารายละเอียดลูกค้า (แผง "ข้อมูลลูกค้า")</h2>
+    <p class="lead">เพิ่มปุ่มดินสอ "แก้ที่อยู่" แบบเดียวกับที่แก้เบอร์ได้อยู่แล้ว (กดดินสอ → ช่องพิมพ์ในที่เดิม → ✓ บันทึก / ✗ ยกเลิก) ทุกครั้งที่บันทึกลงประวัติการแก้ไข</p>
+    <div class="rolebar">
+      <span style="font-weight:600">ดูในบทบาท (เฉพาะ mockup):</span>
+      <div class="seg" role="radiogroup" aria-label="สลับบทบาท" id="roleSeg">
+        <button type="button" role="radio" aria-checked="true" data-role="admin">แอดมิน</button>
+        <button type="button" role="radio" aria-checked="false" data-role="pm">PM</button>
+        <button type="button" role="radio" aria-checked="false" data-role="sup">หัวหน้างาน</button>
+      </div>
+    </div>
+    <div class="panels" id="panels"></div>
+    <p class="rolenote" id="roleNote"></p>
+  </section>
+
+  <!-- ===================== QUESTIONS ===================== -->
+  <section class="part" id="questions">
+    <h2>คำถามที่รอเจ้าของเลือก</h2>
+    <p class="lead">เลือกแล้วกล่องสรุปด้านล่างจะอัปเดตให้ คัดลอกส่งต่อได้เลย (ข้อที่ตัดสินแล้วเอาออกแล้ว)</p>
+
+    <div class="card q"><h3>1) ใช้หน้าตาแบบไหนในหน้าเปิดงาน?</h3>
+      <div class="choices">
+        <label class="ch"><input type="radio" name="q1" value="ก"><span><span class="t">แบบ ก — คอลัมน์ในตาราง</span><span class="d">เห็นครบในแถวเดียว แต่ตารางกว้างมาก</span></span></label>
+        <label class="ch"><input type="radio" name="q1" value="ข"><span><span class="t">แบบ ข — ปุ่ม + ป๊อปอัป</span><span class="d">ตารางไม่กว้าง แต่ต้องกดเปิดทุกแถว</span></span></label>
+        <label class="ch"><input type="radio" name="q1" value="ค" checked><span><span class="t">แบบ ค — แถวย่อยกางได้ (แนะนำ)</span><span class="d">ตารางไม่กว้าง ไม่มีหน้าต่างบัง แถวที่ขาดกางเอง</span></span></label>
+      </div>
+    </div>
+
+    <div class="card q"><h3>2) แถว Renew (ผูกลูกค้าเดิม) จะให้ข้อมูลติดต่อของลูกค้าเดิมเป็นแบบไหน?</h3>
+      <div class="choices">
+        <label class="ch"><input type="radio" name="q2" value="อ่านอย่างเดียว" checked><span><span class="t">(1) แสดงให้ดูอย่างเดียว</span><span class="d">มีข้อความ "แก้ได้ที่หน้ารายละเอียดลูกค้า" · ปลอดภัย ไม่เผลอแก้ทับ</span></span></label>
+        <label class="ch"><input type="radio" name="q2" value="แก้ในที่เดิมได้"><span><span class="t">(2) แก้ในที่เดิมได้</span><span class="d">สะดวกขึ้น แต่มีคำเตือนว่า "แก้ตรงนี้จะเปลี่ยนข้อมูลลูกค้าเดิมด้วย"</span></span></label>
+      </div>
+    </div>
+
+    <div class="card q"><h3>3) ถ้าลูกค้าเดิมที่เลือก Renew ไม่มีที่อยู่ / เบอร์โทรในระบบเลย ให้ทำอย่างไร?</h3>
+      <div class="choices">
+        <label class="ch"><input type="radio" name="q3" value="บังคับกรอก"><span style="flex:1;min-width:0"><span class="t">(ก) บังคับกรอกตอนเปิดงาน</span><span class="d">ขึ้นสีแดง บันทึกแถวไม่ได้จนกว่าจะกรอก</span>
+          <span class="vis" aria-hidden="true">
+            <span><b>ร้านสมมติ ซีฟู้ด</b> <span class="chip renew">Renew</span></span>
+            <span class="f bad">ที่อยู่: (ว่าง)</span><span class="f bad">เบอร์โทร: (ว่าง)</span>
+            <span><span class="chip miss">ขาด ที่อยู่ · เบอร์โทร</span></span>
+            <span class="err" style="margin:0">ลูกค้าเดิมยังไม่มีข้อมูลติดต่อ — กรอกก่อนจึงบันทึกได้ (ปุ่มบันทึกแถวกดไม่ได้)</span>
+          </span></span></label>
+        <label class="ch"><input type="radio" name="q3" value="เตือนแต่บันทึกได้" checked><span style="flex:1;min-width:0"><span class="t">(ข) เตือนอย่างเดียว บันทึกได้</span><span class="d">ขึ้นสีเหลือง ไม่ขวางการบันทึก ไปกรอกทีหลังได้</span>
+          <span class="vis" aria-hidden="true">
+            <span><b>ร้านสมมติ ซีฟู้ด</b> <span class="chip renew">Renew</span></span>
+            <span class="f amber">ที่อยู่: (ว่าง)</span><span class="f amber">เบอร์โทร: (ว่าง)</span>
+            <span><span class="chip warn">เตือน ไม่มีที่อยู่ · เบอร์โทร</span></span>
+            <span class="note" style="margin:0;color:var(--warn)">ลูกค้าเดิมยังไม่มีข้อมูลติดต่อ — บันทึกได้ แล้วไปเพิ่มที่หน้ารายละเอียดลูกค้าทีหลัง</span>
+          </span></span></label>
+      </div>
+    </div>
+
+    <div class="answer" aria-live="polite">
+      <b>สรุปคำตอบ (อัปเดตอัตโนมัติ)</b>
+      <pre id="answerText"></pre>
+      <button class="btn" type="button" id="copyBtn">คัดลอกคำตอบ</button> <span class="hint" id="copyMsg"></span>
+    </div>
+  </section>
+</main>
+
+<dialog class="pop" id="dlg" aria-labelledby="dlgTitle">
+  <div class="pop-head">
+    <div><h2 id="dlgTitle">ข้อมูลติดต่อ</h2><p>ข้อมูลสมมติ · แบบ ข</p></div>
+    <button class="pop-x" type="button" id="dlgX" aria-label="ปิด">✕</button>
+  </div>
+  <div class="pop-body" id="dlgBody"></div>
+  <div class="pop-foot"><span id="dlgSt"></span><button class="btn primary" type="button" id="dlgOk">เสร็จ</button></div>
+</dialog>
+
+<script>
+(function(){
+  "use strict";
+  var NEWERR = "ลูกค้าใหม่ต้องมีที่อยู่และเบอร์โทรอย่างน้อย 1 เบอร์";
+  function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];});}
+
+  /* ---------- เบอร์โทร ---------- */
+  function fmtPhone(v){
+    var d=String(v).replace(/\D/g,"").slice(0,10), a,b,c;
+    if(d.indexOf("02")===0){d=d.slice(0,9);a=d.slice(0,2);b=d.slice(2,5);c=d.slice(5,9);}
+    else{a=d.slice(0,3);b=d.slice(3,6);c=d.slice(6,10);}
+    return [a,b,c].filter(Boolean).join("-");
+  }
+  function phoneOk(p){var n=String(p).replace(/\D/g,"").length;return n>=9;}
+
+  /* ---------- ข้อมูลสมมติ ---------- */
+  function seed(){return [
+    {id:1,no:1,type:"new",name:"บริษัท สมมติ เทรดดิ้ง จำกัด",addr:"99/1 ถ.สมมติ ต.ในเมือง อ.เมือง จ.นครปฐม 73000",phones:["081-234-5678","034-123-456"],contact:"คุณสมศรี ตัวอย่าง"},
+    {id:2,no:2,type:"new",name:"ร้านอาหาร สมมติ ครัว",addr:"",phones:[],contact:""},
+    {id:3,no:3,type:"renew",mode:1,name:"โรงแรม สมมติ รีสอร์ท (ลูกค้าเดิม)",addr:"12 ม.5 ถ.เพชรเกษม ต.หัวหิน อ.หัวหิน จ.ประจวบคีรีขันธ์ 77110",phones:["032-511-222","089-765-4321"],contact:"คุณสมชาย ตัวอย่าง"},
+    {id:4,no:4,type:"renew",mode:2,name:"คลินิก สมมติ การแพทย์ (ลูกค้าเดิม)",addr:"45 ซ.สมมติ 3 ถ.พระราม 2 แขวงสมมติ เขตบางขุนเทียน กรุงเทพฯ 10150",phones:["02-123-4567"],contact:""}
+  ];}
+  var S={a:seed(),b:seed(),c:seed()};
+  var openSub={a:{},b:{},c:{2:true,4:true}};
+  function row(o,id){return S[o].filter(function(r){return r.id==id;})[0];}
+
+  function missing(r){
+    if(r.type==="renew")return [];
+    var m=[]; if(!r.addr.trim())m.push("ที่อยู่");
+    if(!r.phones.some(phoneOk))m.push("เบอร์โทร");
+    return m;
+  }
+  function stHtml(r){var m=missing(r);
+    return m.length?'<span class="chip miss">ขาด '+m.join(" · ")+'</span>':'<span class="chip ok">ครบ</span>';}
+  function errHtml(r){return missing(r).length?NEWERR:"";}
+
+  /* ---------- ช่องกรอกที่ใช้ร่วมกันทุกแบบ ---------- */
+  function ro(r){return r.type==="renew"&&r.mode===1;}
+  function addrCell(o,r){
+    if(ro(r))return '<div class="ro"><span class="lock">ดูอย่างเดียว</span>'+(esc(r.addr)||"—")+'</div>';
+    var bad=r.type==="new"&&!r.addr.trim();
+    return '<textarea rows="2" aria-label="ที่อยู่" data-o="'+o+'" data-r="'+r.id+'" data-f="addr" class="'+(bad?"bad":"")+(r.type==="renew"?" warnf":"")+'" placeholder="เลขที่ ถนน ตำบล อำเภอ จังหวัด รหัสไปรษณีย์">'+esc(r.addr)+'</textarea>';
+  }
+  function phoneCell(o,r){
+    if(ro(r))return '<div class="ro"><span class="lock">ดูอย่างเดียว</span>'+(r.phones.map(function(p){return '<span class="pchip">'+esc(p)+'</span>';}).join("")||"—")+'</div>';
+    var bad=r.type==="new"&&!r.phones.some(phoneOk);
+    var h='<div class="phones'+(bad?" bad":"")+(r.type==="renew"?" warnf":"")+'" data-o="'+o+'" data-r="'+r.id+'" data-ph="1">';
+    r.phones.forEach(function(p,i){
+      h+='<span class="pin"><input type="tel" inputmode="tel" autocomplete="off" aria-label="เบอร์โทรที่ '+(i+1)+'" placeholder="08x-xxx-xxxx" data-o="'+o+'" data-r="'+r.id+'" data-f="phone" data-i="'+i+'" value="'+esc(p)+'"><button class="x" type="button" aria-label="ลบเบอร์ที่ '+(i+1)+'" data-act="delphone" data-o="'+o+'" data-r="'+r.id+'" data-i="'+i+'">×</button></span>';
+    });
+    if(!r.phones.length)h+='<span class="hint">ยังไม่มีเบอร์</span>';
+    h+='<button class="btn add" type="button" data-act="addphone" data-o="'+o+'" data-r="'+r.id+'">+ เพิ่มเบอร์</button></div>';
+    return h;
+  }
+  function contactCell(o,r){
+    if(ro(r))return '<div class="ro"><span class="lock">ดูอย่างเดียว</span>'+(esc(r.contact)||"—")+'</div>';
+    return '<input type="text" aria-label="ชื่อผู้ติดต่อ (ไม่บังคับ)" placeholder="ชื่อผู้ติดต่อ (ไม่บังคับ)" maxlength="80" data-o="'+o+'" data-r="'+r.id+'" data-f="contact" class="'+(r.type==="renew"?"warnf":"")+'" value="'+esc(r.contact)+'">';
+  }
+  function renewNote(r){
+    if(r.type!=="renew")return "";
+    return r.mode===1
+      ?'<p class="note infobox">ข้อมูลของลูกค้าเดิม ดูอย่างเดียว · แก้ได้ที่หน้ารายละเอียดลูกค้า</p>'
+      :'<p class="note warnbox">คำเตือน: แก้ตรงนี้จะเปลี่ยนข้อมูลของลูกค้าเดิมในระบบด้วย (ลงประวัติการแก้ไข)</p>';
+  }
+  function statusCell(o,r,withNote){
+    return '<span data-st="'+o+'-'+r.id+'">'+stHtml(r)+'</span><span class="err" data-err="'+o+'-'+r.id+'">'+errHtml(r)+'</span>'+(withNote?renewNote(r):"");
+  }
+  function typeCell(r){
+    return r.type==="new"?'<span class="chip new">ใหม่</span>':'<span class="chip renew">Renew</span><div class="hint">'+(r.mode===1?"ตัวเลือก (1) ดูอย่างเดียว":"ตัวเลือก (2) แก้ได้")+'</div>';
+  }
+  function renewCell(r){return r.type==="renew"?esc(r.name):'<span class="hint">—</span>';}
+  function shortSummary(r){
+    var a=r.addr.trim();var s=a?esc(a.length>34?a.slice(0,34)+"…":a):"ยังไม่มีที่อยู่";
+    var n=r.phones.filter(phoneOk).length;
+    return s+" · "+n+" เบอร์"+(r.contact.trim()?" · "+esc(r.contact):"");
+  }
+
+  /* ---------- วาดตาราง ---------- */
+  var HEAD_BASE='<th>ลำดับ</th><th>รายชื่อ</th><th>ประเภทงาน</th><th>ลูกค้าเดิม (Renew)</th><th class="dots">…</th>';
+  function baseCells(o,r){
+    return '<td>'+r.no+'</td><td class="nm">'+(r.type==="renew"?esc(r.name):esc(r.name))+'</td><td>'+typeCell(r)+'</td><td>'+renewCell(r)+'</td><td class="dots">…</td>';
+  }
+  function renderTable(o){
+    var h='<table class="xl"><thead><tr>'+HEAD_BASE;
+    if(o==="a")h+='<th class="newcol" style="min-width:270px">ที่อยู่ <span class="req">*</span> (ใหม่)</th><th class="newcol" style="min-width:250px">เบอร์โทร <span class="req">*</span> (ใหม่)</th><th class="newcol" style="min-width:190px">ชื่อผู้ติดต่อ (ใหม่)</th>';
+    else h+='<th class="newcol" style="min-width:210px">ข้อมูลติดต่อ (ใหม่)</th>';
+    h+='<th style="min-width:200px">สถานะ</th></tr></thead><tbody>';
+    S[o].forEach(function(r){
+      var bad=missing(r).length>0;
+      var key=o+"-"+r.id;
+      h+='<tr data-row="'+key+'" class="'+(bad?"badrow":"")+'">'+baseCells(o,r);
+      if(o==="a"){
+        h+='<td>'+addrCell(o,r)+'</td><td>'+phoneCell(o,r)+'</td><td>'+contactCell(o,r)+'</td>';
+      }else if(o==="b"){
+        h+='<td><button class="btn '+(bad?"miss":"")+'" type="button" data-act="open" data-o="b" data-r="'+r.id+'">ข้อมูลติดต่อ ›</button><p class="sum" data-sum="b-'+r.id+'">'+shortSummary(r)+'</p></td>';
+      }else{
+        var ex=!!openSub.c[r.id];
+        h+='<td><button class="tgl" type="button" aria-expanded="'+ex+'" data-act="toggle" data-o="c" data-r="'+r.id+'"><span class="ar">›</span>ข้อมูลติดต่อ</button><p class="sum" data-sum="c-'+r.id+'">'+shortSummary(r)+'</p></td>';
+      }
+      h+='<td>'+statusCell(o,r,o==="a")+'</td></tr>';
+      if(o==="c"&&openSub.c[r.id]){
+        h+='<tr class="sub '+(bad?"badrow":"")+'" data-row="c-sub-'+r.id+'"><td colspan="7"><div class="subwrap">'+renewNote(r)+'<div class="subgrid" style="margin-top:6px">'
+         +'<div class="col"><label class="f"><span>ที่อยู่'+(r.type==="new"?' <span class="req">*</span>':'')+'</span>'+addrCell(o,r)+'</label></div>'
+         +'<div class="col"><div class="f"><span style="display:block;font-size:12px;font-weight:600;margin-bottom:3px">เบอร์โทร'+(r.type==="new"?' <span class="req">*</span> (อย่างน้อย 1 เบอร์)':'')+'</span>'+phoneCell(o,r)+'</div></div>'
+         +'<div class="col"><label class="f"><span>ชื่อผู้ติดต่อ (ไม่บังคับ)</span>'+contactCell(o,r)+'</label></div></div></div></td></tr>';
+      }
+    });
+    h+='</tbody></table>';
+    document.getElementById("tw-"+o).innerHTML=h;
+  }
+  function renderAll(){renderTable("a");renderTable("b");renderTable("c");}
+
+  function refresh(o,id){
+    var r=row(o,id),key=o+"-"+id,bad=missing(r).length>0;
+    document.querySelectorAll('[data-st="'+key+'"]').forEach(function(e){e.innerHTML=stHtml(r);});
+    document.querySelectorAll('[data-err="'+key+'"]').forEach(function(e){e.textContent=errHtml(r);});
+    document.querySelectorAll('[data-sum="'+key+'"]').forEach(function(e){e.innerHTML=shortSummary(r);});
+    var tr=document.querySelector('tr[data-row="'+key+'"]');if(tr)tr.classList.toggle("badrow",bad);
+    var sr=document.querySelector('tr[data-row="'+o+'-sub-'+id+'"]');if(sr)sr.classList.toggle("badrow",bad);
+    if(r.type==="new"){
+      document.querySelectorAll('textarea[data-o="'+o+'"][data-r="'+id+'"]').forEach(function(e){e.classList.toggle("bad",!r.addr.trim());});
+      document.querySelectorAll('.phones[data-o="'+o+'"][data-r="'+id+'"]').forEach(function(e){e.classList.toggle("bad",!r.phones.some(phoneOk));});
+      var openBtn=document.querySelector('button[data-act="open"][data-r="'+id+'"]');
+      if(openBtn)openBtn.classList.toggle("miss",bad);
+    }
+  }
+
+  /* ---------- dialog (แบบ ข) ---------- */
+  var dlg=document.getElementById("dlg"),dlgRow=null;
+  function fillDlg(){
+    var r=row("b",dlgRow);
+    document.getElementById("dlgTitle").textContent="ข้อมูลติดต่อ · "+r.name;
+    document.getElementById("dlgBody").innerHTML=renewNote(r)
+      +'<label class="f"><span>ที่อยู่'+(r.type==="new"?' <span class="req">*</span>':'')+'</span>'+addrCell("b",r)+'</label>'
+      +'<div class="f"><span style="display:block;font-size:12.5px;font-weight:600;margin-bottom:3px">เบอร์โทร'+(r.type==="new"?' <span class="req">*</span> (อย่างน้อย 1 เบอร์)':'')+'</span>'+phoneCell("b",r)+'</div>'
+      +'<label class="f"><span>ชื่อผู้ติดต่อ (ไม่บังคับ)</span>'+contactCell("b",r)+'</label>'
+      +'<span class="err" data-err="b-'+r.id+'">'+errHtml(r)+'</span>';
+    document.getElementById("dlgSt").innerHTML='<span data-st="b-'+r.id+'">'+stHtml(r)+'</span>';
+  }
+  function closeDlg(){if(dlg.open)dlg.close();renderTable("b");}
+  document.getElementById("dlgOk").addEventListener("click",closeDlg);
+  document.getElementById("dlgX").addEventListener("click",closeDlg);
+  dlg.addEventListener("cancel",function(){setTimeout(function(){renderTable("b");},0);});
+
+  /* ---------- ตัวจัดการเหตุการณ์ (delegation) ---------- */
+  document.addEventListener("input",function(e){
+    var t=e.target;if(!t.dataset||!t.dataset.o||!t.dataset.f)return;
+    var r=row(t.dataset.o,t.dataset.r);if(!r)return;
+    if(t.dataset.f==="addr")r.addr=t.value;
+    else if(t.dataset.f==="contact")r.contact=t.value;
+    else if(t.dataset.f==="phone"){var f=fmtPhone(t.value);t.value=f;r.phones[+t.dataset.i]=f;}
+    refresh(t.dataset.o,t.dataset.r);
+  });
+  document.addEventListener("click",function(e){
+    var b=e.target.closest("[data-act]");if(!b)return;
+    var o=b.dataset.o,id=b.dataset.r,act=b.dataset.act,r=id?row(o,id):null;
+    if(act==="addphone"){r.phones.push("");rerender(o,id);var ins=document.querySelectorAll('input[data-f="phone"][data-o="'+o+'"][data-r="'+id+'"]');if(ins.length)ins[ins.length-1].focus();}
+    else if(act==="delphone"){r.phones.splice(+b.dataset.i,1);rerender(o,id);}
+    else if(act==="open"){dlgRow=id;fillDlg();dlg.showModal();}
+    else if(act==="toggle"){openSub.c[id]=!openSub.c[id];renderTable("c");}
+  });
+  function rerender(o,id){
+    if(o==="b"&&dlg.open){fillDlg();refresh("b",id);}
+    else renderTable(o);
+  }
+
+  /* ---------- ตัวอย่างพิมพ์เบอร์ ---------- */
+  document.getElementById("phoneDemo").addEventListener("input",function(e){e.target.value=fmtPhone(e.target.value);});
+
+  /* ---------- Part 2: InfoPanel ---------- */
+  var ROLES={admin:"แอดมิน",pm:"PM (host)",sup:"หัวหน้างาน"};
+  var role="admin";
+  var OLD="55/3 ถ.สมมติ ต.ในเมือง อ.เมือง จ.นครปฐม 73000";
+  var NEW="55/3 ซ.สมมติ 7 ถ.สมมติ ต.ในเมือง อ.เมือง จ.นครปฐม 73000 (ตึกสีฟ้า ชั้น 2)";
+  function canEdit(){return true;} /* เจ้าของตัดสินแล้ว: ทั้ง 3 บทบาทแก้ได้ */
+  var PEN='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
+  var CHK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
+  var XX='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>';
+  function pen(label,hl){return canEdit()?'<button type="button" class="ibtn'+(hl?" hl":"")+'" aria-label="แก้'+label+'" title="แก้'+label+'">'+PEN+'</button>':'';}
+  function irow(l,body){return '<div class="irow"><dt>'+l+'</dt><dd>'+body+'</dd></div>';}
+  function panel(state){
+    var name="คุณสมมติ ("+ROLES[role]+")";
+    var addrBody;
+    if(state==="edit"){
+      addrBody='<div class="edrow"><textarea rows="3" aria-label="ที่อยู่" style="min-height:76px">'+esc(NEW)+'</textarea><span style="display:flex;flex-direction:column"><button type="button" class="ibtn ok" aria-label="บันทึก" title="บันทึก (Ctrl+Enter)" style="margin:0">'+CHK+'</button><button type="button" class="ibtn" aria-label="ยกเลิก" title="ยกเลิก (Esc)" style="margin:0">'+XX+'</button></span></div><p class="hint" style="margin-top:2px">Ctrl+Enter บันทึก · Esc ยกเลิก · ลงประวัติการแก้ไขทุกครั้ง</p>';
+    }else{
+      addrBody='<span class="line"><span>'+esc(state==="saved"?NEW:OLD)+'</span>'+pen("ที่อยู่",true)+'</span>';
+    }
+    var foot=state==="saved"
+      ?'<div class="ifoot fresh">แก้ล่าสุด 1 ธ.ค. 2569 โดย '+esc(name)+'</div>'
+      :'<div class="ifoot">แก้ล่าสุด 20 พ.ย. 2569 โดย คุณตัวอย่าง (แอดมิน)</div>';
+    var xnote=role==="sup"&&state==="edit"?'<div class="ifoot" style="background:var(--warn-soft);color:var(--warn)">ลูกค้าของทีมอื่น: ระบบถามยืนยัน 1 ครั้ง แล้วบันทึกว่าแก้ข้ามทีม (เหมือนการแก้เบอร์ในปัจจุบัน)</div>':'';
+    return '<aside class="info" aria-label="ข้อมูลลูกค้า (ข้อมูลสมมติ)">'
+      +'<h4>ข้อมูลลูกค้า <span class="pdpa">PDPA</span></h4>'
+      +(state==="saved"?'<p class="toastbar" role="status">บันทึกแล้ว (ลงประวัติการแก้ไข)</p>':'')
+      +'<dl>'
+      +irow("สาขา","นครปฐม · เขต 1")
+      +irow("ทีมที่เข้าล่าสุด","T3 <span class=\"hint\">· 18 พ.ย. 2569</span>")
+      +irow("ประเภท","โรงงาน")
+      +irow("ผู้ติดต่อ",'<span class="line"><span>คุณสมศรี ตัวอย่าง</span>'+pen("ผู้ติดต่อ",false)+'</span>')
+      +irow("โทร",'<div style="display:grid;gap:4px"><span class="line"><span>081-234-5678 <span class="hint">· คุณสมศรี</span></span>'+pen("เบอร์ 081-234-5678",false)+'</span><span class="line"><span>034-123-456 <span class="hint">· ฝ่ายบัญชี</span></span>'+pen("เบอร์ 034-123-456",false)+'</span></div>')
+      +irow("ที่อยู่ <span class=\"newtag\">ใหม่</span>",addrBody)
+      +irow("หมายเหตุ",'<span class="line"><span class="hint">—</span>'+pen("หมายเหตุ",false)+'</span>')
+      +'</dl>'+xnote+foot+'</aside>';
+  }
+  function renderPanels(){
+    var h='';
+    [["view","1) ดูปกติ"],["edit","2) กำลังแก้ที่อยู่"],["saved","3) บันทึกแล้ว"]].forEach(function(s){
+      h+='<div><div class="pcap">'+s[1]+' <span class="chip new">ข้อมูลสมมติ</span></div>'+panel(s[0])+'</div>';
+    });
+    document.getElementById("panels").innerHTML=h;
+    document.getElementById("roleNote").textContent="บทบาทที่เลือก: "+ROLES[role]+" — เห็นปุ่มดินสอแก้ที่อยู่และเบอร์ (ทั้ง 3 บทบาทเห็น ตามที่เจ้าของตัดสินแล้ว)"+(role==="sup"?" · หัวหน้างานแก้ลูกค้าทีมอื่นต้องกดยืนยันข้ามทีมก่อน":"");
+  }
+  document.getElementById("roleSeg").addEventListener("click",function(e){
+    var b=e.target.closest("button[data-role]");if(!b)return;
+    role=b.dataset.role;
+    this.querySelectorAll("button").forEach(function(x){x.setAttribute("aria-checked",String(x===b));});
+    renderPanels();
+  });
+
+  /* ---------- คำถาม + สรุป ---------- */
+  function val(n){var e=document.querySelector('input[name="'+n+'"]:checked');return e?e.value:"(ยังไม่เลือก)";}
+  function answers(){
+    document.getElementById("answerText").textContent=
+      "1) หน้าตาหน้าเปิดงาน: แบบ "+val("q1")+"\n2) Renew ข้อมูลติดต่อลูกค้าเดิม: "+val("q2")+"\n3) Renew ที่ลูกค้าเดิมไม่มีข้อมูล: "+val("q3");
+  }
+  document.querySelectorAll('#questions input[type=radio]').forEach(function(i){i.addEventListener("change",answers);});
+  document.getElementById("copyBtn").addEventListener("click",function(){
+    var t=document.getElementById("answerText").textContent,m=document.getElementById("copyMsg");
+    try{navigator.clipboard.writeText(t).then(function(){m.textContent="คัดลอกแล้ว";},function(){m.textContent="คัดลอกไม่ได้ ให้เลือกข้อความแล้วคัดลอกเอง";});}
+    catch(err){m.textContent="คัดลอกไม่ได้ ให้เลือกข้อความแล้วคัดลอกเอง";}
+  });
+
+  /* ---------- ธีม ---------- */
+  document.getElementById("themeBtn").addEventListener("click",function(){
+    var r=document.documentElement,cur=r.getAttribute("data-theme");
+    if(!cur)cur=(window.matchMedia&&window.matchMedia("(prefers-color-scheme:dark)").matches)?"dark":"light";
+    r.setAttribute("data-theme",cur==="dark"?"light":"dark");
+  });
+  try{var p=new URLSearchParams(location.search).get("theme");if(p)document.documentElement.setAttribute("data-theme",p);}catch(e){}
+
+  renderAll();renderPanels();answers();
+})();
+</script>
+</body>
+</html>
