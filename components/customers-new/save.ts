@@ -18,7 +18,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { parseDuplicateMatches, type DuplicateCustomerMatch } from "./duplicateCustomer";
-import { CONFLICT_ERROR_CODE, describeDbError, isContactErrorCode, parseMissingDetail } from "./errors";
+import { CONFLICT_ERROR_CODE, describeDbError, isContactError, parseMissingDetail } from "./errors";
 import type { DraftCheck } from "./draftRow";
 import { buildSaveParams, parseSaveRow, type SaveOptions } from "./savePayload";
 import { customerTypeMismatch, type CustomerTypeMismatch } from "./saveRules";
@@ -79,7 +79,7 @@ export async function saveDraft(
       if (duplicates.length > 0) return { ok: false, error: describeDbError(error), duplicates };
     }
     if (error.code === CONFLICT_ERROR_CODE) return { ok: false, error: describeDbError(error), conflict: true };
-    if (isContactErrorCode(error.code)) {
+    if (isContactError(error)) {
       const missing = error.code === "CC005" ? parseMissingDetail(error.details) : undefined;
       return { ok: false, error: describeDbError(error), contactError: true, contactMissing: missing };
     }

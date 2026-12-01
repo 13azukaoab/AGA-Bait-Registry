@@ -42,6 +42,7 @@ import {
 } from "./draftRow";
 import { buildDeleteConfirmText, contractDeleteBlockReason } from "./deleteRules";
 import { loadContractById } from "./data";
+import { mergeReloadedRows, reloadSavedRow } from "./rowRefresh";
 import {
   contractFileBlockReason,
   draftFromSaved,
@@ -99,11 +100,6 @@ type Props = {
 
 
 /** เวลา a ใหม่กว่า b ไหม (สตริงจาก DB — อ่านไม่ออก = ถือว่าเก่ากว่า) */
-function isNewer(a: string, b: string): boolean {
-  const ta = Date.parse(a);
-  const tb = Date.parse(b);
-  return !Number.isNaN(ta) && (Number.isNaN(tb) || ta > tb);
-}
 
 
 export function NewContractsClient({
@@ -139,10 +135,8 @@ export function NewContractsClient({
   const [edits, setEdits] = useState<Record<string, EditState>>({});
   /** contractId ของแถวที่กำลังส่งบันทึก (กันกดซ้ำ) */
   const [savingEditId, setSavingEditId] = useState<string | null>(null);
-  /** แถวที่โหลดใหม่จากฐานข้อมูลหลังเจอ AG008 (ใช้แทนแถวจาก server จนกว่า router.refresh จะมาทับ) */
+  /** แถวที่โหลดใหม่จากฐานข้อมูล (หลังบันทึก/หลังเจอ AG008) ใช้แทนแถวจาก server จนกว่า router.refresh จะมาทับ (ดู rowRefresh.ts) */
   const [reloaded, setReloaded] = useState<Record<string, SavedContract>>({});
-  /** เวลาแก้ล่าสุดที่ RPC คืนหลังบันทึกสำเร็จ — ใช้แทนค่าเดิมกรณีกดแก้ซ้ำก่อน router.refresh จะมา */
-  const [knownUpdatedAt, setKnownUpdatedAt] = useState<Record<string, string>>({});
   const [reloadingId, setReloadingId] = useState<string | null>(null);
   const [showErrors, setShowErrors] = useState(false);
   // M34: บอกแถบแจ้งเวอร์ชันใหม่ว่ามีข้อมูลที่ยังไม่บันทึก (ไม่กระทบ logic บันทึก)
@@ -154,20 +148,11 @@ export function NewContractsClient({
   // ข้อมูลจาก server ชุดใหม่ (หลัง router.refresh) ถูกต้องที่สุด → ล้างค่าชั่วคราวทิ้ง
   useEffect(() => {
     setReloaded({});
-    setKnownUpdatedAt({});
   }, [savedFromServer]);
 
   const saved = useMemo(
-    () =>
-      sortByOpenOrder(savedFromServer).map((s) => {
-        let row = s;
-        const fresh = reloaded[s.contractId];
-        if (fresh && isNewer(fresh.updatedAt, row.updatedAt)) row = fresh;
-        const known = knownUpdatedAt[s.contractId];
-        if (known && isNewer(known, row.updatedAt)) row = { ...row, updatedAt: known };
-        return row;
-      }),
-    [savedFromServer, reloaded, knownUpdatedAt],
+    () => mergeReloadedRows(sortByOpenOrder(savedFromServer), reloaded),
+    [savedFromServer, reloaded],
   );
   /** กล่องถามชื่อลูกค้าซ้ำ (AG001) — `resolve` ส่งคำตอบกลับให้ลูปบันทึกที่รออยู่ */
   const [dupPrompt, setDupPrompt] = useState<{
@@ -339,6 +324,14 @@ export function NewContractsClient({
         : all;
     });
 
+  /** หลังบันทึกสำเร็จ: โหลดสัญญาใบนี้ใหม่ทั้งแถว ก่อนปลดล็อกปุ่ม (กันบันทึกต่อจากค่าเก่า) */
+  async function refreshRow(contractId: string) {
+    await reloadSavedRow(
+      () => loadContractById(supabase, contractId, role),
+      (fresh) => setReloaded((all) => ({ ...all, [contractId]: fresh })),
+    );
+  }
+
   /**
    * "โหลดแถวใหม่" หลัง AG008: อ่านสัญญาใบนี้จากฐานข้อมูลใหม่ → ทิ้งค่าที่แก้ค้างไว้ → แสดงค่าล่าสุด
    * (ผู้ใช้กด แก้ ใหม่ได้จากค่าล่าสุด) · อ่านไม่ได้ = แจ้งบนแถว ไม่ทิ้งงานที่พิมพ์ไว้
@@ -398,10 +391,12 @@ export function NewContractsClient({
       // M23 / AG009: ส่งสัญญาเก่าที่ผูกไว้เดิมกลับเสมอ
       renewedFromContractId: s.renewedFrom?.contractId ?? null,
     });
+    if (!res.ok) {
+      setSavingEditId(null);
+      return { ok: false, error: res.error, conflict: res.conflict === true };
+    }
+    await refreshRow(s.contractId);
     setSavingEditId(null);
-    if (!res.ok) return { ok: false, error: res.error, conflict: res.conflict === true };
-    const newUpdatedAt = res.updatedAt;
-    if (newUpdatedAt) setKnownUpdatedAt((all) => ({ ...all, [s.contractId]: newUpdatedAt }));
     setToast("นัดบริการแล้ว");
     router.refresh();
     return { ok: true };
@@ -439,14 +434,13 @@ export function NewContractsClient({
       // M23 / AG009: ช่อง "ต่อมาจากสัญญาไหน" ล็อกหลังสร้าง — ส่งค่าเดิมจากฐานข้อมูลกลับเสมอ
       renewedFromContractId: s.renewedFrom?.contractId ?? null,
     });
-    setSavingEditId(null);
     if (!res.ok) {
+      setSavingEditId(null);
       setEditError(s.contractId, res.error, res.conflict === true);
       return;
     }
-    // ใช้เวลาแก้ล่าสุดที่ RPC คืนมาแทนค่าเดิม (กันกดแก้ซ้ำแล้วเจอ AG008 ปลอมก่อน refresh มา)
-    const newUpdatedAt = res.updatedAt;
-    if (newUpdatedAt) setKnownUpdatedAt((all) => ({ ...all, [s.contractId]: newUpdatedAt }));
+    await refreshRow(s.contractId);
+    setSavingEditId(null);
     cancelEdit(s.contractId);
     const no = edit.draft.contractNo.trim();
     const movedTo = monthOfDate(edit.draft.startDate);

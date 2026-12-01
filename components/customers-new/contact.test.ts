@@ -11,7 +11,7 @@ import {
   contactSummary,
   NEW_CUSTOMER_CONTACT_ERROR,
 } from "./contactRules";
-import { describeDbError, isContactErrorCode, parseMissingDetail } from "./errors";
+import { describeDbError, isContactError, parseMissingDetail } from "./errors";
 import { toExistingContact } from "./existingContact";
 import { buildSaveParams, parseSaveRow } from "./savePayload";
 import { countUnsavedCustomers, isDraftTouched } from "./unsavedWork";
@@ -208,16 +208,28 @@ describe("แปล error ข้อมูลติดต่อ", () => {
     expect(describeDbError({ code: "CC005", message: srv, details: '{"missing":["phone"]}' })).toBe(srv);
     expect(describeDbError({ code: "CC005", details: '{"missing":["address"]}' })).toContain("ที่อยู่");
   });
-  it("CC002 / CC003 / 22023 เป็นข้อความไทย (ไม่ตกเป็นข้อความทั่วไป)", () => {
+  it("CC002 / CC003 เป็นข้อความไทย (ไม่ตกเป็นข้อความทั่วไป)", () => {
     const generic = describeDbError({ code: "XX999" });
-    for (const code of ["CC002", "CC003", "22023"]) {
+    for (const code of ["CC002", "CC003"]) {
       const m = describeDbError({ code });
       expect(m).not.toBe(generic);
       expect(m).toMatch(/[ก-๙]/);
     }
-    expect(describeDbError({ code: "22023" })).toContain("หน้ารายละเอียดลูกค้า");
-    expect(isContactErrorCode("CC003")).toBe(true);
-    expect(isContactErrorCode("AG001")).toBe(false);
+    expect(isContactError({ code: "CC003" })).toBe(true);
+    expect(isContactError({ code: "AG001" })).toBe(false);
+  });
+  it("22023 นับเป็นเรื่องข้อมูลติดต่อเฉพาะเมื่อข้อความบอกว่าเป็นเรื่องติดต่อ", () => {
+    const address = { code: "22023", message: "ที่อยู่ลูกค้ามีอยู่แล้ว แก้ได้ที่หน้ารายละเอียดลูกค้า" };
+    const readonly = { code: "22023", message: "ลูกค้าเดิม: แก้ข้อมูลติดต่อที่หน้ารายละเอียดลูกค้า" };
+    for (const e of [address, readonly]) {
+      expect(isContactError(e)).toBe(true);
+      expect(describeDbError(e)).toBe(e.message);
+    }
+    for (const e of [{ code: "22023", message: "payload must be a json object" }, { code: "22023" }]) {
+      expect(isContactError(e)).toBe(false);
+      expect(describeDbError(e)).toMatch(/[ก-๙]/);
+      expect(describeDbError(e)).not.toContain("ที่อยู่");
+    }
   });
 });
 

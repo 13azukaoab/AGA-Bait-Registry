@@ -5,7 +5,7 @@
  *
  * Logic summary:
  *   * สิทธิ์แก้ = host · admin · หัวหน้างาน (customerPermissions.editContact) — ด่านจริงคือ RPC `save_customer_contact` (ทุก role ผ่าน RPC)
- *   * แก้ทีละช่อง: กดดินสอแถวไหน แถวนั้นเป็นช่องพิมพ์ในที่เดิม · Enter บันทึก (หมายเหตุใช้ Ctrl+Enter) · Esc ยกเลิก
+ *   * แก้ทีละช่อง: กดดินสอแถวไหน แถวนั้นเป็นช่องพิมพ์ในที่เดิม · Enter บันทึก (หมายเหตุ/ที่อยู่ใช้ Ctrl+Enter) · Esc ยกเลิก
  *   * ที่อยู่ (2.142/2.144): แก้ในที่เดิมแบบหมายเหตุ ส่งคีย์ `address` เฉพาะเมื่อเปลี่ยน · มีแล้วล้างไม่ได้ (validateAddress · RPC CC007) · ใช้ท้ายแผง 'แก้ข้อมูลติดต่อล่าสุด' เดียวกัน
  *   * ส่งเฉพาะช่องที่เปลี่ยน (buildContactPayload) — ไม่เปลี่ยน = ไม่เรียก RPC แจ้ง "ไม่มีการเปลี่ยนแปลง"
  *   * หัวหน้างานแก้ลูกค้าทีมอื่น: ถามยืนยัน 1 ครั้งต่อลูกค้า (customer_contact_is_cross_team ก่อนเปิดช่องแก้ · CC001 เป็นด่านสำรองตอนบันทึก)
@@ -199,7 +199,7 @@ export function InfoPanel({ data }: { data: CustomerDetailData }) {
 
   const editorButtons = (
     <span className="flex flex-none gap-1">
-      <button type="button" className={`${ICON_BTN} text-ok`} onClick={submit} disabled={busy} aria-label="บันทึก" title="บันทึก (Enter)">
+      <button type="button" className={`${ICON_BTN} text-ok`} onClick={submit} disabled={busy} aria-label="บันทึก" title={edit?.kind === "note" || edit?.kind === "address" ? "บันทึก (Ctrl+Enter)" : "บันทึก (Enter)"}>
         <Icon name="check" />
       </button>
       <button type="button" className={ICON_BTN} onClick={() => setEdit(null)} disabled={busy} aria-label="ยกเลิก" title="ยกเลิก (Esc)">
