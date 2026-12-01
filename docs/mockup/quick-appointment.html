@@ -26,6 +26,7 @@
   --tier-l:#a86c07; --tier-l-soft:#fbf0db; --tier-l-ink:#976106;
   --tier-xl:#c2561f; --tier-xl-soft:#fce6da; --tier-xl-ink:#ab4c1b;
   --on-tier:#fff;
+  --edit-row-bg:#cfe2f7;
   --radius:10px; --shadow:0 1px 2px rgba(20,40,70,.06),0 1px 3px rgba(20,40,70,.05);
   --shadow-pop:0 12px 40px rgba(20,40,70,.28);
   --scrim:rgba(10,20,35,.42);
@@ -42,6 +43,7 @@
   --tier-l:#d99b3e; --tier-l-soft:#332713; --tier-l-ink:#d99b3e;
   --tier-xl:#e07a4e; --tier-xl-soft:#3a2016; --tier-xl-ink:#e07a4e;
   --on-tier:#0b1420;
+  --edit-row-bg:#1a3a5c;
   --shadow:0 1px 2px rgba(0,0,0,.3); --shadow-pop:0 12px 40px rgba(0,0,0,.6); --scrim:rgba(0,0,0,.6);
 }}
 :root[data-theme="dark"]{
@@ -56,6 +58,7 @@
   --tier-l:#d99b3e; --tier-l-soft:#332713; --tier-l-ink:#d99b3e;
   --tier-xl:#e07a4e; --tier-xl-soft:#3a2016; --tier-xl-ink:#e07a4e;
   --on-tier:#0b1420;
+  --edit-row-bg:#1a3a5c;
   --shadow:0 1px 2px rgba(0,0,0,.3); --shadow-pop:0 12px 40px rgba(0,0,0,.6); --scrim:rgba(0,0,0,.6);
 }
 *{box-sizing:border-box}
@@ -159,6 +162,15 @@ input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid 
 .toast.show{display:block}
 :root[data-theme="dark"] .toast{color:var(--accent-fg)}
 
+
+/* ไฮไลต์แถวที่กำลังแก้ (แบบเข้ม) */
+.edbadge{display:inline-block;font-size:11.5px;font-weight:700;background:var(--accent);color:var(--accent-fg);border-radius:999px;padding:1px 9px;margin-bottom:2px}
+#tw[data-hl="strong"] tr.editing td{background:var(--edit-row-bg);color:var(--fg);box-shadow:inset 0 2px 0 var(--accent),inset 0 -2px 0 var(--accent)}
+#tw[data-hl="strong"] tr.editing td:first-child{box-shadow:inset 5px 0 0 var(--accent),inset 0 2px 0 var(--accent),inset 0 -2px 0 var(--accent)}
+#tw[data-hl="strong"] tr.editing td:last-child{box-shadow:inset -2px 0 0 var(--accent),inset 0 2px 0 var(--accent),inset 0 -2px 0 var(--accent)}
+#tw[data-hl="strong"] tbody.has-edit tr:not(.editing){opacity:.6}
+#tw[data-hl="old"] .edbadge{display:none}
+
 /* แถบเดโม */
 .demo{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:12px;font-size:12.5px;color:var(--fg-muted)}
 .demo .seg button{padding:6px 12px}
@@ -204,10 +216,15 @@ input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid 
       <button type="button" role="radio" aria-checked="false" data-mode="row">โหมดแก้ทีละแถว</button>
     </div>
     <button class="btn" type="button" id="resetBtn">เริ่มใหม่</button>
+    <span class="lbl">ไฮไลต์แถวที่แก้</span>
+    <div class="seg" role="radiogroup" aria-label="สลับแบบไฮไลต์" id="hlSeg">
+      <button type="button" role="radio" aria-checked="true" data-hl="strong">แบบเข้ม (แนะนำ)</button>
+      <button type="button" role="radio" aria-checked="false" data-hl="old">แบบเดิม</button>
+    </div>
   </div>
   <p class="modehint" id="modeHint"></p>
 
-  <div class="tw" id="tw">
+  <div class="tw" id="tw" data-hl="strong">
     <table class="xl" id="tbl">
       <thead>
         <tr>
@@ -328,12 +345,13 @@ input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid 
         act='<div class="acts"><button class="btn sm" type="button" data-edit="'+r.id+'"'+(locked?' disabled title="บันทึกหรือยกเลิกแถวที่กำลังแก้ก่อน"':' title="แก้ทั้งแถว"')+'>แก้</button><button class="x" type="button" aria-label="ลบแถว" title="ลบแถว"'+(locked?' disabled style="opacity:.45;cursor:not-allowed"':'')+'>✕</button></div>';
       }
       html+='<tr class="'+cls+'" data-row="'+r.id+'">'
-        +'<td>'+r.no+'</td><td class="ct">'+r.ct+'</td><td class="nm">'+esc(r.name)+'</td><td>'+typeChip(r.type)+'</td>'
+        +'<td>'+r.no+'</td><td class="ct">'+(isEd?'<span class="edbadge">● กำลังแก้</span><br>':'')+r.ct+'</td><td class="nm">'+esc(r.name)+'</td><td>'+typeChip(r.type)+'</td>'
         +'<td>'+r.seller+'</td><td>'+r.branch+'</td><td>'+d+'</td><td>'+t+'</td><td>'+tm+'</td>'
         +'<td><span class="tier '+r.tier+'">'+r.tier.toUpperCase()+'</span></td>'
         +'<td><span class="chip state">'+(r.date?'นัดแล้ว':'รอนัด')+'</span></td><td>'+act+'</td></tr>';
     });
     $('tbody').innerHTML=html;
+    $('tbody').className=(editId!==null)?'has-edit':'';
     $('modeHint').textContent = mode==='quick'
       ? 'โหมดนัดด่วน: ลองกดชิปสีเหลือง "รอนัด" ในแถวที่ 1 หรือ 3 · หรือกด "แก้" เพื่อแก้ทั้งแถวแบบเดิมก็ได้'
       : 'โหมดแก้ทีละแถว: แถวที่ 2 กำลังแก้อยู่ (สีฟ้า) ปุ่ม "แก้" ของแถวอื่นกดไม่ได้ · เอาเมาส์ไปชี้ที่ปุ่มจะเห็นคำอธิบาย';
@@ -420,6 +438,8 @@ input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid 
     }
     var sg=e.target.closest('#stateSeg button');
     if(sg){ if(popId===null){var b=document.querySelector('[data-pop]'); if(b) openPop(+b.dataset.pop,b);} setState(sg.dataset.st); return; }
+    var hl=e.target.closest('#hlSeg button');
+    if(hl){ $('tw').dataset.hl=hl.dataset.hl; var hb=document.querySelectorAll('#hlSeg button'); for(var j=0;j<hb.length;j++) hb[j].setAttribute('aria-checked',hb[j]===hl); return; }
     var md=e.target.closest('#modeSeg button');
     if(md){ setMode(md.dataset.mode); return; }
     if(popId!==null && !e.target.closest('#pov') && !e.target.closest('.theme-btn')){ closePop(); }
