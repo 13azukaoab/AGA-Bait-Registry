@@ -164,7 +164,8 @@ export function SellerInput({
   }
 
   return (
-    <div className="flex items-center gap-1">
+    // min-w: ช่องชื่อไม่ถูกบีบจนอ่านไม่ออกเมื่อมีป้าย "ใหม่" ต่อท้าย
+    <div className="flex min-w-[150px] items-center gap-1">
       <input
         ref={inputRef}
         type="text"
@@ -175,7 +176,7 @@ export function SellerInput({
         aria-autocomplete="list"
         aria-activedescendant={open && active >= 0 ? `${baseId}-opt-${active}` : undefined}
         aria-invalid={invalid || undefined}
-        aria-describedby={isNew ? hintId : undefined}
+        aria-describedby={isNew && !open ? hintId : undefined}
         autoComplete="off"
         maxLength={SELLER_NAME_MAX}
         disabled={disabled}
@@ -190,9 +191,10 @@ export function SellerInput({
         onFocus={() => setFocused(true)}
         onBlur={handleBlur}
         onKeyDown={handleKeyDown}
-        className={className}
+        className={cx("min-w-0 flex-1", className)}
       />
-      {isNew ? (
+      {/* ป้าย "ใหม่" แสดงเมื่อรายการแนะนำปิดแล้ว (ระหว่างพิมพ์บางส่วนยังไม่รู้ว่าเป็นชื่อใหม่จริงไหม) */}
+      {isNew && !open ? (
         <>
           <span
             aria-hidden="true"

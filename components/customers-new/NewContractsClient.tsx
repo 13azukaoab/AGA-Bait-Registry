@@ -770,7 +770,7 @@ export function NewContractsClient({
               <th scope="col" className={cx(TH, "w-[52px] text-center")}>เบิกด่วน</th>
               <th scope="col" className={cx(TH, "w-[110px]")}>ประเภทงาน</th>
               <th scope="col" className={cx(TH, "w-[150px]")}>ลูกค้าเดิม (Renew)</th>
-              <th scope="col" className={cx(TH, "w-[140px]")}>ผู้ขาย</th>
+              <th scope="col" className={cx(TH, "w-[180px]")}>ผู้ขาย</th>
               <th scope="col" className={cx(TH, "w-[100px]")}>ตำแหน่ง</th>
               <th scope="col" className={cx(TH, "w-[130px]")}>สาขา</th>
               <th scope="col" className={cx(TH, "w-[70px]")}>เขต</th>
