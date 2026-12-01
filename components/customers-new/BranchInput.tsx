@@ -63,6 +63,7 @@ export function BranchInput({
 
   function choose(b: BranchOption) {
     onChange(b.name);
+    setTyped(false); // กดช่องซ้ำหลังเลือก = เห็นทุกสาขาอีกครั้ง
     setDismissed(true);
     setActive(-1);
   }
