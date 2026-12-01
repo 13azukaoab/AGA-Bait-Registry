@@ -14,6 +14,7 @@
 import { useMemo } from "react";
 
 import { Button } from "@/components/ui";
+import { formatDmy } from "@/lib/dates/dmy";
 import { Pager } from "@/components/ui";
 
 import {
@@ -229,12 +230,12 @@ export function StationsTab({ data, ui, onUi }: { data: CustomerDetailData; ui: 
                               </>
                             ) : s.collectedAt ? (
                               <>
-                                {fmtDate(s.collectedAt.slice(0, 10))}
+                                {formatDmy(s.collectedAt)}
                                 <div className="text-xs text-fg-muted">เก็บคืน</div>
                               </>
                             ) : s.removedAt ? (
                               <>
-                                {fmtDate(s.removedAt.slice(0, 10))}
+                                {formatDmy(s.removedAt)}
                                 <div className="text-xs text-fg-muted">{s.status === "lost" ? "หาย" : s.status === "withdrawn" ? "ถอนออก" : "ถอด"}</div>
                               </>
                             ) : (

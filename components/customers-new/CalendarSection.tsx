@@ -14,6 +14,7 @@
 import { useMemo, useRef, useState } from "react";
 
 import { Chip, TierBadge, cx } from "@/components/ui";
+import { formatDmy } from "@/lib/dates/dmy";
 import { monthLabel } from "@/lib/service/months";
 
 import {
@@ -56,8 +57,8 @@ function dayInfo(iso: string) {
 }
 
 function dayLabel(iso: string): string {
-  const { day, weekday } = dayInfo(iso);
-  return `วัน${WEEKDAYS_FULL[weekday]}ที่ ${day} ${monthLabel(iso.slice(0, 7))}`;
+  const { weekday } = dayInfo(iso);
+  return `วัน${WEEKDAYS_FULL[weekday]}ที่ ${formatDmy(iso)}`;
 }
 
 function SaleChip({ type }: { type: CalendarJob["saleType"] }) {

@@ -16,7 +16,8 @@ import { cx } from "@/components/ui";
 
 import { HistoryIcon } from "./HistoryIcons";
 import type { VisitDetail } from "./historyData";
-import { changePhrase, describeAudit, formatMonthKey, formatThaiDate, formatThaiDateTime } from "./historyDiff";
+import { formatDmy, formatDmyDateTime } from "@/lib/dates/dmy";
+import { changePhrase, describeAudit, formatMonthKey } from "./historyDiff";
 import type { ExportCtx } from "./historyExport";
 import { bucketByDay } from "./historyGroups";
 import { ACTION_LABEL, kindLabel, kindOfTable } from "./historyLabels";
@@ -117,7 +118,7 @@ function GroupDetail({ e, load }: { e: VisitGroupEntry; load: HistoryListProps["
   return (
     <div className="text-[12.5px]">
       <div className="text-xs text-fg-muted">
-        รายการย่อยของกลุ่มนี้ <b className="text-fg">{e.count}</b> รายการ · กรอกเมื่อ {formatThaiDateTime(e.firstAt)}–{formatThaiDateTime(e.at).slice(-5)}
+        รายการย่อยของกลุ่มนี้ <b className="text-fg">{e.count}</b> รายการ · กรอกเมื่อ {formatDmyDateTime(e.firstAt)}–{formatDmyDateTime(e.at).slice(-5)}
       </div>
       {rows === undefined && <p className="m-0 mt-2 text-fg-muted">กำลังโหลดรายการย่อย…</p>}
       {rows === null && <p role="alert" className="m-0 mt-2 text-danger">โหลดรายการย่อยไม่สำเร็จ ลองกางใหม่อีกครั้ง</p>}
@@ -127,7 +128,7 @@ function GroupDetail({ e, load }: { e: VisitGroupEntry; load: HistoryListProps["
             <div key={r.id} className="flex flex-wrap gap-x-3 border-t border-border px-2.5 py-1.5 first:border-t-0">
               <span className="w-28 flex-none text-fg-muted">{r.contractNo}</span>
               <span className="min-w-0 flex-1 break-words">{r.customerName}</span>
-              <span className="text-fg-muted">เข้าบริการ {formatThaiDate(r.visitDate)}</span>
+              <span className="text-fg-muted">เข้าบริการ {formatDmy(r.visitDate)}</span>
             </div>
           ))}
           {rows.length > shown && (
@@ -154,7 +155,7 @@ function Detail({ e, lookup, closed, load }: { e: HistoryEntry; lookup: ExportCt
         <div role="note" className="mb-2 flex items-start gap-2 rounded-lg border border-warn bg-warn-soft px-3 py-2">
           <HistoryIcon name="lock" className="mt-0.5 text-warn" />
           <div>
-            <b>แก้หลังปิดเดือน</b> — แก้เมื่อ {formatThaiDateTime(r.changedAt)} แต่เป็นข้อมูลของเดือน {r.monthKey ? formatMonthKey(r.monthKey) : ""} ที่ปิดแล้ว
+            <b>แก้หลังปิดเดือน</b> — แก้เมื่อ {formatDmyDateTime(r.changedAt)} แต่เป็นข้อมูลของเดือน {r.monthKey ? formatMonthKey(r.monthKey) : ""} ที่ปิดแล้ว
             <div className="text-xs text-fg-muted">ระบบไม่ล็อกข้อมูล แต่ค่าที่ส่ง Dashboard ยังเป็นค่าเดิม จนกว่าจะสั่ง “คำนวณ snapshot ใหม่” ที่หน้าส่งข้อมูลและสรุปงานประจำเดือน</div>
           </div>
         </div>
@@ -190,8 +191,8 @@ export function HistoryList({ entries, view, lookup, openKeys, onToggle, loadGro
     return (
       <div className="max-w-3xl px-4 pb-1 pt-1.5">
         {bucketByDay(entries).map((b) => (
-          <section key={b.day} aria-label={formatThaiDate(b.day)}>
-            <h3 className="mb-1 mt-3.5 text-xs font-semibold text-fg-muted">{formatThaiDate(b.day)}</h3>
+          <section key={b.day} aria-label={formatDmy(b.day)}>
+            <h3 className="mb-1 mt-3.5 text-xs font-semibold text-fg-muted">{formatDmy(b.day)}</h3>
             {b.entries.map((e) => {
               const closed = e.type === "audit" && lookup.isPostClose(e.row);
               const open = openKeys.has(e.key);
@@ -209,7 +210,7 @@ export function HistoryList({ entries, view, lookup, openKeys, onToggle, loadGro
                   <div className="min-w-0 flex-1 text-[13px] leading-relaxed">
                     <ChangeText e={e} lookup={lookup} closed={closed} />
                     <div className="text-xs text-fg-muted">
-                      {formatThaiDateTime(e.at)} · {who.name}
+                      {formatDmyDateTime(e.at)} · {who.name}
                       {who.sub ? ` (${who.sub})` : ""} · {where.branch}
                       {where.sub ? ` · ${where.sub}` : ""}
                       {e.type === "audit" && e.row.monthKey ? (
@@ -272,7 +273,7 @@ export function HistoryList({ entries, view, lookup, openKeys, onToggle, loadGro
                     >
                       <HistoryIcon name="chevron" className={open ? "rotate-90" : ""} />
                     </button>
-                    {formatThaiDateTime(e.at)}
+                    {formatDmyDateTime(e.at)}
                   </td>
                   <td className={tdBase}>
                     {who.name}

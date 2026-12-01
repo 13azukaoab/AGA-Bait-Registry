@@ -31,6 +31,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { loadContractList, loadServiceMaster } from "@/components/service/data";
 import type { ContractListItem } from "@/components/service/types";
+import { bangkokDateIso } from "@/lib/dates/dmy";
 import { effectiveEndDate } from "@/lib/rules";
 import { currentBangkokMonth, todayBangkok } from "@/lib/service/months";
 import { termMonthsOf } from "@/lib/service/termMonths";
@@ -335,7 +336,7 @@ export async function loadTodo(supabase: SupabaseClient): Promise<{ data: TodoDa
                   missedMonth: toMonthKey(c.missed_month),
                   kind: c.kind,
                   reason: c.reason,
-                  decidedOn: c.decided_at ? c.decided_at.slice(0, 10) : null,
+                  decidedOn: c.decided_at ? bangkokDateIso(c.decided_at) : null,
                 },
               ];
             }),

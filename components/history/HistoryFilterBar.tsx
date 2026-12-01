@@ -14,6 +14,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import { Button, cx } from "@/components/ui";
 import { DateInput } from "@/components/ui/DateInput";
+import { formatDmy } from "@/lib/dates/dmy";
 
 import { HistoryIcon } from "./HistoryIcons";
 import { countActiveFilters, defaultFilters } from "./historyFilters";
@@ -176,7 +177,7 @@ export function HistoryFilterBar({ filters, refs, todayYmd, contractLabel, range
   const chips: { key: string; text: string; remove: () => void; tone?: "warn" }[] = [];
   const base = defaultFilters(todayYmd);
   if (filters.from !== base.from || filters.to !== base.to) {
-    chips.push({ key: "range", text: `ช่วงเวลา: ${filters.from} ถึง ${filters.to}`, remove: () => { setDateReset((n) => n + 1); set({ from: base.from, to: base.to }); } });
+    chips.push({ key: "range", text: `ช่วงเวลา: ${formatDmy(filters.from)} ถึง ${formatDmy(filters.to)}`, remove: () => { setDateReset((n) => n + 1); set({ from: base.from, to: base.to }); } });
   }
   const labelOf = (opts: Opt[], v: string) => opts.find((o) => o.value === v)?.label ?? v;
   filters.people.forEach((v) => chips.push({ key: `p${v}`, text: `ใคร: ${labelOf(peopleOpts, v)}`, remove: () => set({ people: filters.people.filter((x) => x !== v) }) }));

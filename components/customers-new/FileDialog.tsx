@@ -15,6 +15,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { useState } from "react";
 
 import { Alert, Button } from "@/components/ui";
+import { formatDmyDateTime } from "@/lib/dates/dmy";
 
 import { fetchContractFiles } from "./data";
 import {
@@ -53,7 +54,7 @@ type Props = {
 );
 
 const sizeText = (bytes: number) => `${(bytes / MB).toFixed(2)} MB`;
-const dateText = (iso: string) => iso.slice(0, 10);
+const dateText = (iso: string) => formatDmyDateTime(iso) || iso;
 
 export function FileDialog(props: Props) {
   const { supabase, title, subtitle, onClose } = props;
