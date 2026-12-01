@@ -51,6 +51,9 @@ const baseDraft = {
   value3y: "",
   pendingPdf: null,
   saveError: null,
+  address: "",
+  contactName: "",
+  phones: [],
 } as unknown as DraftRow;
 const check = { branch, termMonths: 12, valueTotal: 50000, endDate: "2026-12-31" } as never;
 const values = { branchId: "b1", termMonths: 12, valueTotal: 50000, endDate: "2026-12-31" };
@@ -107,7 +110,7 @@ describe("parseSaveRow", () => {
   it("อ่านอาร์เรย์ 1 แถวจาก RETURNS TABLE", () => {
     expect(
       parseSaveRow([{ contract_id: "c", customer_id: "u", reused_customer: true, existing_customer_type: "A" }]),
-    ).toEqual({ contractId: "c", customerId: "u", reusedCustomer: true, existingCustomerType: "A", updatedAt: null });
+    ).toEqual({ contractId: "c", customerId: "u", reusedCustomer: true, existingCustomerType: "A", updatedAt: null, missingAddress: false, missingPhone: false });
     expect(parseSaveRow({ contract_id: "c", customer_id: "u", reused_customer: false, existing_customer_type: null }))
       .toMatchObject({ reusedCustomer: false, existingCustomerType: null });
   });

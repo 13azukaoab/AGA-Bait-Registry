@@ -30,6 +30,8 @@ function filled() {
     startDate: "2026-10-01",
     endDate: "2027-09-30",
     value1y: "99,510.00",
+    address: "99/1 ถ.สมมติ ต.ในเมือง",
+    phones: [{ phone: "081-234-5678", label: "" }],
   };
 }
 
@@ -74,7 +76,7 @@ describe("checkDraft", () => {
     const c = checkDraft(createDraft(), branches, undefined);
     expect(canSave(c)).toBe(false);
     expect(Object.keys(c.errors).sort()).toEqual(
-      ["branch", "contractNo", "customerName", "saleName", "startDate", "value"].sort(),
+      ["branch", "contact", "contractNo", "customerName", "saleName", "startDate", "value"].sort(),
     );
     expect(missingLabel(c)).toMatch(/^ขาด /);
   });

@@ -18,7 +18,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { parseDuplicateMatches, type DuplicateCustomerMatch } from "./duplicateCustomer";
-import { CONFLICT_ERROR_CODE, describeDbError } from "./errors";
+import { CONFLICT_ERROR_CODE, describeDbError, isContactErrorCode, parseMissingDetail } from "./errors";
 import type { DraftCheck } from "./draftRow";
 import { buildSaveParams, parseSaveRow, type SaveOptions } from "./savePayload";
 import { customerTypeMismatch, type CustomerTypeMismatch } from "./saveRules";
@@ -34,6 +34,9 @@ export type SaveResult =
       customerTypeMismatch: CustomerTypeMismatch | null;
       /** เวลาแก้ล่าสุดใหม่ของสัญญา (M12) — ใช้แทนค่าเดิมเป็น expected ของการแก้ครั้งต่อไป · null = RPC ไม่ได้คืนมา */
       updatedAt: string | null;
+      /** ลูกค้ายังไม่มีที่อยู่/เบอร์หลังบันทึก (Renew ลูกค้าเดิมที่ว่างอยู่) — หน้าจอแจ้งเตือนสีเหลือง */
+      missingAddress: boolean;
+      missingPhone: boolean;
     }
   | {
       ok: false;
@@ -42,6 +45,9 @@ export type SaveResult =
       duplicates?: DuplicateCustomerMatch[];
       /** true = AG008 มีคนแก้สัญญานี้ไปก่อน — หน้าจอแสดงปุ่ม "โหลดแถวใหม่" */
       conflict?: boolean;
+      /** true = error ของข้อมูลติดต่อ (CC002/CC003/CC005/22023) — หน้าจอกางแถวย่อยให้ · `missing` มีเมื่อ CC005 */
+      contactError?: boolean;
+      contactMissing?: { address: boolean; phone: boolean };
     };
 
 export async function saveDraft(
@@ -73,6 +79,10 @@ export async function saveDraft(
       if (duplicates.length > 0) return { ok: false, error: describeDbError(error), duplicates };
     }
     if (error.code === CONFLICT_ERROR_CODE) return { ok: false, error: describeDbError(error), conflict: true };
+    if (isContactErrorCode(error.code)) {
+      const missing = error.code === "CC005" ? parseMissingDetail(error.details) : undefined;
+      return { ok: false, error: describeDbError(error), contactError: true, contactMissing: missing };
+    }
     return { ok: false, error: describeDbError(error) };
   }
 
@@ -89,6 +99,8 @@ export async function saveDraft(
       ? customerTypeMismatch(row.existingCustomerType, draft.customerTypeCode)
       : null,
     updatedAt: row.updatedAt,
+    missingAddress: row.missingAddress,
+    missingPhone: row.missingPhone,
   };
 }
 
