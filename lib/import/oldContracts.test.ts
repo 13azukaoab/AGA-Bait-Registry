@@ -265,6 +265,21 @@ describe("planOldImport", () => {
     const again = summarizeOldPlan(planOldImport(rows, systemWithoutBatch(after, "old-x"), { today: TODAY }), 2);
     expect(again.decisions).toEqual(before.decisions);
   });
+  it("ชื่อไม่ตรงลูกค้าของสัญญาต่อในไฟล์ → เสนอเลข + บอกชื่อหลวมตรงไหม", () => {
+    const sys: OldSystem = { contracts: [sc("CT26-0023226", "cust-a", "พัฒนาการ")], customers: [{ id: "cust-a", branch: "พัฒนาการ", nameKey: customerNameKey("บริษัท ลูกค้าสมมติ เอ จำกัด") }] };
+    const plan = planOldImport([oldRow("CT25-0020449", "พัฒนาการ", "ลูกค้าสมมติเอ")], sys, { today: TODAY });
+    expect(plan.ambiguous[0]).toMatchObject({ suggest: "CT26-0023226", looseName: true });
+  });
+  it("ไม่มีในไฟล์ แต่ลูกค้าชื่อตรงมีสัญญาที่อาจเป็นสัญญาต่อ → คู่ไม่ชัด (ไม่ผูกเอง) · =nolink ใช้ลูกค้าเดิมไม่ผูก", () => {
+    const sys: OldSystem = { contracts: [sc("CT26-0007562", "x", "สุวินทวงศ์", { startDate: "2026-03-01" })], customers: [{ id: "x", branch: "สุวินทวงศ์", nameKey: customerNameKey(A) }] };
+    const r = oldRow("CT25-0027812", "สุวินทวงศ์", A, { startDate: "2025-10-27", endDate: "2026-10-26" });
+    const p1 = planOldImport([r], sys, { today: TODAY });
+    expect(p1.ambiguous[0]).toMatchObject({ contractNo: "CT25-0027812", suggest: "CT26-0007562" });
+    const p2 = planOldImport([r], sys, { today: TODAY, pairs: new Map([["CT25-0027812", "nolink"]]) });
+    expect(p2.ready[0]!.customer).toMatchObject({ kind: "reuse", id: "x" });
+    expect(p2.ready[0]!.link.kind).toBe("none");
+    expect(p2.ready[0]!.status).toBe("expired_pending_collection");
+  });
   it("สรุปไม่มีชื่อลูกค้า", () => {
     const plan = planOldImport([oldRow("CT25-0019576", "พุทธมณฑล", "ชื่อลับสมมติ")], { contracts: [], customers: [] }, { today: TODAY });
     expect(JSON.stringify(summarizeOldPlan(plan, 1))).not.toContain("ชื่อลับสมมติ");

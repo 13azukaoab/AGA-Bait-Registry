@@ -171,7 +171,7 @@ async function main(): Promise<void> {
     if (afterImport) {
       log.status = "nothing-to-import";
       out(report);
-      console.log(`batch ${batch} นำเข้าแล้ว — ไม่มีอะไรเขียน (ข้ามเพราะมีแล้ว ${summary.skippedExisting})`);
+      console.log(`batch ${batch} นำเข้าแล้ว ${raw.contracts.filter((c) => c.importBatch === batch).length} สัญญา — ไม่มีอะไรเขียน (เขียนใหม่ 0)`);
       return;
     }
     if (plan.ambiguous.length) {

@@ -11,9 +11,12 @@
  *      (+ TYPE_PROPOSALS) · ผู้ขาย: ไฟล์ 2568 ไม่มีคอลัมน์ผู้ขาย → ว่าง (sellerLookup "noSellerColumn")
  *   2. จับคู่ลูกค้า (planOldImport) กับภาพในระบบ (OldSystem จาก DB · service_role อ่าน) — ไม่เดา:
  *      - --pair CT25=CT26 (HQ ระบุ) → ใช้ลูกค้าของ CT26 + ผูก CT26 (ยังตรวจกฎทุกข้อ) · --pair CT25=new → ลูกค้าใหม่ ไม่ผูก
+ *        · --pair CT25=nolink → ลูกค้าชื่อตรงรายเดียว (ไม่มี = ใหม่) ไม่ผูก
  *      - มีสัญญาต่อในไฟล์ (renewalsInFile): ใช้ได้เมื่อ สัญญาต่อที่อยู่ในระบบเป็นลูกค้า "รายเดียว" ในสาขาเดียวกัน
  *        และชื่อ (name_key) ของลูกค้านั้นตรงชื่อในไฟล์เป๊ะ และไม่มีลูกค้าอื่นในสาขาชื่อตรง → ไม่งั้น = คู่ไม่ชัด
  *      - ไม่มีสัญญาต่อในไฟล์: ลูกค้าในสาขาชื่อตรงเป๊ะ 1 ราย = ใช้รายนั้น · 0 = ลูกค้าใหม่ · มากกว่า 1 = คู่ไม่ชัด
+ *        ลูกค้าชื่อตรงมีสัญญาที่ผ่านช่วง 2 เดือน (อาจเป็นสัญญาต่อที่ไม่อยู่ในไฟล์) = คู่ไม่ชัด (ไม่ผูกเอง · เสนอเลขให้ HQ)
+ *      - คู่ไม่ชัดแนบ suggest (สัญญาต่อที่เสนอ) + looseName (ชื่อตรงแบบหลวม) เป็นหลักฐานให้ HQ — ไม่ใช้ตัดสินเอง
  *      - NEVER_LINK (HQ ยืนยันคนละลูกค้า): ห้ามเป็นสัญญาต่อ/ห้ามใช้ลูกค้าของสัญญานั้น · --pair ไปหาก็หยุด
  *      - คู่ไม่ชัด = ห้าม apply (เหมือนแถวไม่ผ่าน) จนกว่า HQ จะ --pair หรือ --skip
  *   3. สัญญาต่อที่จะผูก (ต่อสัญญาเก่า 1 ตัว): สัญญาจาก pair / ในไฟล์ / หรือ (ไม่มีในไฟล์) สัญญาบนลูกค้าเดียวกันที่เริ่มหลัง
@@ -380,10 +383,29 @@ export interface PlannedOld {
   renewUnlinkedReason: string | null;
 }
 
+export interface AmbiguousOld {
+  contractNo: string;
+  branch: string;
+  reason: string;
+  /** สัญญาต่อที่เสนอให้ HQ ใช้ใน --pair (มีตัวเดียว) */
+  suggest?: string;
+  /** ชื่อตรงแบบหลวม (ตัดคำนำหน้า/วงเล็บ/จำกัด/ช่องว่าง) — หลักฐานประกอบ ไม่ใช้ตัดสินเอง */
+  looseName?: boolean;
+}
+
+/** ชื่อแบบหลวม (ใช้รายงานเท่านั้น) — รับ name_key */
+export function looseNameKey(nameKey: string): string {
+  return nameKey
+    .replace(/\(.*?\)/g, "")
+    .replace(/^(บริษัท|บจก\.?|บ\.|หจก\.?|คุณ|นางสาว|นาย|นาง|น\.ส\.|ร้าน|โรงเรียน|หมู่บ้าน|คอนโด|นิติบุคคลอาคารชุด|นิติบุคคลหมู่บ้านจัดสรร|นิติบุคคล)\s*/, "")
+    .replace(/(จำกัด(\s*มหาชน)?|จก\.?|สำนักงานใหญ่|สาขาที่\s*[0-9]+)/g, "")
+    .replace(/\s+/g, "");
+}
+
 export interface OldImportPlan {
   ready: PlannedOld[];
   /** คู่ไม่ชัด — ห้าม apply */
-  ambiguous: { contractNo: string; branch: string; reason: string }[];
+  ambiguous: AmbiguousOld[];
   /** มีในระบบแล้ว (รันซ้ำ) */
   skippedExisting: string[];
   /** HQ สั่งข้าม */
@@ -397,8 +419,8 @@ const effEnd = (c: { startDate: string; endDate: string | null; termMonths: numb
 export function parsePairs(text: string | undefined, oldNos: ReadonlySet<string>): Map<string, string> {
   const out = new Map<string, string>();
   for (const part of (text ?? "").split(",").map((s) => s.trim()).filter(Boolean)) {
-    const m = /^(CT\d{2}-\d{4,7})=(CT\d{2}-\d{4,7}|new)$/.exec(part);
-    if (!m) throw new Error(`--pair "${part}" ผิดรูป (CT25-…=CT26-… หรือ CT25-…=new) — หยุด`);
+    const m = /^(CT\d{2}-\d{4,7})=(CT\d{2}-\d{4,7}|new|nolink)$/.exec(part);
+    if (!m) throw new Error(`--pair "${part}" ผิดรูป (CT25-…=CT26-… · =new · =nolink) — หยุด`);
     const [, oldNo, target] = m as unknown as [string, string, string];
     if (!oldNos.has(oldNo)) throw new Error(`--pair: ${oldNo} ไม่อยู่ในชุดสัญญาเก่า — หยุด`);
     if (out.has(oldNo)) throw new Error(`--pair: ${oldNo} ซ้ำ — หยุด`);
@@ -454,7 +476,13 @@ export function planOldImport(rows: readonly OldRow[], sys: OldSystem, opts: Old
 
   const plan: OldImportPlan = { ready: [], ambiguous: [], skippedExisting: [], skipped: [] };
   const pending: PlannedOld[] = [];
-  const amb = (row: OldRow, reason: string) => plan.ambiguous.push({ contractNo: row.contractNo, branch: row.branch, reason });
+  const amb = (row: OldRow, reason: string, extra: Partial<AmbiguousOld> = {}) => plan.ambiguous.push({ contractNo: row.contractNo, branch: row.branch, reason, ...extra });
+  const custKey = new Map(sys.customers.map((c) => [c.id, c.nameKey]));
+  const loose = (row: OldRow, customerId: string) => {
+    const k = custKey.get(customerId);
+    return k === undefined ? undefined : looseNameKey(k) === looseNameKey(row.nameKey);
+  };
+  const gapOk = (row: OldRow, c: SysContract) => renewalGapOk({ startDate: row.startDate, endDate: row.endDate, termMonths: row.termMonths }, c.startDate);
 
   for (const row of rows) {
     if (byNo.has(row.contractNo)) {
@@ -471,6 +499,14 @@ export function planOldImport(rows: readonly OldRow[], sys: OldSystem, opts: Old
     const pair = pairs.get(row.contractNo);
     if (pair === "new") {
       customer = { kind: "new" };
+      candidates = [];
+    } else if (pair === "nolink") {
+      // HQ: ใช้ลูกค้าชื่อตรง (ถ้ามีรายเดียว) แต่ไม่ผูกสัญญาต่อ
+      if (nameMatches.length > 1) {
+        amb(row, `nolink: ชื่อตรงลูกค้าในสาขา ${nameMatches.length} ราย — ระบุ --pair`);
+        continue;
+      }
+      customer = nameMatches.length === 1 ? { kind: "reuse", id: nameMatches[0]!.id, via: "ชื่อ+สาขาตรงลูกค้าเดียว (nolink)" } : { kind: "new" };
       candidates = [];
     } else if (pair) {
       const t = byNo.get(pair);
@@ -504,6 +540,7 @@ export function planOldImport(rows: readonly OldRow[], sys: OldSystem, opts: Old
             nameMatches.length === 0
               ? `ชื่อลูกค้าของ ${hinted.map((c) => c.contractNo).join("/")} ไม่ตรงชื่อในไฟล์ — ระบุ --pair`
               : `ชื่อตรงลูกค้าอื่นในสาขา ${nameMatches.length} ราย ไม่ตรงลูกค้าของสัญญาต่อ — ระบุ --pair`,
+            hinted.length === 1 ? { suggest: hinted[0]!.contractNo, looseName: loose(row, cid) } : {},
           );
           continue;
         }
@@ -514,10 +551,14 @@ export function planOldImport(rows: readonly OldRow[], sys: OldSystem, opts: Old
         continue;
       } else if (nameMatches.length === 1) {
         const cid = nameMatches[0]!.id;
+        // สัญญาบนลูกค้านี้ที่อาจเป็นสัญญาต่อแต่ไม่อยู่ในไฟล์ → ไม่ผูกเอง (HQ --pair เลขนั้น หรือ =nolink)
+        const maybe = (byCustomer.get(cid) ?? []).filter((c) => !NEVER_LINK.includes(c.contractNo) && gapOk(row, c));
+        if (maybe.length) {
+          amb(row, `ลูกค้าชื่อตรงมีสัญญาที่อาจเป็นสัญญาต่อ ${maybe.map((c) => c.contractNo).join("/")} (ไม่อยู่ในไฟล์) — ระบุ --pair เลขนั้น หรือ =nolink`, maybe.length === 1 ? { suggest: maybe[0]!.contractNo } : {});
+          continue;
+        }
         customer = { kind: "reuse", id: cid, via: "ชื่อ+สาขาตรงลูกค้าเดียว" };
-        candidates = (byCustomer.get(cid) ?? []).filter(
-          (c) => !NEVER_LINK.includes(c.contractNo) && c.startDate > row.startDate && renewalGapOk({ startDate: row.startDate, endDate: row.endDate, termMonths: row.termMonths }, c.startDate),
-        );
+        candidates = [];
       } else {
         customer = { kind: "new" };
         candidates = [];
