@@ -21,6 +21,8 @@ type ProfileDb = {
   user_id: string;
   username: string;
   display_name: string | null;
+  /** ชื่อเล่น (ไม่บังคับ · ≤ 30 ตัว) · DECISIONS 2.131 */
+  nickname: string | null;
   role: UserRoleName;
   position_code: string | null;
   is_active: boolean;
@@ -40,7 +42,7 @@ type PositionDb = {
 };
 
 const PROFILE_COLUMNS =
-  "user_id, username, display_name, role, position_code, is_active, must_change_password, last_login, created_at";
+  "user_id, username, display_name, nickname, role, position_code, is_active, must_change_password, last_login, created_at";
 const POSITION_COLUMNS = "code, name_th, short_name_th, role, assignable, sort_order";
 
 /** ขอบบนจำนวนบัญชี (ทีมงานภายในหลักสิบ) — เกินนี้ต้องทำแบ่งหน้า */
@@ -65,6 +67,7 @@ export async function loadUsersPage(
     userId: r.user_id,
     username: r.username,
     displayName: r.display_name,
+    nickname: r.nickname,
     positionCode: r.position_code,
     role: r.role,
     isActive: r.is_active,

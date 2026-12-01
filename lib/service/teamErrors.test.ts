@@ -21,10 +21,10 @@ describe("describeTeamError", () => {
     expect(m).toContain("ทีม O, P");
     expect(m).toContain("ปิดใช้งาน");
   });
-  it("TM005 ใส่รหัสทีมจาก DETAIL", () => {
-    const m = describeTeamError("TM005", "Sup");
-    expect(m).toContain("ทีม Sup");
-    expect(m).toContain("หัวหน้างาน");
+  it("TM005 (M47: DB ไม่ส่งแล้ว) ยังมีข้อความกลางๆ ใส่รหัสทีมจาก DETAIL · ไม่พูดถึงหัวหน้างาน", () => {
+    const m = describeTeamError("TM005", "Q");
+    expect(m).toContain("ทีม Q");
+    expect(m).not.toContain("หัวหน้างาน");
   });
   it("ไม่มี DETAIL → ใช้ข้อความกลาง ไม่โชว์ค่าดิบ", () => {
     expect(describeTeamError("TM004", null)).toContain("ทีมที่เลือก");

@@ -25,6 +25,7 @@ import { buildBranchSnapshot } from "../rules/snapshot";
 import type { Contract, SnapshotRow, TierRule } from "../rules/types";
 import { REGISTRY_IMPORT_OPTIONS } from "./centralRegistrySheets";
 import { findCrossBranchDuplicates } from "./crossBranchDuplicates";
+import { isRetiredTeamWarning } from "./fields";
 import { parseThaiPhones, summarizePhones, type ParsedPhone, type PhoneCellResult, type PhoneSummary } from "./phones";
 import { cleanAddress, summarizeAddresses, type AddressCellResult, type AddressSummary } from "./addresses";
 import { prepareStrictImport, type ExcludeRow, type HoldRow } from "./registryDryRun";
@@ -113,6 +114,8 @@ export interface PlannedBranch {
   addressHeaderVariants: string[];
   /** แถวที่ตัดออกตามรายการ (2.103) — ไม่เข้าแผน */
   excludedRows: ExcludeRow[];
+  /** M47: เลขแถว Excel ที่ช่องทีมมี Sup (ยกเลิกแล้ว) — นำเข้าโดยตัดทีม Sup ทิ้ง (ทีมอื่นในช่องยังผูก) */
+  retiredTeamRows: number[];
 }
 
 export interface RegistryImportPlan {
@@ -232,6 +235,10 @@ export function assemblePlannedBranch(
     addresses: { ...summarizeAddresses(input.rows.map((r) => r.address)), hasAddressColumn: input.hasAddressColumn },
     addressHeaderVariants: input.addressHeaderVariants,
     excludedRows: input.excludedRows,
+    retiredTeamRows: input.rows
+      .filter((r) => r.cleaned.warnings.some(isRetiredTeamWarning))
+      .map((r) => r.excelRow)
+      .sort((a, b) => a - b),
   };
 }
 

@@ -225,3 +225,24 @@ describe("planRegistryImport · รายการเลขสัญญาที
     ).toThrow(/ซ้ำ.*หยุด/);
   });
 });
+
+describe("planRegistryImport · M47 ทีม Sup ถูกยกเลิก (ข้อมูลสมมติ)", () => {
+  const grid = sheet([
+    [1, "ลูกค้าสมมติ S1", "", "CT26-0000201", "", 4, serial("2026-01-15"), serial("2027-01-14"), 15000, null, "H", true, false, "A, sup"],
+    [2, "ลูกค้าสมมติ S2", "", "CT26-0000202", "", 4, serial("2026-02-01"), serial("2027-01-31"), 20000, null, "H", true, false, "หนง."],
+    [3, "ลูกค้าสมมติ S3", "", "CT26-0000203", "", 4, serial("2026-03-01"), serial("2027-02-28"), 20000, null, "H", true, false, "B"],
+  ]);
+  const plan = planRegistryImport([{ sheet: "สาทร", branch: "สาทร", grid }], {
+    rules: TIER_RULES, month: MONTH, sellerIndex: SELLERS, importBatch: BATCH,
+  });
+  const b = plan.branches[0]!;
+
+  it("แถวที่มี Sup นำเข้าได้ (ไม่ตกเป็นกรอกมือ) · ตัดเฉพาะ Sup · ทีมอื่นในช่องยังผูก", () => {
+    expect(b.mustFixRows).toEqual([]);
+    expect(b.contracts.map((c) => [c.excelRow, c.teamCodes])).toEqual([[6, ["A"]], [7, []], [8, ["B"]]]);
+  });
+
+  it("รายงานเลขแถว Excel ที่ตัด Sup (ไม่มีชื่อลูกค้า)", () => {
+    expect(b.retiredTeamRows).toEqual([6, 7]);
+  });
+});

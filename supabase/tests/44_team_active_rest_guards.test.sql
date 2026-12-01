@@ -2,6 +2,9 @@
 --   * teams.is_active: host เท่านั้น (TM006) · ทีมระบบปิดไม่ได้ (TM002 + CHECK) · ลง audit_teams
 --   * ทีมที่ปิด: เลือกให้งานใหม่ไม่ได้ (TM004) ทั้ง RPC และ REST · งานเก่าที่ผูกไว้แล้ว แก้/บันทึกซ้ำได้
 --   * L2: REST ผูกทีมหัวหน้างานกับ contract_teams / visit_teams ไม่ได้ (TM005) · save_job_opening ก็ไม่ได้
+--     M47 (20261115410000): ลบทีม Sup + ประเภท supervisor → TM005 ใน team_links_guard ถูกตัด · ทีม Q1 เป็น
+--     "ทีมระบบทดสอบ" (service + is_system ตั้งเป็น postgres) ใช้ทดสอบ TM002 แทน Sup · เคส TM005 เดิมเปลี่ยนเป็น
+--     TM004 / FK 23503 / SV006 ด้วยทีมที่ไม่มีจริง
 --   * M26: INSERT สัญญาที่ผูกสัญญาเก่าผ่าน REST ไม่ได้ (AG015) · save_job_opening / service_role / link_renewal_contract ได้
 -- Role simulation: seed as postgres, then SET LOCAL ROLE authenticated + request.jwt.claim.sub · RESET ROLE เพื่อตรวจ
 BEGIN;
@@ -67,12 +70,12 @@ INSERT INTO contracts (id, customer_id, contract_no, start_date, term_months, va
 INSERT INTO stations (id, contract_id, type, station_no) VALUES
   (pg_temp.id('e5'), pg_temp.id('d5'), 'IG', 1), (pg_temp.id('e6'), pg_temp.id('d5'), 'IG', 2);
 
--- ทีมทดสอบ: T1/T2/T3 ทีมบริการ · Q1 หัวหน้างาน
-INSERT INTO teams (id, code, name, kind) VALUES
-  (pg_temp.id('b1'), 'T1', 'ทีม T1', 'service'),
-  (pg_temp.id('b2'), 'T2', 'ทีม T2', 'service'),
-  (pg_temp.id('b3'), 'T3', 'ทีม T3', 'install'),
-  (pg_temp.id('b9'), 'Q1', 'ทีม Q1', 'supervisor');
+-- ทีมทดสอบ: T1/T2/T3 ทีมบริการ · Q1 ทีมระบบทดสอบ (M47: แทน Sup)
+INSERT INTO teams (id, code, name, kind, is_system) VALUES
+  (pg_temp.id('b1'), 'T1', 'ทีม T1', 'service', false),
+  (pg_temp.id('b2'), 'T2', 'ทีม T2', 'service', false),
+  (pg_temp.id('b3'), 'T3', 'ทีม T3', 'install', false),
+  (pg_temp.id('b9'), 'Q1', 'ทีม Q1', 'service', true);
 
 CREATE FUNCTION pg_temp.visit(p_visit text, p_date date, p_teams text[]) RETURNS text
 LANGUAGE sql AS $$
@@ -149,12 +152,12 @@ SELECT pg_temp.as_user('a1');
 SELECT is((SELECT is_active FROM public.set_team_active(pg_temp.id('b1'), false)), false, 'host deactivates T1 via the RPC');
 SELECT lives_ok($$UPDATE teams SET is_active = false WHERE id = pg_temp.id('b3')$$, 'host deactivates T3 via REST');
 SELECT is((SELECT is_active FROM public.set_team_active(pg_temp.id('b3'), false)), false, 'deactivating an inactive team again is a no-op');
-SELECT throws_ok($$SELECT * FROM public.set_team_active((SELECT id FROM teams WHERE code = 'Sup'), false)$$,
-  'TM002', NULL, 'the system team Sup cannot be deactivated via the RPC (TM002)');
-SELECT throws_ok($$UPDATE teams SET is_active = false WHERE code = 'Sup'$$,
-  'TM002', NULL, 'the system team Sup cannot be deactivated via REST (TM002)');
-SELECT is((SELECT is_active FROM public.set_team_active((SELECT id FROM teams WHERE code = 'Sup'), true)), true,
-  'activating Sup (already active) is fine');
+SELECT throws_ok($$SELECT * FROM public.set_team_active(pg_temp.id('b9'), false)$$,
+  'TM002', NULL, 'a system team cannot be deactivated via the RPC (TM002)');
+SELECT throws_ok($$UPDATE teams SET is_active = false WHERE id = pg_temp.id('b9')$$,
+  'TM002', NULL, 'a system team cannot be deactivated via REST (TM002)');
+SELECT is((SELECT is_active FROM public.set_team_active(pg_temp.id('b9'), true)), true,
+  'activating a system team (already active) is fine');
 SELECT throws_ok($$SELECT * FROM public.set_team_active('00000000-0000-0000-0000-00000000dead', false)$$,
   'AG004', NULL, 'unknown team → AG004');
 SELECT throws_ok($$SELECT * FROM public.set_team_active(NULL, false)$$, '22004', NULL, 'missing team id → 22004');
@@ -163,7 +166,7 @@ SELECT lives_ok($$INSERT INTO teams (id, code, name, kind, is_active)
   'host can create a team that starts inactive');
 SELECT lives_ok($$UPDATE teams SET name = 'ทีม T1 (พัก)' WHERE id = pg_temp.id('b1')$$, 'host can still rename an inactive team');
 RESET ROLE;
-SELECT throws_ok($$UPDATE teams SET is_active = false WHERE code = 'Sup'$$,
+SELECT throws_ok($$UPDATE teams SET is_active = false WHERE id = pg_temp.id('b9')$$,
   '23514', NULL, 'CHECK teams_system_always_active stops postgres too');
 SELECT is((SELECT count(*)::int FROM audit_log
             WHERE table_name = 'teams' AND action = 'update' AND row_id = pg_temp.id('b1')
@@ -189,8 +192,8 @@ SELECT throws_ok(pg_temp.visit('f2', '2026-02-20', ARRAY['b1']),
   'TM004', NULL, 'a new visit with inactive T1 is refused (TM004)');
 SELECT throws_ok(pg_temp.visit('f2', '2026-02-20', ARRAY['b2', 'b1']),
   'TM004', NULL, 'one inactive team in a new visit is enough to refuse');
-SELECT throws_ok(pg_temp.visit('f2', '2026-02-20', ARRAY['b9']),
-  'SV006', NULL, 'a supervisor team in save_service_visit is still SV006 (M22)');
+SELECT throws_ok(pg_temp.visit('f2', '2026-02-20', ARRAY['fe']),
+  'SV006', NULL, 'an unknown team in save_service_visit is still SV006 (M22)');
 SELECT lives_ok(pg_temp.visit('f3', '2026-03-20', ARRAY['b2']), 'a new visit with active T2 works');
 RESET ROLE;
 SELECT is(pg_temp.vteams('f1'), ARRAY['T1', 'T2'], 'f1 keeps inactive T1 + active T2');
@@ -210,10 +213,10 @@ SET LOCAL ROLE authenticated;
 SELECT pg_temp.as_user('a3');
 SELECT throws_ok($$INSERT INTO visit_teams (visit_id, team_id) VALUES (pg_temp.id('f3'), pg_temp.id('b1'))$$,
   'TM004', NULL, 'REST: recorder cannot link inactive T1 to a visit (TM004)');
-SELECT throws_ok($$INSERT INTO visit_teams (visit_id, team_id) VALUES (pg_temp.id('f3'), pg_temp.id('b9'))$$,
-  'TM005', 'ทีม Q1 เป็นทีมหัวหน้างาน ผูกกับสัญญาหรือการเข้าบริการไม่ได้', 'REST: recorder cannot link a supervisor team to a visit (TM005)');
-SELECT throws_ok($$INSERT INTO visit_teams (visit_id, team_id) VALUES (pg_temp.id('f3'), (SELECT id FROM teams WHERE code = 'Sup'))$$,
-  'TM005', NULL, 'REST: the system supervisor team Sup is refused too (TM005)');
+SELECT ok((SELECT position('''TM005''' IN p.prosrc) = 0 FROM pg_proc p WHERE p.oid = 'public.team_links_guard()'::regprocedure),
+  'M47: team_links_guard no longer raises TM005');
+SELECT throws_ok($$INSERT INTO visit_teams (visit_id, team_id) VALUES (pg_temp.id('f3'), pg_temp.id('fe'))$$,
+  '23503', NULL, 'REST: an unknown team is still refused by the foreign key');
 SELECT lives_ok($$INSERT INTO visit_teams (visit_id, team_id) VALUES (pg_temp.id('f1'), pg_temp.id('b1')) ON CONFLICT DO NOTHING$$,
   'REST: re-sending an existing link to inactive T1 is not a new link');
 SELECT pg_temp.as_user('a1');
@@ -237,8 +240,8 @@ SELECT lives_ok(pg_temp.job('j1', ARRAY['b1', 'b2'], true), 'adding back active 
 SELECT throws_ok(pg_temp.job('j1', ARRAY['b1', 'b2', 'b3'], true),
   'TM004', 'ทีม T3 ปิดใช้งานอยู่ เลือกให้งานใหม่ไม่ได้', 'adding inactive T3 to an old job is refused (TM004)');
 SELECT throws_ok(pg_temp.job('j2', ARRAY['b1']), 'TM004', NULL, 'a new job with inactive T1 is refused (TM004)');
-SELECT throws_ok(pg_temp.job('j2', ARRAY['b9']), 'TM005', NULL, 'a new job with a supervisor team is refused (TM005 · L2)');
-SELECT throws_ok(pg_temp.job('j1', ARRAY['b1', 'b2', 'b9'], true), 'TM005', NULL, 'adding a supervisor team on edit is refused (TM005)');
+SELECT throws_ok(pg_temp.job('j2', ARRAY['b2', 'b1']), 'TM004', NULL, 'one inactive team in a new job is enough to refuse (TM004)');
+SELECT throws_ok(pg_temp.job('j1', ARRAY['b1', 'b2', 'b4'], true), 'TM004', NULL, 'adding another inactive team (T4) on edit is refused (TM004)');
 SELECT lives_ok(pg_temp.job('j3', ARRAY['b2']), 'a new job with active T2 works');
 RESET ROLE;
 SELECT is(pg_temp.cteams(pg_temp.rid('j1')), ARRAY['T1', 'T2'], 'J1 keeps inactive T1 + active T2');
@@ -248,14 +251,14 @@ SET LOCAL ROLE authenticated;
 SELECT pg_temp.as_user('a2');
 SELECT throws_ok($$INSERT INTO contract_teams (contract_id, team_id) VALUES (pg_temp.id('d1'), pg_temp.id('b1'))$$,
   'TM004', NULL, 'REST: admin cannot link inactive T1 to a contract (TM004)');
-SELECT throws_ok($$INSERT INTO contract_teams (contract_id, team_id) VALUES (pg_temp.id('d1'), pg_temp.id('b9'))$$,
-  'TM005', NULL, 'REST: admin cannot link a supervisor team to a contract (TM005)');
+SELECT throws_ok($$INSERT INTO contract_teams (contract_id, team_id) VALUES (pg_temp.id('d1'), pg_temp.id('fe'))$$,
+  '23503', NULL, 'REST: admin cannot link an unknown team to a contract (FK)');
 SELECT lives_ok($$INSERT INTO contract_teams (contract_id, team_id) VALUES (pg_temp.id('d1'), pg_temp.id('b2'))$$,
   'REST: admin links active T2 to a contract');
 SELECT throws_ok($$UPDATE contract_teams SET team_id = pg_temp.id('b1') WHERE contract_id = pg_temp.id('d1')$$,
   'TM004', NULL, 'REST: admin cannot re-point a link to inactive T1 (TM004)');
-SELECT throws_ok($$UPDATE contract_teams SET team_id = pg_temp.id('b9') WHERE contract_id = pg_temp.id('d1')$$,
-  'TM005', NULL, 'REST: admin cannot re-point a link to a supervisor team (TM005)');
+SELECT throws_ok($$UPDATE contract_teams SET team_id = pg_temp.id('fe') WHERE contract_id = pg_temp.id('d1')$$,
+  '23503', NULL, 'REST: admin cannot re-point a link to an unknown team (FK)');
 SELECT lives_ok($$INSERT INTO contract_teams (contract_id, team_id) VALUES (pg_temp.rid('j1'), pg_temp.id('b1')) ON CONFLICT DO NOTHING$$,
   'REST: re-sending an existing contract link to inactive T1 is not a new link');
 RESET ROLE;

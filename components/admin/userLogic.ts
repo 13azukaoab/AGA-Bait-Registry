@@ -28,6 +28,8 @@ export type UserRow = {
   userId: string;
   username: string;
   displayName: string | null;
+  /** ชื่อเล่น (profiles.nickname · DECISIONS 2.131) — optional ให้ fixture เดิมไม่พัง */
+  nickname?: string | null;
   positionCode: string | null;
   role: UserRoleName;
   isActive: boolean;

@@ -88,7 +88,7 @@ export async function loadMasterData(
       .select("id, name, zone_id, division, is_active")
       .eq("is_active", true)
       .order("name"),
-    // ทีมส่วนกลาง (branch_id ว่าง) — เฟส 1 ใช้ชุดนี้ชุดเดียว · อ่านทีมที่ปิด/Sup ด้วย (งานเก่ายังต้องโชว์ชื่อ) — ตัวเลือกของงานใหม่กรองที่ TeamPicker
+    // ทีมส่วนกลาง (branch_id ว่าง) — เฟส 1 ใช้ชุดนี้ชุดเดียว · อ่านทีมที่ปิดด้วย (งานเก่ายังต้องโชว์ชื่อ) — ตัวเลือกของงานใหม่กรองที่ TeamPicker
     supabase.from("teams").select("id, code, kind, is_active, branch_id").is("branch_id", null).order("code"),
     supabase
       .from("customer_types")
@@ -140,7 +140,7 @@ export async function loadMasterData(
   };
 }
 
-/** เรียงทีมตามประเภท (teams.kind — M22): บริการ → ติดตั้ง → หัวหน้างาน แล้วตามรหัส */
+/** เรียงทีมตามประเภท (teams.kind — M22): บริการ → ติดตั้ง แล้วตามรหัส */
 export function sortTeams<T extends { code: string; kind: TeamKind }>(teams: T[]): T[] {
   return sortTeamsByKind(teams);
 }

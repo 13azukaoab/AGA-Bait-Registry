@@ -8,10 +8,10 @@ describe("describeDbError — ทีม M26/M33 (หน้าเปิดงา�
     expect(m).toContain("ทีม O");
     expect(m).toContain("ปิดใช้งาน");
   });
-  it("TM005 บอกรหัสทีม Sup", () => {
-    const m = describeDbError({ code: "TM005", message: "x", details: "Sup" });
-    expect(m).toContain("ทีม Sup");
-    expect(m).toContain("หัวหน้างาน");
+  it("TM005 (M47: DB ไม่ส่งแล้ว) ยังบอกรหัสทีม ไม่ตกเป็นข้อความทั่วไป", () => {
+    const m = describeDbError({ code: "TM005", message: "x", details: "Q" });
+    expect(m).toContain("ทีม Q");
+    expect(m).not.toContain("หัวหน้างาน");
   });
   it("TM006 เฉพาะ host", () => {
     expect(describeDbError({ code: "TM006", message: "x" })).toContain("Host");

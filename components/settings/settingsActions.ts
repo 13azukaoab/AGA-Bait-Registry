@@ -270,7 +270,7 @@ export async function updateTeamAction(input: {
   );
   if (Object.keys(errors).length > 0) return failure("INVALID_INPUT");
 
-  // ส่ง kind เฉพาะเมื่อเปลี่ยนจริง (ทีมระบบ/ทีมที่มีงานผูก DB กันเอง: TM002/TM003)
+  // ส่ง kind เฉพาะเมื่อเปลี่ยนจริง (ทีมระบบ DB กันเอง: TM002 · M47 ไม่มี TM003 แล้ว)
   const { data: current, error: readError } = await guard.supabase
     .from("teams")
     .select("kind")
