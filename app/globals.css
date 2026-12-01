@@ -30,7 +30,7 @@
   --accent-fg: #ffffff;
   --accent-soft: #e6f0fb;
   /* พื้นแถวที่กำลังแก้ (เด่นกว่า --accent-soft · ตัวหนังสือ --fg ผ่าน 4.5:1) */
-  --edit-row-bg: #dde9fb;
+  --edit-row-bg: #dfeafc;
 
   /* สถานะ: สำเร็จ / เตือน / ผิดพลาด */
   --ok: #1a8a5c;
