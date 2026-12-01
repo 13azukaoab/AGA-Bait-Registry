@@ -124,7 +124,7 @@ export function FilterBar({
       ✕ ล้างตัวกรอง
     </Button>
   ) : null}
-  <Button variant="add" onClick={() => onAddRow}>
+  <Button variant="add" onClick={onAddRow}>
     เพิ่มแถว
   </Button>
 </div>

@@ -38,3 +38,15 @@ describe("SaveBar", () => {
     expect(html).toContain("มีไฟล์รอบันทึก 3 ไฟล์");
   });
 });
+
+describe("FilterBar / SaveBar — ปุ่มเพิ่มแถวต้องเรียก onAddRow จริง (กันบั๊ก () => onAddRow)", () => {
+  it("ไม่มีรูปแบบ () => onAddRow ที่คืนฟังก์ชันโดยไม่เรียก", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { join } = await import("node:path");
+    for (const f of ["FilterBar.tsx", "SaveBar.tsx"]) {
+      const src = readFileSync(join(__dirname, "..", f), "utf8");
+      expect(src).not.toMatch(/=>\s*onAddRow\s*[}\)]/);
+      expect(src).toMatch(/onClick=\{onAddRow\}|onAddRow\(\)/);
+    }
+  });
+});
