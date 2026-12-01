@@ -20,6 +20,7 @@
  *   * ไม่รู้จัก = ข้อความทั่วไป (ไม่โชว์ข้อความดิบของฐานข้อมูลให้ผู้ใช้)
  */
 
+import { formatDmy } from "@/lib/dates/dmy";
 import { monthLabel } from "@/lib/service/months";
 import { describeTeamError } from "@/lib/service/teamErrors";
 
@@ -104,7 +105,8 @@ function detailMonth(details: string | null | undefined): string | null {
 /** วันที่ 'YYYY-MM-DD' (DETAIL ของ AG013) → "1 เมษายน 2027" · รูปแบบแปลก = null */
 function detailDate(details: string | null | undefined): string | null {
   const m = /^(\d{4})-(0[1-9]|1[0-2])-(\d{2})$/.exec((details ?? "").trim());
-  return m ? `${Number(m[3])} ${monthLabel(`${m[1]}-${m[2]}`)}` : null;
+  // แสดงวันที่แบบ DD/MM/YYYY ค.ศ. (เจ้าของสั่ง 1 ธ.ค. 2026)
+  return m ? formatDmy(`${m[1]}-${m[2]}-${m[3]}`) : null;
 }
 
 /** AG010 (M28): เลือก 1 ใน 3 สาเหตุจากข้อความของ DB แล้วใส่เดือนสุดท้ายที่ Renew ได้ (DETAIL) */

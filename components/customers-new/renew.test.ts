@@ -170,8 +170,8 @@ describe("ข้อความ error ภาษาไทย AG010–AG014", () =
     expect(describeDbError({ code: "AG012" })).toContain("เหตุผล");
     expect(describeDbError({ code: "AG014" })).toContain("ยังไม่ได้ผูก");
   });
-  it("AG013: ใส่วันจาก DETAIL (2027-04-01 → 1 เมษายน 2027)", () => {
-    expect(describeDbError({ code: "AG013", details: "2027-04-01" })).toContain("1 เมษายน 2027");
+  it("AG013: ใส่วันจาก DETAIL (2027-04-01 → 01/04/2027)", () => {
+    expect(describeDbError({ code: "AG013", details: "2027-04-01" })).toContain("01/04/2027");
     expect(describeDbError({ code: "AG013", details: "x" })).toContain("ผูกสัญญาเก่า");
   });
 });

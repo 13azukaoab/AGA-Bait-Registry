@@ -1,3 +1,4 @@
+import { formatDmy } from "@/lib/dates/dmy";
 import { CustomerLink } from "@/components/links/CustomerLink";
 import { Chip, TierBadge, cx } from "@/components/ui";
 import type { UserRole } from "@/lib/db/types";
@@ -114,15 +115,15 @@ export function SavedRow({
         <td className={TD}>{v.branch?.zoneName.replace("เขต ", "") ?? "—"}</td>
         <td className={cx(TD, "num")}>
           {isLateRenewal(s.saleType, s.mailReceivedDate) ? (
-            <span className="font-semibold text-danger" title="ต่อสัญญาล่าช้า" aria-label={`${s.mailReceivedDate} ต่อสัญญาล่าช้า`}>
-              {s.mailReceivedDate}
+            <span className="font-semibold text-danger" title="ต่อสัญญาล่าช้า" aria-label={`${formatDmy(s.mailReceivedDate)} ต่อสัญญาล่าช้า`}>
+              {formatDmy(s.mailReceivedDate)}
             </span>
           ) : (
-            s.mailReceivedDate || "—"
+            formatDmy(s.mailReceivedDate) || "—"
           )}
         </td>
         <td className={cx(TD, "num")}>
-          {s.firstServiceDate || <Chip tone="pend">รอนัด</Chip>}
+          {formatDmy(s.firstServiceDate) || <Chip tone="pend">รอนัด</Chip>}
         </td>
         <td className={cx(TD, "num")}>{s.firstServiceTime || "—"}</td>
         <td className={TD}>
@@ -131,8 +132,8 @@ export function SavedRow({
         <td className={TD}>
           {(s.customerTypeCode && typeLabel.get(s.customerTypeCode)) || "—"}
         </td>
-        <td className={cx(TD, "num")}>{s.startDate}</td>
-        <td className={cx(TD, "num")}>{s.endDate || "—"}</td>
+        <td className={cx(TD, "num")}>{formatDmy(s.startDate)}</td>
+        <td className={cx(TD, "num")}>{formatDmy(s.endDate) || "—"}</td>
         <td className={cx(TD, "num text-right")}>
           {s.termMonths !== 36 ? formatMoney(s.valueTotal) : ""}
         </td>
