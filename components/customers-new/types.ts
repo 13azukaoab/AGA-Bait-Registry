@@ -120,6 +120,8 @@ export interface SavedContract {
   termMonths: number;
   valueTotal: number;
   teamIds: string[];
+  /** เวลาสร้างสัญญา (`contracts.created_at`) — ใช้เรียง "ลำดับที่เปิดงาน" (openOrder.ts) */
+  createdAt: string;
   /** เวลาแก้ล่าสุด (`contracts.updated_at` ตามที่ DB คืน) — ส่งกลับเป็น `p_expected_updated_at` ตอนแก้ (M12) */
   updatedAt: string;
   files: ContractFileRow[];

@@ -57,6 +57,7 @@ import {
 import { applyFilters, type FilterableRow, type StatusFilter } from "./filters";
 import { rowBgClass } from "./rowStyle";
 import { CalendarSection } from "./CalendarSection";
+import { sortByOpenOrder } from "./openOrder";
 import type { CalendarJob } from "./calendar";
 import { DuplicateCustomerDialog } from "./DuplicateCustomerDialog";
 import type { DuplicateChoice, DuplicateCustomerMatch } from "./duplicateCustomer";
@@ -184,7 +185,7 @@ export function NewContractsClient({
 
   const saved = useMemo(
     () =>
-      savedFromServer.map((s) => {
+      sortByOpenOrder(savedFromServer).map((s) => {
         let row = s;
         const fresh = reloaded[s.contractId];
         if (fresh && isNewer(fresh.updatedAt, row.updatedAt)) row = fresh;

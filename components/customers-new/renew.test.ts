@@ -203,6 +203,7 @@ describe("แก้แถวเดิม — AG009 ต้องยังทำ�
       teamIds: [],
       files: [],
       auditCount: null,
+      createdAt: "2026-11-01T00:00:00+00:00",
       updatedAt: EXPECTED,
       auditCountFailed: false,
       ...over,

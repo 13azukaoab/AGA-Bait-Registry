@@ -30,7 +30,7 @@ const FILE_COLUMNS =
   "id, kind, version, is_current, storage_path, file_name, size_bytes, was_compressed, reason, uploaded_at";
 
 const CONTRACT_SELECT = `id, customer_id, contract_no, start_date, end_date, term_months, value_total, sale_type, status, sale_name, am_name,
-       is_urgent, renewed_from_contract_id, renew_unlinked_reason, unlinked_closed_at, import_batch, mail_received_date, first_service_date, first_service_time, note, updated_at,
+       is_urgent, renewed_from_contract_id, renew_unlinked_reason, unlinked_closed_at, import_batch, mail_received_date, first_service_date, first_service_time, note, created_at, updated_at,
        customers ( name, customer_type, branch_id ),
        contract_teams ( team_id ),
        contract_files ( ${FILE_COLUMNS} )`;
@@ -167,6 +167,7 @@ type ContractRowDb = {
   first_service_date: string | null;
   first_service_time: string | null;
   note: string | null;
+  created_at: string;
   updated_at: string;
   customers: {
     name: string;
@@ -189,6 +190,8 @@ export async function loadMonthContracts(
     .select(CONTRACT_SELECT)
     .gte("start_date", from)
     .lt("start_date", toExclusive)
+    // ลำดับที่เปิดงาน (เก่า → ใหม่) · นำเข้าชุดเดียวกัน created_at เท่ากัน → ตัดสินด้วยเลขที่สัญญา (ดู openOrder.ts)
+    .order("created_at", { ascending: true })
     .order("contract_no", { ascending: true })
     .limit(MONTH_ROW_LIMIT);
 
@@ -260,6 +263,7 @@ async function toSavedContracts(
       termMonths: termMonthsOf(r.term_months),
       valueTotal: Number(r.value_total),
       teamIds: (r.contract_teams ?? []).map((t) => t.team_id),
+      createdAt: r.created_at,
       updatedAt: r.updated_at,
       files: (r.contract_files ?? [])
         .map(toFileRow)

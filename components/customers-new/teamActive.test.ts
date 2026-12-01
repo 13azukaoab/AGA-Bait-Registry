@@ -43,6 +43,7 @@ const saved: SavedContract = {
   teamIds: [A.id, OLD.id, SUP.id],
   files: [],
   auditCount: 1,
+  createdAt: "2026-11-01T00:00:00+00:00",
   updatedAt: "2026-11-12T10:00:00.123456+00:00",
   auditCountFailed: false,
 };
