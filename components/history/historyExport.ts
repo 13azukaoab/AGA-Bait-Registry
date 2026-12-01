@@ -9,7 +9,8 @@
  *   * ส่งออกทุกแถวที่ตรงตัวกรอง (ผู้เรียกวนโหลดครบทุกหน้าก่อน) · กลุ่มการกรอกปกติ = 1 แถวพร้อมจำนวน
  *   * ไฟล์มีข้อมูลลูกค้า (PDPA) — สร้างและดาวน์โหลดในเครื่องผู้ใช้เท่านั้น ไม่ส่งไปที่ไหน
  */
-import { bangkokDay, changePhrase, describeAudit, type FormatCtx } from "./historyDiff";
+import { formatDmy } from "@/lib/dates/dmy";
+import { changePhrase, describeAudit, type FormatCtx } from "./historyDiff";
 import { ACTION_LABEL, kindLabel, kindOfTable } from "./historyLabels";
 import type { AuditRow, ContractInfo, HistoryEntry } from "./historyTypes";
 
@@ -56,7 +57,7 @@ export function entryToCsvRow(e: HistoryEntry, ctx: ExportCtx, personPosition: (
     const last = timeOf(e.at);
     const branches = e.branchIds.map((b) => ctx.branchName(b) ?? "").filter(Boolean);
     return [
-      e.day,
+      formatDmy(e.day),
       first === last ? last : `${first}–${last}`,
       e.userId ? (ctx.personName(e.userId) ?? "") : "",
       personPosition(e.userId),
@@ -76,7 +77,7 @@ export function entryToCsvRow(e: HistoryEntry, ctx: ExportCtx, personPosition: (
   const c = ctx.contract(r.contractId);
   const detail = d.changes.length ? d.changes.map(changePhrase).join("; ") : d.headline;
   return [
-    bangkokDay(r.changedAt),
+    formatDmy(r.changedAt),
     timeOf(r.changedAt),
     r.changedBy ? (ctx.personName(r.changedBy) ?? "") : "ระบบ",
     ctx.positionLabel(r.actorPositionCode),
