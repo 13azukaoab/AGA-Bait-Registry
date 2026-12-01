@@ -7,6 +7,8 @@ import {
   normalizeLikeDb,
   normalizeThaiName,
   positionToRole,
+  sellerToAutofillOnBlur,
+  shouldAutofillOnBlur,
   toSellerOption,
   type SellerOption,
 } from "./match";
@@ -190,5 +192,45 @@ describe("helpers", () => {
     );
     expect(o).toEqual({ id: "x", name: "เจนจิรา", position: "AM", branch: "b1", branchName: "ภูเก็ต", active: true });
     expect(toSellerOption({ id: "y", name: "n", position: "Sale", branch_id: null, is_active: false }).active).toBe(false);
+  });
+});
+
+describe("shouldAutofillOnBlur / sellerToAutofillOnBlur (blur ไม่ทับตำแหน่ง)", () => {
+  const list = [s("1", "เจนจิรา", "A", "Sale"), s("2", "เจนจิรา", "B", "AM"), s("3", "สมชาย", "A", "AM")];
+
+  it("กรณี 1: เลือกจากรายการ (สาขาอื่น) แล้ว blur → ไม่เติมทับ", () => {
+    expect(shouldAutofillOnBlur({ valueAtFocus: "", value: "เจนจิรา", pickedFromList: true })).toBe(false);
+    expect(
+      sellerToAutofillOnBlur({ valueAtFocus: "", value: "เจนจิรา", pickedFromList: true, options: list, branchId: "A" }),
+    ).toBeNull();
+  });
+  it("กรณี 2: แค่โฟกัสแล้ว blur โดยชื่อไม่เปลี่ยน (แก้ตำแหน่งเองไว้) → ไม่เติมทับ", () => {
+    expect(shouldAutofillOnBlur({ valueAtFocus: "สมชาย", value: "สมชาย", pickedFromList: false })).toBe(false);
+    expect(
+      sellerToAutofillOnBlur({ valueAtFocus: "สมชาย", value: "สมชาย", pickedFromList: false, options: list, branchId: "A" }),
+    ).toBeNull();
+  });
+  it("กรณี 3: แถวที่บันทึกแล้ว Tab ผ่านช่อง (ต่างแค่ช่องว่าง/ตัวพิมพ์) → ไม่เติม", () => {
+    expect(shouldAutofillOnBlur({ valueAtFocus: "Somchai", value: "  somchai ", pickedFromList: false })).toBe(false);
+  });
+  it("พิมพ์ชื่อใหม่ที่ตรงเป๊ะ → เติมตำแหน่ง (เลือกสาขาของแถวก่อน)", () => {
+    const r = sellerToAutofillOnBlur({ valueAtFocus: "", value: "เจนจิรา", pickedFromList: false, options: list, branchId: "B" });
+    expect(r?.id).toBe("2");
+    expect(
+      sellerToAutofillOnBlur({ valueAtFocus: "สม", value: "สมชาย", pickedFromList: false, options: list, branchId: "B" })?.position,
+    ).toBe("AM");
+  });
+  it("พิมพ์ชื่อซ้ำหลายสาขาที่ไม่ใช่สาขาของแถว (กำกวม) → ไม่เติม", () => {
+    expect(
+      sellerToAutofillOnBlur({ valueAtFocus: "", value: "เจนจิรา", pickedFromList: false, options: list, branchId: "C" }),
+    ).toBeNull();
+  });
+  it("ชื่อที่ตรงเฉพาะผู้ขาย inactive → ไม่เติมตำแหน่ง แต่ไม่นับเป็นชื่อใหม่ และไม่ถูกเสนอในรายการ", () => {
+    const inactive = [s("9", "วิชัย", "A", "AM", false)];
+    expect(
+      sellerToAutofillOnBlur({ valueAtFocus: "", value: "วิชัย", pickedFromList: false, options: inactive, branchId: "A" }),
+    ).toBeNull();
+    expect(isNewSellerName("วิชัย", inactive)).toBe(false);
+    expect(matchSellers("วิชัย", inactive)).toEqual([]);
   });
 });

@@ -7,7 +7,7 @@
  *  - พิมพ์ครบ 2 ตัวอักษร → เดาชื่อจากรายชื่อผู้ขาย (lib/sellers/match.ts) สูงสุด 8 รายการ
  *    คนในสาขาของแถวขึ้นก่อน (ป้าย "สาขานี้") แล้วตามด้วยสาขาอื่น · แสดง "ชื่อ · ตำแหน่ง · สาขา"
  *  - เลือกรายการ (เมาส์/แตะ/Enter) → onPick(seller, "pick") ผู้เรียกเติมชื่อ + ตำแหน่ง
- *  - ออกจากช่อง (blur) ถ้าชื่อที่พิมพ์ตรงกับผู้ขายที่มีอยู่ (ตามกฎของฐานข้อมูล: ตัดช่องว่าง/ตัวพิมพ์เล็ก-ใหญ่)
+ *  - ออกจากช่อง (blur) ถ้า "พิมพ์ชื่อเปลี่ยน" (ต่างจากตอนโฟกัสเข้า) และไม่ได้เลือกจากรายการ และชื่อตรงกับผู้ขายที่มีอยู่ (ตามกฎของฐานข้อมูล: ตัดช่องว่าง/ตัวพิมพ์เล็ก-ใหญ่)
  *    และไม่กำกวม → onPick(seller, "blur") ผู้เรียกเติมเฉพาะตำแหน่ง (ไม่แก้ชื่อที่พิมพ์)
  *  - ชื่อที่ไม่มีในรายชื่อ (ทุกสาขา) = ใช้ได้ ขึ้นป้าย "ใหม่" (เต็ม: "ชื่อใหม่ — จะเพิ่มเข้ารายชื่อ")
  *    ระบบเพิ่มให้ตอนบันทึก (ฝั่งฐานข้อมูล) · ถ้าโหลดรายชื่อไม่ได้/ไม่มีสิทธิ์ (options ว่าง) = ช่องข้อความธรรมดา ไม่ขึ้นป้าย
@@ -23,10 +23,10 @@ import { createPortal } from "react-dom";
 
 import { cx } from "@/components/ui";
 import {
-  findExactSeller,
   formatSellerLabel,
   isNewSellerName,
   matchSellers,
+  sellerToAutofillOnBlur,
   type SellerMatch,
   type SellerOption,
 } from "@/lib/sellers/match";
@@ -49,7 +49,7 @@ export type SellerInputProps = {
   onChange: (name: string) => void;
   /** pick = เลือกจากรายการ (เติมชื่อ+ตำแหน่ง) · blur = พิมพ์ตรงชื่อที่มี (เติมเฉพาะตำแหน่ง) */
   onPick: (seller: SellerOption, source: "pick" | "blur") => void;
-  /** รายชื่อผู้ขายที่ใช้งานอยู่ (ว่าง = ไม่มีคำแนะนำ) */
+  /** รายชื่อผู้ขายทั้งหมดรวมที่ปิดใช้งาน (inactive ไม่ถูกเสนอในรายการ แต่นับเป็นชื่อที่มีอยู่ — ว่าง = ไม่มีคำแนะนำ) */
   options: readonly SellerOption[];
   /** branch_id ของแถว (null = ยังไม่รู้สาขา) */
   branchId: string | null;
@@ -75,6 +75,9 @@ export function SellerInput({
   "aria-label": ariaLabel,
 }: SellerInputProps) {
   const inputRef = useRef<HTMLInputElement>(null);
+  /** ค่าตอนโฟกัสเข้าช่อง + เลือกจากรายการใน session โฟกัสนี้หรือยัง — ใช้ตัดสินว่า blur ต้องเติมตำแหน่งไหม */
+  const valueAtFocus = useRef(value);
+  const pickedFromList = useRef(false);
   const baseId = useId();
   const listId = `${baseId}-list`;
   const hintId = `${baseId}-hint`;
@@ -122,6 +125,7 @@ export function SellerInput({
   }, [matches.length]);
 
   function choose(m: SellerMatch) {
+    pickedFromList.current = true;
     onPick(m, "pick");
     setDismissed(true);
     setActive(-1);
@@ -139,6 +143,8 @@ export function SellerInput({
       }
       setActive((a) => moveActive(a, e.key as "ArrowDown" | "ArrowUp", matches.length));
     } else if (e.key === "Enter") {
+      // กำลังประกอบคำด้วย IME (Android/ไทย) — Enter เป็นของ IME ไม่ใช่การเลือกรายการ
+      if (e.nativeEvent.isComposing) return;
       // กันกด Enter แล้วส่งฟอร์มเมื่อกำลังเลือกจากรายการ
       if (open && active >= 0 && matches[active]) {
         e.preventDefault();
@@ -159,8 +165,15 @@ export function SellerInput({
     setFocused(false);
     setDismissed(false);
     setActive(-1);
-    const exact = findExactSeller(value, options, branchId);
-    if (exact.seller && !exact.ambiguous) onPick(exact.seller, "blur");
+    // เติมตำแหน่งเฉพาะเมื่อพิมพ์ชื่อเปลี่ยนจริง + ไม่ได้เลือกจากรายการ + ไม่ใช่ชื่อ inactive (ดู sellerToAutofillOnBlur)
+    const seller = sellerToAutofillOnBlur({
+      valueAtFocus: valueAtFocus.current,
+      value,
+      pickedFromList: pickedFromList.current,
+      options,
+      branchId,
+    });
+    if (seller) onPick(seller, "blur");
   }
 
   return (
@@ -188,7 +201,11 @@ export function SellerInput({
           setDismissed(false);
           setActive(-1);
         }}
-        onFocus={() => setFocused(true)}
+        onFocus={() => {
+          valueAtFocus.current = value;
+          pickedFromList.current = false;
+          setFocused(true);
+        }}
         onBlur={handleBlur}
         onKeyDown={handleKeyDown}
         className={cx("min-w-0 flex-1", className)}

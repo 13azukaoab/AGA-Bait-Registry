@@ -203,6 +203,37 @@ export function isNewSellerName(name: string, options: readonly SellerOption[]):
   return findExactSeller(name, options).matches.length === 0;
 }
 
+/**
+ * ตอนออกจากช่องผู้ขาย (blur) ควรเติมตำแหน่งอัตโนมัติไหม — เติมเฉพาะเมื่อ "ชื่อถูกพิมพ์เปลี่ยนใน session โฟกัสนี้"
+ * และไม่ได้เลือกจากรายการ (เลือกจากรายการเติมตำแหน่งของรายการนั้นไปแล้ว ห้ามทับด้วยผู้ขายสาขาอื่นชื่อซ้ำ)
+ * ผลคือ: แค่ Tab ผ่านช่อง / แก้ตำแหน่งเองแล้วโฟกัสช่องชื่อเฉยๆ / เปิดแถวที่บันทึกแล้วแก้ ไม่แตะตำแหน่งเดิม
+ */
+export function shouldAutofillOnBlur(args: {
+  valueAtFocus: string;
+  value: string;
+  pickedFromList: boolean;
+}): boolean {
+  if (args.pickedFromList) return false;
+  return normalizeLikeDb(args.value) !== normalizeLikeDb(args.valueAtFocus);
+}
+
+/**
+ * ผู้ขายที่ต้องเติมตำแหน่งให้ตอน blur (null = ไม่เติมอะไร)
+ * ต้องผ่าน shouldAutofillOnBlur + ชื่อตรงเป๊ะ (กฎ DB) + ไม่กำกวม + ไม่ใช่ชื่อที่ปิดใช้งาน (inactive ไม่เติม)
+ */
+export function sellerToAutofillOnBlur(args: {
+  valueAtFocus: string;
+  value: string;
+  pickedFromList: boolean;
+  options: readonly SellerOption[];
+  branchId: string | null;
+}): SellerOption | null {
+  if (!shouldAutofillOnBlur(args)) return null;
+  const exact = findExactSeller(args.value, args.options, args.branchId);
+  if (!exact.seller || exact.ambiguous || exact.seller.active === false) return null;
+  return exact.seller;
+}
+
 export function formatSellerLabel(
   o: Pick<SellerOption, "name" | "position" | "branchName">,
 ): string {
