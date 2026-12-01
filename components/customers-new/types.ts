@@ -29,6 +29,10 @@ export interface RenewalLink {
    * แถวที่บันทึกแล้ว (โหมดแก้) สร้างลิงก์จาก `SavedContract.renewedFrom` ซึ่งไม่มีวันที่ จึงไม่ใส่
    */
   oldDates?: { startDate: string; endDate?: string; termMonths: number };
+  /** ที่อยู่ลูกค้า (แสดงในรายการเลือกสัญญาเก่า) · null/ไม่มี = ไม่แสดง */
+  address?: string | null;
+  /** มูลค่ารวมของสัญญาเก่า (ใช้คำนวณ Tier + แสดงในรายการเลือก) · null/ไม่มี = ไม่แสดง */
+  valueTotal?: number | null;
 }
 
 export interface TeamOption {

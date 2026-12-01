@@ -1127,6 +1127,7 @@ export function NewContractsClient({
       {renewalFor ? (
         <RenewalDialog
           supabase={supabase}
+          tierRules={master.tierRules}
           branchNameOf={(id) => branchById.get(id)?.name ?? ""}
           startDate={drafts.find((d) => d.key === renewalFor.key)?.startDate ?? ""}
           onClose={() => setRenewalFor(null)}
@@ -1146,6 +1147,7 @@ export function NewContractsClient({
       {reviewFor ? (
         <UnlinkedReviewDialog
           supabase={supabase}
+          tierRules={master.tierRules}
           contract={reviewFor}
           branchNameOf={(id) => branchById.get(id)?.name ?? ""}
           onClose={() => setReviewFor(null)}

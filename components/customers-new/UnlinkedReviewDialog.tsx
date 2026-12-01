@@ -12,10 +12,12 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { useEffect, useState } from "react";
 
 import { Alert, Button } from "@/components/ui";
+import type { TierRule } from "@/lib/rules";
 
 import { describeDbError } from "./errors";
 import { Modal } from "./Modal";
 import { loadCustomerOtherContracts } from "./renewal";
+import { RenewOptionButton } from "./RenewOptionButton";
 import { renewGapBlockReason } from "./renewRules";
 import type { RenewalLink, SavedContract } from "./types";
 import {
@@ -29,12 +31,15 @@ import {
 
 export function UnlinkedReviewDialog({
   supabase,
+  tierRules,
   contract,
   branchNameOf,
   onDone,
   onClose,
 }: {
   supabase: SupabaseClient;
+  /** เกณฑ์ Tier (master.tierRules) — ใช้คำนวณป้าย Tier ของสัญญาเก่า */
+  tierRules: TierRule[];
   contract: SavedContract;
   branchNameOf: (branchId: string) => string;
   /** สำเร็จ (เชื่อม/ปิด) — หน้าจอโหลดแถวใหม่แล้วปิดกล่อง */
@@ -134,17 +139,14 @@ export function UnlinkedReviewDialog({
                   const blocked = renewGapBlockReason(r, contract.startDate);
                   return (
                     <li key={r.contractId}>
-                      <button
-                        type="button"
-                        disabled={blocked !== null || busy}
+                      <RenewOptionButton
+                        link={r}
+                        tierRules={tierRules}
+                        branchName={branchNameOf(r.branchId)}
+                        blocked={blocked}
+                        disabled={busy}
                         onClick={() => void link(r)}
-                        className="flex w-full cursor-pointer flex-wrap items-center gap-2 rounded-lg border border-border bg-surface px-3 py-2 text-left hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:bg-surface-2 disabled:text-fg-faint disabled:hover:bg-surface-2"
-                      >
-                        <span className="num font-semibold">{r.contractNo}</span>
-                        <span className="min-w-0 flex-1 break-words">{r.customerName}</span>
-                        <span className="text-fg-muted">{branchNameOf(r.branchId)}</span>
-                        {blocked ? <span className="w-full text-[12px] text-danger">🔒 {blocked}</span> : null}
-                      </button>
+                      />
                     </li>
                   );
                 })}

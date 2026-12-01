@@ -28,10 +28,11 @@ type ContractWithCustomer = {
   start_date: string;
   end_date: string | null;
   term_months: number;
-  customers: { name: string; branch_id: string } | null;
+  value_total: number | string | null;
+  customers: { name: string; branch_id: string; address: string | null } | null;
 };
 
-const COLUMNS = "id, contract_no, customer_id, start_date, end_date, term_months, customers ( name, branch_id )";
+const COLUMNS = "id, contract_no, customer_id, start_date, end_date, term_months, value_total, customers ( name, branch_id, address )";
 
 function toLink(r: ContractWithCustomer): RenewalLink | null {
   if (!r.customers) return null;
@@ -47,6 +48,8 @@ function toLink(r: ContractWithCustomer): RenewalLink | null {
       endDate: r.end_date ?? undefined,
       termMonths: termMonthsOf(r.term_months),
     },
+    address: r.customers.address,
+    valueTotal: r.value_total === null || r.value_total === "" ? null : Number(r.value_total),
   };
 }
 
