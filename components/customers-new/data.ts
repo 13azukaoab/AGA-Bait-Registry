@@ -22,6 +22,7 @@ import { parseRenewPolicy } from "./renewRules";
 import { monthRange } from "@/lib/service/months";
 import { sortTeamsByKind, type TeamKind } from "@/lib/service/teamKind";
 import type { ContractFileRow, ContractStatus, MasterData, SaleType, SavedContract } from "./types";
+import { keptAmNameOf } from "./savePayload";
 
 /** ขอบบนของจำนวนสัญญาต่อเดือนที่ดึง (ไฟล์จริง ~133/เดือน) */
 export const MONTH_ROW_LIMIT = 1000;
@@ -247,6 +248,7 @@ async function toSavedContracts(
       status: r.status,
       sellerName: r.sale_name?.trim() ? r.sale_name : (r.am_name ?? ""),
       sellerRole: r.sale_name?.trim() || !r.am_name?.trim() ? "sale" : "am",
+      keptAmName: keptAmNameOf(r.sale_name, r.am_name),
       isUrgent: r.is_urgent,
       renewedFrom: r.renewed_from_contract_id
         ? { contractId: r.renewed_from_contract_id, contractNo: oldNo.get(r.renewed_from_contract_id) ?? null }

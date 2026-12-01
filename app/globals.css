@@ -29,6 +29,8 @@
   --accent-strong: #164a85;
   --accent-fg: #ffffff;
   --accent-soft: #e6f0fb;
+  /* พื้นแถวที่กำลังแก้ (เด่นกว่า --accent-soft · ตัวหนังสือ --fg ผ่าน 4.5:1) */
+  --edit-row-bg: #dfeafc;
 
   /* สถานะ: สำเร็จ / เตือน / ผิดพลาด */
   --ok: #1a8a5c;
@@ -105,6 +107,8 @@
     --accent-strong: #5fa0e3;
     --accent-fg: #0b1420;
     --accent-soft: #16304a;
+    /* พื้นแถวที่กำลังแก้ (เด่นกว่า --accent-soft · ตัวหนังสือ --fg ผ่าน 4.5:1) */
+    --edit-row-bg: #1b3c61;
 
     --ok: #3bb183;
     --ok-soft: #133227;
@@ -171,6 +175,8 @@
   --accent-strong: #5fa0e3;
   --accent-fg: #0b1420;
   --accent-soft: #16304a;
+  /* พื้นแถวที่กำลังแก้ (เด่นกว่า --accent-soft · ตัวหนังสือ --fg ผ่าน 4.5:1) */
+  --edit-row-bg: #1b3c61;
 
   --ok: #3bb183;
   --ok-soft: #133227;

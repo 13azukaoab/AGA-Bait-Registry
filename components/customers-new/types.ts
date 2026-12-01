@@ -105,6 +105,8 @@ export interface SavedContract {
   /** ชื่อผู้ขาย (sale_name หรือ am_name ตามตำแหน่ง) */
   sellerName: string;
   sellerRole: SellerRole;
+  /** `am_name` ที่หน้าจอไม่ได้แสดง (มีเฉพาะสัญญาที่มีทั้ง sale_name และ am_name) — ส่งกลับตอนแก้เพื่อไม่ให้หาย · "" = ไม่มี */
+  keptAmName: string;
   isUrgent: boolean;
   /** contractNo = null เมื่ออ่านเลขที่สัญญาเก่าไม่ได้ (query ล้ม/ไม่มีสิทธิ์ดู) — แสดง "โหลดไม่ได้" */
   renewedFrom: { contractId: string; contractNo: string | null } | null;
@@ -145,6 +147,8 @@ export interface DraftRow {
   saleType: SaleType;
   sellerRole: SellerRole;
   saleName: string;
+  /** โหมดแก้: `am_name` เดิมที่หน้าจอไม่ได้แสดง (ดู `SavedContract.keptAmName`) · แถวใหม่ไม่มี */
+  keptAmName?: string;
   isUrgent: boolean;
   /** Renew: ลูกค้าเดิม/สัญญาเก่าที่เลือก (null = ยังไม่ผูก) */
   renewal: RenewalLink | null;

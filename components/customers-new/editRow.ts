@@ -86,6 +86,7 @@ export function draftFromSaved(s: SavedContract, master: Pick<MasterData, "branc
     saleType: s.saleType,
     sellerRole: s.sellerRole,
     saleName: s.sellerName,
+    keptAmName: s.keptAmName,
     isUrgent: s.isUrgent,
     renewal,
     renewUnlinkedReason: s.renewUnlinkedReason ?? "",

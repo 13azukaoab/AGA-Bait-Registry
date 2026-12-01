@@ -73,6 +73,11 @@ import { SummaryChips } from "./SummaryChips";
 import { useSellers } from "./hooks/useSellers";
 import { DraftTableRow } from "./table/DraftTableRow";
 import { SavedRow } from "./table/SavedRow";
+import {
+  buildQuickAppointmentDraft,
+  type QuickAppointmentInput,
+  type QuickAppointmentResult,
+} from "./quickAppointment";
 import { TableHeader } from "./table/TableHeader";
 import { TABLE_BOX } from "./table/columns";
 import type { EditState, FileTarget, RenewalTarget } from "./table/tableTypes";
@@ -298,6 +303,8 @@ export function NewContractsClient({
 
   // ---------- แก้แถวที่บันทึกแล้ว ----------
   const startEdit = (s: SavedContract) => {
+    // แก้ได้ทีละแถว (ปุ่ม แก้ ของแถวอื่นถูกปิดอยู่แล้ว — กันซ้ำที่นี่เผื่อถูกเรียกทางอื่น)
+    if (Object.keys(edits).length > 0) return;
     setBanner(null);
     setEdits((all) => {
       if (all[s.contractId]) return all;
@@ -367,6 +374,53 @@ export function NewContractsClient({
     }
     setToast(message);
     router.refresh();
+  }
+
+  /**
+   * นัดบริการด่วนจากชิป "รอนัด": ใช้ทางเดียวกับ saveEdit (saveDraft + p_contract_id + p_expected_updated_at)
+   * โดยสร้างแถวร่างจากสัญญาเดิมแล้วเปลี่ยนแค่ วัน/เวลา/ทีม (`buildQuickAppointmentDraft`) → RLS · audit_log · AG008 ครบ
+   */
+  async function quickAppoint(s: SavedContract, input: QuickAppointmentInput): Promise<QuickAppointmentResult> {
+    if (savingEditId) return { ok: false, error: "กำลังบันทึกอีกรายการ รอสักครู่แล้วลองใหม่" };
+    setBanner(null);
+    const draft = buildQuickAppointmentDraft(s, master, input);
+    const check = checkDraft(draft, master.branches, undefined, { policy: master.renewPolicy, isEdit: true });
+    if (!canSave(check)) {
+      return {
+        ok: false,
+        error: `ข้อมูลสัญญาไม่ครบ นัดด่วนไม่ได้ — กด แก้ ที่แถวนี้เพื่อเติมให้ครบ (${missingLabel(check)})`,
+      };
+    }
+    setSavingEditId(s.contractId);
+    const res = await saveDraft(supabase, draft, check, {
+      contractId: s.contractId,
+      expectedUpdatedAt: s.updatedAt,
+      // M23 / AG009: ส่งสัญญาเก่าที่ผูกไว้เดิมกลับเสมอ
+      renewedFromContractId: s.renewedFrom?.contractId ?? null,
+    });
+    setSavingEditId(null);
+    if (!res.ok) return { ok: false, error: res.error, conflict: res.conflict === true };
+    const newUpdatedAt = res.updatedAt;
+    if (newUpdatedAt) setKnownUpdatedAt((all) => ({ ...all, [s.contractId]: newUpdatedAt }));
+    setToast("นัดบริการแล้ว");
+    router.refresh();
+    return { ok: true };
+  }
+
+  /** "โหลดแถวใหม่" หลัง AG008 ของการนัดด่วน — คืนข้อความ error (null = สำเร็จ) */
+  async function quickReload(s: SavedContract): Promise<string | null> {
+    const res = await loadContractById(supabase, s.contractId, role);
+    if (res.error) return `โหลดแถวใหม่ไม่สำเร็จ ลองอีกครั้ง (${res.error})`;
+    if (!res.row) {
+      setBanner({ variant: "warn", text: `ไม่พบสัญญา ${s.contractNo} แล้ว (อาจถูกลบไป) รีเฟรชหน้า` });
+      router.refresh();
+      return null;
+    }
+    const fresh = res.row;
+    setReloaded((all) => ({ ...all, [s.contractId]: fresh }));
+    setToast(`โหลดสัญญา ${fresh.contractNo} ล่าสุดแล้ว`);
+    router.refresh();
+    return null;
   }
 
   async function saveEdit(s: SavedContract) {
@@ -693,6 +747,10 @@ export function NewContractsClient({
                   onHistory={setHistoryFor}
                   onEdit={startEdit}
                   onRemove={removeSaved}
+                  teams={master.teams}
+                  anotherRowEditing={Object.keys(edits).length > 0}
+                  onQuickAppoint={quickAppoint}
+                  onQuickReload={quickReload}
                 />
               );
             })}

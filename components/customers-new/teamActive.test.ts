@@ -29,6 +29,7 @@ const saved: SavedContract = {
   status: "active",
   sellerName: "พนักงานขาย",
   sellerRole: "sale",
+  keptAmName: "",
   isUrgent: false,
   renewedFrom: null,
   renewUnlinkedReason: null,

@@ -1,0 +1,109 @@
+/**
+ * โครงสร้าง SavedRow: ล็อกแก้ทีละแถว (ปุ่ม แก้ / ✕ / ชิป รอนัด) + แถวจางตอนมีแถวอื่นกำลังแก้
+ */
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it, vi } from "vitest";
+
+import { TIER_RULES } from "@/lib/rules/__fixtures__/tierRules";
+
+import type { SavedContract } from "../types";
+import { SavedRow, type SavedViewItem } from "./SavedRow";
+
+// CustomerLink เรียก useRouter — ไม่มี App Router ในเทส จึงจำลองเฉพาะที่ใช้
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => {} }) }));
+
+const s = {
+  contractId: "c1",
+  customerId: "u1",
+  contractNo: "CT26-0000001",
+  customerName: "บจก. ตัวอย่าง",
+  customerTypeCode: "B",
+  branchId: "b1",
+  saleType: "new",
+  status: "active",
+  sellerName: "พนักงานขาย",
+  sellerRole: "sale",
+  isUrgent: false,
+  renewedFrom: null,
+  renewUnlinkedReason: null,
+  mailReceivedDate: "2026-10-01",
+  firstServiceDate: "",
+  firstServiceTime: "",
+  note: "",
+  startDate: "2026-10-01",
+  endDate: "2027-09-30",
+  termMonths: 12,
+  valueTotal: 99510,
+  teamIds: [],
+  files: [],
+  auditCount: 0,
+  auditCountFailed: false,
+  createdAt: "2026-11-01T00:00:00+00:00",
+  updatedAt: "2026-11-12T10:00:00+00:00",
+} as unknown as SavedContract;
+
+const v = {
+  s,
+  branch: null,
+  warn: null,
+  hasPdf: false,
+  filterable: { missing: false, pendingService: true },
+} as unknown as SavedViewItem;
+
+function render(over: { anotherRowEditing?: boolean; role?: "host" | "admin"; contract?: SavedContract } = {}) {
+  const item = over.contract ? ({ ...v, s: over.contract } as SavedViewItem) : v;
+  return renderToStaticMarkup(
+    <table>
+      <tbody>
+        <SavedRow
+          v={item}
+          rowNo={1}
+          role={over.role ?? "admin"}
+          tierRules={TIER_RULES}
+          typeLabel={new Map()}
+          teamCode={new Map()}
+          onReview={() => {}}
+          onFile={() => {}}
+          onHistory={() => {}}
+          onEdit={() => {}}
+          onRemove={() => {}}
+          teams={[]}
+          anotherRowEditing={over.anotherRowEditing ?? false}
+          onQuickAppoint={async () => ({ ok: true })}
+          onQuickReload={async () => null}
+        />
+      </tbody>
+    </table>,
+  );
+}
+
+const LOCK_TITLE = 'title="บันทึกหรือยกเลิกแถวที่กำลังแก้ก่อน"';
+
+describe("SavedRow — แก้ทีละแถว", () => {
+  it("ไม่มีแถวอื่นกำลังแก้: ปุ่ม แก้ ชิป รอนัดกดได้ แถวไม่จาง", () => {
+    const html = render();
+    expect(html).not.toContain(LOCK_TITLE);
+    expect(html).not.toContain("opacity-60");
+    expect(html).toContain('title="คลิกเพื่อนัดบริการ"');
+    expect(html).toContain('title="แก้สัญญานี้ (สาขาและชื่อลูกค้าแก้ไม่ได้)"');
+    expect(html).toContain("<tr class=\"hover:bg-surface-3 focus-within:bg-surface-3\">");
+  });
+  it("มีแถวอื่นกำลังแก้: ปุ่ม แก้ · ✕ · ชิป รอนัด ปิดพร้อม title เดียวกัน และแถวจางไม่มี hover", () => {
+    const html = render({ anotherRowEditing: true });
+    // ชิป รอนัด มี title 2 ที่ (ห่อ span + ปุ่ม) + ปุ่ม แก้ + ปุ่ม ✕
+    expect(html.split(LOCK_TITLE).length - 1).toBe(4);
+    expect(html).toContain("opacity-60");
+    expect(html).toContain('<tr class="opacity-60">');
+    expect(html).not.toContain("คลิกเพื่อนัดบริการ");
+  });
+  it("สัญญาปิดที่ไม่ใช่ host: ชิป รอนัด ปิดและบอกเหตุผลสัญญาปิด · host ยังกดได้", () => {
+    const closed = { ...s, status: "closed" } as SavedContract;
+    expect(render({ contract: closed })).toContain("สัญญาปิดแล้ว");
+    expect(render({ contract: closed, role: "host" })).toContain('title="คลิกเพื่อนัดบริการ"');
+  });
+  it("มีวันบริการแล้ว: ไม่มีชิป รอนัด", () => {
+    const html = render({ contract: { ...s, firstServiceDate: "2026-12-05" } as SavedContract });
+    expect(html).not.toContain("รอนัด</button>");
+    expect(html).toContain("05/12/2026");
+  });
+});

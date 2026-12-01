@@ -9,12 +9,15 @@ import { contractDeleteBlockReason } from "../deleteRules";
 import { contractEditBlockReason } from "../editRow";
 import type { FilterableRow } from "../filters";
 import { formatMoney, tierFor } from "../rowCalc";
+import { otherRowEditBlockReason, quickAppointmentBlockReason } from "../quickAppointment";
+import type { QuickAppointmentInput, QuickAppointmentResult } from "../quickAppointment";
 import { rowBgClass } from "../rowStyle";
 import type { BranchOption } from "../branchMatch";
 import type { MasterData, SavedContract } from "../types";
 import { canReviewUnlinked, unlinkedStateOf } from "../unlinkedReview";
 import { TD } from "./columns";
 import { FileChip } from "./FileChip";
+import { QuickAppointment } from "./QuickAppointment";
 
 /** แถวที่บันทึกแล้วหนึ่งแถว + ค่าที่คำนวณไว้ล่วงหน้า (savedView ใน NewContractsClient) */
 export type SavedViewItem = {
@@ -41,6 +44,10 @@ export function SavedRow({
   onHistory,
   onEdit,
   onRemove,
+  teams,
+  anotherRowEditing,
+  onQuickAppoint,
+  onQuickReload,
 }: {
   v: SavedViewItem;
   rowNo: number;
@@ -53,14 +60,24 @@ export function SavedRow({
   onHistory: (s: SavedContract) => void;
   onEdit: (s: SavedContract) => void;
   onRemove: (s: SavedContract) => void | Promise<void>;
+  teams: MasterData["teams"];
+  /** มีแถวอื่นกำลังแก้อยู่ (แก้ได้ทีละแถว) */
+  anotherRowEditing: boolean;
+  /** บันทึกนัดบริการด่วนจากชิป "รอนัด" (ทางเดียวกับการแก้สัญญา) */
+  onQuickAppoint: (s: SavedContract, input: QuickAppointmentInput) => Promise<QuickAppointmentResult>;
+  /** โหลดแถวใหม่หลัง AG008 ของการนัดด่วน — คืน error (null = สำเร็จ) */
+  onQuickReload: (s: SavedContract) => Promise<string | null>;
 }) {
   const s = v.s;
   const tier = tierFor(s.valueTotal, s.termMonths, tierRules);
   const hasPdf = v.hasPdf;
   const spCount = s.files.filter((f) => f.kind === "site_plan").length;
-  const editBlocked = contractEditBlockReason(s.status, role);
+  // แก้ได้ทีละแถว: ระหว่างมีแถวอื่นกำลังแก้ ปุ่ม แก้ / ✕ ปิด (ชิป รอนัด ปิดใน QuickAppointment ด้วยกฎเดียวกัน)
+  const otherEditBlock = otherRowEditBlockReason(anotherRowEditing);
+  const editBlocked = contractEditBlockReason(s.status, role) ?? otherEditBlock;
+  const deleteBlocked = contractDeleteBlockReason(s.status) ?? otherEditBlock;
   return (
-      <tr key={s.contractId} className={rowBgClass({})}>
+      <tr key={s.contractId} className={rowBgClass({ dimmed: anotherRowEditing })}>
         <td className={cx(TD, "num text-center text-fg-muted")}>{rowNo}</td>
         <td className={cx(TD, "num whitespace-nowrap")}>{s.contractNo}</td>
         <td className={TD}>
@@ -123,7 +140,15 @@ export function SavedRow({
           )}
         </td>
         <td className={cx(TD, "num")}>
-          {formatDmy(s.firstServiceDate) || <Chip tone="pend">รอนัด</Chip>}
+          {formatDmy(s.firstServiceDate) || (
+            <QuickAppointment
+              s={s}
+              teams={teams}
+              blockReason={quickAppointmentBlockReason({ status: s.status, role, anotherRowEditing })}
+              onSubmit={onQuickAppoint}
+              onReload={onQuickReload}
+            />
+          )}
         </td>
         <td className={cx(TD, "num")}>{s.firstServiceTime || "—"}</td>
         <td className={TD}>
@@ -216,9 +241,9 @@ export function SavedRow({
           <button
             type="button"
             onClick={() => void onRemove(s)}
-            disabled={contractDeleteBlockReason(s.status) !== null}
+            disabled={deleteBlocked !== null}
             aria-label={`ลบสัญญา ${s.contractNo}`}
-            title={contractDeleteBlockReason(s.status) ?? "ลบสัญญา (ได้เฉพาะที่ยังไม่มีผลบริการ)"}
+            title={deleteBlocked ?? "ลบสัญญา (ได้เฉพาะที่ยังไม่มีผลบริการ)"}
             className="cursor-pointer rounded px-1.5 py-0.5 text-danger hover:bg-danger-soft focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
           >
             ✕

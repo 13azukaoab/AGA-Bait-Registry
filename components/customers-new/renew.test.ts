@@ -191,6 +191,7 @@ describe("แก้แถวเดิม — AG009 ต้องยังทำ�
       status: "active",
       sellerName: "ขาย",
       sellerRole: "sale",
+      keptAmName: "",
       isUrgent: false,
       renewedFrom: null,
       renewUnlinkedReason: null,

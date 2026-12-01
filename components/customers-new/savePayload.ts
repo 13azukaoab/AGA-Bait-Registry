@@ -81,6 +81,14 @@ export interface SaveJobOpeningParams extends ContactParams {
   p_expected_updated_at?: string;
 }
 
+/**
+ * `am_name` ที่ต้องเก็บไว้ตอนแก้: หน้าจอมีช่องผู้ขายช่องเดียว (แสดง sale_name ก่อน)
+ * ถ้าสัญญามีทั้งสองคอลัมน์ am_name จะไม่ถูกแสดง จึงต้องส่งกลับไม่ให้ RPC ลบทิ้ง
+ */
+export function keptAmNameOf(saleName: string | null, amName: string | null): string {
+  return saleName?.trim() && amName?.trim() ? amName : "";
+}
+
 export function buildSaveParams(
   draft: DraftRow,
   values: ValidDraftValues,
@@ -88,6 +96,8 @@ export function buildSaveParams(
 ): SaveJobOpeningParams {
   const renewal = draft.saleType === "renew" ? draft.renewal : null;
   const sellerName = draft.saleName.trim();
+  // โหมดแก้เท่านั้น: ตำแหน่งยังเป็น Sale → คง am_name เดิมไว้ · สลับเป็น AM = ผู้ใช้ย้ายชื่อในช่องไป am เอง
+  const keptAmName = options.contractId ? (draft.keptAmName?.trim() ?? "") : "";
   const hasServiceDate = draft.firstServiceDate !== "";
 
   const params: SaveJobOpeningParams = {
@@ -102,7 +112,7 @@ export function buildSaveParams(
     p_sale_type: draft.saleType,
     p_team_ids: draft.teamIds,
     p_sale_name: draft.sellerRole === "sale" && sellerName ? sellerName : null,
-    p_am_name: draft.sellerRole === "am" && sellerName ? sellerName : null,
+    p_am_name: draft.sellerRole === "am" ? sellerName || null : keptAmName || null,
     p_is_urgent: draft.isUrgent,
     // โหมดแก้ (M23/AG009): ใช้ค่าเดิมจากฐานข้อมูลเสมอ ไม่ว่าแถวร่างจะถูกสลับ New/ล้างลิงก์ไปแล้วหรือไม่
     p_renewed_from_contract_id:
