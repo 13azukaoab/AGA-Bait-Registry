@@ -46,8 +46,11 @@
 --         ลูกค้าเดิมมีที่อยู่อื่นอยู่แล้ว (fill_blank)
 --   AS001 แก้ค่า app_settings ใหม่จาก session ที่ไม่ใช่ผู้ดูแลฐานข้อมูล
 --
--- ⚠ ลำดับ deploy: หลัง migration นี้ หน้าเปิดงานเดิม (ไม่ส่งที่อยู่/เบอร์) สร้างลูกค้าใหม่ไม่ได้ (CC005) →
---   ต้องส่งพร้อม FE ที่ส่ง p_address / p_phones (กลับด้านจากกฎ "migration ก่อนโค้ด" ปกติ)
+-- ⚠ LEGACY BYPASS — remove in a follow-up migration after FE ships (owner/HQ):
+--   p_phones = SQL NULL (ค่าเริ่มต้น · FE เดิมที่ยังไม่ส่งพารามิเตอร์นี้) → ข้ามกติกา M49 ทั้งหมดทั้งลูกค้าใหม่และลูกค้าเดิม
+--   (ไม่ตรวจ / ไม่เขียนที่อยู่-ผู้ติดต่อ-เบอร์ / ไม่ CC005 / ไม่ประทับ — เหมือนก่อน M49 ทุกอย่าง · ยังคืน missing_*)
+--   FE ใหม่ต้องส่ง p_phones เสมอ (อย่างน้อย '[]') → ใช้กติกาเต็ม · JSON null ที่ส่งมา (jsonb 'null') = '[]' (ไม่ใช่ legacy)
+--   → migration นี้ขึ้น cloud ก่อน FE ใหม่ได้ (กฎ "migration ก่อนโค้ด" ปกติ)
 
 -- =====================================================================
 -- 1. app_settings: โหมดข้อมูลติดต่อของลูกค้าเดิม
@@ -214,7 +217,7 @@ CREATE FUNCTION public.save_job_opening(
   p_term_months              integer DEFAULT NULL,           -- M30: ระยะสัญญา (เดือน 1–36) · M30b: บังคับ (NULL → 22004)
   p_address                  text    DEFAULT NULL,           -- M49: ที่อยู่ลูกค้า (≤ 300)
   p_contact_name             text    DEFAULT NULL,           -- M49: ชื่อผู้ติดต่อ (ไม่บังคับ · ≤ 80)
-  p_phones                   jsonb   DEFAULT '[]'::jsonb     -- M49: [{phone, label?}] ≤ 10 เบอร์
+  p_phones                   jsonb   DEFAULT NULL            -- M49: [{phone, label?}] ≤ 10 เบอร์ · SQL NULL = เรียกแบบเดิม (legacy bypass)
 )
 RETURNS TABLE (
   contract_id            uuid,
@@ -273,6 +276,7 @@ DECLARE
   v_set_contact   boolean := false;
   v_wrote_phone   boolean := false;
   v_missing       jsonb;
+  v_m49           boolean := p_contract_id IS NULL AND p_phones IS NOT NULL;   -- M49 ใช้กติกาใหม่ (ไม่ใช่ legacy / ไม่ใช่โหมดแก้)
 BEGIN
   -- ---------- ล้มเร็ว: admin นอกขอบเขตหน่วยงาน (RLS ปฏิเสธอยู่แล้ว นี่แค่ไม่ต้องทำงานเปล่า) ----------
   --   host ข้ามได้: policy ของ host ไม่ขึ้นกับ division_scope
@@ -387,7 +391,9 @@ BEGIN
 
   -- ---------- M49 / DECISIONS 2.142 + 2.144: ตรวจรูปแบบที่อยู่ / ผู้ติดต่อ / เบอร์ (เฉพาะเปิดงานใหม่) ----------
   --   โหมดแก้ (p_contract_id มีค่า) ไม่สนใจ 3 ช่องนี้เลย · ตรวจครบก่อนเขียนอะไรทั้งสิ้น
-  IF p_contract_id IS NULL THEN
+  --   LEGACY BYPASS: p_phones เป็น SQL NULL (FE เดิมที่ยังไม่ส่งพารามิเตอร์นี้) → ข้ามกติกา M49 ทั้งหมด
+  --   (ไม่ตรวจ ไม่เขียน ไม่ประทับ — ทำงานเหมือนก่อน M49 · ยังคืน missing_*) — ลบออกใน migration ถัดไปหลัง FE ใหม่ขึ้นแล้ว
+  IF v_m49 THEN
     v_address := nullif(btrim(p_address), '');
     IF char_length(v_address) > 300 THEN
       RAISE EXCEPTION 'ที่อยู่ยาวเกิน 300 ตัวอักษร' USING ERRCODE = 'CC002';
@@ -435,8 +441,8 @@ BEGIN
     END IF;
     v_reused := true;
 
-    -- ---------- M49: ลูกค้าเดิม + เปิดงานใหม่ → ข้อมูลติดต่อตามโหมด app_settings ----------
-    IF p_contract_id IS NULL THEN
+    -- ---------- M49: ลูกค้าเดิม + เปิดงานใหม่ → ข้อมูลติดต่อตามโหมด app_settings (legacy bypass ข้าม) ----------
+    IF v_m49 THEN
       PERFORM 1 FROM customers cu WHERE cu.id = v_customer_id FOR UPDATE;   -- กันบันทึกพร้อมกัน
       v_mode := existing_customer_contact_mode();
       IF v_mode = 'readonly' THEN
@@ -529,21 +535,26 @@ BEGIN
     END IF;
 
     -- ---------- M49: ลูกค้าใหม่ต้องมีที่อยู่ + เบอร์อย่างน้อย 1 (หลังด่าน AG001 · ก่อน INSERT ใดๆ) ----------
-    v_missing := '[]'::jsonb;
-    IF v_address IS NULL THEN
-      v_missing := v_missing || jsonb_build_array('address');
-    END IF;
-    IF jsonb_array_length(v_phone_list) = 0 THEN
-      v_missing := v_missing || jsonb_build_array('phone');
-    END IF;
-    IF jsonb_array_length(v_missing) > 0 THEN
-      RAISE EXCEPTION 'ลูกค้าใหม่ต้องมีที่อยู่และเบอร์โทรอย่างน้อย 1 เบอร์'
-        USING ERRCODE = 'CC005', DETAIL = jsonb_build_object('missing', v_missing)::text;
+    --   legacy bypass (p_phones SQL NULL): ไม่ตรวจ · v_address / v_contact / v_phone_list ว่าง → INSERT แบบเดิม ไม่ประทับ
+    IF v_m49 THEN
+      v_missing := '[]'::jsonb;
+      IF v_address IS NULL THEN
+        v_missing := v_missing || jsonb_build_array('address');
+      END IF;
+      IF jsonb_array_length(v_phone_list) = 0 THEN
+        v_missing := v_missing || jsonb_build_array('phone');
+      END IF;
+      IF jsonb_array_length(v_missing) > 0 THEN
+        RAISE EXCEPTION 'ลูกค้าใหม่ต้องมีที่อยู่และเบอร์โทรอย่างน้อย 1 เบอร์'
+          USING ERRCODE = 'CC005', DETAIL = jsonb_build_object('missing', v_missing)::text;
+      END IF;
     END IF;
 
-    -- M49: สร้าง id เอง + GUC aga.contact_stamp → meta_guard ประทับ contact_updated_* ตอน INSERT
+    -- M49: สร้าง id เอง + GUC aga.contact_stamp → meta_guard ประทับ contact_updated_* ตอน INSERT (ไม่ใช่ legacy)
     v_customer_id := gen_random_uuid();
-    PERFORM set_config('aga.contact_stamp', v_customer_id::text, true);
+    IF v_m49 THEN
+      PERFORM set_config('aga.contact_stamp', v_customer_id::text, true);
+    END IF;
     INSERT INTO customers (id, branch_id, name, customer_type, address, contact_name)
     VALUES (v_customer_id, p_branch_id, btrim(p_customer_name), nullif(btrim(p_customer_type), ''),
             v_address, v_contact)
