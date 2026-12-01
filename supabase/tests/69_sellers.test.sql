@@ -5,7 +5,7 @@
 --   * audit_log · นำเข้าแบบ service_role + ON CONFLICT DO NOTHING
 -- ผู้ใช้ (ชื่อสมมติ): a1 = host · a2 = admin (central) · a3 = recorder · a4 = viewer · ข้อมูลสมมติทั้งหมด
 BEGIN;
-SELECT plan(69);
+SELECT plan(75);
 
 CREATE FUNCTION pg_temp.id(p text) RETURNS uuid LANGUAGE sql IMMUTABLE AS
   $$ SELECT ('00000000-0000-0000-0000-0000000000' || p)::uuid $$;
@@ -98,6 +98,14 @@ SELECT throws_ok($$UPDATE sellers SET name = 'SOMCHAI jaidee' WHERE name = 'Bran
 SELECT lives_ok($$UPDATE sellers SET name = ' Branch   Guy ', is_active = false WHERE name = 'Branch Guy'$$,
   'host updates own row (same normalized name is not a duplicate of itself)');
 SELECT is((SELECT is_active FROM sellers WHERE name = 'Branch Guy'), false, 'host update applied');
+SELECT throws_ok($$UPDATE sellers SET source = 'import' WHERE name = 'Branch Guy'$$,
+  'SL003', NULL, 'host cannot change source → SL003');
+SELECT throws_ok($$UPDATE sellers SET created_by = NULL WHERE name = 'Branch Guy'$$,
+  'SL003', NULL, 'host cannot change created_by → SL003');
+SELECT throws_ok($$UPDATE sellers SET created_by = pg_temp.id('a2') WHERE name = 'Branch Guy'$$,
+  'SL003', NULL, 'host cannot reassign created_by → SL003');
+SELECT lives_ok($$UPDATE sellers SET source = 'app', created_by = pg_temp.id('a1'), is_active = false WHERE name = 'Branch Guy'$$,
+  'host update that keeps created_by / source unchanged is fine');
 SELECT lives_ok($$DELETE FROM sellers WHERE name = repeat('ข', 80)$$, 'host deletes');
 SELECT is((SELECT count(*)::int FROM sellers WHERE name = repeat('ข', 80)), 0, 'row deleted');
 
@@ -107,7 +115,7 @@ SELECT is((SELECT count(*)::int FROM audit_log
               AND changed_by = pg_temp.id('a1') AND row_id = (new_data ->> 'id')::uuid AND branch_id IS NULL),
   1, 'audit_log has the seller insert (row_id = id · branch_id NULL)');
 SELECT is((SELECT count(*)::int FROM audit_log WHERE table_name = 'sellers' AND action IN ('update', 'delete')),
-  2, 'audit_log has the update and delete');
+  3, 'audit_log has the 2 updates and the delete');
 
 -- =====================================================================
 -- 3. admin: อ่านได้ · เขียนตรงไม่ได้
@@ -240,6 +248,12 @@ SELECT is((SELECT count(*)::int FROM sellers WHERE lower(name) = 'somchai jaidee
   'import duplicate left the original row');
 SELECT is((SELECT count(*)::int FROM sellers WHERE name = 'Imported One' AND source = 'import' AND created_by IS NULL), 2,
   'imported rows: source import, created_by NULL');
+SET LOCAL ROLE service_role;
+SELECT lives_ok($$UPDATE sellers SET source = 'app', created_by = pg_temp.id('a1') WHERE name = 'Imported One' AND branch_id = pg_temp.b1()$$,
+  'service_role may change source / created_by (data fix)');
+RESET ROLE;
+SELECT is((SELECT row(source, created_by)::text FROM sellers WHERE name = 'Imported One' AND branch_id = pg_temp.b1()),
+  row('app', pg_temp.id('a1'))::text, 'service_role change applied');
 
 SELECT * FROM finish();
 ROLLBACK;

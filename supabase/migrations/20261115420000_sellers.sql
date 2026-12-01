@@ -23,6 +23,7 @@
 --   3. trigger `sellers_before_write` (BEFORE INSERT/UPDATE):
 --      * name := seller_name_normalize(name) · ว่าง หรือ > 80 ตัวอักษร → SL001
 --      * created_by := auth.uid() เมื่อไม่ได้ส่งมา (INSERT)
+--      * UPDATE ที่เปลี่ยน created_by หรือ source โดยผู้ใช้ล็อกอิน → SL003 (service_role แก้ได้ — ใช้แก้ข้อมูล)
 --      * กันซ้ำ (ชื่อเดียวกัน + สาขาเดียวกัน · branch NULL นับเป็นกลุ่มเดียวกัน) → SL002 ข้อความไทย
 --        **ตรวจเฉพาะเมื่อมีผู้ใช้ล็อกอิน (auth.uid() IS NOT NULL)** — service_role / งานนำเข้า ข้ามการตรวจนี้
 --        เพื่อให้ `INSERT ... ON CONFLICT DO NOTHING` ทำงานได้ (BEFORE trigger รันก่อนเช็ก conflict ถ้า raise จะข้ามไม่ได้)
@@ -49,7 +50,7 @@
 --      * PostgREST (on_conflict ระบุ expression ไม่ได้): อ่านของเดิม → normalize → insert เฉพาะที่ไม่มี ·
 --        ได้ 23505 = ซ้ำ ข้ามได้ (service_role ไม่เจอ SL002 เพราะข้ามการตรวจซ้ำในข้อ 3)
 --
--- error codes: SL001 ชื่อว่าง/ยาวเกิน 80 · SL002 ชื่อซ้ำในสาขาเดียวกัน (ผู้ใช้ล็อกอิน) · 23505 ซ้ำ (service_role / ชนกันพร้อมกัน)
+-- error codes: SL001 ชื่อว่าง/ยาวเกิน 80 · SL002 ชื่อซ้ำในสาขาเดียวกัน (ผู้ใช้ล็อกอิน) · SL003 แก้ created_by/source (ผู้ใช้ล็อกอิน) · 23505 ซ้ำ (service_role / ชนกันพร้อมกัน)
 --              · 23514 position/source ผิด หรือ CHECK ชื่อ · 42501 ไม่มีสิทธิ์
 
 -- =====================================================================
@@ -112,6 +113,12 @@ BEGIN
 
   IF TG_OP = 'INSERT' AND NEW.created_by IS NULL THEN
     NEW.created_by := auth.uid();
+  END IF;
+
+  -- ผู้สร้าง / ที่มา แก้ไม่ได้สำหรับผู้ใช้ล็อกอิน (host ผ่าน REST) · service_role แก้ได้ (แก้ข้อมูลโดยผู้ดูแล)
+  IF TG_OP = 'UPDATE' AND auth.uid() IS NOT NULL
+     AND (NEW.created_by IS DISTINCT FROM OLD.created_by OR NEW.source IS DISTINCT FROM OLD.source) THEN
+    RAISE EXCEPTION 'แก้ผู้สร้าง/ที่มาของรายชื่อไม่ได้' USING ERRCODE = 'SL003';
   END IF;
 
   -- กันซ้ำแบบอ่านง่ายสำหรับผู้ใช้ล็อกอิน · service_role / นำเข้า ใช้ unique index (23505 / ON CONFLICT)
