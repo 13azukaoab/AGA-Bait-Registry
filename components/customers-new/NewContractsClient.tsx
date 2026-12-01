@@ -42,6 +42,7 @@ import {
   checkDraft,
   createDraft,
   missingLabel,
+  withInvalidDate,
 } from "./draftRow";
 import { buildDeleteConfirmText, contractDeleteBlockReason } from "./deleteRules";
 import { loadContractById } from "./data";
@@ -67,10 +68,13 @@ import { describeTeamsByKind, isTeamAssignableToContract } from "@/lib/service/t
 import { PdfIcon } from "./PdfIcon";
 import { RenewalDialog } from "./RenewalDialog";
 import { UnlinkedReviewDialog } from "./UnlinkedReviewDialog";
-import { hasUnsavedCustomers } from "./unsavedWork";
+import { useLeaveGuard } from "./leaveGuard";
+import { countUnsavedCustomers } from "./unsavedWork";
 import { canReviewUnlinked, unlinkedStateOf } from "./unlinkedReview";
 import { deleteContract, findLinkedRenewals, saveDraft, type SaveResult } from "./save";
 import { describeTypeMismatch } from "./saveRules";
+import { DateInput } from "@/components/ui/DateInput";
+import { countPendingFiles } from "./pendingFiles";
 import { TeamPicker } from "./TeamPicker";
 import { endDateWarning, formatMoney, tierFor } from "./rowCalc";
 import type {
@@ -92,7 +96,13 @@ type Props = {
 
 const INPUT =
   "w-full min-w-0 rounded-md border bg-surface px-1.5 py-1 text-[13px] text-fg placeholder:text-fg-faint focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-accent disabled:bg-surface-2 disabled:text-fg-faint";
-const TH = "whitespace-nowrap border-b border-border bg-surface-2 px-2 py-2 text-left text-[12px] font-semibold text-fg-muted";
+// sticky top-0: หัวตารางค้างบนสุดของกล่องเลื่อน (ดูกล่อง TABLE_BOX) · พื้นทึบ + เงาเส้นล่าง เพราะ border-collapse ทำให้ border ของ th เลื่อนหายตอน sticky
+const TH =
+  "sticky top-0 z-10 whitespace-nowrap border-b border-border bg-surface-2 px-2 py-2 text-left text-[12px] font-semibold text-fg-muted shadow-[inset_0_-1px_0_var(--border)]";
+// กล่องตาราง: จอ md ขึ้นไปจำกัดความสูง = ความสูงจอ − topbar − แถบบันทึก/ขอบ (~9rem) แล้วเลื่อนในกล่อง เพื่อให้หัวตารางค้าง
+// มือถือ (< md) ไม่จำกัดความสูง: ปล่อยหน้าเลื่อนปกติ (กล่องเลื่อนซ้อนในหน้าจอเล็กใช้ยาก) หัวตารางจึงไม่ค้าง
+const TABLE_BOX =
+  "relative overflow-x-auto md:max-h-[calc(100dvh-var(--topbar-h)-9rem)] md:overflow-y-auto rounded-[var(--radius-card)] border border-border bg-surface";
 const TD = "border-b border-border px-1.5 py-1 align-middle";
 
 const border = (bad: boolean) => (bad ? "border-danger" : "border-border-strong");
@@ -159,7 +169,10 @@ export function NewContractsClient({
   const [reloadingId, setReloadingId] = useState<string | null>(null);
   const [showErrors, setShowErrors] = useState(false);
   // M34: บอกแถบแจ้งเวอร์ชันใหม่ว่ามีข้อมูลที่ยังไม่บันทึก (ไม่กระทบ logic บันทึก)
-  useUnsavedWork(hasUnsavedCustomers(drafts, edits));
+  const unsavedCount = countUnsavedCustomers(drafts, edits);
+  useUnsavedWork(unsavedCount > 0);
+  // เตือนก่อนปิดหน้า/คลิกลิงก์ในแอป/เปลี่ยนเดือน เมื่อมีแถวค้าง (ถอดเองเมื่อบันทึกจนไม่เหลือแถวค้าง)
+  const confirmLeave = useLeaveGuard(unsavedCount);
 
   // ข้อมูลจาก server ชุดใหม่ (หลัง router.refresh) ถูกต้องที่สุด → ล้างค่าชั่วคราวทิ้ง
   useEffect(() => {
@@ -557,6 +570,7 @@ export function NewContractsClient({
   const fileBlock = savedForDialog ? contractFileBlockReason(savedForDialog.status, role) : null;
 
   const readyCount = draftChecks.filter(canSave).length;
+  const pendingFileCount = countPendingFiles(drafts);
 
   return (
     <div className="flex flex-col gap-3">
@@ -575,7 +589,9 @@ export function NewContractsClient({
             <select
               {...c}
               value={month}
-              onChange={(e) => router.push(`/customers/new?month=${e.target.value}`)}
+              onChange={(e) => {
+                if (confirmLeave()) router.push(`/customers/new?month=${e.target.value}`);
+              }}
             >
               {monthChoices.map((m) => (
                 <option key={m} value={m}>
@@ -712,7 +728,7 @@ export function NewContractsClient({
 
       {/* ---------- ตาราง ---------- */}
       {/* relative: ให้ sr-only (absolute) ในตารางถูกกักในกล่องเลื่อน ไม่ดันหน้าให้เลื่อนแนวนอน */}
-      <div data-clarity-mask="True" className="relative overflow-x-auto rounded-[var(--radius-card)] border border-border bg-surface">
+      <div data-clarity-mask="True" className={TABLE_BOX}>
         <datalist id="branch-list">
           {master.branches.map((b) => (
             <option key={b.id} value={b.name} />
@@ -1007,8 +1023,13 @@ export function NewContractsClient({
             ) : null}
           </tbody>
         </table>
+      </div>
 
-        <div className="flex flex-wrap items-center gap-3 border-t border-border bg-surface px-3 py-2">
+      {/* แถบบันทึก: อยู่นอกกล่องเลื่อนแนวนอนของตาราง เพื่อให้เห็นปุ่มเสมอแม้เลื่อนตารางไปขวาสุด */}
+      <div
+        data-testid="save-bar"
+        className="flex flex-wrap items-center gap-3 rounded-[var(--radius-card)] border border-border bg-surface px-3 py-2"
+      >
           <Button variant="add" onClick={() => setDrafts((r) => [...r, createDraft()])}>
             เพิ่มแถว
           </Button>
@@ -1026,7 +1047,11 @@ export function NewContractsClient({
           >
             บันทึกเข้าทะเบียน
           </Button>
-        </div>
+          {pendingFileCount > 0 ? (
+            <span className="basis-full text-right text-[12px] font-semibold text-warn" role="status">
+              มีไฟล์รอบันทึก {pendingFileCount} ไฟล์ — กด &quot;บันทึกเข้าทะเบียน&quot; เพื่อบันทึกจริง
+            </span>
+          ) : null}
       </div>
 
       <p className="m-0 text-[11.5px] text-fg-muted">
@@ -1431,29 +1456,29 @@ function DraftTableRow({
           )}
         </td>
         <td className={TD}>
-          <input
-            type="date"
+          <DateInput
+            compact
             aria-label={isLateRenewal(d.saleType, d.mailReceivedDate) ? "วันที่รับ Mail (ต่อสัญญาล่าช้า)" : "วันที่รับ Mail"}
             value={d.mailReceivedDate}
-            onChange={(e) => onPatch({ mailReceivedDate: e.target.value })}
+            onChange={(iso) => onPatch({ mailReceivedDate: iso })}
+            onValidityChange={(bad) => onPatch({ invalidDates: withInvalidDate(d.invalidDates, "mailReceivedDate", bad) })}
             title={isLateRenewal(d.saleType, d.mailReceivedDate) ? "ต่อสัญญาล่าช้า" : undefined}
-            className={cx(INPUT, "num", border(err("mailDate")), isLateRenewal(d.saleType, d.mailReceivedDate) && "font-semibold text-danger")}
+            aria-invalid={err("mailDate")}
+            className={isLateRenewal(d.saleType, d.mailReceivedDate) ? "font-semibold text-danger" : undefined}
           />
         </td>
         <td className={TD}>
-          <input
-            type="date"
+          <DateInput
+            compact
             aria-label="วันที่บริการ"
             value={d.firstServiceDate}
             title="ยังไม่นัด = ปล่อยว่าง (สถานะ รอนัดบริการ) เติมทีหลังได้"
-            onChange={(e) =>
-              onPatch(
-                e.target.value
-                  ? { firstServiceDate: e.target.value }
-                  : { firstServiceDate: "", firstServiceTime: "" },
-              )
+            onChange={(iso) =>
+              onPatch(iso ? { firstServiceDate: iso } : { firstServiceDate: "", firstServiceTime: "" })
             }
-            className={cx(INPUT, "num", border(err("serviceDate")), !d.firstServiceDate && "border-warn")}
+            aria-invalid={err("serviceDate")}
+            onValidityChange={(bad) => onPatch({ invalidDates: withInvalidDate(d.invalidDates, "firstServiceDate", bad) })}
+            tone={d.firstServiceDate ? "default" : "warn"}
           />
         </td>
         <td className={TD}>
@@ -1503,22 +1528,25 @@ function DraftTableRow({
           </select>
         </td>
         <td className={TD}>
-          <input
-            type="date"
+          <DateInput
             aria-label="วันเริ่มสัญญา"
             value={d.startDate}
-            onChange={(e) => onPatch({ startDate: e.target.value })}
-            className={cx(INPUT, "num", border(err("startDate")))}
+            onChange={(iso) => onPatch({ startDate: iso })}
+            onValidityChange={(bad) => onPatch({ invalidDates: withInvalidDate(d.invalidDates, "startDate", bad) })}
+            aria-invalid={err("startDate")}
+            compact
           />
         </td>
         <td className={TD}>
-          <input
-            type="date"
+          <DateInput
+            compact
             aria-label="วันสิ้นสุดสัญญา"
             value={d.endDate}
             title={warn ?? "ระบบเติมให้ = วันเริ่ม + ระยะสัญญา − 1 วัน แก้ได้"}
-            onChange={(e) => onPatch({ endDate: e.target.value, endTouched: true })}
-            className={cx(INPUT, "num", err("endDate") ? "border-danger" : warn ? "border-warn" : "border-border-strong")}
+            onChange={(iso) => onPatch({ endDate: iso, endTouched: true })}
+            onValidityChange={(bad) => onPatch({ invalidDates: withInvalidDate(d.invalidDates, "endDate", bad) })}
+            aria-invalid={err("endDate")}
+            tone={warn ? "warn" : "default"}
           />
         </td>
         <td className={TD}>

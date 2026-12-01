@@ -15,6 +15,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import { useUnsavedWork } from "@/components/shell/unsaved-work";
 import { Button, cx } from "@/components/ui";
+import { DateInput } from "@/components/ui/DateInput";
 import { isTeamAssignableToVisit } from "@/lib/service/teamKind";
 
 import { minActionDate } from "./collectionRules";
@@ -159,15 +160,13 @@ export function CollectDialog({
           <label htmlFor="cl-date" className={FIELD_LABEL}>
             {isSkip ? "วันที่เข้าไป (ลูกค้าไม่ให้เก็บ)" : "วันที่เก็บ"}
           </label>
-          <input
+          <DateInput
             id="cl-date"
-            type="date"
             value={date}
             min={minDate}
             max={today}
             disabled={busy || confirming}
-            onChange={(e) => setDate(e.target.value)}
-            className={FIELD_CONTROL}
+            onChange={setDate}
           />
         </div>
         <div className="flex flex-col gap-1">

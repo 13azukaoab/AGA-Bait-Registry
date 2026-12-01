@@ -1,0 +1,185 @@
+import { describe, expect, it } from "vitest";
+
+import { autoSlashDmy, evaluateDmyText, formatDmy, isWithin, parseDmy, resolveDmyInput } from "./dmy";
+
+const iso = (t: string) => {
+  const r = parseDmy(t);
+  return r.ok ? r.iso : r.reason;
+};
+
+describe("parseDmy", () => {
+  it("17/11/2026 → 2026-11-17", () => expect(iso("17/11/2026")).toBe("2026-11-17"));
+  it("01/12/2026 = 1 ธ.ค. ไม่ใช่ 12 ม.ค.", () => expect(iso("01/12/2026")).toBe("2026-12-01"));
+  it("รับ D/M/YYYY และตัวคั่น - .", () => {
+    expect(iso("1/2/2026")).toBe("2026-02-01");
+    expect(iso("17-11-2026")).toBe("2026-11-17");
+    expect(iso("17.11.2026")).toBe("2026-11-17");
+    expect(iso("  17/11/2026 ")).toBe("2026-11-17");
+  });
+  it("ปี 2 หลัก → 2000+yy", () => {
+    expect(iso("17/11/26")).toBe("2026-11-17");
+    expect(iso("01/01/00")).toBe("2000-01-01");
+  });
+  it("พ.ศ. (>= 2400) ลบ 543", () => {
+    expect(iso("17/11/2569")).toBe("2026-11-17");
+    expect(iso("29/02/2543")).toBe("2000-02-29");
+    expect(iso("29/02/2568")).toBe("invalid");
+  });
+  it("ว่าง → empty", () => {
+    expect(iso("")).toBe("empty");
+    expect(iso("   ")).toBe("empty");
+  });
+  it("วันที่ที่ไม่มีจริง → invalid", () => {
+    expect(iso("31/02/2026")).toBe("invalid");
+    expect(iso("29/02/2025")).toBe("invalid");
+    expect(iso("31/04/2026")).toBe("invalid");
+    expect(iso("10/13/2026")).toBe("invalid");
+    expect(iso("00/10/2026")).toBe("invalid");
+    expect(iso("10/00/2026")).toBe("invalid");
+  });
+  it("ปีอธิกสุรทิน", () => {
+    expect(iso("29/02/2028")).toBe("2028-02-29");
+    expect(iso("29/02/2000")).toBe("2000-02-29");
+    expect(iso("29/02/2100")).toBe("invalid");
+  });
+  it("รูปแบบผิด → format", () => {
+    expect(iso("abc")).toBe("format");
+    expect(iso("17/11")).toBe("format");
+    expect(iso("17/11/202")).toBe("format");
+    expect(iso("2026-11-17")).toBe("format");
+  });
+});
+
+describe("formatDmy", () => {
+  it("ISO → DD/MM/YYYY", () => expect(formatDmy("2026-11-17")).toBe("17/11/2026"));
+  it("ว่าง/ผิด → ''", () => {
+    expect(formatDmy("")).toBe("");
+    expect(formatDmy("2026-02-31")).toBe("");
+    expect(formatDmy("17/11/2026")).toBe("");
+  });
+  it("round-trip", () => {
+    for (const d of ["2026-01-12", "2026-12-01", "2028-02-29", "2026-11-30"]) {
+      expect(parseDmy(formatDmy(d))).toEqual({ ok: true, iso: d });
+    }
+  });
+});
+
+describe("autoSlashDmy", () => {
+  it("เติม / หลังวันและเดือนเมื่อมีตัวเลขตามมา", () => {
+    expect(autoSlashDmy("1")).toBe("1");
+    expect(autoSlashDmy("17")).toBe("17");
+    expect(autoSlashDmy("171")).toBe("17/1");
+    expect(autoSlashDmy("1711")).toBe("17/11");
+    expect(autoSlashDmy("17112")).toBe("17/11/2");
+    expect(autoSlashDmy("17112026")).toBe("17/11/2026");
+  });
+  it("ตัดตัวเลขเกินและตัวอักษรอื่น", () => {
+    expect(autoSlashDmy("171120261234")).toBe("17/11/2026");
+    expect(autoSlashDmy("17a11b2026")).toBe("17/11/2026");
+  });
+  it("ผู้ใช้พิมพ์ตัวคั่นเอง", () => {
+    expect(autoSlashDmy("1/")).toBe("1/");
+    expect(autoSlashDmy("1/2")).toBe("1/2");
+    expect(autoSlashDmy("1/2/2026")).toBe("1/2/2026");
+    expect(autoSlashDmy("17-11-2026")).toBe("17/11/2026");
+    expect(autoSlashDmy("17.11.")).toBe("17/11/");
+  });
+  it("ไม่เกิดตัวคั่นซ้อน/นำหน้า และ idempotent", () => {
+    expect(autoSlashDmy("//17")).toBe("17");
+    expect(autoSlashDmy("17//11")).toBe("17/11");
+    expect(autoSlashDmy("17/11/2026")).toBe("17/11/2026");
+    expect(autoSlashDmy("17/11/")).toBe("17/11/");
+  });
+  it("ลบถอยหลังได้ (ไม่เติม / ท้ายเอง)", () => {
+    expect(autoSlashDmy("17/11")).toBe("17/11");
+    expect(autoSlashDmy("17/1")).toBe("17/1");
+    expect(autoSlashDmy("17")).toBe("17");
+  });
+  it("ว่าง", () => expect(autoSlashDmy("")).toBe(""));
+});
+
+describe("ทำให้แข็งแรงขึ้น (harden)", () => {
+  it("วาง ISO ปีนำหน้า → วว/ดด/ปปปป ไม่ใช่ 1112-10-20", () => {
+    expect(autoSlashDmy("2010-11-12")).toBe("12/11/2010");
+    expect(autoSlashDmy("2026/1/5")).toBe("05/01/2026");
+    expect(autoSlashDmy("2026.11.17")).toBe("17/11/2026");
+    expect(evaluateDmyText(autoSlashDmy("2010-11-12")).iso).toBe("2010-11-12");
+  });
+  it("เลขไทย / เลขเต็มความกว้าง", () => {
+    expect(iso("1๗/11/2026")).toBe("2026-11-17");
+    expect(iso("๑๗/๑๑/๒๕๖๙")).toBe("2026-11-17");
+    expect(iso("１７/１１/２０２６")).toBe("2026-11-17");
+    expect(autoSlashDmy("๑๗๑๑๒๐๒๖")).toBe("17/11/2026");
+  });
+  it("ปีนอกช่วง 2000–2100 (หลังแปลง พ.ศ.) → invalid", () => {
+    expect(iso("17/11/1026")).toBe("invalid");
+    expect(iso("17/11/2399")).toBe("invalid");
+    expect(iso("17/11/2400")).toBe("invalid");
+    expect(iso("17/11/2101")).toBe("invalid");
+    expect(evaluateDmyText("17/11/1026").error).toContain("ปีไม่ถูกต้อง");
+  });
+});
+
+describe("resolveDmyInput", () => {
+  it("ว่าง → emit '' ไม่ผิด", () => {
+    expect(resolveDmyInput("")).toEqual({ emit: "", error: null, invalid: false, rewriteText: null });
+  });
+  it("ปีไม่ครบ 4 หลักระหว่างพิมพ์ → ไม่ส่งค่า (กัน 17/11/20 → 2020-11-17 ชั่วคราว) แต่ถือว่ายังไม่ครบ", () => {
+    for (const t of ["17/11/2", "17/11/20", "17/11/202"]) {
+      expect(resolveDmyInput(t)).toMatchObject({ emit: null, invalid: true, error: null });
+    }
+    expect(resolveDmyInput("17/11/2026")).toMatchObject({ emit: "2026-11-17", invalid: false });
+  });
+  it("blur ปี 2 หลัก → ส่งค่า + เขียนทับเป็นปีเต็ม", () => {
+    expect(resolveDmyInput("17/11/26", { final: true })).toEqual({
+      emit: "2026-11-17",
+      error: null,
+      invalid: false,
+      rewriteText: "17/11/2026",
+    });
+  });
+  it("ผิด: โหมดเดิมส่ง '' · โหมด hold ไม่ส่ง (ไม่ทับวันที่เดิม)", () => {
+    expect(resolveDmyInput("31/04/2026")).toMatchObject({ emit: "", invalid: true });
+    expect(resolveDmyInput("31/04/2026", { hold: true })).toMatchObject({ emit: null, invalid: true });
+    expect(resolveDmyInput("31/04/2026", { hold: true }).error).toContain("วันที่ไม่ถูกต้อง");
+  });
+  it("พิมพ์ไม่ครบ (17/11) ตอน blur → ผิดรูปแบบ แต่ระหว่างพิมพ์ไม่แจ้ง", () => {
+    expect(resolveDmyInput("17/11")).toMatchObject({ invalid: true, error: null });
+    expect(resolveDmyInput("17/11", { final: true }).error).toContain("วว/ดด/ปปปป");
+  });
+  it("นอกช่วง min/max = invalid", () => {
+    expect(resolveDmyInput("01/12/2026", { max: "2026-11-30", hold: true })).toMatchObject({ emit: null, invalid: true });
+  });
+});
+
+describe("isWithin", () => {
+  it("ตรวจช่วง", () => {
+    expect(isWithin("2026-11-17", "2026-11-01", "2026-11-30")).toBe(true);
+    expect(isWithin("2026-10-31", "2026-11-01")).toBe(false);
+    expect(isWithin("2026-12-01", undefined, "2026-11-30")).toBe(false);
+    expect(isWithin("")).toBe(true);
+  });
+});
+
+describe("evaluateDmyText", () => {
+  it("พิมพ์ 17112026 (หลัง autoSlash) → ISO", () => {
+    expect(evaluateDmyText(autoSlashDmy("17112026"))).toEqual({ iso: "2026-11-17", error: null, complete: true });
+  });
+  it("31/02/2026 → error + iso ว่าง", () => {
+    const r = evaluateDmyText(autoSlashDmy("31022026"));
+    expect(r.iso).toBe("");
+    expect(r.error).toBe("วันที่ไม่ถูกต้อง (31/02 ไม่มีจริง)");
+  });
+  it("ยังพิมพ์ไม่ครบ ไม่แจ้งผิดจนกว่า blur", () => {
+    expect(evaluateDmyText("17/11").error).toBeNull();
+    expect(evaluateDmyText("17/11", { final: true }).error).toContain("วว/ดด/ปปปป");
+  });
+  it("ว่าง → ไม่ error", () => {
+    expect(evaluateDmyText("", { final: true })).toEqual({ iso: "", error: null, complete: false });
+  });
+  it("min/max", () => {
+    expect(evaluateDmyText("01/01/2026", { min: "2026-11-01" }).error).toBe("ต้องไม่ก่อน 01/11/2026");
+    expect(evaluateDmyText("01/12/2026", { max: "2026-11-30" }).error).toBe("ต้องไม่หลัง 30/11/2026");
+    expect(evaluateDmyText("01/12/2026", { max: "2026-11-30" }).iso).toBe("");
+  });
+});

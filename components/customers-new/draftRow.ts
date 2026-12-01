@@ -16,7 +16,7 @@ import { resolveBranch, type BranchOption } from "./branchMatch";
 import { normalizeContractNo } from "./contractNo";
 import { checkRenewDraft, DEFAULT_RENEW_POLICY } from "./renewRules";
 import { autoEndDate, endDateWarning, isPlausibleDate, parseMoney } from "./rowCalc";
-import type { DraftRow, RenewPolicy } from "./types";
+import type { DraftDateField, DraftRow, RenewPolicy } from "./types";
 
 export type DraftField =
   | "contractNo"
@@ -30,6 +30,28 @@ export type DraftField =
   | "value"
   | "renewLink"
   | "renewReason";
+
+/** ข้อความของช่องวันที่ที่พิมพ์ไม่ถูก (ใช้ทั้งเป็น error ของช่อง และในชิปสถานะแถว) */
+export const INVALID_DATE_MESSAGE = "วันที่ไม่ถูกต้อง";
+
+/** ช่องวันที่ใน DraftRow → คีย์ error ใน DraftCheck */
+export const DATE_FIELD_ERROR_KEY: Record<DraftDateField, DraftField> = {
+  startDate: "startDate",
+  endDate: "endDate",
+  mailReceivedDate: "mailDate",
+  firstServiceDate: "serviceDate",
+};
+
+/** เปิด/ปิดธงช่องวันที่ผิดของแถว (คืนรายการใหม่ ไม่แก้ของเดิม · ไม่มีธงเหลือ = undefined) */
+export function withInvalidDate(
+  list: readonly DraftDateField[] | undefined,
+  field: DraftDateField,
+  invalid: boolean,
+): DraftDateField[] | undefined {
+  const rest = (list ?? []).filter((f) => f !== field);
+  const next = invalid ? [...rest, field] : rest;
+  return next.length > 0 ? next : undefined;
+}
 
 export interface DraftCheck {
   /** ช่องที่ผิด → ข้อความไทย (มีรายการ = บันทึกแถวนี้ไม่ได้) */
@@ -179,6 +201,8 @@ export function checkDraft(
     errors.serviceDate = "เลือกวันที่บริการก่อนใส่เวลา";
   }
   // M28: กฎช่องว่าง 2 เดือน + Renew ไม่ผูก (เหตุผล/ช่วงเปิด) — บล็อกการบันทึก
+  // ข้อความในช่องวันที่พิมพ์ไม่ถูก (ค่าในแถวยังเป็นค่าเดิม) — บล็อกการบันทึก ไม่ปล่อยให้เงียบๆ เซฟวันเก่า/ว่าง
+  for (const f of draft.invalidDates ?? []) errors[DATE_FIELD_ERROR_KEY[f]] = INVALID_DATE_MESSAGE;
   Object.assign(errors, checkRenewDraft(draft, renewCtx.policy ?? DEFAULT_RENEW_POLICY, renewCtx.isEdit === true));
   if (!draft.pendingPdf) warnings.push("ยังไม่แนบไฟล์สัญญา + Site plan");
 
@@ -213,6 +237,12 @@ export function missingLabel(check: DraftCheck): string {
     renewLink: "ผูกสัญญาเก่า/ช่วง Renew",
     renewReason: "เหตุผลที่ไม่ผูกสัญญาเก่า",
   };
-  const missing = (Object.keys(check.errors) as DraftField[]).map((f) => names[f]);
-  return missing.length ? `ขาด ${missing.join(" · ")}` : "";
+  const keys = Object.keys(check.errors) as DraftField[];
+  // ช่องวันที่ที่พิมพ์ไม่ถูก แยกข้อความออกจาก "ขาด" (ไม่ได้ขาด แต่ผิด)
+  const bad = keys.filter((f) => check.errors[f] === INVALID_DATE_MESSAGE);
+  const missing = keys.filter((f) => !bad.includes(f)).map((f) => names[f]);
+  const parts: string[] = [];
+  if (missing.length) parts.push(`ขาด ${missing.join(" · ")}`);
+  if (bad.length) parts.push(`${INVALID_DATE_MESSAGE} (${bad.map((f) => names[f]).join(" · ")})`);
+  return parts.join(" · ");
 }

@@ -11,7 +11,7 @@ import { createDraft } from "./draftRow";
 import type { DraftRow } from "./types";
 
 function comparable(row: DraftRow): string {
-  return JSON.stringify({ ...row, key: "", saveError: undefined });
+  return JSON.stringify({ ...row, key: "", saveError: undefined, invalidDates: undefined });
 }
 
 /** แถวใหม่นี้มีข้อมูลที่ผู้ใช้กรอกไหม */
@@ -24,9 +24,17 @@ export function isEditChanged(edit: { draft: DraftRow; original: DraftRow }): bo
   return comparable(edit.draft) !== comparable(edit.original);
 }
 
+/** จำนวนแถวที่ค้าง (แถวใหม่ที่กรอก/แนบไฟล์แล้ว + แถวที่แก้แล้วยังไม่บันทึก) — ใช้ในข้อความเตือนก่อนออกจากหน้า */
+export function countUnsavedCustomers(
+  drafts: readonly DraftRow[],
+  edits: Readonly<Record<string, { draft: DraftRow; original: DraftRow }>>,
+): number {
+  return drafts.filter(isDraftTouched).length + Object.values(edits).filter(isEditChanged).length;
+}
+
 export function hasUnsavedCustomers(
   drafts: readonly DraftRow[],
   edits: Readonly<Record<string, { draft: DraftRow; original: DraftRow }>>,
 ): boolean {
-  return drafts.some(isDraftTouched) || Object.values(edits).some(isEditChanged);
+  return countUnsavedCustomers(drafts, edits) > 0;
 }
