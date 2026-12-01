@@ -20,6 +20,8 @@ type TopbarProps = {
   months: readonly MonthOption[];
   month: string;
   onMonthChange: (value: string) => void;
+  /** false = ซ่อนช่องเดือน (หน้าที่มีตัวกรองเดือนของตัวเอง ดู topbar-month.ts) */
+  showMonth?: boolean;
   role: Role;
   /** ตัวสลับบทบาท (ชั่วคราว) — แสดงเมื่อส่ง onRoleChange เข้ามาเท่านั้น */
   onRoleChange?: (role: Role) => void;
@@ -44,6 +46,7 @@ export const Topbar = forwardRef<HTMLButtonElement, TopbarProps>(function Topbar
     months,
     month,
     onMonthChange,
+    showMonth = true,
     role,
     onRoleChange,
     logoutHref,
@@ -87,41 +90,46 @@ export const Topbar = forwardRef<HTMLButtonElement, TopbarProps>(function Topbar
       </div>
 
       {/* เดือน + บทบาท: จอเล็กขึ้นบรรทัดใหม่เต็มความกว้าง (order-1 + basis-full) */}
-      <div className="flex min-w-0 items-center gap-2 max-[600px]:order-1 max-[600px]:basis-full">
-        <label className="flex min-w-0 items-center gap-1.5 text-xs text-fg-muted max-[600px]:flex-1">
-          <span className="shrink-0">เดือน</span>
-          <select
-            value={month}
-            onChange={(event) => onMonthChange(event.target.value)}
-            className={cx(selectClass, "max-[600px]:min-w-0 max-[600px]:flex-1")}
-          >
-            {months.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        {onRoleChange ? (
-          <label className="flex min-w-0 items-center gap-1.5 text-xs text-fg-muted max-[600px]:flex-1">
-            <span className="shrink-0">ดูในมุมของ</span>
-            <select
-              value={role}
-              onChange={(event) => onRoleChange(event.target.value as Role)}
-              className={cx(selectClass, "max-[600px]:min-w-0 max-[600px]:flex-1")}
-            >
-              {ROLES.map((r) => (
-                <option key={r} value={r}>
-                  {ROLE_LABELS[r]}
-                </option>
-              ))}
-            </select>
-            <span className="shrink-0 rounded-md bg-warn-soft px-1.5 py-0.5 text-[11px] font-semibold text-warn max-[600px]:hidden">
-              ทดลอง
-            </span>
-          </label>
-        ) : null}
-      </div>
+      {/* ไม่มีอะไรให้แสดง = ไม่วางกล่องเลย (จอเล็กกล่องเปล่าจะกินบรรทัดว่าง) */}
+      {showMonth || onRoleChange ? (
+        <div className="flex min-w-0 items-center gap-2 max-[600px]:order-1 max-[600px]:basis-full">
+          {showMonth ? (
+            <label className="flex min-w-0 items-center gap-1.5 text-xs text-fg-muted max-[600px]:flex-1">
+              <span className="shrink-0">เดือน</span>
+              <select
+                value={month}
+                onChange={(event) => onMonthChange(event.target.value)}
+                className={cx(selectClass, "max-[600px]:min-w-0 max-[600px]:flex-1")}
+              >
+                {months.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
+          {onRoleChange ? (
+            <label className="flex min-w-0 items-center gap-1.5 text-xs text-fg-muted max-[600px]:flex-1">
+              <span className="shrink-0">ดูในมุมของ</span>
+              <select
+                value={role}
+                onChange={(event) => onRoleChange(event.target.value as Role)}
+                className={cx(selectClass, "max-[600px]:min-w-0 max-[600px]:flex-1")}
+              >
+                {ROLES.map((r) => (
+                  <option key={r} value={r}>
+                    {ROLE_LABELS[r]}
+                  </option>
+                ))}
+              </select>
+              <span className="shrink-0 rounded-md bg-warn-soft px-1.5 py-0.5 text-[11px] font-semibold text-warn max-[600px]:hidden">
+                ทดลอง
+              </span>
+            </label>
+          ) : null}
+        </div>
+      ) : null}
 
       <div className="flex shrink-0 items-center gap-2">
         {userLabel ? <UserBadge label={userLabel} variant="topbar" /> : null}

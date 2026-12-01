@@ -39,6 +39,7 @@ import {
 } from "./nav-mini";
 import { DEFAULT_TOPBAR_HEIGHT, topbarHeightPx } from "./topbar-height";
 import { Topbar } from "./Topbar";
+import { showTopbarMonth } from "./topbar-month";
 import { UpdateBanner } from "./UpdateBanner";
 import type { MonthOption, Role } from "./types";
 import type { UserLabel } from "./userLabel";
@@ -179,6 +180,7 @@ export function AppShell({
         months={months}
         month={month}
         onMonthChange={setMonth}
+        showMonth={showTopbarMonth(pathname)}
         role={role}
         onRoleChange={allowRoleSwitch ? setRoleOverride : undefined}
         logoutHref={logoutHref}
