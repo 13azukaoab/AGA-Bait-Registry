@@ -4,14 +4,26 @@
  * Logic summary:
  *   * แถวใหม่ (drafts) ที่ผู้ใช้เริ่มกรอกแล้ว (ต่างจากแถวเปล่า) = ค้าง · แถวเปล่าที่เพิ่งกด "เพิ่มแถว" ไม่นับ
  *   * แถวที่บันทึกแล้วแต่กำลังแก้ (edits) ที่ค่าต่างจากตอนเปิดแก้ = ค้าง · เปิดแก้แล้วไม่ได้เปลี่ยนอะไรไม่นับ
+ *   * ข้อมูลติดต่อที่กรอก (ที่อยู่/เบอร์/ชื่อผู้ติดต่อ) นับเป็นค้าง · แถวเบอร์ว่าง/การกางแถวย่อยไม่นับ
  *   * ไม่นับ saveError (ข้อความผลบันทึก ไม่ใช่ข้อมูลที่ผู้ใช้กรอก) และ key ชั่วคราว
  * ไม่เปลี่ยน logic บันทึก/payload — อ่านอย่างเดียว
  */
+import { withoutBlankPhones } from "@/lib/contact/phone";
+
 import { createDraft } from "./draftRow";
 import type { DraftRow } from "./types";
 
 function comparable(row: DraftRow): string {
-  return JSON.stringify({ ...row, key: "", saveError: undefined, invalidDates: undefined });
+  // ข้อมูลติดต่อ: ที่อยู่/เบอร์/ชื่อผู้ติดต่อที่กรอกนับเป็นงานค้าง · การกางแถวย่อย/ข้อมูลลูกค้าเดิมที่โหลดมา/แถวเบอร์ว่าง ไม่นับ
+  return JSON.stringify({
+    ...row,
+    key: "",
+    saveError: undefined,
+    invalidDates: undefined,
+    contactOpen: undefined,
+    existingContact: undefined,
+    phones: withoutBlankPhones(row.phones ?? []),
+  });
 }
 
 /** แถวใหม่นี้มีข้อมูลที่ผู้ใช้กรอกไหม */

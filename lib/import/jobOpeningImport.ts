@@ -759,8 +759,16 @@ export function planJobOpeningImport(rows: readonly JobInputRow[], ctx: JobPlanC
       customTermMonths: termMonths !== null && termMonths !== 12 && termMonths !== 36 ? termMonths : null,
       pendingPdf: null,
       saveError: null,
+      // ข้อมูลติดต่อ (2.142): ไฟล์นำเข้า Excel ไม่มีคอลัมน์ที่อยู่/เบอร์ — ไม่ตรวจด่านนี้ที่ตัวนำเข้า (skipContact)
+      address: "",
+      contactName: "",
+      phones: [],
     };
-    const chk = checkDraft(draft, branches, noErrors.get(i), { policy: { unlinkedOpen: ctx.unlinkedOpen, unlinkedUntil: null }, isEdit: false });
+    const chk = checkDraft(draft, branches, noErrors.get(i), {
+      policy: { unlinkedOpen: ctx.unlinkedOpen, unlinkedUntil: null },
+      isEdit: false,
+      skipContact: true,
+    });
     const noSellerAllowed = (ov.allowNoSeller ?? []).some((n) => normalizeContractNo(n).value === contractNo);
     if (noSellerAllowed) {
       if (sellerName) reasons.push("allowNoSeller ระบุเลขนี้ แต่แถวมีชื่อผู้ขาย — เอาเลขออกจาก --allow-no-seller");

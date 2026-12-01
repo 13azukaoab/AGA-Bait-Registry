@@ -15,8 +15,11 @@
  *   * ตำแหน่งผู้ขาย: Sale → `p_sale_name` · AM → `p_am_name` (ไม่มีคอลัมน์ตำแหน่ง)
  *   * วันที่/เวลาที่ว่างส่งเป็น null · เวลาบริการส่งเฉพาะเมื่อมีวันที่บริการ (constraint ของ DB)
  *   * โหมดแก้ส่ง `p_expected_updated_at` เสมอ (M12 กันเขียนทับ) · RPC คืน `updated_at` ใหม่ให้เก็บไว้ใช้ครั้งต่อไป
+ *   * ข้อมูลติดต่อ (2.142/2.144 · migration 20261115430000): `p_address` / `p_contact_name` / `p_phones` ส่งเฉพาะค่าที่ไม่ว่าง
+ *     ลูกค้าเดิมที่ Renew ผูก = ไม่ส่งช่องที่ลูกค้ามีอยู่แล้ว (ที่อยู่ต่างจากเดิม = 22023) · โหมดแก้ไม่ส่งเลย — ดู `buildContactParams`
  *   * ไม่ส่งสถานี (stations) — สร้างตอนติดตั้งจริง (DECISIONS 3.7)
  */
+import { buildContactParams, type ContactParams } from "./contactRules";
 import { normalizeContractNo } from "./contractNo";
 import type { DraftRow } from "./types";
 
@@ -49,7 +52,7 @@ export interface SaveOptions {
   renewedFromContractId?: string | null;
 }
 
-export interface SaveJobOpeningParams {
+export interface SaveJobOpeningParams extends ContactParams {
   p_branch_id: string;
   p_customer_name: string;
   p_customer_type: string;
@@ -124,6 +127,8 @@ export function buildSaveParams(
     params.p_renew_unlinked_reason = unlinkedReason;
   }
 
+  Object.assign(params, buildContactParams(draft, Boolean(options.contractId)));
+
   const customerId = options.contractId
     ? (options.customerId ?? null)
     : (options.customerId ?? renewal?.customerId ?? null);
@@ -144,6 +149,9 @@ export interface SaveJobOpeningRow {
   existingCustomerType: string | null;
   /** เวลาแก้ล่าสุดใหม่ของสัญญา (M12) — ใช้เป็น expected ของการแก้ครั้งต่อไป · null = RPC ไม่ได้คืนมา */
   updatedAt: string | null;
+  /** ลูกค้ายังไม่มีที่อยู่/เบอร์หลังบันทึก (RPC คืน missing_address / missing_phone · ไม่คืน = false) */
+  missingAddress: boolean;
+  missingPhone: boolean;
 }
 
 /** อ่านผลของ RPC · รูปแบบไม่ตรง = null (ผู้เรียกต้องถือว่าบันทึกไม่สำเร็จ ห้ามเดา) */
@@ -161,5 +169,7 @@ export function parseSaveRow(data: unknown): SaveJobOpeningRow | null {
         ? r.existing_customer_type
         : null,
     updatedAt: typeof r.updated_at === "string" && r.updated_at !== "" ? r.updated_at : null,
+    missingAddress: r.missing_address === true,
+    missingPhone: r.missing_phone === true,
   };
 }

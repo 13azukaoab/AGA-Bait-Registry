@@ -14,6 +14,9 @@
  *   * M30: AG016 ระยะสัญญา (เดือน/ปี) ไม่ตรงกัน · AG017 แก้สัญญา Custom โดยไม่ส่งจำนวนเดือน (ข้อความอธิบายอย่างเดียว ผู้ใช้ปกติไม่เจอ — หน้านี้ส่ง p_term_months เสมอ)
  *   * M26/M33: TM004 ทีมปิด · TM005 (M47: DB ไม่ส่งแล้ว — ข้อความกลางๆ) (DETAIL = รหัสทีม ใส่ในข้อความ) · TM006 เปิด/ปิดทีมเฉพาะ host · AG015 Renew ต้องบันทึกผ่านหน้าเปิดงาน
  *   * M28b: AG018 ปิดไปแล้ว · AG019 แก้ช่องปิดรายการตรงไม่ได้ · AG014 (context close) ปิดได้เฉพาะ Renew ที่ยังไม่ผูก · 42501 (context link/close) ไม่มีสิทธิ์/นอกขอบเขต
+ *   * 2.142/2.144 ข้อมูลติดต่อ: CC002 รูปแบบ/ความยาว/เกิน 10 เบอร์ · CC003 เบอร์ซ้ำในรายการที่ส่ง · CC005 ลูกค้าใหม่ขาดที่อยู่/เบอร์
+ *     (DETAIL = {"missing":["address","phone"]} → บอกเฉพาะส่วนที่ขาด) · 22023 ที่อยู่ที่ส่งต่างจากที่ลูกค้าเดิมมี
+ *     (หน้านี้ยังไม่มีรหัส 22023 อื่นใช้ จึงแปลตรงๆ) · CC007 เป็นของหน้ารายละเอียดลูกค้า ไม่แปลที่นี่
  *   * ไม่รู้จัก = ข้อความทั่วไป (ไม่โชว์ข้อความดิบของฐานข้อมูลให้ผู้ใช้)
  */
 
@@ -65,6 +68,33 @@ const RPC_ERRORS: Record<string, string> = {
   CT002: "ประเภทลูกค้านี้ปิดใช้งานแล้ว เลือกประเภทอื่น (โหลดหน้าใหม่เพื่อดูรายการล่าสุด)",
 };
 
+/** รหัส error ของข้อมูลติดต่อใน save_job_opening (หน้าจอกางแถวย่อยให้แก้) */
+export function isContactErrorCode(code: string | null | undefined): boolean {
+  return code === "CC002" || code === "CC003" || code === "CC005" || code === "22023";
+}
+
+/** DETAIL ของ CC005: {"missing":["address","phone"]} → ส่วนที่ขาด · อ่านไม่ได้ = ถือว่าขาดทั้งคู่ (ข้อความหลักบอกครบอยู่แล้ว) */
+export function parseMissingDetail(details: string | null | undefined): { address: boolean; phone: boolean } {
+  try {
+    const parsed: unknown = JSON.parse(details ?? "");
+    const list = (parsed as { missing?: unknown } | null)?.missing;
+    if (Array.isArray(list)) {
+      return { address: list.includes("address"), phone: list.includes("phone") };
+    }
+  } catch {
+    // DETAIL ไม่ใช่ JSON — ใช้ค่าเริ่มต้นด้านล่าง
+  }
+  return { address: true, phone: true };
+}
+
+/** CC005 → "ลูกค้าใหม่ต้องมี… " เฉพาะส่วนที่ขาด (ทั้งคู่ขาด = ข้อความมาตรฐาน) */
+function describeMissingContact(details: string | null | undefined): string {
+  const m = parseMissingDetail(details);
+  if (m.address && !m.phone) return "ลูกค้าใหม่ต้องมีที่อยู่ — ยังไม่ได้ใส่ที่อยู่";
+  if (m.phone && !m.address) return "ลูกค้าใหม่ต้องมีเบอร์โทรอย่างน้อย 1 เบอร์ — ยังไม่ได้ใส่เบอร์โทร";
+  return "ลูกค้าใหม่ต้องมีที่อยู่และเบอร์โทรอย่างน้อย 1 เบอร์";
+}
+
 /** เดือน 'YYYY-MM' (DETAIL ของ AG010) → "มีนาคม 2027" · รูปแบบแปลก = null (ไม่เดา) */
 function detailMonth(details: string | null | undefined): string | null {
   const m = /^(\d{4})-(0[1-9]|1[0-2])$/.exec((details ?? "").trim());
@@ -112,6 +142,18 @@ export function describeDbError(error: DbErrorLike, context: ErrorContext = "sav
     const from = detailDate(error.details);
     return `หมดช่วงที่เปิด Renew แบบไม่ผูกสัญญาเก่าแล้ว${from ? ` (ตั้งแต่ ${from})` : ""} — ผูกสัญญาเก่าที่ต่อมา หรือเปิดเป็นลูกค้าใหม่ (New)`;
   }
+
+  // 2.142/2.144: ข้อมูลติดต่อ — CC005 ใช้ DETAIL จึงตรวจก่อนตารางข้อความตายตัว
+  // CC005: แสดงข้อความของเซิร์ฟเวอร์ตามที่ส่งมา (ลูกค้าใหม่/ลูกค้าเดิมข้อความต่างกัน) · ไม่มีข้อความไทย = ใช้ที่แมปจาก DETAIL
+  if (code === "CC005") {
+    const serverMsg = (error.message ?? "").trim();
+    return /[ก-๙]/.test(serverMsg) ? serverMsg : describeMissingContact(error.details);
+  }
+  if (code === "CC002") {
+    return "ข้อมูลติดต่อไม่ถูกต้อง — เบอร์ใช้ตัวเลข เว้นวรรค - + ( ) ได้ 8–40 ตัว (ไม่เกิน 10 เบอร์ · ป้ายชื่อเบอร์ไม่เกิน 40 ตัว) · ที่อยู่ไม่เกิน 300 · ชื่อผู้ติดต่อไม่เกิน 80 ตัวอักษร";
+  }
+  if (code === "CC003") return "มีเบอร์โทรซ้ำกันในแถวนี้ — เอาเบอร์ที่ซ้ำออก (เทียบเฉพาะตัวเลข)";
+  if (code === "22023") return "ที่อยู่ลูกค้ามีอยู่แล้ว — แก้ได้ที่หน้ารายละเอียดลูกค้า";
 
   // M26/M33: ทีมปิด (TM004) / TM005 (M47: ไม่เกิดแล้ว) / เปิด-ปิดทีม (TM006) — มี DETAIL = รหัสทีม
   const teamMessage = describeTeamError(code, error.details);

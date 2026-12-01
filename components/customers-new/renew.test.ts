@@ -37,6 +37,8 @@ function renewDraft(over: Partial<DraftRow> = {}): DraftRow {
     endDate: "2028-02-29",
     value1y: "50,000.00",
     saleType: "renew",
+    address: "99/1 ถ.สมมติ",
+    phones: [{ phone: "081-234-5678", label: "" }],
     ...over,
   };
 }
