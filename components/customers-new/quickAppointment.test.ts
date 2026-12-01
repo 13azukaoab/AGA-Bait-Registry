@@ -33,6 +33,7 @@ function pending(over: Partial<SavedContract> = {}): SavedContract {
     status: "active",
     sellerName: "พนักงานขาย",
     sellerRole: "sale",
+    keptAmName: "",
     isUrgent: true,
     renewedFrom: null,
     renewUnlinkedReason: null,
