@@ -200,3 +200,29 @@ export async function openFile(
   else window.location.href = data.signedUrl;
   return { ok: true };
 }
+
+/**
+ * ดาวน์โหลดไฟล์ที่อยู่ใน Storage แล้ว โดยให้เบราว์เซอร์บันทึกเป็นชื่อ `saveAs`
+ * (ส่งชื่อไปกับ signed URL → Storage ตอบ Content-Disposition: attachment · ไม่ย้าย/เปลี่ยน path ไฟล์เดิม)
+ * ใช้ลิงก์ชั่วคราวกดแทนการเปลี่ยนหน้า เพื่อไม่ออกจากหน้าทะเบียน
+ */
+export async function downloadFile(
+  supabase: SupabaseClient,
+  storagePath: string,
+  saveAs: string,
+): Promise<OpResult> {
+  const { data, error } = await supabase.storage
+    .from(CONTRACT_FILES_BUCKET)
+    .createSignedUrl(storagePath, SIGNED_URL_SECONDS, { download: saveAs });
+  if (error || !data?.signedUrl) {
+    return { ok: false, error: "ดาวน์โหลดไม่ได้ (ไฟล์อาจถูกลบ หรือไม่มีสิทธิ์ดู)" };
+  }
+  const a = document.createElement("a");
+  a.href = data.signedUrl;
+  a.download = saveAs;
+  a.rel = "noopener";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  return { ok: true };
+}
