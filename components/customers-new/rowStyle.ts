@@ -3,18 +3,22 @@
  *
  * Logic summary:
  *   * แถวปกติ (ที่บันทึกแล้ว / แถวกรอกที่ไม่มีสถานะพิเศษ) ไฮไลต์ทั้งแถวตอนชี้เมาส์ และตอนมีโฟกัสในแถว (`focus-within` — จอสัมผัสแตะแล้วค้างไว้)
- *     ใช้ token `--surface-3` (เข้มกว่าหัวตาราง `--surface-2` ที่ชัดทั้งโหมดสว่าง/มืด) — ตารางนี้ไม่มีคอลัมน์ sticky
+ *     ใช้ token `--row-hover` (เข้ม/สว่างกว่าพื้นแถวสลับสี `--surface-2` ชัดทั้งโหมดสว่าง/มืด) — ตารางนี้ไม่มีคอลัมน์ sticky
+ *   * แถวสลับสี (zebra) = แถวที่บันทึกแล้วเว้นแถว พื้น `--surface-2` · hover/focus ยังทับได้ (variant มาหลัง class พื้น)
  *   * แถวที่กำลังแก้ (isEdit) = แบบเด่น: พื้น `--edit-row-bg` + แถบทึบซ้าย 5px + กรอบ 2px สี `--accent`
  *     (วาดด้วย inset box-shadow ที่ `td` เพราะ box-shadow บน `tr` ไม่เสถียรในตาราง border-collapse)
  *     สถานะนี้แยกจาก hover — ไม่มีไฮไลต์ตอนชี้เมาส์ทับ
  *   * แถวที่บันทึกแล้วอื่นๆ ระหว่างมีแถวกำลังแก้ (dimmed) = จางลง (opacity .6) และ **ไม่** กลับมาชัดตอนชี้เมาส์
  *     (แถวร่างไม่ถูกจาง — ไม่ส่ง dimmed)
  *   * แถวที่มีสถานะ (ขาดข้อมูลตอนกดบันทึก = แดง · เตือน = เหลือง) คงสีสถานะไว้ ไม่ทับด้วยไฮไลต์
- *   * ลำดับความสำคัญ: isEdit > dimmed > showError > warn > hover
+ *   * ลำดับความสำคัญ: isEdit > dimmed > showError > warn > hover > zebra
  *   * ขอบแดงของช่องที่ขาดอยู่ที่ตัว input เอง (border-danger) จึงไม่หายตอนไฮไลต์แถว
  */
 
-export const ROW_HOVER_CLASS = "hover:bg-surface-3 focus-within:bg-surface-3";
+export const ROW_HOVER_CLASS = "hover:bg-row-hover focus-within:bg-row-hover";
+
+/** พื้นแถวสลับสีของแถวที่บันทึกแล้ว */
+export const ZEBRA_ROW_CLASS = "bg-surface-2";
 
 /**
  * กรอบ + แถบซ้ายของแถวที่กำลังแก้ — ขอบบน/ล่างทุกเซลล์ · แถบซ้าย 5px ที่เซลล์แรก · ขอบขวาที่เซลล์สุดท้าย
@@ -35,10 +39,11 @@ export function rowBgClass(state: {
   dimmed?: boolean;
   showError?: boolean;
   warn?: boolean;
+  zebra?: boolean;
 }): string {
   if (state.isEdit) return EDIT_ROW_CLASS;
   if (state.dimmed) return DIMMED_ROW_CLASS;
   if (state.showError) return "bg-danger-soft";
   if (state.warn) return "bg-warn-soft";
-  return ROW_HOVER_CLASS;
+  return state.zebra ? `${ZEBRA_ROW_CLASS} ${ROW_HOVER_CLASS}` : ROW_HOVER_CLASS;
 }

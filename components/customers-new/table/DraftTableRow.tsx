@@ -19,6 +19,7 @@ import { TeamPicker } from "../TeamPicker";
 import type { CustomerTypeOption, DraftRow, MasterData } from "../types";
 import { INPUT, TD, border } from "./columns";
 import { FileChip } from "./FileChip";
+import { TrashIcon } from "./icons";
 import type { DraftCheck, DraftErr, EditingControls } from "./tableTypes";
 
 /**
@@ -548,9 +549,9 @@ export function DraftTableRow({
               onClick={onRemove}
               aria-label={`เอาแถวที่ ${rowNo} ออก`}
               title="เอาแถวนี้ออก (ยังไม่บันทึก)"
-              className="cursor-pointer rounded px-1.5 py-0.5 text-fg-muted hover:bg-surface-3 focus-visible:outline-2 focus-visible:outline-accent"
+              className="inline-flex min-h-7 min-w-7 cursor-pointer items-center justify-center rounded text-danger hover:bg-danger-soft focus-visible:outline-2 focus-visible:outline-accent max-md:min-h-11 max-md:min-w-11"
             >
-              ✕
+              <TrashIcon />
             </button>
           )}
         </td>

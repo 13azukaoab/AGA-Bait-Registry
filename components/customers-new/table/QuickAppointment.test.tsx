@@ -46,6 +46,27 @@ describe("QuickAppointment (ชิป รอนัด)", () => {
   });
 });
 
+describe("QuickAppointment — ขนาดชิป", () => {
+  it("ชิปที่เห็นเท่า Chip ปกติ (ไม่มี min-h) แต่จอเล็กมีพื้นที่แตะล่องหนบน/ล่าง 11px", () => {
+    const html = renderToStaticMarkup(
+      <QuickAppointment s={s} teams={teams} blockReason={null} onSubmit={noop} onReload={async () => null} />,
+    );
+    const classes = /<button[^>]*class="([^"]*)"/.exec(html)![1]!.split(" ");
+    expect(classes).not.toContain("max-md:min-h-11");
+    for (const c of [
+      "relative",
+      "px-2.5",
+      "py-0.5",
+      "text-[11.5px]",
+      "max-md:after:absolute",
+      "max-md:after:-inset-y-[11px]",
+      "max-md:after:inset-x-0",
+    ]) {
+      expect(classes).toContain(c);
+    }
+  });
+});
+
 describe("QuickAppointmentForm", () => {
   const base = {
     contractNo: "CT26-0000001",

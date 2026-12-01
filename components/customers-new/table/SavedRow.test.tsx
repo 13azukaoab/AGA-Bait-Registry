@@ -50,14 +50,16 @@ const v = {
   filterable: { missing: false, pendingService: true },
 } as unknown as SavedViewItem;
 
-function render(over: { anotherRowEditing?: boolean; role?: "host" | "admin"; contract?: SavedContract } = {}) {
+function render(
+  over: { anotherRowEditing?: boolean; role?: "host" | "admin"; contract?: SavedContract; rowNo?: number } = {},
+) {
   const item = over.contract ? ({ ...v, s: over.contract } as SavedViewItem) : v;
   return renderToStaticMarkup(
     <table>
       <tbody>
         <SavedRow
           v={item}
-          rowNo={1}
+          rowNo={over.rowNo ?? 1}
           role={over.role ?? "admin"}
           tierRules={TIER_RULES}
           typeLabel={new Map()}
@@ -86,11 +88,15 @@ describe("SavedRow — แก้ทีละแถว", () => {
     expect(html).not.toContain("opacity-60");
     expect(html).toContain('title="คลิกเพื่อนัดบริการ"');
     expect(html).toContain('title="แก้สัญญานี้ (สาขาและชื่อลูกค้าแก้ไม่ได้)"');
-    expect(html).toContain("<tr class=\"hover:bg-surface-3 focus-within:bg-surface-3\">");
+    expect(html).toContain("<tr class=\"hover:bg-row-hover focus-within:bg-row-hover\">");
   });
-  it("มีแถวอื่นกำลังแก้: ปุ่ม แก้ · ✕ · ชิป รอนัด ปิดพร้อม title เดียวกัน และแถวจางไม่มี hover", () => {
+  it("แถวลำดับคู่พื้นสลับสี · มีแถวอื่นกำลังแก้ = จางแทน", () => {
+    expect(render({ rowNo: 2 })).toContain('<tr class="bg-surface-2 hover:bg-row-hover focus-within:bg-row-hover">');
+    expect(render({ rowNo: 2, anotherRowEditing: true })).toContain('<tr class="opacity-60">');
+  });
+  it("มีแถวอื่นกำลังแก้: ปุ่ม แก้ · ลบ · ชิป รอนัด ปิดพร้อม title เดียวกัน และแถวจางไม่มี hover", () => {
     const html = render({ anotherRowEditing: true });
-    // ชิปนัด 2 จุด (ช่องวันที่บริการ + ช่องสถานะ) จุดละ 2 title (ห่อ span + ปุ่ม) + ปุ่ม แก้ + ปุ่ม ✕
+    // ชิปนัด 2 จุด (ช่องวันที่บริการ + ช่องสถานะ) จุดละ 2 title (ห่อ span + ปุ่ม) + ปุ่ม แก้ + ปุ่ม ลบ
     expect(html.split(LOCK_TITLE).length - 1).toBe(6);
     expect(html).toContain("opacity-60");
     expect(html).toContain('<tr class="opacity-60">');
@@ -111,5 +117,48 @@ describe("SavedRow — แก้ทีละแถว", () => {
     const html = render({ contract: { ...s, firstServiceDate: "2026-12-05" } as SavedContract });
     expect(html).not.toContain("รอนัด</button>");
     expect(html).toContain("05/12/2026");
+  });
+});
+
+describe("SavedRow — ปุ่มท้ายแถว", () => {
+  const host = { ...s, auditCount: 3 } as SavedContract;
+  const button = (html: string, label: string) =>
+    html.split("<button").find((b) => b.includes(`aria-label="${label}"`))!;
+  const EDIT = "แก้สัญญา CT26-0000001";
+  const DEL = "ลบสัญญา CT26-0000001";
+  const HIST = "ดูประวัติการแก้ไข CT26-0000001";
+
+  it("ลำดับ: แก้ · ลบ · ประวัติ (คงป้ายจำนวนครั้ง)", () => {
+    const html = render({ role: "host", contract: host });
+    const at = [EDIT, DEL, HIST].map((l) => html.indexOf(`aria-label="${l}"`));
+    expect(at[0]).toBeGreaterThan(-1);
+    expect(at[1]).toBeGreaterThan(at[0]!);
+    expect(at[2]).toBeGreaterThan(at[1]!);
+    expect(button(html, HIST)).toContain('data-icon="history"');
+    expect(button(html, HIST)).toContain(">3</span>");
+    expect(html).not.toContain("⟲");
+  });
+  it("ปุ่มลบเป็นถังขยะสีแดง คง aria-label/title · จอเล็กสูง 44px (กันพื้นที่แตะชิปนัดล้นแถว)", () => {
+    const del = button(render(), DEL);
+    expect(del).toContain('data-icon="trash"');
+    expect(del).toContain("text-danger");
+    expect(del).toContain('title="ลบสัญญา (ได้เฉพาะที่ยังไม่มีผลบริการ)"');
+    expect(del).toContain("max-md:min-h-11");
+    expect(del).toContain("disabled:opacity-40");
+    expect(del).not.toContain("✕");
+  });
+  it("ล็อกอยู่: ปุ่มลบ disabled", () => {
+    expect(button(render({ anotherRowEditing: true }), DEL)).toContain('disabled=""');
+  });
+  it("auditCount = null (ไม่ใช่ host): ไม่มีปุ่มประวัติ", () => {
+    const html = render({ contract: { ...s, auditCount: null } as unknown as SavedContract });
+    expect(html).not.toContain(HIST);
+    expect(html).not.toContain('data-icon="history"');
+  });
+  it("นับประวัติไม่สำเร็จ: ตัวแจ้งอยู่ตำแหน่งเดียวกับปุ่มประวัติ (หลังปุ่มลบ)", () => {
+    const html = render({ role: "host", contract: { ...s, auditCountFailed: true } as SavedContract });
+    expect(html.indexOf('aria-label="นับประวัติการแก้ไขไม่สำเร็จ"')).toBeGreaterThan(
+      html.indexOf(`aria-label="${DEL}"`),
+    );
   });
 });

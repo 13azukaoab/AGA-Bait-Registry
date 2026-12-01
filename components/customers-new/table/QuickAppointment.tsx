@@ -5,6 +5,7 @@
  *
  * Logic summary:
  *   * ชิปเป็นปุ่ม (aria-haspopup="dialog" · aria-expanded) — กดแล้วเปิดกล่อง วันที่ / เวลา / ทีม
+ *     ขนาดที่เห็นเท่า Chip ปกติทุกจอ · จอ < md ขยายพื้นที่แตะเป็น ~44px ด้วย ::after ที่มองไม่เห็น (บน/ล่างข้างละ 11px)
  *     ล็อกไม่ได้เมื่อ `blockReason` มีค่า (สัญญาปิด/ยกเลิกที่ไม่ใช่ host หรือมีแถวอื่นกำลังแก้) → ปุ่มปิด + title บอกเหตุผล
  *   * กล่องวาดผ่าน portal ที่ document.body ด้วย position: fixed (คำนวณจากตำแหน่งชิป) เหมือน SellerInput
  *     ไม่ให้กล่องเลื่อนของตารางตัดทิ้ง · จอ < 768px เปลี่ยนเป็น bottom sheet + ฉากหลังมืด
@@ -307,8 +308,9 @@ export function QuickAppointment({
 
   const blocked = blockReason !== null;
   const chipClass = cx(
-    "inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-warn-soft px-2.5 py-0.5 text-[11.5px] text-warn",
-    "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent max-md:min-h-11",
+    "relative inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-warn-soft px-2.5 py-0.5 text-[11.5px] text-warn",
+    "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
+    "max-md:after:absolute max-md:after:inset-x-0 max-md:after:-inset-y-[11px] max-md:after:content-['']",
     blocked
       ? "cursor-not-allowed opacity-50"
       : "cursor-pointer transition-shadow hover:shadow-[inset_0_0_0_1px_currentColor]",

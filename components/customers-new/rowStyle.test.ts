@@ -1,6 +1,8 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { DIMMED_ROW_CLASS, EDIT_ROW_CLASS, ROW_HOVER_CLASS, rowBgClass } from "./rowStyle";
+import { DIMMED_ROW_CLASS, EDIT_ROW_CLASS, ROW_HOVER_CLASS, ZEBRA_ROW_CLASS, rowBgClass } from "./rowStyle";
 
 describe("rowBgClass", () => {
   it("แถวปกติมี class ไฮไลต์ตอนชี้/โฟกัส", () => {
@@ -32,7 +34,26 @@ describe("rowBgClass", () => {
     expect(c).not.toContain("hover:");
     expect(c).not.toContain("focus-within:");
   });
+  it("แถวสลับสี: พื้น surface-2 และ hover/โฟกัสยังทับได้ด้วยสีอื่น", () => {
+    const c = rowBgClass({ zebra: true });
+    expect(ZEBRA_ROW_CLASS).toBe("bg-surface-2");
+    expect(c.split(" ")).toContain(ZEBRA_ROW_CLASS);
+    expect(c).toContain(ROW_HOVER_CLASS);
+    expect(ROW_HOVER_CLASS).toBe("hover:bg-row-hover focus-within:bg-row-hover");
+  });
+  it("สลับสีอยู่ลำดับต่ำสุด: แก้ / จาง / error / warn ชนะ", () => {
+    expect(rowBgClass({ zebra: true, isEdit: true })).toBe(EDIT_ROW_CLASS);
+    expect(rowBgClass({ zebra: true, dimmed: true })).toBe(DIMMED_ROW_CLASS);
+    expect(rowBgClass({ zebra: true, showError: true })).toBe("bg-danger-soft");
+    expect(rowBgClass({ zebra: true, warn: true })).toBe("bg-warn-soft");
+  });
+  it("token --row-hover มีครบทั้งชุดสว่าง + มืด 2 ที่ และผูกกับ Tailwind", () => {
+    const css = readFileSync(join(process.cwd(), "app/globals.css"), "utf8");
+    expect(css.match(/--row-hover: #[0-9a-f]{6};/gi)).toHaveLength(3);
+    expect(css).toContain("--color-row-hover: var(--row-hover);");
+  });
   it("ไม่ใช้ hex", () => {
-    for (const c of [ROW_HOVER_CLASS, EDIT_ROW_CLASS, DIMMED_ROW_CLASS]) expect(c).not.toMatch(/#[0-9a-f]{3,6}/i);
+    for (const c of [ROW_HOVER_CLASS, ZEBRA_ROW_CLASS, EDIT_ROW_CLASS, DIMMED_ROW_CLASS])
+      expect(c).not.toMatch(/#[0-9a-f]{3,6}/i);
   });
 });
