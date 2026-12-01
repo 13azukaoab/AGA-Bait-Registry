@@ -34,6 +34,9 @@ import { isLateRenewal } from "@/lib/rules/lateRenewal";
 import { createClient } from "@/lib/supabase/client";
 
 import { resolveBranch } from "./branchMatch";
+import { ContactSubRow, ContactToggle } from "./ContactFields";
+import { describeMissingAfterSave } from "./contactRules";
+import { fetchExistingContact } from "./existingContact";
 import { checkContractNos, normalizeContractNo } from "./contractNo";
 import {
   SERVICE_TIME_SLOTS,
@@ -104,8 +107,9 @@ const TH =
   "sticky top-0 z-10 whitespace-nowrap border-b border-border bg-surface-2 px-2 py-2 text-left text-[12px] font-semibold text-fg-muted shadow-[inset_0_-1px_0_var(--border)]";
 // กล่องตาราง: จอ md ขึ้นไปจำกัดความสูง = ความสูงจอ − topbar − แถบบันทึก/ขอบ (~9rem) แล้วเลื่อนในกล่อง เพื่อให้หัวตารางค้าง
 // มือถือ (< md) ไม่จำกัดความสูง: ปล่อยหน้าเลื่อนปกติ (กล่องเลื่อนซ้อนในหน้าจอเล็กใช้ยาก) หัวตารางจึงไม่ค้าง
+// @container: ให้แถวย่อย "ข้อมูลติดต่อ" ใช้ความกว้างที่มองเห็นของกล่อง (100cqw) แล้ว sticky left-0 ไม่เลื่อนหายตอนเลื่อนแนวนอน (ContactFields.tsx)
 const TABLE_BOX =
-  "relative overflow-x-auto md:max-h-[calc(100dvh-var(--topbar-h)-9rem)] md:overflow-y-auto rounded-[var(--radius-card)] border border-border bg-surface";
+  "@container relative overflow-x-auto md:max-h-[calc(100dvh-var(--topbar-h)-9rem)] md:overflow-y-auto rounded-[var(--radius-card)] border border-border bg-surface";
 const TD = "border-b border-border px-1.5 py-1 align-middle";
 
 const border = (bad: boolean) => (bad ? "border-danger" : "border-border-strong");
@@ -500,8 +504,18 @@ export function NewContractsClient({
       return;
     }
 
+    // แถวที่ข้อมูลติดต่อไม่ครบ/ผิด: กางแถวย่อยให้เองเมื่อกดบันทึก (ผู้ใช้ไม่ต้องไล่หา)
+    const contactBadKeys = new Set(
+      jobs.filter((j) => j.c.errors.contact || j.c.errors.contactFormat).map((j) => j.d.key),
+    );
+    if (contactBadKeys.size > 0) {
+      setDrafts((rows) => rows.map((r) => (contactBadKeys.has(r.key) ? { ...r, contactOpen: true } : r)));
+    }
+
     setSaving(true);
     let okCount = 0;
+    const contactFailKeys = new Set<string>();
+    const contactWarnings: string[] = [];
     const failedMessages = new Map<string, string>();
     const doneKeys = new Set<string>();
     let fileWarn = 0;
@@ -511,9 +525,13 @@ export function NewContractsClient({
       const res = await saveRow(d, c);
       if (!res.ok) {
         failedMessages.set(d.key, res.error);
+        if (res.contactError) contactFailKeys.add(d.key);
         continue;
       }
       okCount += 1;
+      // Renew ลูกค้าเดิมที่ยังไม่มีที่อยู่/เบอร์หลังบันทึก (RPC คืน missing_*) — เตือนสีเหลือง ไม่ใช่ error
+      const missingText = describeMissingAfterSave(res.missingAddress, res.missingPhone);
+      if (missingText) contactWarnings.push(`${d.contractNo.trim()}: ${missingText} — เติมได้ที่หน้ารายละเอียดลูกค้า`);
       doneKeys.add(d.key);
       if (res.customerTypeMismatch) {
         typeWarnings.push(
@@ -532,7 +550,15 @@ export function NewContractsClient({
     setDrafts((rows) =>
       rows
         .filter((r) => !doneKeys.has(r.key))
-        .map((r) => (failedMessages.has(r.key) ? { ...r, saveError: failedMessages.get(r.key)! } : r)),
+        .map((r) =>
+          failedMessages.has(r.key)
+            ? {
+                ...r,
+                saveError: failedMessages.get(r.key)!,
+                contactOpen: contactFailKeys.has(r.key) ? true : r.contactOpen,
+              }
+            : r,
+        ),
     );
 
     const skipped = jobs.length - ready.length;
@@ -541,13 +567,14 @@ export function NewContractsClient({
       setToast(`บันทึกเข้าทะเบียนแล้ว ${okCount} แถว`);
       router.refresh();
     }
-    if (failed > 0 || skipped > 0 || fileWarn > 0 || typeWarnings.length > 0) {
+    if (failed > 0 || skipped > 0 || fileWarn > 0 || typeWarnings.length > 0 || contactWarnings.length > 0) {
       const parts = [
         okCount > 0 ? `บันทึกสำเร็จ ${okCount} แถว` : null,
         failed > 0 ? `ไม่สำเร็จ ${failed} แถว (ดูข้อความใต้แถว)` : null,
         skipped > 0 ? `ข้าม ${skipped} แถวที่ข้อมูลไม่ครบ` : null,
         fileWarn > 0 ? `แนบไฟล์ไม่สำเร็จ ${fileWarn} แถว — แนบใหม่ได้จากปุ่มไฟล์แนบ` : null,
         ...typeWarnings,
+        ...contactWarnings,
       ].filter(Boolean);
       setBanner({ variant: okCount > 0 ? "warn" : "danger", text: parts.join(" · ") });
     } else {
@@ -1139,6 +1166,11 @@ export function NewContractsClient({
               renewal: link,
               customerName: link.customerName,
               branchText: branchById.get(link.branchId)?.name ?? "",
+              existingContact: undefined,
+            });
+            // อ่านที่อยู่/เบอร์/ผู้ติดต่อของลูกค้าเดิม (2.144: แสดงอ่านอย่างเดียว · ช่องว่างกรอกเติมได้) — อ่านไม่ได้ = ไม่รู้ ไม่บังคับ
+            void fetchExistingContact(supabase, link.customerId).then((existing) => {
+              if (existing) patchDraft(target.key, { existingContact: existing });
             });
           }}
         />
@@ -1332,6 +1364,9 @@ function DraftTableRow({
               (isEdit || d.renewal) && "bg-surface-2 text-fg-muted",
             )}
           />
+          {isEdit ? null : (
+            <ContactToggle d={d} c={c} onToggle={() => onPatch({ contactOpen: !d.contactOpen })} />
+          )}
         </td>
         <td className={cx(TD, "text-center")}>
           <input
@@ -1712,6 +1747,9 @@ function DraftTableRow({
           )}
         </td>
       </tr>
+      {!isEdit && d.contactOpen ? (
+        <ContactSubRow d={d} c={c} showErrors={showErrors} colSpan={24} onPatch={onPatch} />
+      ) : null}
       {d.saveError ? (
         <tr className="bg-danger-soft">
           <td />
