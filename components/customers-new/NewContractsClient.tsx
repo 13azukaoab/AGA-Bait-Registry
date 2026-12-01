@@ -455,17 +455,18 @@ export function NewContractsClient({
       setBanner({ variant: "warn", text: "ยังไม่มีแถวให้บันทึก — กด + เพิ่มแถว แล้วกรอกข้อมูล" });
       return;
     }
-    if (ready.length === 0) {
-      setBanner({ variant: "danger", text: "ไม่มีแถวที่ข้อมูลครบ ตรวจช่องที่ขึ้นขอบแดง" });
-      return;
-    }
-
     // แถวที่ข้อมูลติดต่อไม่ครบ/ผิด: กางแถวย่อยให้เองเมื่อกดบันทึก (ผู้ใช้ไม่ต้องไล่หา)
+    // ต้องทำก่อนเช็ก ready.length === 0 — ถ้าทุกแถวยังไม่ครบ ก็ต้องกางให้เห็นว่าขาดอะไร
     const contactBadKeys = new Set(
       jobs.filter((j) => j.c.errors.contact || j.c.errors.contactFormat).map((j) => j.d.key),
     );
     if (contactBadKeys.size > 0) {
       setDrafts((rows) => rows.map((r) => (contactBadKeys.has(r.key) ? { ...r, contactOpen: true } : r)));
+    }
+
+    if (ready.length === 0) {
+      setBanner({ variant: "danger", text: "ไม่มีแถวที่ข้อมูลครบ ตรวจช่องที่ขึ้นขอบแดง" });
+      return;
     }
 
     setSaving(true);
