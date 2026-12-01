@@ -16,14 +16,18 @@ describe("parseDmy", () => {
     expect(iso("17.11.2026")).toBe("2026-11-17");
     expect(iso("  17/11/2026 ")).toBe("2026-11-17");
   });
-  it("ปี 2 หลัก → 2000+yy", () => {
-    expect(iso("17/11/26")).toBe("2026-11-17");
-    expect(iso("01/01/00")).toBe("2000-01-01");
+  it("ปี 2 หลัก / 6 หลักติด → invalid (2.145 ไม่ขยายปีให้)", () => {
+    expect(iso("17/11/26")).toBe("invalid");
+    expect(iso("17/11/69")).toBe("invalid");
+    expect(iso("01/01/00")).toBe("invalid");
+    expect(iso("171126")).toBe("format");
+    expect(evaluateDmyText(autoSlashDmy("171126"), { final: true }).iso).toBe("");
+    expect(evaluateDmyText("17/11/69", { final: true }).error).toBe("ใส่ปี ค.ศ. ให้ครบ 4 หลัก เช่น 2026");
   });
-  it("พ.ศ. (>= 2400) ลบ 543", () => {
-    expect(iso("17/11/2569")).toBe("2026-11-17");
-    expect(iso("29/02/2543")).toBe("2000-02-29");
-    expect(iso("29/02/2568")).toBe("invalid");
+  it("พ.ศ. (>= 2400) ไม่แปลง → invalid พร้อมบอกปี ค.ศ.", () => {
+    expect(iso("17/11/2569")).toBe("invalid");
+    expect(iso("29/02/2543")).toBe("invalid");
+    expect(evaluateDmyText("17/11/2569", { final: true }).error).toBe("ใช้ปี ค.ศ. — 2569 คือ 2026");
   });
   it("ว่าง → empty", () => {
     expect(iso("")).toBe("empty");
@@ -45,7 +49,7 @@ describe("parseDmy", () => {
   it("รูปแบบผิด → format", () => {
     expect(iso("abc")).toBe("format");
     expect(iso("17/11")).toBe("format");
-    expect(iso("17/11/202")).toBe("format");
+    expect(iso("17/11/202")).toBe("invalid"); // ปีไม่ครบ 4 หลัก
     expect(iso("2026-11-17")).toBe("format");
   });
 });
@@ -107,16 +111,19 @@ describe("ทำให้แข็งแรงขึ้น (harden)", () => {
   });
   it("เลขไทย / เลขเต็มความกว้าง", () => {
     expect(iso("1๗/11/2026")).toBe("2026-11-17");
-    expect(iso("๑๗/๑๑/๒๕๖๙")).toBe("2026-11-17");
+    expect(iso("๑๗/๑๑/๒๐๒๖")).toBe("2026-11-17");
+    expect(iso("๑๗/๑๑/๒๕๖๙")).toBe("invalid");
     expect(iso("１７/１１/２０２６")).toBe("2026-11-17");
     expect(autoSlashDmy("๑๗๑๑๒๐๒๖")).toBe("17/11/2026");
   });
-  it("ปีนอกช่วง 2000–2100 (หลังแปลง พ.ศ.) → invalid", () => {
+  it("ปีนอกช่วง 2000–2100 → invalid", () => {
+    expect(iso("17/11/1999")).toBe("invalid");
+    expect(evaluateDmyText("17/11/1999").error).toBe("ปีต้องอยู่ระหว่าง 2000–2100");
     expect(iso("17/11/1026")).toBe("invalid");
     expect(iso("17/11/2399")).toBe("invalid");
     expect(iso("17/11/2400")).toBe("invalid");
     expect(iso("17/11/2101")).toBe("invalid");
-    expect(evaluateDmyText("17/11/1026").error).toContain("ปีไม่ถูกต้อง");
+    expect(evaluateDmyText("17/11/1026").error).toContain("ปีต้องอยู่ระหว่าง");
   });
 });
 
@@ -130,13 +137,17 @@ describe("resolveDmyInput", () => {
     }
     expect(resolveDmyInput("17/11/2026")).toMatchObject({ emit: "2026-11-17", invalid: false });
   });
-  it("blur ปี 2 หลัก → ส่งค่า + เขียนทับเป็นปีเต็ม", () => {
+  it("blur ปี 2 หลัก → ไม่ส่งค่า + แจ้งให้ใส่ 4 หลัก", () => {
     expect(resolveDmyInput("17/11/26", { final: true })).toEqual({
-      emit: "2026-11-17",
-      error: null,
-      invalid: false,
-      rewriteText: "17/11/2026",
+      emit: "",
+      error: "ใส่ปี ค.ศ. ให้ครบ 4 หลัก เช่น 2026",
+      invalid: true,
+      rewriteText: null,
     });
+  });
+  it("blur ปี 4 หลักถูกต้อง → ส่งค่า + rewrite · พ.ศ. → ผิด", () => {
+    expect(resolveDmyInput("17/11/2026", { final: true })).toMatchObject({ emit: "2026-11-17", rewriteText: "17/11/2026" });
+    expect(resolveDmyInput("17/11/2569", { final: true }).error).toContain("2026");
   });
   it("ผิด: โหมดเดิมส่ง '' · โหมด hold ไม่ส่ง (ไม่ทับวันที่เดิม)", () => {
     expect(resolveDmyInput("31/04/2026")).toMatchObject({ emit: "", invalid: true });
