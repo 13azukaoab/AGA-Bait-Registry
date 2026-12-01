@@ -1,0 +1,312 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script>try{var t=localStorage.getItem('aga-theme');if(t)document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<title>ป๊อปอัปไฟล์แนบ · เทียบ 3 แบบ — mockup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@300;400;500;600;700&display=swap">
+<!--
+  Mockup: ป๊อปอัป "ไฟล์แนบ" (FileDialog) — เทียบปุ่มท้ายกล่อง 3 แบบ + ชื่อไฟล์ตอนดาวน์โหลด
+  Logic summary:
+    * ข้อมูลทุกอย่างเป็นข้อมูลสมมติ · ไม่มีการอัปโหลดจริง ปุ่มเปลี่ยนสถานะด้วย JS ล้วน
+    * 2 โหมด: draft (ไฟล์อยู่ในหน่วยความจำ ยังไม่บันทึก) / saved (อัปโหลดทันที)
+    * 4 สถานะ: ยังไม่แนบ / กำลังอัปโหลด / สำเร็จ / ผิดพลาด — สวิตช์ด้านบนใช้กับทั้ง 3 แบบพร้อมกัน
+    * ชื่อดาวน์โหลด = <เลขที่สัญญา>_<ชื่อลูกค้า>.pdf · Site plan เติม _SitePlan_<เวอร์ชัน>
+    * token สี คัดจาก docs/mockup/customers-new-missing-popup.html (ห้ามใส่ hex นอกบล็อก :root)
+    * เปิดด้วย ?mode=draft&state=success ได้ (ใช้ถ่ายภาพ)
+-->
+<style>
+:root{
+  --bg:#eef2f7; --surface:#ffffff; --surface-2:#f4f7fb; --surface-3:#e9eff6;
+  --fg:#17212e; --fg-muted:#5a6b7e; --fg-faint:#626c77;
+  --border:#d8e0ea; --border-strong:#c3cedb;
+  --accent:#1f5fa8; --accent-strong:#164a85; --accent-fg:#fff; --accent-soft:#e6f0fb;
+  --ok:#177a51; --ok-soft:#e3f4ec; --warn:#935f08; --warn-soft:#fbf0db; --danger:#be392d; --danger-soft:#fbe8e5;
+  --new:#6d47b8; --new-soft:#efeafa;
+  --radius:10px; --shadow:0 1px 2px rgba(20,40,70,.06),0 1px 3px rgba(20,40,70,.05);
+  --shadow-pop:0 12px 40px rgba(20,40,70,.28);
+  --scrim:rgba(10,20,35,.42);
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0e1621; --surface:#16202c; --surface-2:#1b2733; --surface-3:#222f3d;
+  --fg:#e7eef5; --fg-muted:#9fb0c1; --fg-faint:#8798a9;
+  --border:#2a3744; --border-strong:#36485a;
+  --accent:#4a90d9; --accent-strong:#5fa0e3; --accent-fg:#0b1420; --accent-soft:#16304a;
+  --ok:#3bb183; --ok-soft:#133227; --warn:#d99b3e; --warn-soft:#332713; --danger:#e57466; --danger-soft:#331a16;
+  --new:#a98be0; --new-soft:#2a2040;
+  --shadow:0 1px 2px rgba(0,0,0,.3); --shadow-pop:0 12px 40px rgba(0,0,0,.6); --scrim:rgba(0,0,0,.6);
+  color-scheme:dark;
+}}
+:root[data-theme="dark"]{
+  --bg:#0e1621; --surface:#16202c; --surface-2:#1b2733; --surface-3:#222f3d;
+  --fg:#e7eef5; --fg-muted:#9fb0c1; --fg-faint:#8798a9;
+  --border:#2a3744; --border-strong:#36485a;
+  --accent:#4a90d9; --accent-strong:#5fa0e3; --accent-fg:#0b1420; --accent-soft:#16304a;
+  --ok:#3bb183; --ok-soft:#133227; --warn:#d99b3e; --warn-soft:#332713; --danger:#e57466; --danger-soft:#331a16;
+  --new:#a98be0; --new-soft:#2a2040;
+  --shadow:0 1px 2px rgba(0,0,0,.3); --shadow-pop:0 12px 40px rgba(0,0,0,.6); --scrim:rgba(0,0,0,.6);
+  color-scheme:dark;
+}
+
+*{box-sizing:border-box}
+html{overflow-x:hidden}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:"Noto Sans Thai","Segoe UI",system-ui,sans-serif;
+  font-size:14px;line-height:1.55;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+.wrap{max-width:1480px;margin:0 auto;padding:16px}
+.top{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.top h1{margin:0;font-size:19px;font-weight:600;flex:1;min-width:0}
+.tag{display:inline-block;background:var(--warn-soft);color:var(--warn);border-radius:999px;padding:2px 10px;font-size:12px;font-weight:600}
+.btn-theme{min-height:44px;min-width:44px;border:1px solid var(--border);background:var(--surface);color:var(--fg);border-radius:8px;font:inherit;cursor:pointer}
+button{font-family:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);padding:14px 16px;margin-top:14px}
+.card h2{margin:0 0 6px;font-size:15px;font-weight:600}
+.card ul{margin:6px 0 0;padding-left:20px}
+.card li{margin:3px 0}
+.card code,.dl-hint code{font-family:inherit;background:var(--surface-3);border-radius:4px;padding:1px 5px;color:var(--fg);overflow-wrap:anywhere}
+.controls{display:flex;flex-wrap:wrap;gap:14px 24px;align-items:center}
+.seg{display:inline-flex;flex-wrap:wrap;border:1px solid var(--border-strong);border-radius:10px;overflow:hidden;background:var(--surface)}
+.seg button{min-height:44px;padding:0 14px;border:0;border-right:1px solid var(--border);background:transparent;color:var(--fg);font-size:13.5px;cursor:pointer}
+.seg button:last-child{border-right:0}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-fg);font-weight:600}
+.lbl{font-size:12.5px;color:var(--fg-muted);margin-bottom:4px}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:14px;align-items:start}
+@media (max-width:1100px){.grid{grid-template-columns:minmax(0,1fr)}}
+.opt-head{margin:0 0 8px}
+.opt-head h3{margin:0;font-size:16px;font-weight:700}
+.opt-head p{margin:2px 0;font-size:12.5px;color:var(--fg-muted)}
+.pro{color:var(--ok);font-weight:600} .con{color:var(--danger);font-weight:600}
+
+/* กรอบจำลอง popup (เหมือน Modal.tsx: หัว / เนื้อหา / ท้าย) */
+.dlg{background:var(--surface);border:1px solid var(--border-strong);border-radius:14px;box-shadow:var(--shadow-pop);display:flex;flex-direction:column;overflow:hidden}
+.dlg-h{display:flex;gap:10px;align-items:flex-start;padding:14px 16px;border-bottom:1px solid var(--border)}
+.dlg-h b{display:block;font-size:15px}
+.dlg-h span.s{display:block;font-size:12px;color:var(--fg-muted)}
+.x{margin-left:auto;flex:none;width:44px;height:44px;border:1px solid var(--border);background:var(--surface-2);color:var(--fg);border-radius:8px;font-size:18px;cursor:pointer;margin-top:-6px;margin-right:-6px}
+.dlg-b{padding:14px 16px;display:flex;flex-direction:column;gap:12px;font-size:13px;min-height:250px}
+.dlg-f{border-top:1px solid var(--border);padding:12px 16px;background:var(--surface-2);display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.dlg-f.col{flex-direction:column;align-items:stretch}
+.sec h4{margin:0 0 6px;font-size:13px;font-weight:600}
+.sec h4 small{font-weight:400;color:var(--fg-muted)}
+.sec+.sec{border-top:1px solid var(--border);padding-top:10px}
+.file{border:1px solid var(--border);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:6px;background:var(--surface)}
+.file .row{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center}
+.file .nm{font-weight:600;min-width:0;overflow-wrap:anywhere}
+.file .mt{color:var(--fg-muted);font-size:12px}
+.spacer{flex:1}
+.dl-hint{font-size:11.5px;color:var(--fg-muted);overflow-wrap:anywhere}
+.b{min-height:44px;padding:0 16px;border-radius:9px;border:1px solid var(--border-strong);background:var(--surface);color:var(--fg);font-size:13.5px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.b.sm{padding:0 12px;font-size:13px}
+.b.pri{background:var(--accent);border-color:var(--accent);color:var(--accent-fg);font-weight:600}
+.b.ok{background:var(--ok);border-color:var(--ok);color:var(--accent-fg);font-weight:600}
+.b.dan{background:var(--danger);border-color:var(--danger);color:var(--accent-fg);font-weight:600}
+.b.warn{background:var(--warn-soft);border-color:var(--warn);color:var(--warn);font-weight:600}
+.b.dng-o{color:var(--danger);border-color:var(--danger)}
+.b.big{min-height:48px;font-size:15px;padding:0 26px}
+.b.wide{width:100%}
+.b[disabled]{opacity:.6;cursor:not-allowed}
+.chip{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:600}
+.chip.ok{background:var(--ok-soft);color:var(--ok)}
+.chip.wait{background:var(--warn-soft);color:var(--warn)}
+.chip.busy{background:var(--accent-soft);color:var(--accent)}
+.chip.err{background:var(--danger-soft);color:var(--danger)}
+.chip.mute{background:var(--surface-3);color:var(--fg-muted)}
+.spin{width:15px;height:15px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:sp .8s linear infinite;flex:none}
+@keyframes sp{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.spin{animation-duration:2.4s}}
+.alert{border-radius:9px;padding:10px 12px;font-size:13px;display:flex;gap:8px;align-items:flex-start}
+.alert.ok{background:var(--ok-soft);color:var(--ok)}
+.alert.warn{background:var(--warn-soft);color:var(--warn)}
+.alert.busy{background:var(--accent-soft);color:var(--accent)}
+.alert.err{background:var(--danger-soft);color:var(--danger)}
+.empty{border:1px dashed var(--border-strong);border-radius:10px;padding:14px;color:var(--fg-muted);text-align:center}
+.muted{color:var(--fg-muted)}
+.status-line{font-size:13px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0;flex:1}
+.toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--fg);color:var(--bg);border-radius:10px;padding:10px 16px;font-size:13.5px;z-index:50;max-width:calc(100vw - 32px)}
+.toast[hidden]{display:none}
+.note{font-size:12.5px;color:var(--fg-muted);margin:10px 0 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <h1>ป๊อปอัป "ไฟล์แนบ" — เทียบปุ่มท้ายกล่อง 3 แบบ <span class="tag">ข้อมูลสมมติ</span></h1>
+    <button class="btn-theme" id="theme" aria-label="สลับโหมดสว่าง/มืด">◐</button>
+  </div>
+
+  <section class="card" aria-labelledby="why">
+    <h2 id="why">ปัญหาที่เจอ และแต่ละแบบแก้อย่างไร</h2>
+    <ul>
+      <li><b>ปัญหา 1:</b> แนบไฟล์เสร็จแล้ว ไม่มีปุ่มให้กดจบ ไม่มีข้อความ "เรียบร้อย" ชัดๆ มีแค่ ✕ เล็กๆ มุมขวาบน ผู้ใช้ไม่รู้ว่าไฟล์เก็บแล้วหรือยัง และจะออกจากหน้านี้ยังไง → ทั้ง 3 แบบเพิ่มปุ่มท้ายกล่อง + สถานะชัดเจน</li>
+      <li><b>ปัญหา 2:</b> ตอนดาวน์โหลด ชื่อไฟล์ที่ได้เป็นรหัสภาษาอังกฤษ เช่น <code>mx3457561pwcq6-copy.pdf</code> หายาก → ใหม่จะตั้งเป็น <code>เลขที่สัญญา_ชื่อลูกค้า.pdf</code> (ปุ่ม "ดาวน์โหลด" ข้างปุ่ม "เปิดดู" ทุกแบบ)</li>
+      <li><b>สิ่งที่ต้องระวัง:</b> โหมด "ยังไม่บันทึกแถว" ไฟล์ยังอยู่ในเครื่อง ต้องไปกด "บันทึกเข้าทะเบียน" ใต้ตารางก่อน ข้อความต้องไม่ทำให้เข้าใจว่าบันทึกแล้ว</li>
+    </ul>
+  </section>
+
+  <section class="card" aria-label="ตัวสลับสถานะ">
+    <div class="controls">
+      <div><div class="lbl">โหมดของสัญญา</div>
+        <div class="seg" id="seg-mode" role="group" aria-label="โหมด">
+          <button data-v="draft" aria-pressed="false">ยังไม่บันทึกแถว (draft)</button>
+          <button data-v="saved" aria-pressed="true">บันทึกแล้ว (saved)</button>
+        </div></div>
+      <div><div class="lbl">สถานะไฟล์</div>
+        <div class="seg" id="seg-state" role="group" aria-label="สถานะ">
+          <button data-v="uploading" aria-pressed="false">กำลังอัปโหลด</button>
+          <button data-v="success" aria-pressed="true">สำเร็จ</button>
+          <button data-v="error" aria-pressed="false">ผิดพลาด</button>
+          <button data-v="empty" aria-pressed="false">ยังไม่แนบ</button>
+        </div></div>
+    </div>
+    <p class="note">กดสลับแล้วทั้ง 3 แบบเปลี่ยนพร้อมกัน · ลองกด ✕ หรือปุ่ม Esc ได้ (จำลองการปิดกล่อง) · สัญญาสมมติ CT26-0030935 ลูกค้า "คุณสมมติ ใจดี"</p>
+  </section>
+
+  <div class="grid" id="grid"></div>
+</div>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script>
+(function(){
+  var NO='CT26-0030935', CUST='คุณสมมติ ใจดี';
+  var S={mode:'saved',state:'success'};
+  var PDF_NAME=NO+'_'+CUST+'.pdf';
+  var SP={2:NO+'_'+CUST+'_SitePlan_2.pdf',1:NO+'_'+CUST+'_SitePlan_1.pdf'};
+
+  function toast(t){var el=document.getElementById('toast');el.textContent=t;el.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(function(){el.hidden=true},2200)}
+  function esc(s){return String(s).replace(/[&<>]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;'}[c]})}
+
+  function chipFor(){
+    var d=S.mode==='draft';
+    if(S.state==='uploading')return '<span class="chip busy"><span class="spin"></span>'+(d?'กำลังเตรียมไฟล์…':'กำลังอัปโหลด…')+'</span>';
+    if(S.state==='error')return '<span class="chip err">✕ '+(d?'เตรียมไฟล์ไม่สำเร็จ':'อัปโหลดไม่สำเร็จ')+'</span>';
+    if(S.state==='empty')return '<span class="chip mute">ยังไม่ได้แนบ</span>';
+    return d?'<span class="chip wait">รอบันทึก · ยังไม่ได้เก็บเข้าระบบ</span>':'<span class="chip ok">✓ อัปโหลดแล้ว 2.03 MB</span>';
+  }
+  function fileCard(label,nm,dlname,always){
+    if(S.state==='empty'&&!always)return '<div class="empty">ยังไม่ได้แนบไฟล์</div>';
+    var busyOrErr=(S.state==='uploading'||S.state==='error')?' disabled':'';
+    var ready=(S.state==='success')?'':' disabled';
+    var btns;
+    if(S.mode==='saved'){
+      btns='<span class="spacer"></span><button class="b sm" data-act="open"'+ready+'>เปิดดู</button>'
+        +'<button class="b sm pri" data-act="dl"'+ready+'>⬇ ดาวน์โหลด</button>'
+        +'<button class="b sm dng-o" data-act="del"'+busyOrErr+'>ลบ</button>';
+    }else{
+      btns='<span class="spacer"></span><button class="b sm" data-act="open"'+ready+'>เปิดดู</button>'
+        +'<button class="b sm" data-act="dl" disabled title="ดาวน์โหลดได้หลังบันทึกเข้าทะเบียน">⬇ ดาวน์โหลด</button>'
+        +'<button class="b sm dng-o" data-act="del"'+busyOrErr+'>เอาออก</button>';
+    }
+    var hint=(S.mode==='saved')?'ดาวน์โหลดแล้วจะได้ชื่อ: <code>'+esc(dlname)+'</code>'
+      :'ดาวน์โหลดได้หลังบันทึกเข้าทะเบียน · จะได้ชื่อ: <code>'+esc(dlname)+'</code>';
+    return '<div class="file"><div class="row">'+(label?'<b>'+label+'</b>':'')+'<span class="nm">'+esc(nm)+'</span><span class="mt">2.03 MB</span></div>'
+      +'<div class="row">'+chipFor()+btns+'</div><div class="dl-hint">'+hint+'</div></div>';
+  }
+  function body(banner){
+    var h=banner||'';
+    if(S.state==='error')h+='<div class="alert err"><span>✕</span><span><b>'+(S.mode==='draft'?'เตรียมไฟล์ไม่สำเร็จ':'อัปโหลดไม่สำเร็จ')+'</b><br>ไฟล์เกิน 10 MB หรืออินเทอร์เน็ตหลุด ลองใหม่อีกครั้ง ไฟล์เดิมยังไม่ถูกเปลี่ยน</span></div>';
+    h+='<div class="sec"><h4>PDF สัญญา + Site plan <small>(ไฟล์เดียว · PDF เท่านั้น)</small></h4>'
+      +fileCard('','สัญญา-สแกน.pdf',PDF_NAME)
+      +'<div style="margin-top:8px"><button class="b sm"'+((S.state==='uploading')?' disabled':'')+'>'+(S.state==='empty'?'เลือกไฟล์ PDF':'เปลี่ยนไฟล์ PDF')+'</button></div></div>';
+    if(S.mode==='saved'){
+      h+='<div class="sec"><h4>อัปเดต Site plan <small>(แก้ตอนติดตั้ง · เก็บทุกเวอร์ชัน)</small></h4>';
+      if(S.state==='empty')h+='<div class="empty">ต้องแนบ PDF สัญญาก่อน จึงจะอัปเดต Site plan ได้</div>';
+      else{
+        h+='<ul style="list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px">'
+          +'<li>'+fileCard('v2 (ปัจจุบัน)','siteplan-ใหม่.pdf',SP[2],true)+'<div class="muted" style="font-size:12px;margin-top:4px">เหตุผล: เพิ่มจุด AG หน้าโถง</div></li>'
+          +'<li>'+fileCard('v1','siteplan-เดิม.pdf',SP[1],true)+'</li></ul>'
+          +'<div class="muted" style="font-size:11.5px;margin-top:6px">ถ้า Site plan เป็นรูป PNG/JPG ชื่อจะลงท้าย .png / .jpg ตามไฟล์จริง</div>';
+      }
+      h+='</div>';
+    }
+    return h;
+  }
+  function head(){return '<div class="dlg-h"><div><b>ไฟล์แนบ · '+NO+'</b><span class="s">'+CUST+' · ข้อมูลสมมติ</span></div><button class="x" data-act="close" aria-label="ปิด">✕</button></div>'}
+  var DRAFT_BTN='<button class="b big warn wide" data-act="close">เก็บไฟล์ไว้ — กลับไปกดบันทึกเข้าทะเบียน</button>';
+
+  function A(){
+    var d=S.mode==='draft',st=S.state;
+    var status=st==='uploading'?'<span class="chip busy"><span class="spin"></span>กำลังทำงาน…</span>'
+      :st==='error'?'<span class="chip err">ยังไม่สำเร็จ</span>'
+      :st==='empty'?'<span class="chip mute">ยังไม่มีไฟล์</span>'
+      :d?'<span class="chip wait">รอบันทึก</span><span class="muted" style="font-size:12px">ยังไม่ได้เก็บเข้าระบบ</span>':'<span class="chip ok">✓ อัปโหลดแล้ว 2.03 MB</span>';
+    var btn=st==='uploading'?'<button class="b big" disabled>เสร็จ</button>'
+      :st==='error'?'<button class="b big dan" data-act="retry">ลองใหม่</button>'
+      :(d&&st==='success')?DRAFT_BTN
+      :'<button class="b big pri" data-act="close">เสร็จ</button>';
+    var col=(d&&st==='success');
+    return head()+'<div class="dlg-b">'+body()+'</div><div class="dlg-f'+(col?' col':'')+'"><div class="status-line">'+status+'</div>'+btn+'</div>';
+  }
+  function B(){
+    var d=S.mode==='draft',st=S.state,btn;
+    if(st==='uploading')btn='<button class="b big wide" disabled><span class="spin"></span>'+(d?'กำลังเตรียมไฟล์…':'กำลังอัปโหลด…')+'</button>';
+    else if(st==='error')btn='<button class="b big dan wide" data-act="retry">'+(d?'เตรียมไฟล์ไม่สำเร็จ — ลองใหม่':'อัปโหลดไม่สำเร็จ — ลองใหม่')+'</button>';
+    else if(st==='empty')btn='<button class="b big wide" data-act="close">ปิด</button>';
+    else if(d)btn=DRAFT_BTN;
+    else btn='<button class="b big ok wide" data-act="close">✓ แนบไฟล์เรียบร้อย — ปิด</button>';
+    return head()+'<div class="dlg-b">'+body()+'</div><div class="dlg-f col">'+btn+'</div>';
+  }
+  function C(){
+    var d=S.mode==='draft',st=S.state,banner='',btn;
+    if(st==='success'&&!d)banner='<div class="alert ok" role="status"><span style="font-size:18px">✓</span><span><b>แนบไฟล์เรียบร้อยแล้ว</b><br>ไฟล์ถูกเก็บในระบบแล้ว ปิดกล่องนี้ได้เลย</span></div>';
+    if(st==='success'&&d)banner='<div class="alert warn" role="status"><span style="font-size:18px">!</span><span><b>แนบไว้แล้ว แต่ยังไม่บันทึก</b><br>ไฟล์ยังอยู่ในหน้านี้เท่านั้น ต้องกด "บันทึกเข้าทะเบียน" ใต้ตารางอีกครั้ง ไฟล์ถึงจะเก็บเข้าระบบ</span></div>';
+    if(st==='uploading')banner='<div class="alert busy" role="status"><span class="spin" style="margin-top:4px"></span><span><b>'+(d?'กำลังเตรียมไฟล์':'กำลังอัปโหลด')+'</b><br>กรุณารอสักครู่ อย่าปิดหน้านี้</span></div>';
+    var col=(d&&st==='success');
+    if(st==='success'&&!d)btn='<button class="b big ok" data-act="close">เสร็จ</button>';
+    else if(col)btn=DRAFT_BTN;
+    else if(st==='uploading')btn='<button class="b big" disabled>เสร็จ</button>';
+    else if(st==='error')btn='<button class="b big dan" data-act="retry">ลองใหม่</button>';
+    else btn='<button class="b big" data-act="close">ปิด</button>';
+    var extra=(st==='success'&&!d)?'<span class="muted" style="font-size:12px;flex:1;min-width:120px">อยากแนบ Site plan เพิ่ม ทำต่อได้เลย</span>':'<span class="spacer"></span>';
+    return head()+'<div class="dlg-b">'+body(banner)+'</div><div class="dlg-f'+(col?' col':'')+'">'+(col?'':extra)+btn+'</div>';
+  }
+
+  var OPTS=[
+    {id:'a',name:'แบบ ก — แถบล่างคงที่ + ปุ่ม "เสร็จ"',pro:'ผู้ใช้คุ้นเคย เหมือนฟอร์มทั่วไป บอกสถานะข้างปุ่มชัดตลอด',con:'คำว่า "เสร็จ" ไม่ได้บอกเองว่าอัปโหลดผ่านหรือยัง ต้องอ่านสถานะข้างๆ',fn:A},
+    {id:'b',name:'แบบ ข — ปุ่มเดียว เปลี่ยนข้อความตามสถานะ',pro:'บอกผลบนปุ่มที่กำลังจะกดเลย พื้นที่น้อย เหมาะมือถือ',con:'ปุ่มเปลี่ยนสี/ข้อความบ่อย ผู้ใช้อาจไม่ทันสังเกต · ช่วงอัปโหลดกดไม่ได้',fn:B},
+    {id:'c',name:'แบบ ค (แนะนำ) — แบนเนอร์ผลลัพธ์ด้านบน + ปุ่ม "เสร็จ"',pro:'เห็นผลทันที (เขียว = บันทึกแล้ว · เหลือง = ยังไม่บันทึก) แยกจากปุ่มปิดชัด เหมาะเวลาต้องแนบหลายไฟล์ติดกัน',con:'ใช้พื้นที่แนวตั้งเพิ่ม · ไม่ปิดเอง (ตั้งใจ เพราะอาจต้องแนบ Site plan ต่อ)',fn:C}
+  ];
+  var grid=document.getElementById('grid');
+  function render(){
+    grid.innerHTML=OPTS.map(function(o){
+      return '<section aria-labelledby="h-'+o.id+'"><div class="opt-head"><h3 id="h-'+o.id+'">'+o.name+'</h3>'
+        +'<p><span class="pro">ข้อดี:</span> '+o.pro+'</p><p><span class="con">ข้อเสีย:</span> '+o.con+'</p></div>'
+        +'<div class="dlg" role="group" aria-label="ตัวอย่าง '+o.name+'">'+o.fn()+'</div></section>';
+    }).join('');
+  }
+  grid.addEventListener('click',function(e){
+    var t=e.target.closest('[data-act]');if(!t||t.disabled)return;
+    var a=t.getAttribute('data-act');
+    if(a==='close')toast('ปิดกล่อง (จำลอง)'+(S.mode==='draft'&&S.state==='success'?' — ไฟล์ยังรอบันทึก ต้องกดบันทึกเข้าทะเบียนใต้ตาราง':''));
+    else if(a==='dl')toast('ดาวน์โหลด (จำลอง) — ชื่อไฟล์ตามที่แสดงใต้ปุ่ม');
+    else if(a==='open')toast('เปิดดูในแท็บใหม่ (จำลอง)');
+    else if(a==='del')toast('ลบไฟล์ (จำลอง) — ของจริงจะถามยืนยันก่อน');
+    else if(a==='retry'){S.state='uploading';sync();setTimeout(function(){S.state='success';sync()},1400)}
+  });
+  document.addEventListener('keydown',function(e){if(e.key==='Escape')toast('ปิดกล่องด้วย Esc (จำลอง)')});
+  function seg(id,key){
+    document.getElementById(id).addEventListener('click',function(e){
+      var b=e.target.closest('button');if(!b)return;S[key]=b.getAttribute('data-v');sync();
+    });
+  }
+  function sync(){
+    [['seg-mode','mode'],['seg-state','state']].forEach(function(q){
+      document.querySelectorAll('#'+q[0]+' button').forEach(function(b){b.setAttribute('aria-pressed',String(b.getAttribute('data-v')===S[q[1]]))})});
+    render();
+  }
+  seg('seg-mode','mode');seg('seg-state','state');
+  document.getElementById('theme').addEventListener('click',function(){
+    var r=document.documentElement,dark=(r.getAttribute('data-theme')==='dark')||(!r.getAttribute('data-theme')&&matchMedia('(prefers-color-scheme:dark)').matches);
+    var n=dark?'light':'dark';r.setAttribute('data-theme',n);try{localStorage.setItem('aga-theme',n)}catch(e){}
+  });
+  var q=new URLSearchParams(location.search);
+  if(q.get('mode'))S.mode=q.get('mode');
+  if(q.get('state'))S.state=q.get('state');
+  sync();
+})();
+</script>
+</body>
+</html>

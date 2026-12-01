@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script>try{var q=new URLSearchParams(location.search).get('theme');var t=q||localStorage.getItem('aga-theme');if(t)document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<title>ช่องวันที่ วว/ดด/ปปปป — mockup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@300;400;500;600;700&display=swap">
+<!--
+  Mockup: ช่องวันที่แบบใหม่ (DateInput) เทียบกับช่องเดิม <input type="date">
+  Logic summary (ตรงกับ lib/dates/dmy.ts + components/ui/DateInput.tsx):
+    * ช่องใหม่แสดง/รับ วว/ดด/ปปปป เสมอ ไม่ขึ้นกับภาษาเบราว์เซอร์ · ค่าที่ส่งต่อให้ระบบเป็น YYYY-MM-DD (แสดงใต้ช่อง)
+    * พิมพ์ตัวเลขล้วน เติม "/" ให้ · ปี 2 หลัก = 2000+yy · ปี >= 2400 ถือเป็น พ.ศ. (ลบ 543)
+    * วันที่ไม่มีจริง (31/02) → ข้อความผิดใต้ช่อง และส่งค่าว่าง ไม่ส่งค่าผิดเงียบๆ
+    * ปุ่มปฏิทินเปิด input type=date ที่ซ่อนไว้ด้วย showPicker()
+    * ข้อมูลทั้งหมดในหน้านี้เป็นตัวอย่าง (สมมติ) · เปิดด้วย ?theme=dark เพื่อดูโหมดมืด
+  token สี คัดจาก docs/mockup/customers-new-missing-popup.html (ห้ามใส่ hex นอกบล็อก :root)
+-->
+<style>
+:root{
+  --bg:#eef2f7; --surface:#ffffff; --surface-2:#f4f7fb; --surface-3:#e9eff6;
+  --fg:#17212e; --fg-muted:#5a6b7e; --fg-faint:#626c77;
+  --border:#d8e0ea; --border-strong:#c3cedb;
+  --accent:#1f5fa8; --accent-strong:#164a85; --accent-fg:#fff; --accent-soft:#e6f0fb;
+  --ok:#177a51; --ok-soft:#e3f4ec; --warn:#935f08; --warn-soft:#fbf0db; --danger:#be392d; --danger-soft:#fbe8e5;
+  --new:#6d47b8; --new-soft:#efeafa;
+  --radius:10px; --shadow:0 1px 2px rgba(20,40,70,.06),0 1px 3px rgba(20,40,70,.05);
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0e1621; --surface:#16202c; --surface-2:#1b2733; --surface-3:#222f3d;
+  --fg:#e7eef5; --fg-muted:#9fb0c1; --fg-faint:#8798a9;
+  --border:#2a3744; --border-strong:#36485a;
+  --accent:#4a90d9; --accent-strong:#5fa0e3; --accent-fg:#0b1420; --accent-soft:#16304a;
+  --ok:#3bb183; --ok-soft:#133227; --warn:#d99b3e; --warn-soft:#332713; --danger:#e57466; --danger-soft:#331a16;
+  --new:#a98be0; --new-soft:#2a2040;
+  --shadow:0 1px 2px rgba(0,0,0,.3);
+  color-scheme:dark;
+}}
+:root[data-theme="dark"]{
+  --bg:#0e1621; --surface:#16202c; --surface-2:#1b2733; --surface-3:#222f3d;
+  --fg:#e7eef5; --fg-muted:#9fb0c1; --fg-faint:#8798a9;
+  --border:#2a3744; --border-strong:#36485a;
+  --accent:#4a90d9; --accent-strong:#5fa0e3; --accent-fg:#0b1420; --accent-soft:#16304a;
+  --ok:#3bb183; --ok-soft:#133227; --warn:#d99b3e; --warn-soft:#332713; --danger:#e57466; --danger-soft:#331a16;
+  --new:#a98be0; --new-soft:#2a2040;
+  --shadow:0 1px 2px rgba(0,0,0,.3);
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html{overflow-x:hidden}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:"Noto Sans Thai","Segoe UI",system-ui,sans-serif;
+  font-size:14px;line-height:1.55;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+.num{font-variant-numeric:tabular-nums}
+.topbar{display:flex;align-items:center;gap:12px;min-height:52px;padding:9px 18px;background:var(--surface);border-bottom:1px solid var(--border)}
+.topbar b{font-size:14.5px;font-weight:700;color:var(--accent)}
+.topbar span{font-size:12px;color:var(--fg-muted)}
+.topbar .spacer{flex:1}
+.theme-btn{border:1px solid var(--border);background:var(--surface-2);color:var(--fg);border-radius:8px;width:36px;height:34px;font-size:16px;cursor:pointer}
+.theme-btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+main{max-width:1040px;margin-inline:auto;padding:20px 16px 60px;min-width:0}
+h1{font-size:20px;font-weight:600;margin:0 0 3px}
+.sub{color:var(--fg-muted);font-size:13px;margin:0 0 14px}
+.fake{display:inline-block;font-size:12px;font-weight:700;color:var(--new);background:var(--new-soft);border:1px solid var(--border);border-radius:999px;padding:1px 10px;margin-left:6px;vertical-align:middle}
+.grid{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+@media (min-width:760px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);padding:14px 16px;min-width:0}
+.card h2{margin:0 0 2px;font-size:15px;font-weight:600}
+.card.old h2{color:var(--danger)}
+.card.new h2{color:var(--ok)}
+.card p{margin:0 0 10px;font-size:12.5px;color:var(--fg-muted)}
+label.lbl{display:block;font-size:12.5px;font-weight:600;color:var(--fg-muted);margin-bottom:4px}
+.row{display:flex;align-items:center;gap:4px;max-width:260px}
+.field{min-width:0;flex:1;font-family:inherit;font-size:13px;color:var(--fg);background:var(--surface);border:1px solid var(--border-strong);border-radius:6px;padding:4px 8px;min-height:32px}
+.field::placeholder{color:var(--fg-faint)}
+.field:focus-visible,.cal:focus-visible{outline:2px solid var(--accent);outline-offset:0}
+.field[aria-invalid="true"]{border-color:var(--danger)}
+.cal{flex:none;display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;border:1px solid var(--border-strong);border-radius:6px;background:var(--surface);color:var(--fg-muted);cursor:pointer}
+@media (min-width:768px){.cal{min-width:32px;min-height:32px}}
+.cal:hover{background:var(--surface-2);color:var(--fg)}
+.wrap{position:relative;max-width:260px}
+.hidden-picker{position:absolute;right:0;bottom:0;width:1px;height:1px;opacity:0;pointer-events:none}
+.err{margin:3px 0 0;font-size:12px;line-height:1.35;color:var(--danger)}
+.out{margin-top:8px;font-size:12px;color:var(--fg-muted)}
+.out code{background:var(--surface-3);border-radius:4px;padding:1px 6px;color:var(--fg)}
+.warnbox{margin-top:10px;font-size:12.5px;background:var(--warn-soft);color:var(--warn);border:1px solid var(--border);border-radius:8px;padding:8px 10px}
+.okbox{margin-top:10px;font-size:12.5px;background:var(--ok-soft);color:var(--ok);border:1px solid var(--border);border-radius:8px;padding:8px 10px}
+ul.tips{margin:14px 0 0;padding:0;list-style:none;display:grid;gap:8px}
+ul.tips li{background:var(--surface);border:1px solid var(--border);border-left:3px solid var(--accent);border-radius:8px;padding:9px 12px;font-size:13px}
+ul.tips li b{font-weight:600}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chips button{font-family:inherit;font-size:12.5px;min-height:34px;padding:0 10px;border:1px solid var(--border-strong);background:var(--surface-2);color:var(--fg);border-radius:999px;cursor:pointer}
+.chips button:hover{background:var(--surface-3)}
+.chips button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <b>Advance Group Asia (AGA)</b><span>ทะเบียนบริการ Bait · ภาพตัวอย่าง</span>
+  <span class="spacer"></span>
+  <button class="theme-btn" id="themeBtn" aria-label="สลับโหมดสว่าง/มืด" type="button">◐</button>
+</header>
+<main>
+  <h1>ช่องวันที่แบบใหม่ วว/ดด/ปปปป <span class="fake">ภาพตัวอย่าง</span></h1>
+  <p class="sub">ข้อมูลทั้งหมดในหน้านี้เป็นตัวอย่าง (สมมติ) · ลองพิมพ์ในช่องทางขวา แล้วดูค่าที่ระบบจะได้รับใต้ช่อง</p>
+
+  <div class="grid">
+    <section class="card old" aria-labelledby="oldH">
+      <h2 id="oldH">แบบเดิม (ช่องวันที่ของเบราว์เซอร์)</h2>
+      <p>รูปแบบเปลี่ยนตามภาษาเบราว์เซอร์ — ถ้าเป็นภาษาอังกฤษจะเป็น <b>เดือน/วัน/ปี</b></p>
+      <label class="lbl" for="oldDate">วันเริ่มสัญญา (แบบเดิม)</label>
+      <div class="row"><input class="field num" id="oldDate" type="date" value="2026-12-01"></div>
+      <div class="out">ค่าที่ระบบได้รับ: <code id="oldOut">2026-12-01</code></div>
+      <div class="warnbox" id="oldWarn">ในเบราว์เซอร์ภาษาอังกฤษ ช่องนี้เห็นเป็น <b id="oldShown">…</b> — พิมพ์ 01/12 ตั้งใจ 1 ธ.ค. แต่ถูกอ่านเป็น 12 ม.ค. และวันที่เกิน 12 (เช่น 17/11) พิมพ์ไม่ได้เลย</div>
+    </section>
+
+    <section class="card new" aria-labelledby="newH">
+      <h2 id="newH">แบบใหม่ (DateInput)</h2>
+      <p>แสดงและรับ <b>วว/ดด/ปปปป</b> เสมอ ไม่ว่าเบราว์เซอร์จะตั้งภาษาอะไร</p>
+      <label class="lbl" for="newDate">วันเริ่มสัญญา (แบบใหม่)</label>
+      <div class="wrap">
+        <div class="row">
+          <input class="field num" id="newDate" type="text" inputmode="numeric" autocomplete="off" maxlength="10" placeholder="วว/ดด/ปปปป" value="01/12/2026" aria-describedby="newErr">
+          <button class="cal" id="calBtn" type="button" aria-label="เลือกจากปฏิทิน" title="เลือกจากปฏิทิน">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+          </button>
+        </div>
+        <input class="hidden-picker" id="picker" type="date" tabindex="-1" aria-hidden="true" value="2026-12-01">
+        <p class="err" id="newErr" role="alert" hidden></p>
+      </div>
+      <div class="out">ค่าที่ระบบได้รับ: <code id="newOut">2026-12-01</code></div>
+      <div class="okbox">01/12/2026 = 1 ธันวาคม 2026 เสมอ</div>
+      <div class="chips" aria-label="ตัวอย่างให้ลอง">
+        <button type="button" data-try="17112026">พิมพ์ 17112026</button>
+        <button type="button" data-try="31022026">พิมพ์ 31022026 (วันที่ไม่มีจริง)</button>
+        <button type="button" data-try="17112569">พิมพ์ปี พ.ศ. 17/11/2569</button>
+        <button type="button" data-try="171126">ปี 2 หลัก 17/11/26</button>
+      </div>
+    </section>
+  </div>
+
+  <ul class="tips">
+    <li><b>พิมพ์ตัวเลขล้วน</b> ระบบเติม "/" ให้เอง: 17112026 → 17/11/2026</li>
+    <li><b>ปุ่มปฏิทิน</b> เลือกวันจากปฏิทินได้เหมือนเดิม แล้วช่องจะแสดงเป็น วว/ดด/ปปปป</li>
+    <li><b>วันที่ไม่มีจริง</b> (เช่น 31/02) ขึ้นข้อความสีแดงใต้ช่อง และระบบจะไม่รับค่านั้น</li>
+    <li><b>พิมพ์ปี พ.ศ. ได้</b> (ปี 2400 ขึ้นไป ลบ 543 ให้) และปี 2 หลักถือเป็น 20xx</li>
+  </ul>
+</main>
+
+<script>
+/* ตรรกะเดียวกับ lib/dates/dmy.ts (คัดลอกแบบย่อให้ mockup ทำงานเดี่ยวได้) */
+(function(){
+  var DMY=/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2}|\d{4})$/;
+  function dim(y,m){return m===2?((y%4===0&&y%100!==0)||y%400===0?29:28):([4,6,9,11].indexOf(m)>=0?30:31)}
+  function pad(n,l){return String(n).padStart(l,'0')}
+  function parse(t){
+    t=(t||'').trim(); if(!t)return{ok:false,reason:'empty'};
+    var m=DMY.exec(t); if(!m)return{ok:false,reason:'format'};
+    var d=+m[1],mo=+m[2],y=+m[3];
+    if(m[3].length===2)y+=2000; else if(y>=2400)y-=543;
+    if(y<1000||mo<1||mo>12||d<1||d>dim(y,mo))return{ok:false,reason:'invalid',d:d,mo:mo};
+    return{ok:true,iso:pad(y,4)+'-'+pad(mo,2)+'-'+pad(d,2)};
+  }
+  function fmt(iso){var m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(iso||'');return m?m[3]+'/'+m[2]+'/'+m[1]:''}
+  function autoSlash(raw){
+    var lim=[2,2,4],parts=[''],trail=false;
+    for(var i=0;i<raw.length;i++){
+      var ch=raw[i];
+      if(ch>='0'&&ch<='9'){
+        var k=parts.length-1;
+        if(parts[k].length>=lim[k]){if(k===2)continue;parts.push('');k++}
+        parts[k]+=ch;trail=false;
+      }else if(ch==='/'||ch==='-'||ch==='.'){
+        if(parts[parts.length-1]===''||parts.length>=3)continue;
+        parts.push('');trail=true;
+      }
+    }
+    var j=parts.filter(function(p){return p!==''}).join('/');
+    return trail?j+'/':j;
+  }
+
+  var input=document.getElementById('newDate'),err=document.getElementById('newErr'),out=document.getElementById('newOut');
+  var picker=document.getElementById('picker'),calBtn=document.getElementById('calBtn');
+  function showErr(msg){
+    if(msg){err.textContent=msg;err.hidden=false;input.setAttribute('aria-invalid','true')}
+    else{err.hidden=true;err.textContent='';input.removeAttribute('aria-invalid')}
+  }
+  function evaluate(final){
+    var t=input.value.trim(),r=parse(t),complete=DMY.test(t);
+    if(!t){out.textContent='(ว่าง)';showErr(null);return}
+    if(r.ok){out.textContent=r.iso;picker.value=r.iso;showErr(null);return}
+    out.textContent='(ว่าง — ไม่ส่งค่าผิด)';
+    if(r.reason==='invalid'){if(complete||final)showErr('วันที่ไม่ถูกต้อง ('+pad(r.d,2)+'/'+pad(r.mo,2)+' ไม่มีจริง)');return}
+    showErr(final?'รูปแบบต้องเป็น วว/ดด/ปปปป เช่น 17/11/2026':null);
+  }
+  input.addEventListener('input',function(){input.value=autoSlash(input.value);evaluate(false)});
+  input.addEventListener('blur',function(){evaluate(true)});
+  calBtn.addEventListener('click',function(){try{picker.showPicker()}catch(e){picker.focus();picker.click()}});
+  picker.addEventListener('change',function(){input.value=fmt(picker.value);evaluate(false)});
+  document.querySelectorAll('[data-try]').forEach(function(b){
+    b.addEventListener('click',function(){input.value=autoSlash(b.getAttribute('data-try'));evaluate(true);input.focus()});
+  });
+
+  /* ช่องเดิม: แสดงว่าเบราว์เซอร์เห็นเป็นรูปแบบไหน */
+  var old=document.getElementById('oldDate');
+  function oldInfo(){
+    document.getElementById('oldOut').textContent=old.value||'(ว่าง)';
+    document.getElementById('oldShown').textContent=new Intl.DateTimeFormat(navigator.language,{day:'2-digit',month:'2-digit',year:'numeric'}).format(new Date(2026,11,1))+' ('+navigator.language+')';
+  }
+  old.addEventListener('input',oldInfo);oldInfo();
+
+  /* ?demo=31022026 → พิมพ์ตัวอย่างให้อัตโนมัติ (ใช้ถ่ายภาพหน้าจอ) */
+  var demo=new URLSearchParams(location.search).get('demo');
+  if(demo){input.value=autoSlash(demo);evaluate(true)}
+
+  document.getElementById('themeBtn').addEventListener('click',function(){
+    var cur=document.documentElement.getAttribute('data-theme');
+    var next=cur==='dark'?'light':'dark';
+    document.documentElement.setAttribute('data-theme',next);
+    try{localStorage.setItem('aga-theme',next)}catch(e){}
+  });
+})();
+</script>
+</body>
+</html>
