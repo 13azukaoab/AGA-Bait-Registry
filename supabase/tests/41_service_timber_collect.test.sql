@@ -85,11 +85,11 @@ INSERT INTO stations (id, contract_id, type, station_no, status) VALUES
   ('00000000-0000-0000-0000-0000000003b1', '00000000-0000-0000-0000-0000000000d3', 'IG', 1, 'active');
 
 CREATE TEMP TABLE _t AS SELECT (SELECT id FROM teams WHERE code = 'A') AS a,
-                               (SELECT id FROM teams WHERE kind = 'supervisor' ORDER BY code LIMIT 1) AS sup,
+                               '00000000-0000-0000-0000-00000000ffff'::uuid AS sup,   -- M47: ไม่มีทีม supervisor แล้ว → ใช้ id ทีมที่ไม่มีจริง
                                (now() AT TIME ZONE 'Asia/Bangkok')::date AS today;
 GRANT SELECT ON _t TO PUBLIC;
-SELECT ok((SELECT a FROM _t) IS NOT NULL AND (SELECT sup FROM _t) IS NOT NULL,
-  'seed: team A and a supervisor team exist (CL003 test is meaningful)');
+SELECT ok((SELECT a FROM _t) IS NOT NULL AND NOT EXISTS (SELECT 1 FROM teams WHERE id = (SELECT sup FROM _t)),
+  'seed: team A exists and the "sup" id is not a team (CL003 test is meaningful)');
 
 -- payload ของ d2: ข้ามทุกจุด AG (D10) + checks
 CREATE FUNCTION pg_temp.payload(p_visit uuid, p_date date, p_checks jsonb)
@@ -244,7 +244,7 @@ SELECT throws_ok($$SELECT public.collect_ig_stations('00000000-0000-0000-0000-00
 SELECT throws_ok($$SELECT public.collect_ig_stations('00000000-0000-0000-0000-0000000000d1', 1, (SELECT today FROM _t), (SELECT a FROM _t), ARRAY[4, 4])$$,
   'CL002', NULL, 'duplicated station numbers are rejected (CL002)');
 SELECT throws_ok($$SELECT public.collect_ig_stations('00000000-0000-0000-0000-0000000000d1', 1, (SELECT today FROM _t), (SELECT sup FROM _t))$$,
-  'CL003', NULL, 'a supervisor team is rejected (CL003, by teams.kind)');
+  'CL003', NULL, 'an unknown team is rejected (CL003)');
 SELECT throws_ok($$SELECT public.collect_ig_stations('00000000-0000-0000-0000-0000000000d1', 1, (SELECT today FROM _t), NULL)$$,
   'CL003', NULL, 'no team is rejected (CL003)');
 SELECT throws_ok($$SELECT public.collect_ig_stations('00000000-0000-0000-0000-0000000000d1', 1, (SELECT today FROM _t) + 1, (SELECT a FROM _t))$$,

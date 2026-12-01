@@ -6,6 +6,8 @@ import {
   normalizeTime,
   parseSourceDate,
   normalizeTeams,
+  isRetiredTeamToken,
+  isRetiredTeamWarning,
   resolveTermValue,
 } from "./fields";
 
@@ -96,14 +98,30 @@ describe("parseSourceDate", () => {
 });
 
 describe("normalizeTeams", () => {
-  it("sup → Sup (มี fix)", () => {
-    const r = normalizeTeams("sup");
-    expect(r.teams).toEqual(["Sup"]);
-    expect(r.fixes.length).toBe(1);
+  it("M47: ทีม Sup ถูกยกเลิก — sup / หนง. / หน. ไม่ใช่ error: ไม่ใส่ทีม + เตือน", () => {
+    for (const raw of ["sup", "SUP", "Sup", "sUp", " sup ", "หนง.", "หนง", "หนง .", "หน.", "s u p"]) {
+      const r = normalizeTeams(raw);
+      expect(r.error, raw).toBeUndefined();
+      expect(r.teams, raw).toEqual([]);
+      expect(r.warnings.length, raw).toBe(1);
+      expect(isRetiredTeamWarning(r.warnings[0]!), raw).toBe(true);
+      expect(r.warnings[0], raw).toContain("ทีม Sup ถูกยกเลิกแล้ว — นำเข้าโดยไม่ระบุทีม");
+    }
   });
 
-  it("หนง. → Sup", () => {
-    expect(normalizeTeams("หนง.").teams).toEqual(["Sup"]);
+  it("M47: หลายทีมในช่องเดียว — ทีมอื่นยังนำเข้าปกติ เฉพาะ Sup ถูกตัด", () => {
+    const r = normalizeTeams("A, sup, z");
+    expect(r.error).toBeUndefined();
+    expect(r.teams).toEqual(["A", "Z"]);
+    expect(r.fixes).toEqual(['ทีม "z" → Z']);
+    expect(r.warnings).toEqual(['ทีม Sup ถูกยกเลิกแล้ว — นำเข้าโดยไม่ระบุทีม (ค่าในไฟล์ "sup")']);
+  });
+
+  it("M47: Sup ถูกตัดก่อนเทียบรหัสจริง (แม้ตารางมีรหัส SUP) · ทีมไม่รู้จักอื่นยัง error", () => {
+    expect(normalizeTeams("sup", ["A", "SUP"]).teams).toEqual([]);
+    expect(normalizeTeams("sup, XYZ").error).toBeDefined();
+    expect(isRetiredTeamToken("super")).toBe(false);
+    expect(isRetiredTeamToken("หนงก")).toBe(false);
   });
 
   it("หลายทีมคั่น comma: A,E,Z", () => {
@@ -128,15 +146,15 @@ describe("normalizeTeams", () => {
   });
 
   it("ส่งรายชื่อทีมจริงจากตาราง teams: ทีมใหม่ P ผ่าน · ตัวเล็ก p → P", () => {
-    const codes = ["A", "P", "X1", "Sup"];
+    const codes = ["A", "P", "X1"];
     expect(normalizeTeams("P,x1", codes).teams).toEqual(["P", "X1"]);
     expect(normalizeTeams("p", codes).fixes.length).toBe(1);
     expect(normalizeTeams("Z", codes).error).toBeDefined(); // ไม่มีทีม Z ในตาราง
   });
 
-  it("ไม่มีทีม Sup ในตาราง → alias sup/หนง. เป็น error", () => {
-    expect(normalizeTeams("sup", ["A", "B"]).error).toBeDefined();
-    expect(normalizeTeams("หนง.", ["A", "B"]).error).toBeDefined();
+  it("ส่งรายชื่อทีมจริง: sup/หนง. ก็ยังเป็นคำเตือน ไม่ใช่ error", () => {
+    expect(normalizeTeams("sup", ["A", "B"]).error).toBeUndefined();
+    expect(normalizeTeams("หนง.", ["A", "B"]).warnings.length).toBe(1);
   });
 
   it("ว่าง → teams=[] ไม่มี error (ยังไม่นัด)", () => {

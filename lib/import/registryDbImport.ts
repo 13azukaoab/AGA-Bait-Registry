@@ -30,7 +30,7 @@
  *
  * สิทธิ์: ผู้เรียกส่ง client ที่เป็น service_role ผ่าน PostgREST (CLAUDE.md กฎ Deploy: ห้ามต่อด้วย role postgres)
  *   trigger ที่ตรวจกฎหน้าจอ (AG012 Renew ไม่ผูก · team_links_guard ฯลฯ) ยกเว้น service_role ตามที่ออกแบบไว้สำหรับนำเข้า
- *   → ตัวนี้จึงตรวจทีมเอง (ห้ามทีมหัวหน้างาน/ทีมปิด) · ไม่สร้าง client เอง
+ *   → ตัวนี้จึงตรวจทีมเอง (ห้ามทีมปิด · M47 ไม่มีทีมหัวหน้างานแล้ว) · ไม่สร้าง client เอง
  * PDPA: ข้อความ error ใช้แค่ code + message ของ PostgREST (ไม่ใช้ details / hint ซึ่งมีค่าทั้งแถว) · ไม่พิมพ์ชื่อลูกค้า
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -123,7 +123,6 @@ export async function loadReferenceIds(client: SupabaseClient, plan: RegistryImp
         teams.find((t) => t.code === code && t.branch_id === bid) ??
         teams.find((t) => t.code === code && (t.branch_id === null || t.branch_id === undefined));
       if (!team) problems.push(`${b.branch}: ไม่พบทีม ${code}`);
-      else if (team.kind === "supervisor") problems.push(`${b.branch}: ทีม ${code} เป็นทีมหัวหน้างาน`);
       else if (team.is_active === false) problems.push(`${b.branch}: ทีม ${code} ปิดใช้งาน`);
       else teamId.set(`${bid}|${code}`, String(team.id));
     }

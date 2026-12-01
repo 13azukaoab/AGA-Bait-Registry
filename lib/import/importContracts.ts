@@ -171,6 +171,7 @@ function checkRow(
   const team = normalizeTeams(get(COL.team), opts.teamCodes);
   if (team.error) errors.push(team.error);
   team.fixes.forEach(addFix);
+  warnings.push(...team.warnings); // M47: ทีม Sup ที่ถูกยกเลิก → นำเข้าโดยไม่ระบุทีม + เตือน
 
   // เวลาบริการ
   const time = normalizeTime(get(COL.serviceTime));

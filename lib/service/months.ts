@@ -82,7 +82,7 @@ export function monthRange(month: string): { from: string; toExclusive: string }
 
 /**
  * ทีมที่เลือกบันทึกบริการได้ = ประเภท `service` / `install` (เรียงบริการก่อนติดตั้ง แล้วตามรหัส)
- * กรองทีมหัวหน้างาน (`supervisor` เช่น Sup) ออก เพราะฐานข้อมูลปฏิเสธ (SV006 · M22 เช็กจาก teams.kind ไม่ใช่รหัสทีม)
+ * เช็กจาก teams.kind ไม่ใช่รหัสทีม (SV006 · M22) · M47: ไม่มีประเภท supervisor แล้ว
  */
 export function serviceTeams<T extends { code: string; kind: TeamKind }>(teams: readonly T[]): T[] {
   return sortTeamsByKind(teams.filter((t) => canRecordService(t.kind)));
