@@ -20,6 +20,7 @@ import {
   RENEW_CONTACT_WARNING,
   contactEditable,
   contactMissingParts,
+  addressIgnoredNote,
   contactSummary,
   linkedExisting,
 } from "./contactRules";
@@ -225,6 +226,9 @@ export function ContactSubRow({
             <p className="mt-2 text-[12px] text-fg-muted">
               โหลดข้อมูลติดต่อของลูกค้าเดิมไม่ได้ — ถ้ากรอกที่อยู่ที่ต่างจากของเดิม ระบบจะไม่บันทึก (แก้ได้ที่หน้ารายละเอียดลูกค้า)
             </p>
+          ) : null}
+          {addressIgnoredNote(d) ? (
+            <p className="mt-2 text-[12px] text-warn">{addressIgnoredNote(d)}</p>
           ) : null}
           {formatMsg ? (
             <p className="mt-2 text-[12.5px] text-danger" role="alert">

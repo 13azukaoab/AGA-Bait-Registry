@@ -35,7 +35,7 @@ import { createClient } from "@/lib/supabase/client";
 
 import { resolveBranch } from "./branchMatch";
 import { ContactSubRow, ContactToggle } from "./ContactFields";
-import { describeMissingAfterSave } from "./contactRules";
+import { applyPickedCustomer, describeMissingAfterSave } from "./contactRules";
 import { fetchExistingContact } from "./existingContact";
 import { checkContractNos, normalizeContractNo } from "./contractNo";
 import {
@@ -343,7 +343,12 @@ export function NewContractsClient({
   // ---------- แก้ร่าง ----------
   const patchDraft = useCallback((key: string, patch: Partial<DraftRow>) => {
     // วันสิ้นสุดอัตโนมัติ (ตามวันเริ่ม + ระยะ จนกว่าผู้ใช้แก้เอง) คำนวณใน applyDraftPatch
-    setDrafts((rows) => rows.map((r) => (r.key === key ? applyDraftPatch(r, patch) : r)));
+    // แก้ชื่อ/สาขา = ไม่ใช่ลูกค้ารายที่เลือกจากกล่องชื่อซ้ำอีกต่อไป
+    const full =
+      ("customerName" in patch || "branchText" in patch) && !("pickedCustomerId" in patch)
+        ? { ...patch, pickedCustomerId: undefined }
+        : patch;
+    setDrafts((rows) => rows.map((r) => (r.key === key ? applyDraftPatch(r, full) : r)));
   }, []);
 
   // ---------- แก้แถวที่บันทึกแล้ว ----------
@@ -472,7 +477,7 @@ export function NewContractsClient({
     );
 
   /** บันทึก 1 แถว · ชื่อซ้ำ (AG001) → ถามผู้ใช้ แล้วส่งซ้ำตามที่เลือก */
-  async function saveRow(d: DraftRow, c: (typeof draftChecks)[number]): Promise<SaveResult> {
+  async function saveRow(d: DraftRow, c: (typeof draftChecks)[number], notes: string[]): Promise<SaveResult> {
     const first = await saveDraft(supabase, d, c);
     if (first.ok || !first.duplicates) return first;
     const choice = await askDuplicate(d, first.duplicates);
@@ -482,12 +487,18 @@ export function NewContractsClient({
         error: "ยกเลิกแล้ว — พบลูกค้าชื่อซ้ำในสาขา ยังไม่ได้เลือกว่าเป็นรายเดิมหรือคนละราย กดบันทึกใหม่เพื่อเลือก",
       };
     }
-    return saveDraft(
-      supabase,
-      d,
-      c,
-      choice.kind === "existing" ? { customerId: choice.customerId } : { confirmNewCustomer: true },
-    );
+    if (choice.kind !== "existing") return saveDraft(supabase, d, c, { confirmNewCustomer: true });
+    // ใช้ลูกค้ารายเดิม: อ่านข้อมูลติดต่อของเขา แล้วใช้กฎเติมช่องว่างก่อนส่งซ้ำ (กัน 22023 ที่อยู่ต่างจากเดิม)
+    const existing = await fetchExistingContact(supabase, choice.customerId);
+    const merged = applyPickedCustomer(d, choice.customerId, existing);
+    if (merged.note) notes.push(`${d.contractNo.trim()}: ${merged.note}`);
+    const res = await saveDraft(supabase, merged.draft, c, { customerId: choice.customerId });
+    if (!res.ok) {
+      // แถวยังอยู่ → จำว่าผูกลูกค้ารายนี้แล้ว (แสดงข้อมูลเดิม + หมายเหตุ) เมื่อบันทึกซ้ำไม่สำเร็จ
+      const picked = { pickedCustomerId: choice.customerId, existingContact: existing ?? undefined };
+      setDrafts((rows) => rows.map((r) => (r.key === d.key ? { ...r, ...picked } : r)));
+    }
+    return res;
   }
 
   async function saveAll() {
@@ -522,7 +533,7 @@ export function NewContractsClient({
     const typeWarnings: string[] = [];
 
     for (const { d, c } of ready) {
-      const res = await saveRow(d, c);
+      const res = await saveRow(d, c, contactWarnings);
       if (!res.ok) {
         failedMessages.set(d.key, res.error);
         if (res.contactError) contactFailKeys.add(d.key);
@@ -791,18 +802,18 @@ export function NewContractsClient({
           <thead>
             <tr>
               <th scope="col" className={cx(TH, "w-[44px] text-center")}>ลำดับ</th>
-              <th scope="col" className={cx(TH, "w-[130px]")}>เลขที่สัญญา</th>
-              <th scope="col" data-tour="new-form" className={cx(TH, "w-[300px]")}>รายชื่อ</th>
+              <th scope="col" className={cx(TH, "w-[140px] min-w-[140px]")}>เลขที่สัญญา</th>
+              <th scope="col" data-tour="new-form" className={cx(TH, "w-[300px] min-w-[260px]")}>รายชื่อ</th>
               <th scope="col" className={cx(TH, "w-[52px] text-center")}>เบิกด่วน</th>
               <th scope="col" className={cx(TH, "w-[110px]")}>ประเภทงาน</th>
               <th scope="col" className={cx(TH, "w-[150px]")}>ลูกค้าเดิม (Renew)</th>
               <th scope="col" className={cx(TH, "w-[180px]")}>ผู้ขาย</th>
-              <th scope="col" className={cx(TH, "w-[100px]")}>ตำแหน่ง</th>
+              <th scope="col" className={cx(TH, "w-[92px]")}>ตำแหน่ง</th>
               <th scope="col" className={cx(TH, "w-[130px]")}>สาขา</th>
-              <th scope="col" className={cx(TH, "w-[70px]")}>เขต</th>
+              <th scope="col" className={cx(TH, "w-[64px]")}>เขต</th>
               <th scope="col" className={cx(TH, "w-[130px]")}>วันที่รับ Mail</th>
               <th scope="col" className={cx(TH, "w-[130px]")}>วันที่บริการ</th>
-              <th scope="col" className={cx(TH, "w-[96px]")}>เวลาบริการ</th>
+              <th scope="col" className={cx(TH, "w-[90px]")}>เวลาบริการ</th>
               <th scope="col" className={cx(TH, "w-[90px]")}>ทีม</th>
               <th scope="col" className={cx(TH, "w-[170px]")}>ประเภท</th>
               <th scope="col" className={cx(TH, "w-[130px]")}>เริ่มสัญญา</th>
@@ -810,11 +821,11 @@ export function NewContractsClient({
               <th scope="col" className={cx(TH, "w-[120px] text-right")}>มูลค่า 1 ปี</th>
               <th scope="col" className={cx(TH, "w-[120px] text-right")}>มูลค่า 3 ปี</th>
               <th scope="col" data-tour="new-tier" className={cx(TH, "w-[64px] text-center")}>Tier</th>
-              <th scope="col" className={cx(TH, "w-[200px]")}>หมายเหตุ</th>
-              <th scope="col" data-tour="cust-upload" className={cx(TH, "w-[110px] text-center")}>ไฟล์แนบ</th>
+              <th scope="col" className={cx(TH, "w-[184px]")}>หมายเหตุ</th>
+              <th scope="col" data-tour="cust-upload" className={cx(TH, "w-[100px] text-center")}>ไฟล์แนบ</th>
               <th scope="col" className={cx(TH, "w-[170px] text-center")}>สถานะ</th>
-              <th scope="col" className={cx(TH, "w-[116px]")}>
-                <span className="sr-only">แก้ / ลบ</span>
+              <th scope="col" className={cx(TH, "w-[152px]")}>
+                <span className="sr-only">ประวัติ / แก้ / ลบ</span>
               </th>
             </tr>
           </thead>
@@ -871,33 +882,13 @@ export function NewContractsClient({
               return (
                 <tr key={s.contractId} className={rowBgClass({})}>
                   <td className={cx(TD, "num text-center text-fg-muted")}>{idx + 1}</td>
-                  <td className={cx(TD, "num")}>{s.contractNo}</td>
+                  <td className={cx(TD, "num whitespace-nowrap")}>{s.contractNo}</td>
                   <td className={TD}>
-                    <div className="flex items-center gap-2">
-                      <span className="min-w-0 flex-1 break-words">
-                        <CustomerLink customerId={s.customerId} context={customerLinkContexts.contract(s.contractId)} role={role}>
-                          {s.customerName}
-                        </CustomerLink>
-                      </span>
-                      {s.auditCountFailed ? (
-                        <span
-                          title="นับจำนวนครั้งที่แก้ไขไม่สำเร็จ ลองรีเฟรชหน้า"
-                          className="flex-none whitespace-nowrap rounded-full bg-surface-3 px-2 py-0.5 text-[11.5px] text-danger"
-                        >
-                          ⟲ ประวัติ (โหลดไม่ได้)
-                        </span>
-                      ) : s.auditCount !== null ? (
-                        <button
-                          type="button"
-                          onClick={() => setHistoryFor(s)}
-                          title="ดูประวัติการแก้ไขของสัญญานี้ (เฉพาะ host)"
-                          aria-label={`ดูประวัติการแก้ไข ${s.contractNo}`}
-                          className="flex-none cursor-pointer whitespace-nowrap rounded-full bg-surface-3 px-2 py-0.5 text-[11.5px] text-fg-muted hover:text-fg focus-visible:outline-2 focus-visible:outline-accent"
-                        >
-                          ⟲ ประวัติ (<span className="num">{s.auditCount}</span>)
-                        </button>
-                      ) : null}
-                    </div>
+                    <span className="block min-w-0 break-words">
+                      <CustomerLink customerId={s.customerId} context={customerLinkContexts.contract(s.contractId)} role={role}>
+                        {s.customerName}
+                      </CustomerLink>
+                    </span>
                   </td>
                   <td className={cx(TD, "text-center")}>
                     {s.isUrgent ? <Chip tone="pend">ด่วน</Chip> : <span className="text-fg-faint">—</span>}
@@ -1004,6 +995,34 @@ export function NewContractsClient({
                     )}
                   </td>
                   <td className={cx(TD, "whitespace-nowrap text-center")}>
+                    {s.auditCountFailed ? (
+                      <span
+                        title="นับจำนวนครั้งที่แก้ไขไม่สำเร็จ ลองรีเฟรชหน้า"
+                        aria-label="นับประวัติการแก้ไขไม่สำเร็จ"
+                        className="mr-1 inline-flex min-h-7 min-w-7 items-center justify-center text-[15px] text-danger max-md:min-h-11 max-md:min-w-11"
+                      >
+                        <span aria-hidden="true">⟲</span>
+                        <span aria-hidden="true" className="text-[11px]">!</span>
+                      </span>
+                    ) : s.auditCount !== null ? (
+                      <button
+                        type="button"
+                        onClick={() => setHistoryFor(s)}
+                        title={`ดูประวัติการแก้ไข ${s.contractNo}`}
+                        aria-label={`ดูประวัติการแก้ไข ${s.contractNo}`}
+                        className="relative mr-1 inline-flex min-h-7 min-w-7 cursor-pointer items-center justify-center rounded text-[15px] text-fg-muted hover:bg-surface-3 hover:text-fg focus-visible:outline-2 focus-visible:outline-accent max-md:min-h-11 max-md:min-w-11"
+                      >
+                        <span aria-hidden="true">⟲</span>
+                        {s.auditCount > 0 ? (
+                          <span
+                            aria-hidden="true"
+                            className="num absolute -right-0.5 -top-0.5 min-w-4 rounded-full bg-accent px-1 text-center text-[10px] font-semibold leading-4 text-accent-fg"
+                          >
+                            {s.auditCount}
+                          </span>
+                        ) : null}
+                      </button>
+                    ) : null}
                     <button
                       type="button"
                       onClick={() => startEdit(s)}

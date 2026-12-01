@@ -22,6 +22,7 @@ function comparable(row: DraftRow): string {
     invalidDates: undefined,
     contactOpen: undefined,
     existingContact: undefined,
+    pickedCustomerId: undefined,
     phones: withoutBlankPhones(row.phones ?? []),
   });
 }

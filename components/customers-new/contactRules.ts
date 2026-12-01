@@ -15,6 +15,7 @@
  */
 import {
   dedupePhones,
+  digitsOf,
   duplicatePhoneIndexes,
   isValidPhone,
   PHONE_LABEL_MAX,
@@ -34,16 +35,20 @@ export const RENEW_CONTACT_WARNING = "ลูกค้าเดิมยังไ
 export const PHONE_FORMAT_ERROR = "เบอร์โทรไม่ถูกต้อง — ใช้ตัวเลข เว้นวรรค - + ( ) ได้ อย่างน้อย 8 ตัว";
 
 /** แถวนี้เป็นลูกค้าใหม่ไหม (New หรือ Renew ที่ไม่ผูกสัญญาเก่า) */
-export function isNewCustomerRow(d: Pick<DraftRow, "saleType" | "renewal">): boolean {
+export function isNewCustomerRow(d: Pick<DraftRow, "saleType" | "renewal" | "pickedCustomerId">): boolean {
+  if (d.pickedCustomerId) return false; // เลือกลูกค้ารายเดิมจากกล่องชื่อซ้ำแล้ว
   return d.saleType === "new" || d.renewal === null;
 }
 
 /** ข้อมูลติดต่อของลูกค้าเดิมที่ผูกอยู่ (ต้องเป็นลูกค้าคนเดียวกับที่ผูก — กันค่าค้างหลังเปลี่ยนสัญญาเก่า) */
 export function linkedExisting(
-  d: Pick<DraftRow, "saleType" | "renewal" | "existingContact">,
+  d: Pick<DraftRow, "saleType" | "renewal" | "existingContact" | "pickedCustomerId">,
 ): ExistingContact | null {
-  if (d.saleType !== "renew" || !d.renewal || !d.existingContact) return null;
-  return d.existingContact.customerId === d.renewal.customerId ? d.existingContact : null;
+  const ex = d.existingContact;
+  if (!ex) return null;
+  if (d.pickedCustomerId && ex.customerId === d.pickedCustomerId) return ex;
+  if (d.saleType === "renew" && d.renewal && ex.customerId === d.renewal.customerId) return ex;
+  return null;
 }
 
 /** ช่องไหนของแถวนี้ที่ผู้ใช้กรอกได้ (ช่องที่ลูกค้าเดิมมีแล้ว = อ่านอย่างเดียว) */
@@ -53,12 +58,15 @@ export interface ContactEditable {
   contactName: boolean;
 }
 
-export function contactEditable(d: Pick<DraftRow, "saleType" | "renewal" | "existingContact">): ContactEditable {
+export function contactEditable(
+  d: Pick<DraftRow, "saleType" | "renewal" | "existingContact" | "pickedCustomerId">,
+): ContactEditable {
   const ex = linkedExisting(d);
   if (!ex) return { address: true, phones: true, contactName: true };
   return {
     address: ex.address.trim() === "",
-    phones: ex.phones.length === 0,
+    // ลูกค้าที่เลือกจากกล่องชื่อซ้ำ: เบอร์ใหม่เพิ่มได้เสมอ (ส่งเฉพาะที่ไม่ซ้ำเบอร์เดิม) · Renew ผูก: มีเบอร์แล้ว = อ่านอย่างเดียว
+    phones: ex.phones.length === 0 || Boolean(d.pickedCustomerId),
     contactName: ex.contactName.trim() === "",
   };
 }
@@ -145,9 +153,11 @@ export function buildContactParams(d: DraftRow, isEdit: boolean): ContactParams 
   const name = d.contactName.trim();
   if (editable.contactName && name) out.p_contact_name = name;
 
+  const existingDigits = new Set((linkedExisting(d)?.phones ?? []).map((p) => digitsOf(p.phone)));
   // p_phones ส่งเสมอสำหรับงานใหม่ (ว่าง = []): DB ใช้ "มี p_phones" เป็นตัวเปิดด่านตรวจข้อมูลติดต่อ (HQ 1 ธ.ค.)
   const list: PhoneEntry[] = editable.phones
     ? dedupePhones(withoutBlankPhones(d.phones).filter((p) => isValidPhone(p.phone)))
+        .filter((p) => !existingDigits.has(digitsOf(p.phone)))
         .slice(0, PHONE_MAX_COUNT)
         .map((p) => ({ phone: p.phone.trim(), label: p.label.trim() }))
     : [];
@@ -159,4 +169,33 @@ export function buildContactParams(d: DraftRow, isEdit: boolean): ContactParams 
 export function describeMissingAfterSave(missingAddress: boolean, missingPhone: boolean): string {
   const parts = contactMissingParts({ address: missingAddress, phone: missingPhone });
   return parts.length > 0 ? `ลูกค้ายังไม่มี${parts.join("/")}` : "";
+}
+
+/** หมายเหตุ (ไม่บล็อก) เมื่อลูกค้าเดิมมีที่อยู่แล้ว แต่แถวมีที่อยู่ที่พิมพ์ไว้ต่างจากของเดิม → ที่พิมพ์ไม่ถูกใช้ */
+export const ADDRESS_IGNORED_NOTE =
+  "ลูกค้ารายนี้มีที่อยู่แล้ว (ไม่ได้ใช้ที่อยู่ที่พิมพ์) — แก้ได้ที่หน้ารายละเอียดลูกค้า";
+
+const sameText = (a: string, b: string) => a.trim().replace(/\s+/g, " ") === b.trim().replace(/\s+/g, " ");
+
+export function addressIgnoredNote(d: DraftRow): string | null {
+  const ex = linkedExisting(d);
+  const typed = d.address.trim();
+  if (!ex || ex.address.trim() === "" || typed === "" || sameText(typed, ex.address)) return null;
+  return ADDRESS_IGNORED_NOTE;
+}
+
+/**
+ * ผู้ใช้เลือก "ใช้ลูกค้ารายนี้" จากกล่องชื่อซ้ำ (AG001): ผูกแถวกับลูกค้ารายนั้นแล้วใช้กฎเติมช่องว่าง (fill_blank) ฝั่งหน้าจอ
+ * ก่อนส่งซ้ำ — ที่อยู่/ชื่อผู้ติดต่อที่ลูกค้ามีอยู่แล้วไม่ถูกส่ง (กัน 22023) · เบอร์ส่งเฉพาะที่ไม่ซ้ำ (ตามตัวเลข) กับของเดิม
+ * (`p_phones` ส่งเสมอ ว่าง = []) · แถวถือเป็นลูกค้าเดิม: บังคับ → เตือนอย่างเดียว
+ * `existing` = null (อ่านข้อมูลลูกค้าไม่ได้) → ไม่รู้ข้อมูลเดิม ส่งตามที่พิมพ์ (DB ตัดสิน)
+ * คืนแถวใหม่ + หมายเหตุ (ถ้าที่อยู่ที่พิมพ์ถูกทิ้ง) · ไม่แก้แถวเดิม
+ */
+export function applyPickedCustomer(
+  d: DraftRow,
+  customerId: string,
+  existing: ExistingContact | null,
+): { draft: DraftRow; note: string | null } {
+  const draft: DraftRow = { ...d, pickedCustomerId: customerId, existingContact: existing ?? undefined };
+  return { draft, note: addressIgnoredNote(draft) };
 }

@@ -2,6 +2,9 @@ import { describe, expect, it } from "vitest";
 
 import { checkDraft, canSave, missingLabel, createDraft } from "./draftRow";
 import {
+  ADDRESS_IGNORED_NOTE,
+  applyPickedCustomer,
+  isNewCustomerRow,
   buildContactParams,
   checkContact,
   contactEditable,
@@ -256,5 +259,58 @@ describe("งานค้าง (unsavedWork) + สรุปแถว + อ่�
         { phone: "B", label: "" },
       ],
     });
+  });
+});
+
+describe("applyPickedCustomer — เลือก 'ใช้ลูกค้ารายนี้' จากกล่องชื่อซ้ำ (AG001)", () => {
+  const typed = base({
+    address: "ที่อยู่ใหม่ที่พิมพ์",
+    contactName: "คุณใหม่",
+    phones: [ph("02-123-4567"), ph("081-234-5678", "มือถือ")],
+  });
+
+  it("ลูกค้ามีที่อยู่/ผู้ติดต่อแล้ว → ไม่ส่ง · เบอร์ส่งเฉพาะที่ไม่ซ้ำ (ตามตัวเลข) · มีหมายเหตุที่อยู่ไม่ถูกใช้", () => {
+    const r = applyPickedCustomer(typed, "cust-1", { ...exFull, contactName: "คุณเดิม" });
+    expect(buildContactParams(r.draft, false)).toEqual({ p_phones: [{ phone: "081-234-5678", label: "มือถือ" }] });
+    expect(r.note).toBe(ADDRESS_IGNORED_NOTE);
+    expect(isNewCustomerRow(r.draft)).toBe(false);
+    expect(checkDraft(r.draft, branches, undefined, { policy: OPEN }).errors.contact).toBeUndefined();
+  });
+  it("ที่อยู่ที่พิมพ์เหมือนของเดิม (ต่างแค่ช่องว่าง) → ไม่มีหมายเหตุ", () => {
+    const r = applyPickedCustomer({ ...typed, address: "  12   ถ.เดิม " }, "cust-1", exFull);
+    expect(r.note).toBeNull();
+  });
+  it("ลูกค้าไม่มีที่อยู่/ผู้ติดต่อ → ส่งที่พิมพ์ · ไม่มีหมายเหตุ", () => {
+    const r = applyPickedCustomer(typed, "cust-1", exEmpty);
+    expect(buildContactParams(r.draft, false)).toEqual({
+      p_address: "ที่อยู่ใหม่ที่พิมพ์",
+      p_contact_name: "คุณใหม่",
+      p_phones: [{ phone: "02-123-4567" }, { phone: "081-234-5678", label: "มือถือ" }],
+    });
+    expect(r.note).toBeNull();
+  });
+  it("ลูกค้ามีที่อยู่ แต่ไม่มีผู้ติดต่อ → ส่งผู้ติดต่อที่พิมพ์", () => {
+    const r = applyPickedCustomer(typed, "cust-1", { ...exFull, contactName: "" });
+    expect(buildContactParams(r.draft, false).p_contact_name).toBe("คุณใหม่");
+  });
+  it("เบอร์ที่พิมพ์ซ้ำเดิมทั้งหมด → p_phones = [] (ยังส่ง)", () => {
+    const only = { ...typed, phones: [ph("021234567")] };
+    expect(buildContactParams(applyPickedCustomer(only, "cust-1", exFull).draft, false).p_phones).toEqual([]);
+  });
+  it("ลูกค้าเดิมไม่มีอะไร + ผู้ใช้ไม่กรอก → เตือนอย่างเดียว (บันทึกได้)", () => {
+    const r = applyPickedCustomer(base(), "cust-1", exEmpty);
+    const c = checkDraft(r.draft, branches, undefined, { policy: OPEN });
+    expect(c.contactWarn).toBe(true);
+    expect(canSave(c)).toBe(true);
+  });
+  it("อ่านข้อมูลลูกค้าไม่ได้ (null) → ส่งตามที่พิมพ์ ไม่บังคับ", () => {
+    const r = applyPickedCustomer(typed, "cust-1", null);
+    expect(r.note).toBeNull();
+    expect(buildContactParams(r.draft, false).p_address).toBe("ที่อยู่ใหม่ที่พิมพ์");
+    expect(isNewCustomerRow(r.draft)).toBe(false);
+  });
+  it("existingContact ของลูกค้าอื่นไม่ถูกใช้", () => {
+    const r = applyPickedCustomer(typed, "cust-2", exFull);
+    expect(buildContactParams(r.draft, false).p_address).toBe("ที่อยู่ใหม่ที่พิมพ์");
   });
 });

@@ -181,6 +181,8 @@ export interface DraftRow {
   phones: PhoneEntry[];
   /** แถวย่อย "ข้อมูลติดต่อ" กางอยู่ไหม (สถานะหน้าจอ ไม่นับเป็นข้อมูลที่กรอก) */
   contactOpen?: boolean;
+  /** ลูกค้ารายเดิมที่ผู้ใช้เลือกจากกล่องชื่อซ้ำ (AG001 "ใช้ลูกค้ารายนี้") — ถือเป็นลูกค้าเดิม (เติมช่องว่างอย่างเดียว) · ล้างเมื่อแก้ชื่อ/สาขา */
+  pickedCustomerId?: string;
   /** ข้อมูลติดต่อของลูกค้าเดิมที่ Renew ผูกไว้ (undefined = ยังไม่โหลด/โหลดไม่ได้) — ตรวจ `customerId` ตรงกับ `renewal` ก่อนใช้ */
   existingContact?: ExistingContact;
   /**
