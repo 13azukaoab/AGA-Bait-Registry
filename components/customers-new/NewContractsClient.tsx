@@ -303,6 +303,8 @@ export function NewContractsClient({
 
   // ---------- แก้แถวที่บันทึกแล้ว ----------
   const startEdit = (s: SavedContract) => {
+    // แก้ได้ทีละแถว (ปุ่ม แก้ ของแถวอื่นถูกปิดอยู่แล้ว — กันซ้ำที่นี่เผื่อถูกเรียกทางอื่น)
+    if (Object.keys(edits).length > 0) return;
     setBanner(null);
     setEdits((all) => {
       if (all[s.contractId]) return all;

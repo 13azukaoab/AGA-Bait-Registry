@@ -113,6 +113,13 @@ export function DraftTableRow({
       >
         <td className={cx(TD, "num text-center text-fg-muted")}>{rowNo}</td>
         <td className={TD}>
+          {isEdit ? (
+            <div className="mb-1">
+              <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-accent px-2 py-0.5 text-[11px] font-semibold text-accent-fg">
+                <span aria-hidden="true">●</span> กำลังแก้
+              </span>
+            </div>
+          ) : null}
           <input
             aria-label="เลขที่สัญญา"
             value={d.contractNo}

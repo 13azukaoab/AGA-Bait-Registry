@@ -9,7 +9,7 @@ import { contractDeleteBlockReason } from "../deleteRules";
 import { contractEditBlockReason } from "../editRow";
 import type { FilterableRow } from "../filters";
 import { formatMoney, tierFor } from "../rowCalc";
-import { quickAppointmentBlockReason } from "../quickAppointment";
+import { otherRowEditBlockReason, quickAppointmentBlockReason } from "../quickAppointment";
 import type { QuickAppointmentInput, QuickAppointmentResult } from "../quickAppointment";
 import { rowBgClass } from "../rowStyle";
 import type { BranchOption } from "../branchMatch";
@@ -72,9 +72,12 @@ export function SavedRow({
   const tier = tierFor(s.valueTotal, s.termMonths, tierRules);
   const hasPdf = v.hasPdf;
   const spCount = s.files.filter((f) => f.kind === "site_plan").length;
-  const editBlocked = contractEditBlockReason(s.status, role);
+  // แก้ได้ทีละแถว: ระหว่างมีแถวอื่นกำลังแก้ ปุ่ม แก้ / ✕ ปิด (ชิป รอนัด ปิดใน QuickAppointment ด้วยกฎเดียวกัน)
+  const otherEditBlock = otherRowEditBlockReason(anotherRowEditing);
+  const editBlocked = contractEditBlockReason(s.status, role) ?? otherEditBlock;
+  const deleteBlocked = contractDeleteBlockReason(s.status) ?? otherEditBlock;
   return (
-      <tr key={s.contractId} className={rowBgClass({})}>
+      <tr key={s.contractId} className={rowBgClass({ dimmed: anotherRowEditing })}>
         <td className={cx(TD, "num text-center text-fg-muted")}>{rowNo}</td>
         <td className={cx(TD, "num whitespace-nowrap")}>{s.contractNo}</td>
         <td className={TD}>
@@ -238,9 +241,9 @@ export function SavedRow({
           <button
             type="button"
             onClick={() => void onRemove(s)}
-            disabled={contractDeleteBlockReason(s.status) !== null}
+            disabled={deleteBlocked !== null}
             aria-label={`ลบสัญญา ${s.contractNo}`}
-            title={contractDeleteBlockReason(s.status) ?? "ลบสัญญา (ได้เฉพาะที่ยังไม่มีผลบริการ)"}
+            title={deleteBlocked ?? "ลบสัญญา (ได้เฉพาะที่ยังไม่มีผลบริการ)"}
             className="cursor-pointer rounded px-1.5 py-0.5 text-danger hover:bg-danger-soft focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
           >
             ✕
