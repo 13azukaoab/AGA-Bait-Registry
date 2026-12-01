@@ -23,9 +23,7 @@ const ROOT = join(__dirname, "..", "..");
 const SCAN_DIRS = ["app", "components"];
 
 /** ไฟล์ที่ยังมี ISO ดิบรอแก้ (งานชนกับ session อื่น) — ลบออกเมื่อแก้แล้ว */
-const PENDING_FILES: readonly string[] = [
-  "components/customers-new/NewContractsClient.tsx",
-];
+const PENDING_FILES: readonly string[] = [];
 
 interface Rule {
   name: string;
