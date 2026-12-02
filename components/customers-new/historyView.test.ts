@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { AuditRow } from "@/components/history/historyTypes";
 
-import { actorLabel, buildHistoryItems, type HistoryViewCtx } from "./historyView";
+import { actorLabel, buildHistoryItems, mergeAuditRows, type HistoryViewCtx } from "./historyView";
 
 const ctx: HistoryViewCtx = {
   branchName: (id) => (id === "b1" ? "นครปฐม" : null),
@@ -93,5 +93,48 @@ describe("buildHistoryItems", () => {
     const [x] = buildHistoryItems([row({ oldData: { updated_at: "a" }, newData: { updated_at: "b" } })], ctx);
     expect(x!.changes).toEqual([]);
     expect(x!.headline).toContain("ระบบปรับค่าภายใน");
+  });
+});
+
+describe("ประวัติลูกค้า (customers / customer_phones)", () => {
+  it("แก้ลูกค้า: ป้าย 'ลูกค้า' + ที่อยู่ ค่าเดิม → ค่าใหม่", () => {
+    const [x] = buildHistoryItems(
+      [row({ tableName: "customers", contractId: null, oldData: { address: "เดิม" }, newData: { address: "ใหม่" } })],
+      ctx,
+    );
+    expect(x).toMatchObject({ kind: "edit", tableLabel: "ลูกค้า" });
+    expect(x!.changes[0]).toMatchObject({ before: "เดิม", after: "ใหม่" });
+  });
+
+  it("เพิ่ม/ลบเบอร์โทร: บอกเบอร์ ไม่มีรายการช่อง (ซ่อน customer_id / sort_order)", () => {
+    const [add, del] = buildHistoryItems(
+      [
+        row({ id: "a", tableName: "customer_phones", action: "insert", newData: { customer_id: "cu1", phone: "0812345678", sort_order: 0 } }),
+        row({ id: "d", tableName: "customer_phones", action: "delete", oldData: { customer_id: "cu1", phone: "0899999999" } }),
+      ],
+      ctx,
+    );
+    expect(add).toMatchObject({ kind: "add", tableLabel: "เบอร์โทร", headline: "เพิ่มเบอร์โทร 0812345678", changes: [] });
+    expect(del).toMatchObject({ kind: "remove", headline: "ลบเบอร์โทร 0899999999", changes: [] });
+  });
+
+  it("แก้เบอร์โทร: แสดงเบอร์เดิม → เบอร์ใหม่", () => {
+    const [x] = buildHistoryItems(
+      [row({ tableName: "customer_phones", oldData: { customer_id: "cu1", phone: "081" }, newData: { customer_id: "cu1", phone: "082" } })],
+      ctx,
+    );
+    expect(x!.changes.map((c) => [c.key, c.before, c.after])).toEqual([["phone", "081", "082"]]);
+  });
+});
+
+describe("mergeAuditRows", () => {
+  it("รวมหลายแหล่ง เรียงใหม่→เก่า และตัดตาม limit", () => {
+    const r = (id: string, at: string) => row({ id, changedAt: at });
+    const out = mergeAuditRows(
+      3,
+      [r("a", "2026-12-02T01:00:00+00:00"), r("c", "2026-12-02T03:00:00+00:00")],
+      [r("b", "2026-12-02T02:00:00+00:00"), r("d", "2026-12-02T04:00:00+00:00")],
+    );
+    expect(out.map((x) => x.id)).toEqual(["d", "c", "b"]);
   });
 });

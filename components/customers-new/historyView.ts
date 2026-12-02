@@ -40,6 +40,7 @@ export const TABLE_LABEL: Record<string, string> = {
   contracts: "สัญญา",
   customers: "ลูกค้า",
   contract_teams: "ทีมที่ดูแล",
+  customer_phones: "เบอร์โทร",
   contract_files: "ไฟล์แนบ",
   stations: "สถานี",
   visits: "ผลบริการ",
@@ -57,7 +58,7 @@ function money(c: FieldChange): FieldChange {
   return { ...c, before: fmt(c.before), after: fmt(c.after) };
 }
 
-const HIDDEN_KEYS: ReadonlySet<string> = new Set(["contract_id", "customer_id", "row_id", "station_id"]);
+const HIDDEN_KEYS: ReadonlySet<string> = new Set(["contract_id", "customer_id", "row_id", "station_id", "sort_order"]);
 
 export function actorLabel(
   row: Pick<AuditRow, "changedBy" | "actorPositionCode">,
@@ -90,6 +91,17 @@ export function buildHistoryItems(rows: readonly AuditRow[], ctx: HistoryViewCtx
       return { ...base, headline, changes: [], collapsed: false };
     }
 
+    if (row.tableName === "customer_phones") {
+      const rec = row.action === "delete" ? row.oldData : row.newData;
+      const phone = typeof rec?.phone === "string" && rec.phone.trim() !== "" ? rec.phone : "";
+      if (row.action !== "update") {
+        const verb = row.action === "insert" ? "เพิ่ม" : "ลบ";
+        return { ...base, headline: `${verb}เบอร์โทร ${phone}`.trim(), changes: [], collapsed: false };
+      }
+      const changes = describeAudit(row, ctx).changes.filter((c) => !HIDDEN_KEYS.has(c.key));
+      return { ...base, headline: changes.length > 0 ? "" : "แก้เบอร์โทร", changes, collapsed: false };
+    }
+
     const d = describeAudit(row, ctx);
     const changes = d.changes.filter((c) => !HIDDEN_KEYS.has(c.key)).map(money);
     const multi = row.action !== "update";
@@ -101,4 +113,12 @@ export function buildHistoryItems(rows: readonly AuditRow[], ctx: HistoryViewCtx
       collapsed: multi && changes.length > 0,
     };
   });
+}
+
+/** รวมแถวประวัติหลายแหล่ง (สัญญา + ลูกค้า) เรียงใหม่→เก่า ตัดที่ `limit` รายการ */
+export function mergeAuditRows(limit: number, ...lists: AuditRow[][]): AuditRow[] {
+  return lists
+    .flat()
+    .sort((a, b) => Date.parse(b.changedAt) - Date.parse(a.changedAt) || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0))
+    .slice(0, limit);
 }

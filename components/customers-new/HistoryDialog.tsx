@@ -4,6 +4,7 @@
  * HistoryDialog — ประวัติการแก้ไขของสัญญา 1 ใบ (host + admin · v0.13.0)
  *
  * Logic summary:
+ *   * รวมประวัติของ "ลูกค้า" เจ้าของสัญญา (customers + customer_phones) ด้วย — ลูกค้า 1 รายมีหลายสัญญาจึงขึ้นซ้ำทุกสัญญาของลูกค้านั้น
  *   * โหลดเฉพาะตอนเปิดหน้าต่าง (ทีละสัญญา) จาก audit_log — RLS บังคับสิทธิ์: host ทุกตาราง · admin เฉพาะ
  *     contracts / customers / contract_teams (M50) · role อื่นอ่านไม่ได้ → ขึ้นข้อความแจ้ง
  *   * ใครแก้: `changed_by` → ชื่อผ่าน RPC `audit_actor_names` (M50b) · ถ้าอ่านไม่ได้ขึ้น "ผู้ใช้ระบบ"
@@ -20,7 +21,7 @@ import { Alert, cx } from "@/components/ui";
 import { formatDmyDateTime } from "@/lib/dates/dmy";
 import { TEAM_KIND_LABEL } from "@/lib/service/teamKind";
 
-import { buildHistoryItems, type HistoryItem, type HistoryKind } from "./historyView";
+import { buildHistoryItems, mergeAuditRows, type HistoryItem, type HistoryKind } from "./historyView";
 import { Modal } from "./Modal";
 import type { MasterData } from "./types";
 
@@ -64,16 +65,36 @@ async function loadActorNames(supabase: SupabaseClient, userIds: string[]): Prom
   return out;
 }
 
-async function loadHistory(supabase: SupabaseClient, contractId: string): Promise<Loaded | "denied"> {
-  const { data, error } = await supabase
-    .from("audit_log")
-    .select(COLUMNS)
-    .eq("contract_id", contractId)
-    .order("changed_at", { ascending: false })
-    .order("id", { ascending: false })
-    .limit(LIMIT);
+/**
+ * ประวัติของลูกค้าเจ้าของสัญญา (ตาราง customers / customer_phones) — ไม่มี contract_id ใน audit_log จึงดึงแยกแล้วรวมตามเวลา
+ * อ่านไม่ได้ (เช่น RLS ของ customer_phones ยังไม่เปิดให้ admin) = ข้ามเงียบ ๆ ไม่ขึ้น error
+ */
+async function loadCustomerAudit(supabase: SupabaseClient, customerId: string): Promise<AuditRow[]> {
+  const base = () => supabase.from("audit_log").select(COLUMNS).order("changed_at", { ascending: false }).limit(LIMIT);
+  const [cu, ph] = await Promise.all([
+    base().eq("table_name", "customers").eq("row_id", customerId),
+    base()
+      .eq("table_name", "customer_phones")
+      .or(`new_data->>customer_id.eq.${customerId},old_data->>customer_id.eq.${customerId}`),
+  ]);
+  const pick = (r: { data: unknown; error: unknown }) =>
+    r.error ? [] : ((r.data ?? []) as Parameters<typeof toAuditRow>[0][]).map(toAuditRow);
+  return [...pick(cu), ...pick(ph)];
+}
+
+async function loadHistory(supabase: SupabaseClient, contractId: string, customerId: string): Promise<Loaded | "denied"> {
+  const [{ data, error }, customerRows] = await Promise.all([
+    supabase
+      .from("audit_log")
+      .select(COLUMNS)
+      .eq("contract_id", contractId)
+      .order("changed_at", { ascending: false })
+      .order("id", { ascending: false })
+      .limit(LIMIT),
+    loadCustomerAudit(supabase, customerId),
+  ]);
   if (error) return "denied";
-  const rows = ((data ?? []) as Parameters<typeof toAuditRow>[0][]).map(toAuditRow);
+  const rows = mergeAuditRows(LIMIT, ((data ?? []) as Parameters<typeof toAuditRow>[0][]).map(toAuditRow), customerRows);
 
   const userIds = [...new Set(rows.map((r) => r.changedBy).filter((v): v is string => !!v))];
   const posCodes = [...new Set(rows.map((r) => r.actorPositionCode).filter((v): v is string => !!v))];
@@ -93,12 +114,14 @@ export function HistoryDialog({
   supabase,
   contractId,
   contractNo,
+  customerId,
   master,
   onClose,
 }: {
   supabase: SupabaseClient;
   contractId: string;
   contractNo: string;
+  customerId: string;
   master: Pick<MasterData, "branches" | "teams">;
   onClose: () => void;
 }) {
@@ -106,13 +129,13 @@ export function HistoryDialog({
 
   useEffect(() => {
     let cancelled = false;
-    void loadHistory(supabase, contractId).then((res) => {
+    void loadHistory(supabase, contractId, customerId).then((res) => {
       if (!cancelled) setLoaded(res);
     });
     return () => {
       cancelled = true;
     };
-  }, [supabase, contractId]);
+  }, [supabase, contractId, customerId]);
 
   const items = useMemo<HistoryItem[]>(() => {
     if (!loaded || loaded === "denied") return [];

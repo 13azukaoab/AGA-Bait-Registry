@@ -950,6 +950,7 @@ export function NewContractsClient({
           supabase={supabase}
           contractId={historyFor.contractId}
           contractNo={historyFor.contractNo}
+          customerId={historyFor.customerId}
           master={master}
           onClose={() => setHistoryFor(null)}
         />
