@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
+    "icons": "node scripts/build-app-icons.mjs",
     "test": "vitest run",
     "test:watch": "vitest",
     "db:reset": "npx supabase db reset",
