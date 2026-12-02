@@ -17,10 +17,11 @@ import { useEffect, useMemo, useState } from "react";
 
 import { toAuditRow } from "@/components/history/historyData";
 import type { AuditRow } from "@/components/history/historyTypes";
-import { Alert, cx } from "@/components/ui";
+import { Alert, Button, cx } from "@/components/ui";
 import { formatDmyDateTime } from "@/lib/dates/dmy";
 import { TEAM_KIND_LABEL } from "@/lib/service/teamKind";
 
+import { guardedLoad, isPermissionError, type HistoryLoadResult } from "./historyLoad";
 import { buildHistoryItems, mergeAuditRows, type HistoryItem, type HistoryKind } from "./historyView";
 import { Modal } from "./Modal";
 import type { MasterData } from "./types";
@@ -82,7 +83,7 @@ async function loadCustomerAudit(supabase: SupabaseClient, customerId: string): 
   return [...pick(cu), ...pick(ph)];
 }
 
-async function loadHistory(supabase: SupabaseClient, contractId: string, customerId: string): Promise<Loaded | "denied"> {
+async function loadHistory(supabase: SupabaseClient, contractId: string, customerId: string): Promise<Loaded | "denied" | "error"> {
   const [{ data, error }, customerRows] = await Promise.all([
     supabase
       .from("audit_log")
@@ -93,7 +94,7 @@ async function loadHistory(supabase: SupabaseClient, contractId: string, custome
       .limit(LIMIT),
     loadCustomerAudit(supabase, customerId),
   ]);
-  if (error) return "denied";
+  if (error) return isPermissionError(error as { code?: string; status?: number }) ? "denied" : "error";
   const rows = mergeAuditRows(LIMIT, ((data ?? []) as Parameters<typeof toAuditRow>[0][]).map(toAuditRow), customerRows);
 
   const userIds = [...new Set(rows.map((r) => r.changedBy).filter((v): v is string => !!v))];
@@ -125,20 +126,22 @@ export function HistoryDialog({
   master: Pick<MasterData, "branches" | "teams" | "customerTypes">;
   onClose: () => void;
 }) {
-  const [loaded, setLoaded] = useState<Loaded | "denied" | null>(null);
+  const [loaded, setLoaded] = useState<HistoryLoadResult<Loaded> | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
-    void loadHistory(supabase, contractId, customerId).then((res) => {
+    // ล้ม/หมดเวลา = "error" (ปุ่มลองใหม่) · ไม่วนยิงซ้ำเอง
+    void guardedLoad(() => loadHistory(supabase, contractId, customerId)).then((res) => {
       if (!cancelled) setLoaded(res);
     });
     return () => {
       cancelled = true;
     };
-  }, [supabase, contractId, customerId]);
+  }, [supabase, contractId, customerId, attempt]);
 
   const items = useMemo<HistoryItem[]>(() => {
-    if (!loaded || loaded === "denied") return [];
+    if (!loaded || loaded === "denied" || loaded === "error") return [];
     const branchById = new Map(master.branches.map((b) => [b.id, b.name]));
     const teamById = new Map(master.teams.map((t) => [t.id, `${t.code} · ${TEAM_KIND_LABEL[t.kind]}`]));
     const typeByCode = new Map(master.customerTypes.map((t) => [t.code, t.label]));
@@ -154,8 +157,23 @@ export function HistoryDialog({
   return (
     <Modal title={`ประวัติการแก้ไข · ${contractNo}`} subtitle="เรียงจากล่าสุด" onClose={onClose}>
       {loaded === "denied" ? <Alert variant="danger">อ่านประวัติไม่ได้ (ดูประวัติได้เฉพาะ host และ admin)</Alert> : null}
+      {loaded === "error" ? (
+        <Alert variant="danger">
+          <span>โหลดประวัติไม่สำเร็จ (ตรวจอินเทอร์เน็ตแล้วลองใหม่)</span>{" "}
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => {
+              setLoaded(null);
+              setAttempt((n) => n + 1);
+            }}
+          >
+            ลองใหม่
+          </Button>
+        </Alert>
+      ) : null}
       {loaded === null ? <p className="m-0 text-fg-muted">กำลังโหลด…</p> : null}
-      {loaded && loaded !== "denied" && items.length === 0 ? <p className="m-0 text-fg-muted">ยังไม่มีประวัติ</p> : null}
+      {loaded && loaded !== "denied" && loaded !== "error" && items.length === 0 ? <p className="m-0 text-fg-muted">ยังไม่มีประวัติ</p> : null}
       {items.length > 0 ? (
         <ul className="m-0 flex list-none flex-col p-0 text-[13px]">
           {items.map((it) => (
@@ -180,7 +198,7 @@ export function HistoryDialog({
               ) : null}
             </li>
           ))}
-          {loaded !== "denied" && loaded && loaded.rows.length >= LIMIT ? (
+          {loaded !== "denied" && loaded !== "error" && loaded && loaded.rows.length >= LIMIT ? (
             <li className="pt-2 text-[12px] text-fg-muted">แสดง {LIMIT} รายการล่าสุด</li>
           ) : null}
         </ul>
