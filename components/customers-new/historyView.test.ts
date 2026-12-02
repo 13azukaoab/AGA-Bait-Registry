@@ -138,3 +138,32 @@ describe("mergeAuditRows", () => {
     expect(out.map((x) => x.id)).toEqual(["d", "c", "b"]);
   });
 });
+
+describe("ไฟล์แนบ (contract_files)", () => {
+  it("แนบ/ลบไฟล์: แสดงชื่อไฟล์ ไม่โชว์ path ในที่เก็บไฟล์", () => {
+    const rec = { id: "f1", contract_id: "c1", file_name: "สัญญา.pdf", storage_path: "secret/c1/สัญญา-v1.pdf", uploaded_by: "u1", version: 1 };
+    const [add, del] = buildHistoryItems(
+      [
+        row({ id: "a", tableName: "contract_files", action: "insert", newData: rec }),
+        row({ id: "d", tableName: "contract_files", action: "delete", oldData: rec }),
+      ],
+      ctx,
+    );
+    expect(add).toMatchObject({ kind: "add", tableLabel: "ไฟล์แนบ", headline: "แนบไฟล์ สัญญา.pdf", changes: [] });
+    expect(del).toMatchObject({ kind: "remove", headline: "ลบไฟล์ สัญญา.pdf", changes: [] });
+    expect(JSON.stringify([add, del])).not.toContain("secret/");
+  });
+
+  it("ไฟล์ถูกแทนที่ (is_current true → false) และ update อื่นไม่โชว์ storage_path", () => {
+    const old = { file_name: "a.pdf", is_current: true, storage_path: "p/1", reason: null };
+    const [rep, other] = buildHistoryItems(
+      [
+        row({ id: "r", tableName: "contract_files", oldData: old, newData: { ...old, is_current: false } }),
+        row({ id: "o", tableName: "contract_files", oldData: old, newData: { ...old, storage_path: "p/2", reason: "แก้ไฟล์ผิด" } }),
+      ],
+      ctx,
+    );
+    expect(rep!.headline).toBe("ไฟล์ a.pdf ถูกแทนที่ด้วยเวอร์ชันใหม่");
+    expect(other!.changes.map((c) => c.key)).toEqual(["reason"]);
+  });
+});

@@ -58,7 +58,7 @@ function money(c: FieldChange): FieldChange {
   return { ...c, before: fmt(c.before), after: fmt(c.after) };
 }
 
-const HIDDEN_KEYS: ReadonlySet<string> = new Set(["contract_id", "customer_id", "row_id", "station_id", "sort_order"]);
+const HIDDEN_KEYS: ReadonlySet<string> = new Set(["contract_id", "customer_id", "row_id", "station_id", "sort_order", "storage_path", "uploaded_by"]);
 
 export function actorLabel(
   row: Pick<AuditRow, "changedBy" | "actorPositionCode">,
@@ -100,6 +100,18 @@ export function buildHistoryItems(rows: readonly AuditRow[], ctx: HistoryViewCtx
       }
       const changes = describeAudit(row, ctx).changes.filter((c) => !HIDDEN_KEYS.has(c.key));
       return { ...base, headline: changes.length > 0 ? "" : "แก้เบอร์โทร", changes, collapsed: false };
+    }
+
+    if (row.tableName === "contract_files") {
+      // แสดงแค่ชื่อไฟล์ (ไม่โชว์ path/URL ในที่เก็บไฟล์)
+      const rec = row.action === "delete" ? row.oldData : (row.newData ?? row.oldData);
+      const name = typeof rec?.file_name === "string" && rec.file_name.trim() !== "" ? rec.file_name : "(ไม่ทราบชื่อ)";
+      if (row.action === "insert") return { ...base, headline: `แนบไฟล์ ${name}`, changes: [], collapsed: false };
+      if (row.action === "delete") return { ...base, headline: `ลบไฟล์ ${name}`, changes: [], collapsed: false };
+      const replaced = row.oldData?.is_current === true && row.newData?.is_current === false;
+      if (replaced) return { ...base, headline: `ไฟล์ ${name} ถูกแทนที่ด้วยเวอร์ชันใหม่`, changes: [], collapsed: false };
+      const fileChanges = describeAudit(row, ctx).changes.filter((c) => !HIDDEN_KEYS.has(c.key));
+      return { ...base, headline: fileChanges.length > 0 ? `แก้ไฟล์ ${name}` : `ไฟล์ ${name} (ระบบปรับค่าภายใน)`, changes: fileChanges, collapsed: false };
     }
 
     const d = describeAudit(row, ctx);
