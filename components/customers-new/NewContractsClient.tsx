@@ -666,7 +666,8 @@ export function NewContractsClient({
   const pendingFileCount = countPendingFiles(drafts);
 
   return (
-    <div className="flex flex-col gap-3">
+    // md ขึ้นไป: กล่องสูงเต็มพื้นที่หน้า (page.tsx กำหนดความสูง) → ตาราง/ปฏิทินกินที่ที่เหลือและเลื่อนเอง
+    <div className="flex flex-col gap-3 md:min-h-full">
       <div>
         <h1 className="m-0 text-xl font-bold">เปิดงาน · เพิ่มลูกค้าเข้าระบบ</h1>
         <p className="m-0 mt-1 text-[13px] text-fg-muted">
@@ -841,13 +842,13 @@ export function NewContractsClient({
           onSaveAll={() => void saveAll()}
         />
 
-        <p className="m-0 text-[11.5px] text-fg-muted">
+        <p className="m-0 shrink-0 text-[11.5px] text-fg-muted">
           ทีม: <b>{describeTeamsByKind(master.teams.filter(isTeamAssignableToContract))}</b> · ช่อง เขต / Tier / วันสิ้นสุด
           ระบบคำนวณให้ (ไม่ต้องกรอก)
         </p>
       </TabPanel>
 
-      <TabPanel tab="calendar" active={tab}>
+      <TabPanel tab="calendar" active={tab} scroll>
         <CalendarSection month={month} jobs={calendarJobs} />
       </TabPanel>
 

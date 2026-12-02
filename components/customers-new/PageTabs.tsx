@@ -46,10 +46,36 @@ export function PageTabs({ tab, onChange }: { tab: NewJobsTab; onChange: (next: 
  * เนื้อหาของแท็บ — แท็บที่ไม่ได้เลือกถูกซ่อนด้วย `hidden` แต่ **ไม่ถอดออก** (แถวร่าง/แถวที่กำลังแก้/ตัวกรองปฏิทินคงอยู่)
  * class จัดวางอยู่ที่กล่องใน ไม่ให้ไปทับ `hidden`
  */
-export function TabPanel({ tab, active, children }: { tab: NewJobsTab; active: NewJobsTab; children: ReactNode }) {
+export function TabPanel({
+  tab,
+  active,
+  scroll = false,
+  children,
+}: {
+  tab: NewJobsTab;
+  active: NewJobsTab;
+  /** md ขึ้นไป: เนื้อหายาวกว่าพื้นที่ให้เลื่อนในแท็บเอง (ปฏิทิน) · แท็บตารางให้กล่องตารางเลื่อนเอง */
+  scroll?: boolean;
+  children: ReactNode;
+}) {
+  const on = tab === active;
   return (
-    <div role="tabpanel" id={panelId(tab)} aria-labelledby={tabId(tab)} hidden={tab !== active}>
-      <div className="flex min-w-0 flex-col gap-3">{children}</div>
+    // md ขึ้นไป: แท็บที่เปิดอยู่กินพื้นที่ที่เหลือใต้แถบแท็บ (flex-1 min-h-0) ไม่ดันหน้าให้ยาวเกินจอ
+    <div
+      role="tabpanel"
+      id={panelId(tab)}
+      aria-labelledby={tabId(tab)}
+      hidden={!on}
+      className={on ? "md:flex md:min-h-0 md:flex-1 md:flex-col" : undefined}
+    >
+      <div
+        className={cx(
+          "flex min-w-0 flex-col gap-3 md:min-h-0 md:flex-1",
+          scroll && "md:overflow-y-auto",
+        )}
+      >
+        {children}
+      </div>
     </div>
   );
 }

@@ -9,15 +9,14 @@ export const INPUT =
 // หัวคอลัมน์ทุกช่องจัดกึ่งกลาง (ห้ามใส่ text-left/right ซ้อนที่ th) · เซลล์ข้อมูลจัดตามชนิดข้อมูลที่ td เอง
 export const TH =
   "sticky top-0 z-10 whitespace-nowrap border-b border-r border-border bg-surface-2 px-2 py-2 text-center text-[12px] font-semibold text-fg-muted shadow-[inset_-1px_0_0_var(--border),inset_0_-1px_0_var(--border)] last:border-r-0 last:shadow-[inset_0_-1px_0_var(--border)]";
-// กล่องตาราง (เจ้าของเลือกแบบ ก 1 ธ.ค. 2026: หัวตารางค้างทุกจอ):
-//   md ขึ้นไป เลื่อนแนวตั้งในกล่อง + หัวตาราง sticky · ความสูงสูงสุด = ความสูงจอ − topbar − ขอบเล็กน้อย (0.75rem)
-//   → เลื่อนหน้าให้กล่องชนใต้ topbar แล้วเห็นกล่องครบทั้งกล่อง (ขอบล่าง + แถบเลื่อนอยู่ในจอ) แม้จอโน้ตบุ๊กเตี้ย ~590px
-//   เดิมเผื่อ 9rem → จอเตี้ยกล่องเกินจอ ขอบล่างอยู่ใต้รอยพับ ล้อเมาส์เลื่อนในกล่องก่อน ดูเหมือนตารางกับปฏิทินแย่งกันเลื่อน
+// กล่องตาราง (เจ้าของ 2 ธ.ค. 2026: "หน้าพอดีจอ ไม่มีแถบเลื่อนซ้อน เลื่อนเฉพาะในตาราง"):
+//   md ขึ้นไป: หน้าสูงพอดีจอ (page.tsx) · กล่องตารางกินพื้นที่ที่เหลือ (flex-1) แล้วเลื่อนเอง ทั้งแนวตั้ง/แนวนอน หัวตาราง sticky
+//   min-h-[14rem]: จอเตี้ยมากจนตารางเหลือน้อยกว่านี้ → หน้าเลื่อนได้เองแทน (ไม่ให้ตารางแคบจนใช้ไม่ได้)
 //   มือถือ (< md): ไม่จำกัดความสูง ปล่อยหน้าเลื่อนปกติ
 // หมายเหตุ: class ต้องเขียนเต็มในสตริง (ห้ามต่อสตริง) เพื่อให้ Tailwind สแกนเจอ
 // @container: ให้แถวย่อย "ข้อมูลติดต่อ" ใช้ความกว้างที่มองเห็นของกล่อง (100cqw) แล้ว sticky left-0 ไม่เลื่อนหายตอนเลื่อนแนวนอน (ContactFields.tsx)
 export const TABLE_BOX =
-  "@container relative overflow-x-auto md:max-h-[calc(100dvh-var(--topbar-h)-0.75rem)] md:overflow-y-auto rounded-[var(--radius-card)] border border-border bg-surface";
+  "@container relative overflow-x-auto md:min-h-[14rem] md:flex-1 md:overflow-y-auto rounded-[var(--radius-card)] border border-border bg-surface";
 // เส้นตั้งคั่นคอลัมน์ = --border · เส้นนอนคั่นแถว = --border-strong (ชัดกว่า) · เซลล์สุดท้ายไม่มีเส้นขวา (กล่องมีขอบแล้ว)
 export const TD =
   "border-b border-r border-b-border-strong border-r-border px-1.5 py-1 align-middle last:border-r-0";

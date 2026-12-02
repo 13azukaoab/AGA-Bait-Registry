@@ -103,8 +103,25 @@ describe("PageTabs / TabPanel (ARIA)", () => {
     expect(html).toContain(
       '<div role="tabpanel" id="newjobs-panel-table" aria-labelledby="newjobs-tab-table" hidden="">',
     );
-    expect(html).toContain('<div role="tabpanel" id="newjobs-panel-calendar" aria-labelledby="newjobs-tab-calendar">');
+    // แท็บที่เปิดอยู่: ไม่มี hidden · md ขึ้นไปกินพื้นที่ที่เหลือใต้แถบแท็บ · แท็บที่ซ่อนไม่มี class จัดวาง (ไม่ไปทับ hidden)
+    expect(html).toContain(
+      '<div role="tabpanel" id="newjobs-panel-calendar" aria-labelledby="newjobs-tab-calendar" class="md:flex md:min-h-0 md:flex-1 md:flex-col">',
+    );
     expect(html).toContain("ร่างค้าง");
+  });
+  it("scroll: แท็บปฏิทินเลื่อนในแท็บเอง · แท็บตารางไม่เพิ่ม overflow (กล่องตารางเลื่อนเอง)", () => {
+    const cal = renderToStaticMarkup(
+      <TabPanel tab="calendar" active="calendar" scroll>
+        x
+      </TabPanel>,
+    );
+    const table = renderToStaticMarkup(
+      <TabPanel tab="table" active="table">
+        x
+      </TabPanel>,
+    );
+    expect(cal).toContain("md:overflow-y-auto");
+    expect(table).not.toContain("overflow");
   });
 });
 
