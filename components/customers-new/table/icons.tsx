@@ -28,6 +28,15 @@ export function TrashIcon() {
   );
 }
 
+/** ดินสอ — ปุ่มแก้ไขสัญญา */
+export function PencilIcon() {
+  return (
+    <Icon name="pencil">
+      <path d="M10.5 2.5l3 3L5.5 13.5 2 14l.5-3.5 8-8zM9 4l3 3" />
+    </Icon>
+  );
+}
+
 /** หน้าปัดนาฬิกา — ปุ่มดูประวัติการแก้ไข */
 export function HistoryIcon() {
   return (

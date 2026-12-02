@@ -18,7 +18,7 @@ import type { MasterData, SavedContract } from "../types";
 import { canReviewUnlinked, unlinkedStateOf } from "../unlinkedReview";
 import { TD } from "./columns";
 import { FileChip } from "./FileChip";
-import { HistoryIcon, TrashIcon } from "./icons";
+import { HistoryIcon, PencilIcon, TrashIcon } from "./icons";
 import { QuickAppointment } from "./QuickAppointment";
 
 /** แถวที่บันทึกแล้วหนึ่งแถว + ค่าที่คำนวณไว้ล่วงหน้า (savedView ใน NewContractsClient) */
@@ -226,11 +226,11 @@ export function SavedRow({
             type="button"
             onClick={() => onEdit(s)}
             disabled={editBlocked !== null}
-            aria-label={`แก้สัญญา ${s.contractNo}`}
-            title={editBlocked ?? "แก้สัญญานี้ (สาขาและชื่อลูกค้าแก้ไม่ได้)"}
-            className="mr-1 cursor-pointer rounded px-1.5 py-0.5 align-middle text-[12px] text-accent hover:bg-accent-soft focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
+            aria-label={`แก้ไขสัญญา ${s.contractNo}`}
+            title={editBlocked ?? "แก้ไขสัญญานี้ (สาขาและชื่อลูกค้าแก้ไม่ได้)"}
+            className="inline-flex min-h-7 min-w-7 cursor-pointer items-center justify-center rounded align-middle text-accent hover:bg-accent-soft focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent max-md:min-h-11 max-md:min-w-11"
           >
-            แก้
+            <PencilIcon />
           </button>
           <button
             type="button"

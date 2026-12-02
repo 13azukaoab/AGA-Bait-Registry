@@ -94,7 +94,10 @@ describe("SavedRow — แก้ทีละแถว", () => {
     expect(html).not.toContain(LOCK_TITLE);
     expect(html).not.toContain("opacity-60");
     expect(html).toContain('title="คลิกเพื่อนัดบริการ"');
-    expect(html).toContain('title="แก้สัญญานี้ (สาขาและชื่อลูกค้าแก้ไม่ได้)"');
+    expect(html).toContain('title="แก้ไขสัญญานี้ (สาขาและชื่อลูกค้าแก้ไม่ได้)"');
+    // ปุ่มแก้ไขเป็นไอคอนดินสอสีน้ำเงิน (ไม่ใช่ตัวอักษร "แก้") อยู่ก่อนปุ่มลบ
+    expect(html).toContain('data-icon="pencil"');
+    expect(html.indexOf('data-icon="pencil"')).toBeLessThan(html.indexOf('data-icon="trash"'));
     expect(html).toContain("<tr class=\"hover:bg-row-hover focus-within:bg-row-hover\">");
   });
   it("แถวลำดับคู่พื้นสลับสี · มีแถวอื่นกำลังแก้ = จางแทน", () => {
@@ -136,7 +139,7 @@ describe("SavedRow — ปุ่มท้ายแถว", () => {
   const host = { ...s, auditCount: 3 } as SavedContract;
   const button = (html: string, label: string) =>
     html.split("<button").find((b) => b.includes(`aria-label="${label}"`))!;
-  const EDIT = "แก้สัญญา CT26-0000001";
+  const EDIT = "แก้ไขสัญญา CT26-0000001";
   const DEL = "ลบสัญญา CT26-0000001";
   const HIST = "ดูประวัติการแก้ไข CT26-0000001";
 
