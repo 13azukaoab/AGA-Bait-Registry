@@ -17,6 +17,8 @@ export interface HistoryViewCtx extends FormatCtx {
   positionLabel: (code: string) => string | null;
   /** ป้ายทีมจาก id · ไม่รู้จัก = null */
   teamLabel: (id: string) => string | null;
+  /** ชื่อไทยของประเภทลูกค้าจากรหัส (customer_types) · ไม่รู้จัก/ไม่ส่งมา = แสดงรหัสเดิม */
+  customerTypeLabel?: (code: string) => string | null;
 }
 
 export type HistoryKind = "add" | "edit" | "remove";
@@ -58,6 +60,13 @@ function money(c: FieldChange): FieldChange {
   return { ...c, before: fmt(c.before), after: fmt(c.after) };
 }
 
+/** แปลงค่ารหัสประเภทลูกค้า (house ฯลฯ) เป็นชื่อไทย — ช่องอื่นไม่แตะ */
+function localize(c: FieldChange, ctx: HistoryViewCtx): FieldChange {
+  if (c.key !== "customer_type" || !ctx.customerTypeLabel) return c;
+  const t = (v: string | null) => (v === null ? v : (ctx.customerTypeLabel!(v) ?? v));
+  return { ...c, before: t(c.before), after: t(c.after) };
+}
+
 const HIDDEN_KEYS: ReadonlySet<string> = new Set(["contract_id", "customer_id", "row_id", "station_id", "sort_order", "storage_path", "uploaded_by"]);
 
 export function actorLabel(
@@ -77,7 +86,7 @@ function teamIdOf(row: AuditRow): string | null {
 }
 
 export function buildHistoryItems(rows: readonly AuditRow[], ctx: HistoryViewCtx): HistoryItem[] {
-  return rows.map((row) => {
+  return rows.flatMap((row): HistoryItem[] => {
     const kind: HistoryKind = row.action === "insert" ? "add" : row.action === "delete" ? "remove" : "edit";
     const actor = actorLabel(row, ctx);
     const tableLabel = TABLE_LABEL[row.tableName] ?? row.tableName;
@@ -88,7 +97,7 @@ export function buildHistoryItems(rows: readonly AuditRow[], ctx: HistoryViewCtx
       const label = (id && ctx.teamLabel(id)) || "(ไม่ทราบชื่อ)";
       const headline =
         row.action === "delete" ? `เอาทีม ${label} ออก` : row.action === "insert" ? `เพิ่มทีม ${label}` : `แก้ทีม ${label}`;
-      return { ...base, headline, changes: [], collapsed: false };
+      return [{ ...base, headline, changes: [], collapsed: false }];
     }
 
     if (row.tableName === "customer_phones") {
@@ -97,34 +106,38 @@ export function buildHistoryItems(rows: readonly AuditRow[], ctx: HistoryViewCtx
       if (row.action !== "update") {
         const verb = row.action === "insert" ? "เพิ่ม" : "ลบ";
         const tag = typeof rec?.label === "string" && rec.label.trim() !== "" ? ` (${rec.label.trim()})` : "";
-        return { ...base, headline: `${verb}เบอร์โทร ${phone}${tag}`.trim(), changes: [], collapsed: false };
+        return [{ ...base, headline: `${verb}เบอร์โทร ${phone}${tag}`.trim(), changes: [], collapsed: false }];
       }
       const changes = describeAudit(row, ctx).changes.filter((c) => !HIDDEN_KEYS.has(c.key));
-      return { ...base, headline: changes.length > 0 ? "" : "แก้เบอร์โทร", changes, collapsed: false };
+      // ไม่มีช่องที่คนเห็นเปลี่ยน = ระบบปรับค่าภายใน ไม่ใช่การแก้ของคน → ซ่อนทั้งแถว
+      return changes.length > 0 ? [{ ...base, headline: "", changes, collapsed: false }] : [];
     }
 
     if (row.tableName === "contract_files") {
       // แสดงแค่ชื่อไฟล์ (ไม่โชว์ path/URL ในที่เก็บไฟล์)
       const rec = row.action === "delete" ? row.oldData : (row.newData ?? row.oldData);
       const name = typeof rec?.file_name === "string" && rec.file_name.trim() !== "" ? rec.file_name : "(ไม่ทราบชื่อ)";
-      if (row.action === "insert") return { ...base, headline: `แนบไฟล์ ${name}`, changes: [], collapsed: false };
-      if (row.action === "delete") return { ...base, headline: `ลบไฟล์ ${name}`, changes: [], collapsed: false };
+      if (row.action === "insert") return [{ ...base, headline: `แนบไฟล์ ${name}`, changes: [], collapsed: false }];
+      if (row.action === "delete") return [{ ...base, headline: `ลบไฟล์ ${name}`, changes: [], collapsed: false }];
       const replaced = row.oldData?.is_current === true && row.newData?.is_current === false;
-      if (replaced) return { ...base, headline: `ไฟล์ ${name} ถูกแทนที่ด้วยเวอร์ชันใหม่`, changes: [], collapsed: false };
+      if (replaced) return [{ ...base, headline: `ไฟล์ ${name} ถูกแทนที่ด้วยเวอร์ชันใหม่`, changes: [], collapsed: false }];
       const fileChanges = describeAudit(row, ctx).changes.filter((c) => !HIDDEN_KEYS.has(c.key));
-      return { ...base, headline: fileChanges.length > 0 ? `แก้ไฟล์ ${name}` : `ไฟล์ ${name} (ระบบปรับค่าภายใน)`, changes: fileChanges, collapsed: false };
+      return fileChanges.length > 0 ? [{ ...base, headline: `แก้ไฟล์ ${name}`, changes: fileChanges, collapsed: false }] : [];
     }
 
     const d = describeAudit(row, ctx);
-    const changes = d.changes.filter((c) => !HIDDEN_KEYS.has(c.key)).map(money);
+    const changes = d.changes.filter((c) => !HIDDEN_KEYS.has(c.key)).map(money).map((c) => localize(c, ctx));
+    if (row.action === "update" && changes.length === 0) return []; // ระบบปรับค่าภายใน → ซ่อน
     const multi = row.action !== "update";
-    return {
-      ...base,
-      // แก้ที่มีช่องให้ดู: ป้าย "แก้ไข · สัญญา" บอกอยู่แล้ว ไม่ต้องมีหัวซ้ำ
-      headline: multi || changes.length === 0 ? d.headline : "",
-      changes,
-      collapsed: multi && changes.length > 0,
-    };
+    return [
+      {
+        ...base,
+        // แก้ที่มีช่องให้ดู: ป้าย "แก้ไข · สัญญา" บอกอยู่แล้ว ไม่ต้องมีหัวซ้ำ
+        headline: multi || changes.length === 0 ? d.headline : "",
+        changes,
+        collapsed: multi && changes.length > 0,
+      },
+    ];
   });
 }
 

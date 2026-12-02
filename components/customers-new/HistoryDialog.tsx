@@ -122,7 +122,7 @@ export function HistoryDialog({
   contractId: string;
   contractNo: string;
   customerId: string;
-  master: Pick<MasterData, "branches" | "teams">;
+  master: Pick<MasterData, "branches" | "teams" | "customerTypes">;
   onClose: () => void;
 }) {
   const [loaded, setLoaded] = useState<Loaded | "denied" | null>(null);
@@ -141,7 +141,9 @@ export function HistoryDialog({
     if (!loaded || loaded === "denied") return [];
     const branchById = new Map(master.branches.map((b) => [b.id, b.name]));
     const teamById = new Map(master.teams.map((t) => [t.id, `${t.code} · ${TEAM_KIND_LABEL[t.kind]}`]));
+    const typeByCode = new Map(master.customerTypes.map((t) => [t.code, t.label]));
     return buildHistoryItems(loaded.rows, {
+      customerTypeLabel: (code) => typeByCode.get(code) ?? null,
       branchName: (id) => branchById.get(id) ?? null,
       personName: (id) => loaded.people.get(id) ?? null,
       positionLabel: (code) => loaded.positions.get(code) ?? null,

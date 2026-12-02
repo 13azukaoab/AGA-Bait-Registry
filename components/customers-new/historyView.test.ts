@@ -9,6 +9,7 @@ const ctx: HistoryViewCtx = {
   personName: (id) => (id === "u1" ? "สมชาย ใจดี" : null),
   positionLabel: (c) => (c === "PM" ? "ผู้จัดการ" : null),
   teamLabel: (id) => (id === "t1" ? "A · ทีมบริการ" : null),
+  customerTypeLabel: (c) => (c === "house" ? "บ้านเดี่ยว" : null),
 };
 
 const row = (over: Partial<AuditRow>): AuditRow => ({
@@ -89,10 +90,8 @@ describe("buildHistoryItems", () => {
     expect(x!.headline).toContain("CT26-0000001");
   });
 
-  it("update ที่ไม่มีช่องที่คนเห็นเปลี่ยน → บอกว่าระบบปรับค่าภายใน", () => {
-    const [x] = buildHistoryItems([row({ oldData: { updated_at: "a" }, newData: { updated_at: "b" } })], ctx);
-    expect(x!.changes).toEqual([]);
-    expect(x!.headline).toContain("ระบบปรับค่าภายใน");
+  it("update ที่ไม่มีช่องที่คนเห็นเปลี่ยน (ระบบปรับค่าภายใน) → ซ่อนทั้งแถว", () => {
+    expect(buildHistoryItems([row({ oldData: { updated_at: "a" }, newData: { updated_at: "b" } })], ctx)).toEqual([]);
   });
 });
 
@@ -104,6 +103,18 @@ describe("ประวัติลูกค้า (customers / customer_phones)"
     );
     expect(x).toMatchObject({ kind: "edit", tableLabel: "ลูกค้า" });
     expect(x!.changes[0]).toMatchObject({ before: "เดิม", after: "ใหม่" });
+  });
+
+  it("ประเภทลูกค้า: แสดงชื่อไทย (รหัสที่ไม่รู้จักคงเดิม)", () => {
+    const [ins, upd] = buildHistoryItems(
+      [
+        row({ id: "i", tableName: "customers", contractId: null, action: "insert", newData: { name: "ก", customer_type: "house" } }),
+        row({ id: "u", tableName: "customers", contractId: null, oldData: { customer_type: "house" }, newData: { customer_type: "zzz" } }),
+      ],
+      ctx,
+    );
+    expect(ins!.changes.find((c) => c.key === "customer_type")).toMatchObject({ after: "บ้านเดี่ยว" });
+    expect(upd!.changes[0]).toMatchObject({ before: "บ้านเดี่ยว", after: "zzz" });
   });
 
   it("เพิ่ม/ลบเบอร์โทร: บอกเบอร์ ไม่มีรายการช่อง (ซ่อน customer_id / sort_order)", () => {
@@ -163,6 +174,7 @@ describe("ไฟล์แนบ (contract_files)", () => {
       ],
       ctx,
     );
+    expect(buildHistoryItems([row({ tableName: "contract_files", oldData: old, newData: { ...old } })], ctx)).toEqual([]);
     expect(rep!.headline).toBe("ไฟล์ a.pdf ถูกแทนที่ด้วยเวอร์ชันใหม่");
     expect(other!.changes.map((c) => c.key)).toEqual(["reason"]);
   });
