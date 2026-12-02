@@ -8,7 +8,7 @@ describe("หัวตารางค้าง (sticky header)", () => {
   const src = readFileSync(new URL("./table/columns.ts", import.meta.url), "utf8");
   it("th ใช้ sticky top-0 พื้นทึบ และกล่องตารางจำกัดความสูง + เลื่อนแนวตั้ง", () => {
     expect(src).toMatch(/const TH =\s*"sticky top-0 z-10[^"]*bg-surface-2/);
-    expect(src).toMatch(/const TABLE_BOX =\s*"[^"]*md:min-h-\[14rem\] md:flex-1 md:overflow-y-auto/);
+    expect(src).toMatch(/const TABLE_BOX =\s*"[^"]*md:min-h-\[12rem\] md:flex-1 md:overflow-y-auto/);
   });
 });
 

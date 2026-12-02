@@ -670,7 +670,8 @@ export function NewContractsClient({
     <div className="flex flex-col gap-3 md:h-full">
       <div>
         <h1 className="m-0 text-xl font-bold">เปิดงาน · เพิ่มลูกค้าเข้าระบบ</h1>
-        <p className="m-0 mt-1 text-[13px] text-fg-muted">
+        {/* จอเตี้ย (สูง ≤ 700px): ซ่อนบรรทัดอธิบาย ให้พื้นที่ตารางมากขึ้น */}
+        <p className="m-0 mt-1 text-[13px] text-fg-muted [@media(max-height:700px)]:hidden">
           บันทึกงานที่เปิดใหม่ → ไหลเข้าทะเบียนบริการให้หัวหน้างานใช้ต่อ
           {role === "admin" ? " · คุณบันทึกได้เฉพาะสาขาในขอบเขตของบัญชี" : ""}
         </p>
