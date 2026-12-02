@@ -94,13 +94,11 @@ export function downloadBlob(blob: Blob, fileName: string): void {
 /** แปลง element เป็น PNG (ฟอนต์ Noto Sans Thai · 2 เท่า · พื้นหลังตามธีม) */
 export async function captureCalendarPng(node: HTMLElement): Promise<Blob> {
   const { toBlob } = await import("html-to-image");
-  // รอฟอนต์พร้อมก่อน ไม่งั้นรูปจะเป็นฟอนต์สำรอง
-  await document.fonts.load('500 14px "Noto Sans Thai"', "ปฏิทิน").catch(() => undefined);
+  // รอฟอนต์ของหน้า (Noto Sans Thai ผ่าน next/font) พร้อมก่อน ไม่งั้นรูปจะเป็นฟอนต์สำรอง
   await document.fonts.ready;
   const backgroundColor = getComputedStyle(document.body).backgroundColor || undefined;
   const blob = await toBlob(node, {
     pixelRatio: 2,
-    cacheBust: true,
     backgroundColor,
     // element ถูกวางนอกจอ — ล้างตำแหน่งในสำเนาที่ถ่าย
     style: { position: "static", left: "0", top: "0" },

@@ -13,6 +13,7 @@
  *     ยอดรวม/แบนเนอร์รอนัด/จำนวนต่อวัน ตามตัวกรองกลุ่มนี้ทั้งหมด
  *   * สีทั้งหมดอ้าง CSS variable (heat ผสมจาก --accent กับ --surface ด้วย color-mix · ไม่มี hex)
  */
+import { createPortal } from "react-dom";
 import { useCallback, useMemo, useRef, useState } from "react";
 
 import { Button, Chip, Field, TierBadge, Toast, cx } from "@/components/ui";
@@ -263,10 +264,12 @@ export function CalendarSection({
   const openerRef = useRef<HTMLElement | null>(null);
 
   const { zoneId: urlZone, branchId: urlBranch, teamId: urlTeam } = urlFilter;
-  const location = useMemo(
-    () => normalizeLocationFilter({ zoneId: urlZone, branchId: urlBranch, teamId: urlTeam }, master),
-    [urlZone, urlBranch, urlTeam, master],
-  );
+  const teamOptions = useMemo(() => teamFilterOptions(master.teams, jobs), [master.teams, jobs]);
+  const location = useMemo(() => {
+    const n = normalizeLocationFilter({ zoneId: urlZone, branchId: urlBranch, teamId: urlTeam }, master);
+    // ทีมที่ไม่อยู่ในรายการให้เลือก (เช่น ทีมปิดแล้วที่ไม่มีงานในเดือนนี้) = ทั้งหมด — ให้ตรงกับที่ช่องเลือกแสดง
+    return teamOptions.some((t) => t.id === n.teamId) ? n : { ...n, teamId: "" };
+  }, [urlZone, urlBranch, urlTeam, master, teamOptions]);
   // ทุกตัวกรองมีผลเท่ากัน — ยอดรวม/รอนัด/นอกเดือน/ช่องวัน คิดจากรายการเดียวกัน
   const shown = useMemo(
     () => groupJobsByDay(filterJobs(filterJobsByLocation(jobs, location), filter), month),
@@ -287,11 +290,11 @@ export function CalendarSection({
       calendarImageTitle(month, {
         zoneName: master.zones.find((z) => z.id === location.zoneId)?.name,
         branchName: master.branches.find((b) => b.id === location.branchId)?.name,
-        teamLabel: teamFilterOptions(master.teams, jobs).find((t) => t.id === location.teamId)?.label,
+        teamLabel: teamOptions.find((t) => t.id === location.teamId)?.label,
         sale: filter.sale,
         tier: filter.tier,
       }),
-    [month, master, jobs, location, filter],
+    [month, master, teamOptions, location, filter],
   );
 
   const copyImage = () => {
@@ -465,7 +468,13 @@ export function CalendarSection({
         </div>
       </div>
 
-      {capturing ? <CalendarImageView ref={imageRef} title={imageTitle} total={totals.inMonth} weeks={weeks} byDay={shown.byDay} /> : null}
+      {/* วางที่ body ผ่าน portal — ถ้าผู้ใช้สลับไปแท็บตารางระหว่างสร้างรูป กล่องที่ถ่ายจะไม่ถูกซ่อนตามแท็บ */}
+      {capturing && typeof document !== "undefined"
+        ? createPortal(
+            <CalendarImageView ref={imageRef} title={imageTitle} total={totals.inMonth} weeks={weeks} byDay={shown.byDay} />,
+            document.body,
+          )
+        : null}
 
       <Toast
         message={toast}
