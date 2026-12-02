@@ -3,6 +3,7 @@ import { Noto_Sans_Thai } from "next/font/google";
 import "./globals.css";
 import { Clarity } from "@/components/analytics/Clarity";
 import { ServiceWorkerRegister } from "@/components/shell/ServiceWorkerRegister";
+import { APP_ICONS, APP_THEME_COLOR } from "@/lib/pwa/appIcons";
 
 // ฟอนต์ Noto Sans Thai (SPEC §3) — ผูกเป็น CSS variable ใช้ใน globals.css
 const notoSansThai = Noto_Sans_Thai({
@@ -15,6 +16,14 @@ export const metadata: Metadata = {
   title: "AGA Bait Registry",
   description: "ระบบทะเบียนบริการ Bait — Advance Group Asia (AGA)",
   manifest: "/manifest.webmanifest",
+  // ไอคอนสร้างโดย scripts/build-app-icons.mjs (ชื่อไฟล์มี hash กัน cache เก่า) · favicon.ico อยู่ที่ public/favicon.ico
+  icons: {
+    icon: [
+      { url: "/favicon.ico", sizes: "any" },
+      { url: APP_ICONS.favicon32, sizes: "32x32", type: "image/png" },
+    ],
+    apple: [{ url: APP_ICONS.appleTouch, sizes: "180x180", type: "image/png" }],
+  },
   applicationName: "AGA Bait Registry",
   appleWebApp: {
     capable: true,
@@ -24,7 +33,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#1f5fa8",
+  themeColor: APP_THEME_COLOR,
 };
 
 export default function RootLayout({
