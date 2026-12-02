@@ -8,11 +8,13 @@
  *  - ไม่ส่ง message (หรือว่าง) = ไม่แสดงอะไร — หน้าที่เรียกใช้เป็นคนถือ state ว่าจะแสดงเมื่อไหร่
  *  - เป็น client component เพราะใช้ตัวจับเวลา (useEffect)
  */
-import { useEffect } from "react";
+import { useEffect, type ReactNode } from "react";
 import { cx } from "./cx";
 
 export type ToastProps = {
   message: string;
+  /** ไอคอนนำหน้าข้อความ (ไอคอนเส้น ไม่ใช้ตัวอักษรพิเศษ) */
+  icon?: ReactNode;
   /** เรียกเมื่อครบเวลาหรือผู้ใช้กดปิด — ถ้าไม่ส่งจะไม่มีปุ่มปิดและไม่หายเอง */
   onClose?: () => void;
   /** เวลาที่แสดงก่อนหายเอง (มิลลิวินาที) · 0 = ไม่หายเอง */
@@ -20,7 +22,7 @@ export type ToastProps = {
   className?: string;
 };
 
-export function Toast({ message, onClose, durationMs = 4000, className }: ToastProps) {
+export function Toast({ message, icon, onClose, durationMs = 4000, className }: ToastProps) {
   useEffect(() => {
     if (!message || !onClose || durationMs <= 0) return;
     const timer = window.setTimeout(onClose, durationMs);
@@ -39,6 +41,7 @@ export function Toast({ message, onClose, durationMs = 4000, className }: ToastP
         className,
       )}
     >
+      {icon}
       <span>{message}</span>
       {onClose ? (
         <button
