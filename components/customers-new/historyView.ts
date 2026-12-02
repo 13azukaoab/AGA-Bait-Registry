@@ -96,7 +96,8 @@ export function buildHistoryItems(rows: readonly AuditRow[], ctx: HistoryViewCtx
       const phone = typeof rec?.phone === "string" && rec.phone.trim() !== "" ? rec.phone : "";
       if (row.action !== "update") {
         const verb = row.action === "insert" ? "เพิ่ม" : "ลบ";
-        return { ...base, headline: `${verb}เบอร์โทร ${phone}`.trim(), changes: [], collapsed: false };
+        const tag = typeof rec?.label === "string" && rec.label.trim() !== "" ? ` (${rec.label.trim()})` : "";
+        return { ...base, headline: `${verb}เบอร์โทร ${phone}${tag}`.trim(), changes: [], collapsed: false };
       }
       const changes = describeAudit(row, ctx).changes.filter((c) => !HIDDEN_KEYS.has(c.key));
       return { ...base, headline: changes.length > 0 ? "" : "แก้เบอร์โทร", changes, collapsed: false };

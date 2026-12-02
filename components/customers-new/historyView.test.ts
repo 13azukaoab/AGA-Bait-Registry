@@ -109,12 +109,12 @@ describe("ประวัติลูกค้า (customers / customer_phones)"
   it("เพิ่ม/ลบเบอร์โทร: บอกเบอร์ ไม่มีรายการช่อง (ซ่อน customer_id / sort_order)", () => {
     const [add, del] = buildHistoryItems(
       [
-        row({ id: "a", tableName: "customer_phones", action: "insert", newData: { customer_id: "cu1", phone: "0812345678", sort_order: 0 } }),
+        row({ id: "a", tableName: "customer_phones", action: "insert", newData: { customer_id: "cu1", phone: "0812345678", label: "มือถือ", sort_order: 0 } }),
         row({ id: "d", tableName: "customer_phones", action: "delete", oldData: { customer_id: "cu1", phone: "0899999999" } }),
       ],
       ctx,
     );
-    expect(add).toMatchObject({ kind: "add", tableLabel: "เบอร์โทร", headline: "เพิ่มเบอร์โทร 0812345678", changes: [] });
+    expect(add).toMatchObject({ kind: "add", tableLabel: "เบอร์โทร", headline: "เพิ่มเบอร์โทร 0812345678 (มือถือ)", changes: [] });
     expect(del).toMatchObject({ kind: "remove", headline: "ลบเบอร์โทร 0899999999", changes: [] });
   });
 
