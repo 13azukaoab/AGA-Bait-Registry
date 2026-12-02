@@ -4,6 +4,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
+import type { UserRole } from "@/lib/db/types";
 import { TIER_RULES } from "@/lib/rules/__fixtures__/tierRules";
 
 import type { SavedContract } from "../types";
@@ -36,8 +37,6 @@ const s = {
   valueTotal: 99510,
   teamIds: [],
   files: [],
-  auditCount: 0,
-  auditCountFailed: false,
   createdAt: "2026-11-01T00:00:00+00:00",
   updatedAt: "2026-11-12T10:00:00+00:00",
 } as unknown as SavedContract;
@@ -53,7 +52,7 @@ const v = {
 function render(
   over: {
     anotherRowEditing?: boolean;
-    role?: "host" | "admin";
+    role?: UserRole;
     contract?: SavedContract;
     rowNo?: number;
     warn?: string;
@@ -136,21 +135,21 @@ describe("SavedRow — แก้ทีละแถว", () => {
 });
 
 describe("SavedRow — ปุ่มท้ายแถว", () => {
-  const host = { ...s, auditCount: 3 } as SavedContract;
   const button = (html: string, label: string) =>
     html.split("<button").find((b) => b.includes(`aria-label="${label}"`))!;
   const EDIT = "แก้ไขสัญญา CT26-0000001";
   const DEL = "ลบสัญญา CT26-0000001";
   const HIST = "ดูประวัติการแก้ไข CT26-0000001";
 
-  it("ลำดับ: แก้ · ลบ · ประวัติ (คงป้ายจำนวนครั้ง)", () => {
-    const html = render({ role: "host", contract: host });
+  it("ลำดับ: แก้ · ลบ · ประวัติ (ไม่มีป้ายจำนวนครั้ง)", () => {
+    const html = render({ role: "host" });
     const at = [EDIT, DEL, HIST].map((l) => html.indexOf(`aria-label="${l}"`));
     expect(at[0]).toBeGreaterThan(-1);
     expect(at[1]).toBeGreaterThan(at[0]!);
     expect(at[2]).toBeGreaterThan(at[1]!);
     expect(button(html, HIST)).toContain('data-icon="history"');
-    expect(button(html, HIST)).toContain(">3</span>");
+    // v0.13.0: ไม่แสดงตัวเลขจำนวนครั้งบนไอคอนอีก
+    expect(button(html, HIST)).not.toContain("<span");
     expect(html).not.toContain("⟲");
   });
   it("ปุ่มลบเป็นถังขยะสีแดง คง aria-label/title · จอเล็กสูง 44px (กันพื้นที่แตะชิปนัดล้นแถว)", () => {
@@ -165,15 +164,13 @@ describe("SavedRow — ปุ่มท้ายแถว", () => {
   it("ล็อกอยู่: ปุ่มลบ disabled", () => {
     expect(button(render({ anotherRowEditing: true }), DEL)).toContain('disabled=""');
   });
-  it("auditCount = null (ไม่ใช่ host): ไม่มีปุ่มประวัติ", () => {
-    const html = render({ contract: { ...s, auditCount: null } as unknown as SavedContract });
-    expect(html).not.toContain(HIST);
-    expect(html).not.toContain('data-icon="history"');
-  });
-  it("นับประวัติไม่สำเร็จ: ตัวแจ้งอยู่ตำแหน่งเดียวกับปุ่มประวัติ (หลังปุ่มลบ)", () => {
-    const html = render({ role: "host", contract: { ...s, auditCountFailed: true } as SavedContract });
-    expect(html.indexOf('aria-label="นับประวัติการแก้ไขไม่สำเร็จ"')).toBeGreaterThan(
-      html.indexOf(`aria-label="${DEL}"`),
-    );
+  it("host และ admin เห็นปุ่มประวัติ · role อื่นไม่เห็น", () => {
+    expect(render({ role: "host" })).toContain(HIST);
+    expect(render({ role: "admin" })).toContain(HIST);
+    for (const role of ["recorder", "viewer"] as const) {
+      const html = render({ role });
+      expect(html).not.toContain(HIST);
+      expect(html).not.toContain('data-icon="history"');
+    }
   });
 });

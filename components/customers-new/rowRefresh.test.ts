@@ -43,8 +43,6 @@ const row = (over: Partial<SavedContract>): SavedContract => ({
   createdAt: OLD,
   updatedAt: OLD,
   files: [],
-  auditCount: null,
-  auditCountFailed: false,
   ...over,
 });
 

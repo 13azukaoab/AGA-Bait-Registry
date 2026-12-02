@@ -43,8 +43,6 @@ function saved(over: Partial<SavedContract>): SavedContract {
     createdAt: "2026-11-20T00:00:00+00:00",
     updatedAt: "2026-11-20T00:00:00+00:00",
     files: [],
-    auditCount: null,
-    auditCountFailed: false,
     ...over,
   };
 }

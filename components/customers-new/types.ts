@@ -133,10 +133,6 @@ export interface SavedContract {
   /** เวลาแก้ล่าสุด (`contracts.updated_at` ตามที่ DB คืน) — ส่งกลับเป็น `p_expected_updated_at` ตอนแก้ (M12) */
   updatedAt: string;
   files: ContractFileRow[];
-  /** จำนวนครั้งที่แก้ใน audit_log — มีค่าเฉพาะ host (role อื่นอ่าน audit ไม่ได้) */
-  auditCount: number | null;
-  /** host แต่นับ audit ไม่ได้ (query ล้ม) — แสดง "โหลดไม่ได้" แทนตัวเลข */
-  auditCountFailed: boolean;
 }
 
 /** แถวที่กำลังกรอก (ยังไม่บันทึก) — ค่าช่องทั้งหมดเป็นข้อความตามที่ผู้ใช้พิมพ์ */

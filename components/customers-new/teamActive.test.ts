@@ -43,10 +43,8 @@ const saved: SavedContract = {
   valueTotal: 99510,
   teamIds: [A.id, OLD.id, OLD2.id],
   files: [],
-  auditCount: 1,
   createdAt: "2026-11-01T00:00:00+00:00",
   updatedAt: "2026-11-12T10:00:00.123456+00:00",
-  auditCountFailed: false,
 };
 
 const values = { branchId: "b1", termMonths: 12, valueTotal: 99510, endDate: "2027-09-30" };
