@@ -22,6 +22,11 @@ export interface CalendarJob {
   contractNo: string;
   customerName: string;
   branchName: string;
+  /** สาขา/เขตของสัญญา ("" = ไม่ทราบ) — ใช้กรองด้วย `calendarFilters.ts` */
+  branchId: string;
+  zoneId: string;
+  /** ทีมที่ผูกกับงาน (contract_teams) · ว่างได้ */
+  teamIds: string[];
   saleType: SaleType;
   /** วันที่นัดบริการ 'YYYY-MM-DD' (ว่าง = รอนัด) */
   date: string;
