@@ -8,12 +8,14 @@
  *   * ช่องวัน = ปุ่ม (aria-label "วันที่ · N งาน") · พื้นไล่เฉดตามจำนวนงาน (heat) · แต่ละงาน 1 บรรทัด "เวลา + ชื่อ" แถบสี Tier
  *   * กดวัน → popup (`Modal`) แสดงงานทั้งวัน · Esc/✕/กดฉากหลังปิด · โฟกัสกลับที่ช่องวันเดิม (<dialog> คืนให้เอง)
  *   * จอแคบ (<=620px): ช่องย่อเหลือวันที่ + จำนวน + จุดสี (ไม่โชว์ชื่อ) กันเลื่อนแนวนอน — ดูชื่อทั้งหมดใน popup
- *   * ตัวกรอง ประเภทงาน (New/Renew) + ขนาด (Tier) กรองเฉพาะที่แสดง — ยอดรวมในหัวคือทั้งเดือน
+ *   * ตัวกรอง ประเภทงาน (New/Renew) + ขนาด (Tier) กรองเฉพาะช่องวัน — ยอดรวมในหัวตามตัวกรองเขต/สาขา/ทีม แต่ไม่ตามสองตัวนี้
+ *   * ตัวกรอง เขต/สาขา/ทีม (`calendarFilters.ts`) อยู่ใน URL (`?zone&branch&team`) — หน้าหลักเป็นคนเขียน URL ส่งค่ามาทาง `urlFilter`
+ *     ยอดรวม/แบนเนอร์รอนัด/จำนวนต่อวัน ตามตัวกรองกลุ่มนี้ทั้งหมด
  *   * สีทั้งหมดอ้าง CSS variable (heat ผสมจาก --accent กับ --surface ด้วย color-mix · ไม่มี hex)
  */
 import { useMemo, useRef, useState } from "react";
 
-import { Chip, TierBadge, cx } from "@/components/ui";
+import { Chip, Field, TierBadge, cx } from "@/components/ui";
 import { formatDmy } from "@/lib/dates/dmy";
 import { monthLabel } from "@/lib/service/months";
 
@@ -27,7 +29,16 @@ import {
   type CalendarJob,
   type TierGroup,
 } from "./calendar";
+import {
+  applyLocationChange,
+  branchChoicesForZone,
+  filterJobsByLocation,
+  normalizeLocationFilter,
+  teamFilterOptions,
+  type LocationFilter,
+} from "./calendarFilters";
 import { Modal } from "./Modal";
+import type { MasterData } from "./types";
 
 const WEEKDAYS = ["อา", "จ", "อ", "พ", "พฤ", "ศ", "ส"] as const;
 /** ชื่อวันเต็มสำหรับ aria-label / หัว popup */
@@ -132,14 +143,107 @@ function SegGroup<T extends string>({
   );
 }
 
-export function CalendarSection({ month, jobs }: { month: string; jobs: CalendarJob[] }) {
+/** เลือก เขต / สาขา / ทีม — หน้าตาเดียวกับ FilterBar ของตาราง · สูง 44px+ บนจอแคบ */
+export function LocationFilters({
+  value,
+  master,
+  jobs,
+  onChange,
+}: {
+  value: LocationFilter;
+  master: Pick<MasterData, "zones" | "branches" | "teams">;
+  jobs: readonly Pick<CalendarJob, "teamIds">[];
+  onChange: (next: LocationFilter) => void;
+}) {
+  const branches = branchChoicesForZone(master.branches, value.zoneId);
+  const teams = teamFilterOptions(master.teams, jobs);
+  // บนจอแคบ (<md) ช่องสูง ≥ 44px และกว้างเต็มแถว/ครึ่งแถว
+  const selectClass = "max-md:min-h-11";
+  return (
+    <div className="flex flex-wrap items-end gap-3" role="group" aria-label="ตัวกรองเขต สาขา ทีม">
+      <Field label="เขต" className="w-[120px] max-md:min-w-[140px] max-md:flex-1">
+        {(c) => (
+          <select
+            {...c}
+            className={cx(c.className, selectClass)}
+            value={value.zoneId}
+            onChange={(e) => onChange(applyLocationChange(value, { zoneId: e.target.value }))}
+          >
+            <option value="">ทั้งหมด</option>
+            {master.zones.map((z) => (
+              <option key={z.id} value={z.id}>
+                {z.name}
+              </option>
+            ))}
+          </select>
+        )}
+      </Field>
+      <Field label="สาขา" className="w-[150px] max-md:min-w-[140px] max-md:flex-1">
+        {(c) => (
+          <select
+            {...c}
+            className={cx(c.className, selectClass)}
+            value={value.branchId}
+            onChange={(e) => onChange(applyLocationChange(value, { branchId: e.target.value }))}
+          >
+            <option value="">ทั้งหมด</option>
+            {branches.map((b) => (
+              <option key={b.id} value={b.id}>
+                {b.name}
+              </option>
+            ))}
+          </select>
+        )}
+      </Field>
+      <Field label="ทีม" className="w-[170px] max-md:min-w-[140px] max-md:flex-1">
+        {(c) => (
+          <select
+            {...c}
+            className={cx(c.className, selectClass)}
+            value={value.teamId}
+            onChange={(e) => onChange(applyLocationChange(value, { teamId: e.target.value }))}
+          >
+            <option value="">ทั้งหมด</option>
+            {teams.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.label}
+              </option>
+            ))}
+          </select>
+        )}
+      </Field>
+    </div>
+  );
+}
+
+export function CalendarSection({
+  month,
+  jobs,
+  master,
+  urlFilter,
+  onFilterChange,
+}: {
+  month: string;
+  jobs: CalendarJob[];
+  master: Pick<MasterData, "zones" | "branches" | "teams">;
+  /** ค่าดิบจาก URL (?zone&branch&team) — id ที่ไม่รู้จัก = ทั้งหมด */
+  urlFilter: LocationFilter;
+  /** หน้าหลักเขียนค่าใหม่ลง URL แล้วส่งกลับมาทาง `urlFilter` */
+  onFilterChange: (next: LocationFilter) => void;
+}) {
   const [filter, setFilter] = useState<CalendarFilter>({ sale: "all", tier: "all" });
   const [openDay, setOpenDay] = useState<string | null>(null);
   const openerRef = useRef<HTMLElement | null>(null);
 
-  // ยอดรวม/รอนัด/นอกเดือน ไม่เปลี่ยนตามตัวกรอง · ตัวกรองมีผลกับช่องวันเท่านั้น
-  const totals = useMemo(() => groupJobsByDay(jobs, month), [jobs, month]);
-  const shown = useMemo(() => groupJobsByDay(filterJobs(jobs, filter), month), [jobs, filter, month]);
+  const { zoneId: urlZone, branchId: urlBranch, teamId: urlTeam } = urlFilter;
+  const location = useMemo(
+    () => normalizeLocationFilter({ zoneId: urlZone, branchId: urlBranch, teamId: urlTeam }, master),
+    [urlZone, urlBranch, urlTeam, master],
+  );
+  // ยอดรวม/รอนัด/นอกเดือน ตามเขต/สาขา/ทีม · ประเภทงาน/Tier กรองเฉพาะช่องวัน
+  const locationJobs = useMemo(() => filterJobsByLocation(jobs, location), [jobs, location]);
+  const totals = useMemo(() => groupJobsByDay(locationJobs, month), [locationJobs, month]);
+  const shown = useMemo(() => groupJobsByDay(filterJobs(locationJobs, filter), month), [locationJobs, filter, month]);
   const weeks = useMemo(() => buildMonthWeeks(month), [month]);
   const filtering = filter.sale !== "all" || filter.tier !== "all";
 
@@ -177,7 +281,7 @@ export function CalendarSection({ month, jobs }: { month: string; jobs: Calendar
           </div>
         ) : null}
 
-        <div className="mb-3 flex flex-wrap items-center gap-x-5 gap-y-2">
+        <div className="mb-3 flex flex-wrap items-end gap-x-5 gap-y-2">
           <SegGroup label="ประเภทงาน" value={filter.sale} options={SALE_OPTIONS} onChange={(sale) => setFilter((f) => ({ ...f, sale }))} />
           <SegGroup
             label="ขนาด (Tier)"
@@ -186,6 +290,7 @@ export function CalendarSection({ month, jobs }: { month: string; jobs: Calendar
             tierColor
             onChange={(tier) => setFilter((f) => ({ ...f, tier }))}
           />
+          <LocationFilters value={location} master={master} jobs={jobs} onChange={onFilterChange} />
         </div>
 
         <div className="mb-3 flex flex-wrap items-center gap-2.5 text-[12px] text-fg-muted">

@@ -73,6 +73,7 @@ import { countPendingFiles } from "./pendingFiles";
 import { endDateWarning, tierFor } from "./rowCalc";
 import { FilterBar } from "./FilterBar";
 import { PageTabs, TabPanel } from "./PageTabs";
+import { LOCATION_PARAM, type LocationFilter } from "./calendarFilters";
 import { newJobsHref, parseTab, redoAfterTabSwitch, type NewJobsTab, shouldSwitchTab } from "./tabRoute";
 import { SaveBar } from "./SaveBar";
 import { SummaryChips } from "./SummaryChips";
@@ -181,6 +182,14 @@ export function NewContractsClient({
     else if (redo.kind === "refresh") refresh();
   }
 
+  /** ตัวกรองเขต/สาขา/ทีมของปฏิทินเก็บใน URL (replaceState แบบเดียวกับ changeTab · ดู tabRoute.ts) */
+  function changeCalendarFilter(next: LocationFilter) {
+    window.history.replaceState(null, "", newJobsHref(window.location.search, { location: next }));
+    const redo = redoAfterTabSwitch(routePending, pendingMonth.current, month);
+    if (redo.kind === "month") pushMonth(redo.month);
+    else if (redo.kind === "refresh") refresh();
+  }
+
   // ข้อมูลจาก server ชุดใหม่ (หลัง router.refresh) ถูกต้องที่สุด → ล้างค่าชั่วคราวทิ้ง
   useEffect(() => {
     setReloaded({});
@@ -211,6 +220,9 @@ export function NewContractsClient({
           contractNo: s.contractNo,
           customerName: s.customerName,
           branchName: branchById.get(s.branchId)?.name ?? "",
+          branchId: s.branchId,
+          zoneId: branchById.get(s.branchId)?.zoneId ?? "",
+          teamIds: s.teamIds,
           saleType: s.saleType,
           date: s.firstServiceDate,
           time: s.firstServiceTime,
@@ -850,7 +862,17 @@ export function NewContractsClient({
       </TabPanel>
 
       <TabPanel tab="calendar" active={tab} scroll>
-        <CalendarSection month={month} jobs={calendarJobs} />
+        <CalendarSection
+          month={month}
+          jobs={calendarJobs}
+          master={master}
+          urlFilter={{
+            zoneId: searchParams.get(LOCATION_PARAM.zoneId) ?? "",
+            branchId: searchParams.get(LOCATION_PARAM.branchId) ?? "",
+            teamId: searchParams.get(LOCATION_PARAM.teamId) ?? "",
+          }}
+          onFilterChange={changeCalendarFilter}
+        />
       </TabPanel>
 
       {/* ---------- กล่องโต้ตอบ ---------- */}
