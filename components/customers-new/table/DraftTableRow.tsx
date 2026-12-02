@@ -13,6 +13,7 @@ import { SERVICE_TIME_SLOTS, canSave, missingLabel, withInvalidDate } from "../d
 import { EDIT_LOCK_REASONS } from "../editRow";
 import { formatMoney, tierFor } from "../rowCalc";
 import { rowBgClass } from "../rowStyle";
+import { draftStatusChips } from "../rowStatus";
 import { BranchInput } from "../BranchInput";
 import { SellerInput } from "../SellerInput";
 import { TeamPicker } from "../TeamPicker";
@@ -509,15 +510,19 @@ export function DraftTableRow({
           />
         </td>
         <td className={cx(TD, "text-center")}>
-          {hasErrors ? (
-            <Chip tone="miss">{showErrors || missingLabel(c) ? missingLabel(c) : "ยังไม่ครบ"}</Chip>
-          ) : warn ? (
-            <Chip tone="pend">{warn}</Chip>
-          ) : c.pendingService ? (
-            <Chip tone="pend">รอนัดบริการ</Chip>
-          ) : (
-            <Chip tone="ok">ครบ</Chip>
-          )}
+          <div className="flex flex-col items-center gap-1">
+            {draftStatusChips({ hasErrors, warn, pendingService: c.pendingService }).map((kind) =>
+              kind === "missing" ? (
+                <Chip key={kind} tone="miss">{showErrors || missingLabel(c) ? missingLabel(c) : "ยังไม่ครบ"}</Chip>
+              ) : kind === "warn" ? (
+                <Chip key={kind} tone="pend">{warn}</Chip>
+              ) : kind === "pending" ? (
+                <Chip key={kind} tone="pend">รอนัดบริการ</Chip>
+              ) : (
+                <Chip key={kind} tone="ok">ครบ</Chip>
+              ),
+            )}
+          </div>
         </td>
         <td className={cx(TD, "text-center")}>
           {editing ? (

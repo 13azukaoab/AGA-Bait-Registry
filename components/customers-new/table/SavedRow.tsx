@@ -12,6 +12,7 @@ import { formatMoney, tierFor } from "../rowCalc";
 import { otherRowEditBlockReason, quickAppointmentBlockReason } from "../quickAppointment";
 import type { QuickAppointmentInput, QuickAppointmentResult } from "../quickAppointment";
 import { rowBgClass } from "../rowStyle";
+import { savedStatusChips } from "../rowStatus";
 import type { BranchOption } from "../branchMatch";
 import type { MasterData, SavedContract } from "../types";
 import { canReviewUnlinked, unlinkedStateOf } from "../unlinkedReview";
@@ -75,6 +76,12 @@ export function SavedRow({
   const hasPdf = v.hasPdf;
   const spCount = s.files.filter((f) => f.kind === "site_plan").length;
   // แก้ได้ทีละแถว: ระหว่างมีแถวอื่นกำลังแก้ ปุ่ม แก้ / ลบ ปิด (ชิป รอนัด ปิดใน QuickAppointment ด้วยกฎเดียวกัน)
+  const statusChips = savedStatusChips({
+    status: s.status,
+    missing: v.filterable.missing,
+    warn: v.warn,
+    pendingService: v.filterable.pendingService,
+  });
   const otherEditBlock = otherRowEditBlockReason(anotherRowEditing);
   const editBlocked = contractEditBlockReason(s.status, role) ?? otherEditBlock;
   const deleteBlocked = contractDeleteBlockReason(s.status) ?? otherEditBlock;
@@ -185,29 +192,34 @@ export function SavedRow({
           />
         </td>
         <td className={cx(TD, "text-center")}>
-          {s.status === "closed" ? (
-            <Chip tone="na" className="whitespace-nowrap">
-              🔒 ปิดสัญญาแล้ว
-            </Chip>
-          ) : s.status === "cancelled" ? (
-            <Chip tone="na">ยกเลิก</Chip>
-          ) : v.filterable.missing ? (
-            <Chip tone="miss">ขาด ผู้ขาย</Chip>
-          ) : v.warn ? (
-            <Chip tone="pend">{v.warn}</Chip>
-          ) : v.filterable.pendingService ? (
-            <QuickAppointment
-              s={s}
-              teams={teams}
-              label="รอนัดบริการ"
-              ariaSuffix=" (จากช่องสถานะ)"
-              blockReason={quickAppointmentBlockReason({ status: s.status, role, anotherRowEditing })}
-              onSubmit={onQuickAppoint}
-              onReload={onQuickReload}
-            />
-          ) : (
-            <Chip tone="ok">ครบ</Chip>
-          )}
+          <div className="flex flex-col items-center gap-1">
+            {statusChips.map((kind) =>
+              kind === "closed" ? (
+                <Chip key={kind} tone="na" className="whitespace-nowrap">
+                  🔒 ปิดสัญญาแล้ว
+                </Chip>
+              ) : kind === "cancelled" ? (
+                <Chip key={kind} tone="na">ยกเลิก</Chip>
+              ) : kind === "missing" ? (
+                <Chip key={kind} tone="miss">ขาด ผู้ขาย</Chip>
+              ) : kind === "warn" ? (
+                <Chip key={kind} tone="pend">{v.warn}</Chip>
+              ) : kind === "pending" ? (
+                <QuickAppointment
+                  key={kind}
+                  s={s}
+                  teams={teams}
+                  label="รอนัดบริการ"
+                  ariaSuffix=" (จากช่องสถานะ)"
+                  blockReason={quickAppointmentBlockReason({ status: s.status, role, anotherRowEditing })}
+                  onSubmit={onQuickAppoint}
+                  onReload={onQuickReload}
+                />
+              ) : (
+                <Chip key={kind} tone="ok">ครบ</Chip>
+              ),
+            )}
+          </div>
         </td>
         <td className={cx(TD, "whitespace-nowrap text-center")}>
           <button

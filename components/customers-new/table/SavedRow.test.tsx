@@ -51,9 +51,16 @@ const v = {
 } as unknown as SavedViewItem;
 
 function render(
-  over: { anotherRowEditing?: boolean; role?: "host" | "admin"; contract?: SavedContract; rowNo?: number } = {},
+  over: {
+    anotherRowEditing?: boolean;
+    role?: "host" | "admin";
+    contract?: SavedContract;
+    rowNo?: number;
+    warn?: string;
+  } = {},
 ) {
-  const item = over.contract ? ({ ...v, s: over.contract } as SavedViewItem) : v;
+  const base = over.warn ? ({ ...v, warn: over.warn } as SavedViewItem) : v;
+  const item = over.contract ? ({ ...base, s: over.contract } as SavedViewItem) : base;
   return renderToStaticMarkup(
     <table>
       <tbody>
@@ -107,6 +114,11 @@ describe("SavedRow — แก้ทีละแถว", () => {
     expect(html).toContain('aria-label="นัดบริการสัญญา CT26-0000001 (จากช่องสถานะ)"'.replace("CT26-0000001", s.contractNo));
     expect(html).toContain("รอนัดบริการ</button>");
     expect(html).toContain("รอนัด</button>");
+  });
+  it("มีคำเตือน + ยังไม่นัด: ช่องสถานะแสดงทั้งคำเตือนและปุ่ม รอนัดบริการ (คำเตือนไม่บังปุ่มนัด)", () => {
+    const html = render({ warn: "ระยะ 181 วัน" });
+    expect(html).toContain("ระยะ 181 วัน");
+    expect(html).toContain("รอนัดบริการ</button>");
   });
   it("สัญญาปิดที่ไม่ใช่ host: ชิป รอนัด ปิดและบอกเหตุผลสัญญาปิด · host ยังกดได้", () => {
     const closed = { ...s, status: "closed" } as SavedContract;
