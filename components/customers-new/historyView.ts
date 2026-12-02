@@ -47,6 +47,16 @@ export const TABLE_LABEL: Record<string, string> = {
 };
 
 /** ช่องรหัสอ้างอิงภายในที่คนอ่านไม่รู้เรื่อง — ไม่แสดง (ชื่อที่แปลงได้ เช่น สาขา ยังแสดงตามปกติ) */
+/** เงิน (ช่อง value_*) แสดงทศนิยม 2 ตำแหน่งเสมอ เช่น 45,000.00 */
+function money(c: FieldChange): FieldChange {
+  if (!c.key.startsWith("value_")) return c;
+  const fmt = (t: string | null) => {
+    if (t === null || !/^[\d,]+(\.\d+)?$/.test(t)) return t;
+    return Number(t.replace(/,/g, "")).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  };
+  return { ...c, before: fmt(c.before), after: fmt(c.after) };
+}
+
 const HIDDEN_KEYS: ReadonlySet<string> = new Set(["contract_id", "customer_id", "row_id", "station_id"]);
 
 export function actorLabel(
@@ -81,11 +91,12 @@ export function buildHistoryItems(rows: readonly AuditRow[], ctx: HistoryViewCtx
     }
 
     const d = describeAudit(row, ctx);
-    const changes = d.changes.filter((c) => !HIDDEN_KEYS.has(c.key));
+    const changes = d.changes.filter((c) => !HIDDEN_KEYS.has(c.key)).map(money);
     const multi = row.action !== "update";
     return {
       ...base,
-      headline: multi ? d.headline : changes.length > 0 ? `แก้${tableLabel}` : d.headline,
+      // แก้ที่มีช่องให้ดู: ป้าย "แก้ไข · สัญญา" บอกอยู่แล้ว ไม่ต้องมีหัวซ้ำ
+      headline: multi || changes.length === 0 ? d.headline : "",
       changes,
       collapsed: multi && changes.length > 0,
     };

@@ -53,9 +53,10 @@ describe("buildHistoryItems", () => {
     );
     expect(first!.kind).toBe("edit");
     expect(first!.collapsed).toBe(false);
+    expect(first!.headline).toBe("");
     const byKey = Object.fromEntries(first!.changes.map((c) => [c.key, c]));
     expect(Object.keys(byKey).sort()).toEqual(["note", "start_date", "value_total"]);
-    expect(byKey.value_total).toMatchObject({ before: "50,000", after: "55,000.5" });
+    expect(byKey.value_total).toMatchObject({ before: "50,000.00", after: "55,000.50" });
     expect(byKey.start_date).toMatchObject({ before: "01/12/2026", after: "05/12/2026" });
     expect(byKey.note).toMatchObject({ before: "ว่าง", after: "ใหม่" });
   });

@@ -142,7 +142,7 @@ export function HistoryDialog({
                 </span>
                 <span className="text-fg-muted">โดย {it.actor}</span>
               </div>
-              <p className="m-0 mt-0.5 font-medium">{it.headline}</p>
+              {it.headline ? <p className="m-0 mt-0.5 font-medium">{it.headline}</p> : null}
               {it.changes.length > 0 ? (
                 it.collapsed ? (
                   <details className="mt-0.5">
