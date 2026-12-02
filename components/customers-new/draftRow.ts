@@ -137,6 +137,23 @@ export function termFromValues(value1y: string, value3y: string, customTermMonth
   return customTermMonths ?? 12;
 }
 
+/**
+ * ปุ่มสลับระยะสัญญา (ช่องมูลค่าเป็นตัวกำหนดระยะ — ล้างช่องที่ถืออยู่เพื่อปลดล็อกอีกช่อง)
+ *   * "short" = เปลี่ยนเป็น 1 ปี / Custom: ล้างช่อง 3 ปี
+ *   * "long"  = เปลี่ยนเป็น 3 ปี: ล้างช่อง 1 ปี + เลิก Custom
+ * มูลค่าที่ล้างไม่ถูกหารให้ — ผู้ใช้ใส่ใหม่ตามระยะใหม่
+ */
+export function termSwitchPatch(to: "short" | "long"): Partial<DraftRow> {
+  return to === "short" ? { value3y: "", customTermMonths: null } : { value1y: "", customTermMonths: null };
+}
+
+/** วันสิ้นสุดที่ผู้ใช้ตั้งเอง (endTouched) จะไม่ถูกคำนวณใหม่ตามระยะใหม่ → ต้องบอกให้ตรวจ/แก้เอง */
+export function termSwitchEndNotice(d: Pick<DraftRow, "endTouched" | "endDate">): string | null {
+  return d.endTouched && d.endDate !== ""
+    ? "วันสิ้นสุดนี้ตั้งเอง ระบบไม่คำนวณใหม่ตามระยะใหม่ — ตรวจ/แก้วันสิ้นสุดเอง"
+    : null;
+}
+
 /** จำนวนเดือน Custom ที่ใช้ได้: จำนวนเต็ม 1–35 ที่ไม่ใช่ 12 (12/36 ใช้ช่อง 1 ปี/3 ปีตามปกติ) */
 export function isValidCustomTerm(m: number): boolean {
   return isValidTermMonths(m) && isCustomTerm(m);

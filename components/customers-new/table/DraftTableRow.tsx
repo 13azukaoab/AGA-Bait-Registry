@@ -1,4 +1,4 @@
-import { useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 
 import { selectableTypes } from "@/components/settings/settingsLogic";
 import { Button, Chip, TierBadge, cx } from "@/components/ui";
@@ -9,7 +9,14 @@ import { positionToRole, type SellerOption } from "@/lib/sellers/match";
 import { resolveBranch } from "../branchMatch";
 import { ContactSubRow, ContactToggle } from "../ContactFields";
 import { normalizeContractNo } from "../contractNo";
-import { SERVICE_TIME_SLOTS, canSave, missingLabel, withInvalidDate } from "../draftRow";
+import {
+  SERVICE_TIME_SLOTS,
+  canSave,
+  missingLabel,
+  termSwitchEndNotice,
+  termSwitchPatch,
+  withInvalidDate,
+} from "../draftRow";
 import { EDIT_LOCK_REASONS } from "../editRow";
 import { formatMoney, tierFor } from "../rowCalc";
 import { rowBgClass } from "../rowStyle";
@@ -79,6 +86,18 @@ export function DraftTableRow({
     (noTouched || showErrors || isEdit) && d.contractNo.trim() !== "" && Boolean(c.errors.contractNo);
   const termLocked1 = d.value3y.trim() !== "";
   const termLocked3 = d.value1y.trim() !== "";
+  // ปุ่มสลับระยะ: หลังกดให้โฟกัสช่องมูลค่าที่ปลดล็อก + แสดงข้อความช่วยจนกว่าจะใส่ค่า
+  const [switched, setSwitched] = useState<1 | 3 | null>(null);
+  const [endNotice, setEndNotice] = useState<string | null>(null);
+  const termInputs = useRef<{ 1: HTMLInputElement | null; 3: HTMLInputElement | null }>({ 1: null, 3: null });
+  useEffect(() => {
+    if (switched !== null) termInputs.current[switched]?.focus();
+  }, [switched, termLocked1, termLocked3]);
+  const switchTerm = (to: 1 | 3) => {
+    setEndNotice(termSwitchEndNotice(d));
+    setSwitched(to);
+    onPatch(termSwitchPatch(to === 1 ? "short" : "long"));
+  };
   const groups = useMemo(() => {
     const map = new Map<string, CustomerTypeOption[]>();
     // M38: เฉพาะประเภทที่ใช้งาน + ประเภทที่แถวนี้เลือกอยู่แล้ว (ลูกค้าเดิม/แถวแก้ไขต้องยังเห็นชื่อ แม้ประเภทถูกปิดใช้)
@@ -95,16 +114,22 @@ export function DraftTableRow({
     if (lock && value.trim() === "") {
       const other = term === 1 ? "3 ปี" : d.customTermMonths !== null ? "Custom" : "1 ปี";
       return (
-        <span
-          title={`สัญญานี้เป็นแบบ ${other} — ล้างช่องมูลค่า ${term === 1 ? "3 ปี" : "1 ปี"} หากจะเปลี่ยน`}
-          className="block text-right text-fg-faint"
+        <button
+          type="button"
+          onClick={() => switchTerm(term)}
+          title={`สัญญานี้เป็นแบบ ${other} — กดเพื่อล้างมูลค่าช่องนั้นแล้วเปลี่ยนระยะ (ระบบไม่หารมูลค่าให้ ต้องใส่ใหม่)`}
+          className="block w-full rounded-md border border-dashed border-accent px-1.5 py-1 text-center text-xs leading-tight text-accent hover:bg-accent-soft focus-visible:outline-2 focus-visible:outline-accent"
         >
-          —
-        </span>
+          {term === 1 ? "เปลี่ยนเป็น 1 ปี / Custom…" : "เปลี่ยนเป็น 3 ปี"}
+        </button>
       );
     }
     return (
+      <>
       <input
+        ref={(el) => {
+          termInputs.current[term] = el;
+        }}
         inputMode="decimal"
         disabled={lock}
         aria-label={`มูลค่าสัญญา ${term} ปี`}
@@ -122,6 +147,12 @@ export function DraftTableRow({
         }}
         className={cx(INPUT, "num text-right", border(!lock && err("value")))}
       />
+      {switched === term && value.trim() === "" ? (
+        <span className="mt-0.5 block text-[11px] leading-tight text-fg-muted">
+          ใส่มูลค่าตามระยะใหม่ (ระบบไม่หารให้)
+        </span>
+      ) : null}
+      </>
     );
   };
 
@@ -434,6 +465,11 @@ export function DraftTableRow({
             aria-invalid={err("endDate")}
             tone={warn ? "warn" : "default"}
           />
+          {endNotice ? (
+            <span role="status" className="mt-0.5 block text-[11px] leading-tight text-warn">
+              {endNotice}
+            </span>
+          ) : null}
         </td>
         <td className={TD}>
           {money(d.value1y, 1)}

@@ -12,13 +12,14 @@
  *   5–10 MB บีบก่อน · >10 MB ปฏิเสธ (fileRules.ts) · สิทธิ์ตัดสินที่ RLS ของ DB/Storage
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { Alert, Button } from "@/components/ui";
 import { formatDmyDateTime } from "@/lib/dates/dmy";
 
 import { fetchContractFiles } from "./data";
 import { downloadFileName, extensionOf } from "./downloadName";
+import { NO_PDF_EXPLAIN, NO_PDF_TITLE, REASON_LABEL, REASON_PLACEHOLDER, sitePlanGate } from "./fileDialogHints";
 import { FileDialogFooter, FileResultBanner, FileStatusChip } from "./FileDialogFooter";
 import {
   deriveContractLabels,
@@ -89,6 +90,9 @@ export function FileDialog(props: Props) {
   const lockedReason =
     (props.mode === "saved" ? props.lockedReason : undefined) ?? "สัญญาปิดแล้ว ไฟล์ถูกล็อก เปิดดูได้อย่างเดียว";
   const sitePlans = files.filter((f) => f.kind === "site_plan");
+  const pdfInput = useRef<HTMLInputElement | null>(null);
+  const reasonInput = useRef<HTMLInputElement | null>(null);
+  const gate = sitePlanGate({ hasPdf: pdf !== null, reason, locked, busy });
 
   const variant = props.footerVariant ?? FOOTER_VARIANT;
   const derived = deriveContractLabels(title, subtitle);
@@ -269,6 +273,27 @@ export function FileDialog(props: Props) {
           <Alert variant="warn">{lockedReason}</Alert>
         ) : null}
 
+        {props.mode === "saved" && !pdf && !locked ? (
+          <Alert variant="warn">
+            <div className="flex flex-col gap-2">
+              <b>{NO_PDF_TITLE}</b>
+              <span>{NO_PDF_EXPLAIN}</span>
+              <Button
+                size="sm"
+                variant="primary"
+                className="min-h-11 w-fit"
+                disabled={busy}
+                onClick={() => {
+                  pdfInput.current?.scrollIntoView({ block: "center" });
+                  pdfInput.current?.click();
+                }}
+              >
+                เลือกไฟล์ PDF สัญญา (สัญญา + Site plan)
+              </Button>
+            </div>
+          </Alert>
+        ) : null}
+
         <section aria-labelledby="fd-pdf" className="flex flex-col gap-2">
           <h3 id="fd-pdf" className="m-0 text-[13px] font-semibold">
             PDF สัญญา + Site plan <span className="font-normal text-fg-muted">(ไฟล์เดียว · PDF เท่านั้น)</span>
@@ -327,6 +352,7 @@ export function FileDialog(props: Props) {
                 ? "เปลี่ยนไฟล์ PDF"
                 : "เลือกไฟล์ PDF"}
             <input
+              ref={pdfInput}
               type="file"
               accept="application/pdf"
               className="sr-only"
@@ -370,34 +396,39 @@ export function FileDialog(props: Props) {
             )}
 
             <label className="flex flex-col gap-1">
-              <span className="text-[11px] text-fg-muted">เหตุผลที่แก้ Site plan (จำเป็น)</span>
+              <span className="text-[12px] font-medium text-fg">{REASON_LABEL}</span>
               <input
+                ref={reasonInput}
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
                 maxLength={120}
-                placeholder="เช่น แก้ตอนติดตั้ง — เพิ่มจุด AG หน้าโถง"
+                placeholder={REASON_PLACEHOLDER}
                 disabled={!pdf || busy || locked}
                 className="w-full rounded-lg border border-border-strong bg-surface px-2.5 py-1.5 text-[13px] text-fg placeholder:text-fg-faint disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-accent"
               />
             </label>
             <label className="inline-flex w-fit cursor-pointer items-center rounded-lg border border-border-strong bg-surface px-3 py-1.5 text-[12.5px] hover:bg-surface-2 has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent"
               title={locked ? lockedReason : undefined}>
-              เลือกไฟล์ Site plan (PDF / PNG / JPG)
+              {gate.label}
               <input
                 type="file"
                 accept="application/pdf,image/png,image/jpeg"
                 className="sr-only"
-                disabled={!pdf || busy || locked || reason.trim() === ""}
+                disabled={gate.disabled}
                 onChange={(e) => {
                   void pickSitePlan(e.target.files?.[0]);
                   e.target.value = "";
                 }}
               />
             </label>
-            {!pdf ? (
-              <p className="m-0 text-[11.5px] text-fg-muted">ต้องแนบ PDF สัญญาก่อน จึงจะอัปเดต Site plan ได้</p>
-            ) : reason.trim() === "" ? (
-              <p className="m-0 text-[11.5px] text-fg-muted">กรอกเหตุผลก่อน จึงจะเลือกไฟล์ได้</p>
+            {pdf && !locked && reason.trim() === "" ? (
+              <button
+                type="button"
+                className="w-fit text-[11.5px] text-accent underline"
+                onClick={() => reasonInput.current?.focus()}
+              >
+                ไปพิมพ์เหตุผล
+              </button>
             ) : null}
           </section>
         ) : null}
