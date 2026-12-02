@@ -96,7 +96,7 @@ SELECT is((SELECT count(*)::int FROM audit_log
                                   pg_temp.id('eb'), pg_temp.id('ec'))), 0,
   'admin cannot see month_closures / sellers / snapshots / profiles / contract_pauses rows');
 SELECT is((SELECT count(*)::int FROM audit_log
-            WHERE table_name NOT IN ('contracts', 'customers', 'contract_teams', 'customer_phones')), 0,
+            WHERE table_name NOT IN ('contracts', 'customers', 'contract_teams', 'customer_phones', 'contract_files')), 0,
   'admin sees no row of any other table in the whole audit_log');
 SELECT is((SELECT count(*)::int FROM audit_log
             WHERE table_name = 'customers' AND row_id = pg_temp.id('c9') AND action = 'insert'), 1,

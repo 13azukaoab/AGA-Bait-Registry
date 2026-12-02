@@ -1,11 +1,11 @@
--- M50c (20261115446000): admin อ่าน audit_log ของ customer_phones ได้ (ประวัติแก้เบอร์ลูกค้า)
+-- M50c (20261115446000): admin อ่าน audit_log ของ customer_phones (ประวัติแก้เบอร์) + contract_files (ไฟล์แนบ) ได้
 --   * แถวมาจาก audit_trigger จริง (insert / update / delete เบอร์) · row_id = phone id · branch = สาขาลูกค้า
 --     · contract_id NULL · old/new_data มี customer_id
---   * admin: เห็น customer_phones + 3 ตารางเดิม · ตารางอื่น (contract_files / visits ฯลฯ) ยัง 0
+--   * admin: เห็น customer_phones + contract_files + 3 ตารางเดิม · ตารางอื่น (visits / stations ฯลฯ) ยัง 0
 --   * recorder / viewer = 0 · host เห็นเหมือนเดิม · policy ยังมี 2 ตัว (host + admin)
 -- ผู้ใช้ (ชื่อสมมติ): a1 = host · a2 = admin · a3 = recorder · a4 = viewer · ข้อมูลสมมติทั้งหมด (เบอร์สมมติ)
 BEGIN;
-SELECT plan(18);
+SELECT plan(21);
 
 CREATE FUNCTION pg_temp.id(p text) RETURNS uuid LANGUAGE sql IMMUTABLE AS
   $$ SELECT ('00000000-0000-0000-0000-0000000000' || p)::uuid $$;
@@ -36,10 +36,13 @@ INSERT INTO customers (id, branch_id, name) VALUES (pg_temp.id('c1'), pg_temp.bp
 INSERT INTO customer_phones (id, customer_id, phone, label) VALUES (pg_temp.id('b1'), pg_temp.id('c1'), '081-000-0001', 'สมมติ');
 UPDATE customer_phones SET phone = '081-000-0002' WHERE id = pg_temp.id('b1');
 DELETE FROM customer_phones WHERE id = pg_temp.id('b1');
--- แถวตารางที่ยังไม่เปิด (ใส่ตรง · สมมติ)
-INSERT INTO audit_log (table_name, row_id, action, old_data, new_data, branch_id) VALUES
-  ('contract_files', pg_temp.id('b2'), 'insert', NULL, '{}', pg_temp.bp()),
-  ('visits',         pg_temp.id('b3'), 'update', '{}', '{}', pg_temp.bp());
+-- แถวไฟล์แนบ (b2 · เปิดแล้ว) + ตารางที่ยังไม่เปิด (b3 visits · b4 stations) — ใส่ตรง · ข้อมูลสมมติ
+INSERT INTO audit_log (table_name, row_id, action, old_data, new_data, branch_id, contract_id) VALUES
+  ('contract_files', pg_temp.id('b2'), 'update',
+     '{"file_name":"ไฟล์เก่าสมมติ.pdf","storage_path":"x/old.pdf"}',
+     '{"file_name":"ไฟล์ใหม่สมมติ.pdf","storage_path":"x/new.pdf"}', pg_temp.bp(), pg_temp.id('b5')),
+  ('visits',         pg_temp.id('b3'), 'update', '{}', '{}', pg_temp.bp(), pg_temp.id('b5')),
+  ('stations',       pg_temp.id('b4'), 'update', '{}', '{}', pg_temp.bp(), pg_temp.id('b5'));
 
 -- =====================================================================
 -- 1. โครงสร้าง + รูปแถว (postgres)
@@ -48,6 +51,8 @@ SELECT policies_are('public', 'audit_log', ARRAY['audit_log_host_select', 'audit
   'audit_log still has exactly host + admin select policies');
 SELECT ok((SELECT qual FROM pg_policies WHERE tablename = 'audit_log' AND policyname = 'audit_log_admin_select')
             LIKE '%customer_phones%', 'admin policy includes customer_phones');
+SELECT ok((SELECT qual FROM pg_policies WHERE tablename = 'audit_log' AND policyname = 'audit_log_admin_select')
+            LIKE '%contract_files%', 'admin policy includes contract_files');
 SELECT is((SELECT cmd FROM pg_policies WHERE tablename = 'audit_log' AND policyname = 'audit_log_admin_select'),
   'SELECT', 'admin policy is still SELECT only');
 SELECT is(pg_temp.phone_rows(), 3, 'audit_trigger logged insert + update + delete of the phone');
@@ -72,10 +77,14 @@ SELECT is((SELECT old_data ->> 'customer_id' FROM audit_log WHERE row_id = pg_te
   pg_temp.id('c1')::text, 'delete row: old_data has customer_id (new_data NULL)');
 SELECT is((SELECT count(*)::int FROM audit_log WHERE table_name = 'customers' AND row_id = pg_temp.id('c1')), 1,
   'admin still sees customers rows');
-SELECT is((SELECT count(*)::int FROM audit_log WHERE row_id IN (pg_temp.id('b2'), pg_temp.id('b3'))), 0,
-  'admin still cannot see contract_files / visits rows');
+SELECT is((SELECT count(*)::int FROM audit_log WHERE contract_id = pg_temp.id('b5') AND table_name = 'contract_files'), 1,
+  'admin sees contract_files row by contract_id');
+SELECT is((SELECT (old_data ->> 'file_name') || '>' || (new_data ->> 'file_name') FROM audit_log WHERE row_id = pg_temp.id('b2')),
+  'ไฟล์เก่าสมมติ.pdf>ไฟล์ใหม่สมมติ.pdf', 'admin reads old and new file_name');
+SELECT is((SELECT count(*)::int FROM audit_log WHERE row_id IN (pg_temp.id('b3'), pg_temp.id('b4'))), 0,
+  'admin still cannot see visits / stations rows');
 SELECT is((SELECT count(*)::int FROM audit_log
-            WHERE table_name NOT IN ('contracts', 'customers', 'contract_teams', 'customer_phones')), 0,
+            WHERE table_name NOT IN ('contracts', 'customers', 'contract_teams', 'customer_phones', 'contract_files')), 0,
   'admin sees no row of any other table');
 SELECT throws_ok($$DELETE FROM audit_log WHERE row_id = pg_temp.id('b1')$$, '42501', NULL,
   'admin still cannot DELETE audit_log');
@@ -89,8 +98,8 @@ SELECT pg_temp.login('a4');
 SELECT is(pg_temp.phone_rows(), 0, 'viewer sees 0 phone audit rows');
 SELECT pg_temp.login('a1');
 SELECT is(pg_temp.phone_rows(), 3, 'host sees all phone audit rows');
-SELECT is((SELECT count(*)::int FROM audit_log WHERE row_id IN (pg_temp.id('b2'), pg_temp.id('b3'))), 2,
-  'host still sees contract_files / visits rows');
+SELECT is((SELECT count(*)::int FROM audit_log WHERE row_id IN (pg_temp.id('b2'), pg_temp.id('b3'), pg_temp.id('b4'))), 3,
+  'host still sees contract_files / visits / stations rows');
 
 SELECT * FROM finish();
 ROLLBACK;
