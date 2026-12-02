@@ -1,4 +1,5 @@
--- M50 (20261115440000): admin อ่าน audit_log ของ contracts / customers / contract_teams ได้ทุกสาขา
+-- M50 (20261115440000) + M50c (20261115446000): admin อ่าน audit_log ของ contracts / customers / contract_teams
+--   / customer_phones (M50c) ได้ทุกสาขา
 --   * admin: 3 ตารางนี้ ทุกสาขา (central + province + branch ว่าง) · ทั้งแถว old_data / new_data
 --   * admin: ตารางอื่น = 0 · เขียน (INSERT / UPDATE / DELETE) ไม่ได้
 --   * recorder / viewer = 0 · host เห็นทุกแถวเหมือนเดิม · anon ไม่มี GRANT
@@ -74,7 +75,7 @@ SET LOCAL ROLE authenticated;
 -- 2. admin: 3 ตาราง ทุกสาขา · ตารางอื่น 0
 -- =====================================================================
 SELECT pg_temp.login('a2');
-SELECT is(pg_temp.tagged(), 3, 'admin sees 3 of 12 tagged rows (contracts / customers / contract_teams)');
+SELECT is(pg_temp.tagged(), 4, 'admin sees 4 of 12 tagged rows (contracts / customers / contract_teams / customer_phones since M50c)');
 SELECT is((SELECT count(*)::int FROM audit_log WHERE contract_id = pg_temp.id('e1')), 1,
   'admin sees contracts row (central branch)');
 SELECT is((SELECT count(*)::int FROM audit_log WHERE contract_id = pg_temp.id('e2')), 1,
@@ -85,8 +86,8 @@ SELECT is((SELECT new_data ->> 'address' FROM audit_log WHERE contract_id = pg_t
   'admin reads full new_data');
 SELECT is((SELECT old_data ->> 'address' FROM audit_log WHERE contract_id = pg_temp.id('e2')), 'ที่อยู่เก่าสมมติ',
   'admin reads full old_data');
-SELECT is((SELECT count(*)::int FROM audit_log WHERE contract_id = pg_temp.id('e9')), 0,
-  'admin cannot see customer_phones rows (old phone numbers stay hidden)');
+SELECT is((SELECT count(*)::int FROM audit_log WHERE contract_id = pg_temp.id('e9')), 1,
+  'admin sees customer_phones rows (opened by M50c)');
 SELECT is((SELECT count(*)::int FROM audit_log
             WHERE contract_id IN (pg_temp.id('e4'), pg_temp.id('e5'), pg_temp.id('e6'))), 0,
   'admin cannot see visits / stations / station_checks rows');
@@ -95,7 +96,7 @@ SELECT is((SELECT count(*)::int FROM audit_log
                                   pg_temp.id('eb'), pg_temp.id('ec'))), 0,
   'admin cannot see month_closures / sellers / snapshots / profiles / contract_pauses rows');
 SELECT is((SELECT count(*)::int FROM audit_log
-            WHERE table_name NOT IN ('contracts', 'customers', 'contract_teams')), 0,
+            WHERE table_name NOT IN ('contracts', 'customers', 'contract_teams', 'customer_phones')), 0,
   'admin sees no row of any other table in the whole audit_log');
 SELECT is((SELECT count(*)::int FROM audit_log
             WHERE table_name = 'customers' AND row_id = pg_temp.id('c9') AND action = 'insert'), 1,
