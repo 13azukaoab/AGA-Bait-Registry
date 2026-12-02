@@ -375,7 +375,7 @@ export function NewContractsClient({
   /** หลังบันทึกสำเร็จ: โหลดสัญญาใบนี้ใหม่ทั้งแถว ก่อนปลดล็อกปุ่ม (กันบันทึกต่อจากค่าเก่า) */
   async function refreshRow(contractId: string) {
     await reloadSavedRow(
-      () => loadContractById(supabase, contractId, role),
+      () => loadContractById(supabase, contractId),
       (fresh) => setReloaded((all) => ({ ...all, [contractId]: fresh })),
     );
   }
@@ -387,7 +387,7 @@ export function NewContractsClient({
   async function reloadEdit(s: SavedContract) {
     if (reloadingId) return;
     setReloadingId(s.contractId);
-    const res = await loadContractById(supabase, s.contractId, role);
+    const res = await loadContractById(supabase, s.contractId);
     setReloadingId(null);
     if (res.error) {
       setEditError(s.contractId, `โหลดแถวใหม่ไม่สำเร็จ ลองอีกครั้ง (${res.error})`, true);
@@ -408,7 +408,7 @@ export function NewContractsClient({
   /** M28b: เชื่อมสัญญาเก่า/ปิดรายการสำเร็จ → โหลดแถวใหม่ให้ชิปเปลี่ยนสถานะทันที (รายการที่ปิด/ผูกแล้วไม่ขึ้นเป็น "ยังไม่ผูก" อีก) */
   async function afterReview(s: SavedContract, message: string) {
     setReviewFor(null);
-    const res = await loadContractById(supabase, s.contractId, role);
+    const res = await loadContractById(supabase, s.contractId);
     if (res.row) {
       const fresh = res.row;
       setReloaded((all) => ({ ...all, [s.contractId]: fresh }));
@@ -452,7 +452,7 @@ export function NewContractsClient({
 
   /** "โหลดแถวใหม่" หลัง AG008 ของการนัดด่วน — คืนข้อความ error (null = สำเร็จ) */
   async function quickReload(s: SavedContract): Promise<string | null> {
-    const res = await loadContractById(supabase, s.contractId, role);
+    const res = await loadContractById(supabase, s.contractId);
     if (res.error) return `โหลดแถวใหม่ไม่สำเร็จ ลองอีกครั้ง (${res.error})`;
     if (!res.row) {
       setBanner({ variant: "warn", text: `ไม่พบสัญญา ${s.contractNo} แล้ว (อาจถูกลบไป) รีเฟรชหน้า` });
@@ -950,6 +950,8 @@ export function NewContractsClient({
           supabase={supabase}
           contractId={historyFor.contractId}
           contractNo={historyFor.contractNo}
+          customerId={historyFor.customerId}
+          master={master}
           onClose={() => setHistoryFor(null)}
         />
       ) : null}

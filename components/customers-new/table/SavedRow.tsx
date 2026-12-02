@@ -18,7 +18,8 @@ import type { MasterData, SavedContract } from "../types";
 import { canReviewUnlinked, unlinkedStateOf } from "../unlinkedReview";
 import { TD } from "./columns";
 import { FileChip } from "./FileChip";
-import { HistoryIcon, TrashIcon } from "./icons";
+import { canViewHistory } from "../historyAccess";
+import { HistoryIcon, PencilIcon, TrashIcon } from "./icons";
 import { QuickAppointment } from "./QuickAppointment";
 
 /** แถวที่บันทึกแล้วหนึ่งแถว + ค่าที่คำนวณไว้ล่วงหน้า (savedView ใน NewContractsClient) */
@@ -31,7 +32,7 @@ export type SavedViewItem = {
 };
 
 /**
- * แถวที่บันทึกแล้ว (โหมดอ่านอย่างเดียว) — แสดงข้อมูลสัญญา + ปุ่ม แก้ / ลบ / ประวัติ (ประวัติเห็นเฉพาะ host)
+ * แถวที่บันทึกแล้ว (โหมดอ่านอย่างเดียว) — แสดงข้อมูลสัญญา + ปุ่ม แก้ / ลบ / ประวัติ (ประวัติเห็นเฉพาะ host + admin · ไม่แสดงจำนวนครั้ง)
  * จุดต่อขยาย: ช่อง "วันที่บริการ" (เซลล์ firstServiceDate) และเซลล์ปุ่มท้ายแถว (แก้ / ลบ / ประวัติ)
  * แถวลำดับคู่พื้นสลับสี · จอ < md ปุ่มลบสูง 44px ทำให้ทุกแถวสูง ≥ 52px พื้นที่แตะของชิปนัด (~44px) จึงไม่ล้นไปแถวข้างเคียง
  */
@@ -226,11 +227,11 @@ export function SavedRow({
             type="button"
             onClick={() => onEdit(s)}
             disabled={editBlocked !== null}
-            aria-label={`แก้สัญญา ${s.contractNo}`}
-            title={editBlocked ?? "แก้สัญญานี้ (สาขาและชื่อลูกค้าแก้ไม่ได้)"}
-            className="mr-1 cursor-pointer rounded px-1.5 py-0.5 align-middle text-[12px] text-accent hover:bg-accent-soft focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
+            aria-label={`แก้ไขสัญญา ${s.contractNo}`}
+            title={editBlocked ?? "แก้ไขสัญญานี้ (สาขาและชื่อลูกค้าแก้ไม่ได้)"}
+            className="inline-flex min-h-7 min-w-7 cursor-pointer items-center justify-center rounded align-middle text-accent hover:bg-accent-soft focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent max-md:min-h-11 max-md:min-w-11"
           >
-            แก้
+            <PencilIcon />
           </button>
           <button
             type="button"
@@ -242,32 +243,15 @@ export function SavedRow({
           >
             <TrashIcon />
           </button>
-          {s.auditCountFailed ? (
-            <span
-              title="นับจำนวนครั้งที่แก้ไขไม่สำเร็จ ลองรีเฟรชหน้า"
-              aria-label="นับประวัติการแก้ไขไม่สำเร็จ"
-              className="ml-1 inline-flex min-h-7 min-w-7 items-center justify-center align-middle text-danger max-md:min-h-11 max-md:min-w-11"
-            >
-              <HistoryIcon />
-              <span aria-hidden="true" className="text-[11px]">!</span>
-            </span>
-          ) : s.auditCount !== null ? (
+          {canViewHistory(role) ? (
             <button
               type="button"
               onClick={() => onHistory(s)}
               title={`ดูประวัติการแก้ไข ${s.contractNo}`}
               aria-label={`ดูประวัติการแก้ไข ${s.contractNo}`}
-              className="relative ml-1 inline-flex min-h-7 min-w-7 cursor-pointer items-center justify-center rounded align-middle text-fg-muted hover:bg-surface-3 hover:text-fg focus-visible:outline-2 focus-visible:outline-accent max-md:min-h-11 max-md:min-w-11"
+              className="ml-1 inline-flex min-h-7 min-w-7 cursor-pointer items-center justify-center rounded align-middle text-fg-muted hover:bg-surface-3 hover:text-fg focus-visible:outline-2 focus-visible:outline-accent max-md:min-h-11 max-md:min-w-11"
             >
               <HistoryIcon />
-              {s.auditCount > 0 ? (
-                <span
-                  aria-hidden="true"
-                  className="num absolute -right-0.5 -top-0.5 min-w-4 rounded-full bg-accent px-1 text-center text-[10px] font-semibold leading-4 text-accent-fg"
-                >
-                  {s.auditCount}
-                </span>
-              ) : null}
             </button>
           ) : null}
         </td>

@@ -205,10 +205,8 @@ describe("แก้แถวเดิม — AG009 ต้องยังทำ�
       valueTotal: 50000,
       teamIds: [],
       files: [],
-      auditCount: null,
       createdAt: "2026-11-01T00:00:00+00:00",
       updatedAt: EXPECTED,
-      auditCountFailed: false,
       ...over,
     };
   }

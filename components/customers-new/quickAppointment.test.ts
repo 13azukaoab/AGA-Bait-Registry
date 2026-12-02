@@ -47,10 +47,8 @@ function pending(over: Partial<SavedContract> = {}): SavedContract {
     valueTotal: 99510,
     teamIds: ["t2"],
     files: [],
-    auditCount: 1,
     createdAt: "2026-11-01T00:00:00+00:00",
     updatedAt: EXPECTED,
-    auditCountFailed: false,
     ...over,
   };
 }

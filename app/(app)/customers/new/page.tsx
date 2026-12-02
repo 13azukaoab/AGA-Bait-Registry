@@ -36,7 +36,7 @@ export default async function NewContractsPage({
   const supabase = await createClient();
   const [{ master, error: masterError }, month_] = await Promise.all([
     loadMasterData(supabase),
-    loadMonthContracts(supabase, month, profile.role),
+    loadMonthContracts(supabase, month),
   ]);
 
   if (!master || masterError) {
