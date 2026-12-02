@@ -6,8 +6,8 @@
  * Logic summary:
  *   * โหลดเฉพาะตอนเปิดหน้าต่าง (ทีละสัญญา) จาก audit_log — RLS บังคับสิทธิ์: host ทุกตาราง · admin เฉพาะ
  *     contracts / customers / contract_teams (M50) · role อื่นอ่านไม่ได้ → ขึ้นข้อความแจ้ง
- *   * ใครแก้: `changed_by` → ชื่อจาก profiles (อ่านได้เท่าที่ RLS ให้: host ทุกคน · admin เห็นแค่ของตัวเอง
- *     คนอื่นขึ้น "ผู้ใช้ระบบ") + ตำแหน่ง ณ ตอนแก้ (positions อ่านได้ทุกคน)
+ *   * ใครแก้: `changed_by` → ชื่อผ่าน RPC `audit_actor_names` (M50b) · ถ้าอ่านไม่ได้ขึ้น "ผู้ใช้ระบบ"
+ *     + ตำแหน่ง ณ ตอนแก้ (positions อ่านได้ทุกคน)
  *   * แก้อะไร: `historyView.ts` (pure) แปลง old_data/new_data เป็น "ช่อง: ค่าเดิม → ค่าใหม่" ภาษาไทย
  *   * ⚠ PDPA: ข้อมูลลูกค้าอยู่ในค่าที่แสดง — ไม่ log/ไม่ส่งออกนอกหน้าต่างนี้
  */
@@ -41,6 +41,29 @@ interface Loaded {
   positions: Map<string, string>;
 }
 
+/**
+ * ชื่อผู้แก้: เรียก RPC `audit_actor_names` (M50b · host/admin) ครั้งเดียวรวมทุก id
+ * RPC ใช้ไม่ได้ (ยังไม่ขึ้นฐานข้อมูล / ไม่มีสิทธิ์) → อ่านจาก profiles เท่าที่ RLS ให้ (host ทุกคน · อื่นเห็นแค่ตัวเอง)
+ * อ่านชื่อไม่ได้ = ไม่มีใน map → หน้าจอแสดง "ผู้ใช้ระบบ" (ไม่โชว์ error)
+ */
+async function loadActorNames(supabase: SupabaseClient, userIds: string[]): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  const rpc = await supabase.rpc("audit_actor_names", { p_user_ids: userIds });
+  if (!rpc.error && Array.isArray(rpc.data)) {
+    for (const r of rpc.data as { user_id: string; display_name: string | null }[]) {
+      const name = (r.display_name ?? "").trim();
+      if (name) out.set(r.user_id, name);
+    }
+    return out;
+  }
+  const pr = await supabase.from("profiles").select("user_id, display_name").in("user_id", userIds);
+  for (const p of (pr.data ?? []) as { user_id: string; display_name: string | null }[]) {
+    const name = (p.display_name ?? "").trim();
+    if (name) out.set(p.user_id, name);
+  }
+  return out;
+}
+
 async function loadHistory(supabase: SupabaseClient, contractId: string): Promise<Loaded | "denied"> {
   const { data, error } = await supabase
     .from("audit_log")
@@ -54,16 +77,11 @@ async function loadHistory(supabase: SupabaseClient, contractId: string): Promis
 
   const userIds = [...new Set(rows.map((r) => r.changedBy).filter((v): v is string => !!v))];
   const posCodes = [...new Set(rows.map((r) => r.actorPositionCode).filter((v): v is string => !!v))];
-  const [pr, po] = await Promise.all([
-    userIds.length > 0 ? supabase.from("profiles").select("user_id, display_name").in("user_id", userIds) : null,
+  const [names, po] = await Promise.all([
+    userIds.length > 0 ? loadActorNames(supabase, userIds) : new Map<string, string>(),
     posCodes.length > 0 ? supabase.from("positions").select("code, name_th, short_name_th").in("code", posCodes) : null,
   ]);
-  // อ่านชื่อ/ตำแหน่งไม่ได้ไม่ใช่เรื่องร้ายแรง — ขึ้น "ผู้ใช้ระบบ" แทน (admin อ่านโปรไฟล์คนอื่นไม่ได้ตาม RLS)
-  const people = new Map<string, string>();
-  for (const p of (pr?.data ?? []) as { user_id: string; display_name: string | null }[]) {
-    const name = (p.display_name ?? "").trim();
-    if (name) people.set(p.user_id, name);
-  }
+  const people = names;
   const positions = new Map<string, string>();
   for (const p of (po?.data ?? []) as { code: string; name_th: string; short_name_th: string | null }[]) {
     positions.set(p.code, (p.short_name_th ?? "").trim() || p.name_th);
