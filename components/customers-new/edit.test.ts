@@ -44,6 +44,7 @@ function saved(over: Partial<SavedContract> = {}): SavedContract {
     status: "active",
     sellerName: "พนักงานขาย",
     sellerRole: "sale",
+    keptAmName: "",
     isUrgent: false,
     renewedFrom: null,
     renewUnlinkedReason: null,
@@ -109,7 +110,7 @@ describe("draftFromSaved — สัญญาที่บันทึกแล้
     expect(draftFromSaved(saved({ endDate: "" }), master).endTouched).toBe(false);
   });
   it("แถวที่โหลดมาผ่านตัวตรวจแบบเดียวกับแถวใหม่", () => {
-    const c = checkDraft(draftFromSaved(saved(), master), branches, undefined);
+    const c = checkDraft(draftFromSaved(saved(), master), branches, undefined, { isEdit: true });
     expect(canSave(c)).toBe(true);
     expect(c.branch?.id).toBe("b1");
     expect(c.termMonths).toBe(12);

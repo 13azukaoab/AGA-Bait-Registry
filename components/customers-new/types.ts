@@ -6,6 +6,8 @@
 import type { TierRule } from "@/lib/rules";
 import type { TeamKind } from "@/lib/service/teamKind";
 
+import type { PhoneEntry } from "@/lib/contact/phone";
+
 import type { BranchOption } from "./branchMatch";
 import type { ContractFileKind } from "./fileRules";
 
@@ -103,6 +105,8 @@ export interface SavedContract {
   /** ชื่อผู้ขาย (sale_name หรือ am_name ตามตำแหน่ง) */
   sellerName: string;
   sellerRole: SellerRole;
+  /** `am_name` ที่หน้าจอไม่ได้แสดง (มีเฉพาะสัญญาที่มีทั้ง sale_name และ am_name) — ส่งกลับตอนแก้เพื่อไม่ให้หาย · "" = ไม่มี */
+  keptAmName: string;
   isUrgent: boolean;
   /** contractNo = null เมื่ออ่านเลขที่สัญญาเก่าไม่ได้ (query ล้ม/ไม่มีสิทธิ์ดู) — แสดง "โหลดไม่ได้" */
   renewedFrom: { contractId: string; contractNo: string | null } | null;
@@ -143,6 +147,8 @@ export interface DraftRow {
   saleType: SaleType;
   sellerRole: SellerRole;
   saleName: string;
+  /** โหมดแก้: `am_name` เดิมที่หน้าจอไม่ได้แสดง (ดู `SavedContract.keptAmName`) · แถวใหม่ไม่มี */
+  keptAmName?: string;
   isUrgent: boolean;
   /** Renew: ลูกค้าเดิม/สัญญาเก่าที่เลือก (null = ยังไม่ผูก) */
   renewal: RenewalLink | null;
@@ -171,10 +177,32 @@ export interface DraftRow {
   /** ผลบันทึกรอบล่าสุดของแถวนี้ (error ภาษาไทย) */
   saveError: string | null;
   /**
+   * ข้อมูลติดต่อ (2.142/2.144) — ใช้เฉพาะแถวใหม่ (แถวแก้ไม่ส่ง · แก้ที่หน้ารายละเอียดลูกค้า)
+   * ลูกค้าใหม่: ที่อยู่ + เบอร์ ≥ 1 บังคับ · ลูกค้าเดิม (Renew ผูก): เติมได้เฉพาะช่องที่ลูกค้าเดิมยังว่าง
+   */
+  address: string;
+  contactName: string;
+  phones: PhoneEntry[];
+  /** แถวย่อย "ข้อมูลติดต่อ" กางอยู่ไหม (สถานะหน้าจอ ไม่นับเป็นข้อมูลที่กรอก) */
+  contactOpen?: boolean;
+  /** ลูกค้ารายเดิมที่ผู้ใช้เลือกจากกล่องชื่อซ้ำ (AG001 "ใช้ลูกค้ารายนี้") — ถือเป็นลูกค้าเดิม (เติมช่องว่างอย่างเดียว) · ล้างเมื่อแก้ชื่อ/สาขา */
+  pickedCustomerId?: string;
+  /** ข้อมูลติดต่อของลูกค้าเดิมที่ Renew ผูกไว้ (undefined = ยังไม่โหลด/โหลดไม่ได้) — ตรวจ `customerId` ตรงกับ `renewal` ก่อนใช้ */
+  existingContact?: ExistingContact;
+  /**
    * ช่องวันที่ที่ข้อความในช่อง "ไม่ว่างแต่ใช้ไม่ได้" (พิมพ์ผิด/ไม่ครบ/นอกช่วง) — บล็อกการบันทึกแถว (checkDraft)
    * ค่าวันที่จริงในแถวยังเป็นค่าล่าสุดที่ถูกต้อง (ไม่ถูกทับด้วย "") · ไม่มี/ว่าง = ไม่มีช่องผิด
    */
   invalidDates?: DraftDateField[];
+}
+
+/** ข้อมูลติดต่อของลูกค้าที่มีอยู่แล้ว (อ่านจาก customers + customer_phones ตอนผูก Renew) */
+export interface ExistingContact {
+  customerId: string;
+  /** ที่อยู่ที่บันทึกไว้ ('' = ยังไม่มี) */
+  address: string;
+  contactName: string;
+  phones: PhoneEntry[];
 }
 
 /** ช่องวันที่ในตารางที่ผูกกับ DateInput (ชื่อตรงกับคีย์ใน DraftRow) */

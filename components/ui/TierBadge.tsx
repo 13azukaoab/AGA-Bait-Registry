@@ -3,7 +3,7 @@
  *  - รับ tier (S/M/L/XL) + ระยะ แล้วแสดงข้อความ S1, S3, M1 … XL3
  *  - ระยะส่งได้ 2 แบบ: `years` (1/3 · ป้าย legend ที่ไม่มีสัญญาจริง) หรือ `termMonths` (M30 · เดือนของสัญญา 1–36)
  *    `termMonths` 36 = กลุ่มสี 3 ปี · อื่นทั้งหมด = กลุ่มสี 1 ปี (ตรงกับ `colorGroup` ใน lib/rules)
- *    ระยะ Custom (ไม่ใช่ 12/36 เดือน) ใส่ป้ายเล็ก "Custom" ต่อท้าย · tooltip บอกจำนวนเดือน
+ *    ระยะ Custom (ไม่ใช่ 12/36 เดือน) ใส่ป้ายเล็กบอกจำนวนเดือนต่อท้าย (เช่น "18 เดือน") · tooltip = "Custom 18 เดือน"
  *  - class ต้องเป็น `tier s1` / `tier s3` … ครบ 10 แบบ (รวม xxl1/xxl3) (ไม่ใช่ `tier s` เฉยๆ)
  *    สีอยู่ที่ `.tier.*` ใน app/globals.css (1 ปี = พื้นอ่อน · 3 ปี = พื้นเข้ม) ห้ามเขียน hex ที่นี่
  *  - เขียน class เป็นข้อความเต็มในตาราง เพื่อให้ค้นหา/grep เจอและ Tailwind สแกนได้
@@ -43,8 +43,8 @@ export function TierBadge({ tier, years, termMonths, className }: TierBadgeProps
   return (
     <span className="inline-flex items-center gap-1">
       {badge}
-      <span className="text-[10px] leading-none text-fg-muted" title={`สัญญา ${termMonths} เดือน`}>
-        Custom
+      <span className="whitespace-nowrap text-[10px] leading-none text-fg-muted" title={termText}>
+        {termMonths} เดือน
       </span>
     </span>
   );

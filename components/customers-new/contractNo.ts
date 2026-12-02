@@ -9,6 +9,9 @@
 
 const CONTRACT_NO_PATTERN = /^CT\d{2}-\d{7}$/;
 
+export const CONTRACT_NO_FORMAT_ERROR = "รูปแบบเลขที่สัญญาไม่ถูก (ต้องเป็น CT26-0000000)";
+export const CONTRACT_NO_DUPLICATE_ERROR = "เลขที่สัญญาซ้ำกับแถวอื่น";
+
 export function normalizeContractNo(raw: string): string {
   return raw.replace(/\s+/g, "").toUpperCase();
 }
@@ -27,9 +30,9 @@ export function checkContractNos(values: readonly string[]): Map<number, string>
   normalized.forEach((v, i) => {
     if (!v) return;
     if (!isValidContractNo(v)) {
-      errors.set(i, "รูปแบบต้องเป็น CT + ปี 2 หลัก + - + 7 หลัก เช่น CT26-0021813");
+      errors.set(i, CONTRACT_NO_FORMAT_ERROR);
     } else if ((count.get(v) ?? 0) > 1) {
-      errors.set(i, "เลขที่สัญญาซ้ำกับแถวอื่น");
+      errors.set(i, CONTRACT_NO_DUPLICATE_ERROR);
     }
   });
   return errors;

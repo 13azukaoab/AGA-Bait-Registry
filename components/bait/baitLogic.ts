@@ -10,6 +10,7 @@
  *   * กล่องใหม่ (S): เหยื่อที่ใส่ต้องเลือก (mockup บังคับ) · ป้ายจุดไม่บังคับ · ไม่นับ F
  *   * วันที่เข้าอยู่ก่อนวันติดตั้ง (`stations.installed_at`) ของจุดที่กรอกผลติดตาม → บันทึกไม่ได้ (2.38 ก) กรอกการติดตั้งก่อน หรือแก้วันที่
  */
+import { formatDmy } from "@/lib/dates/dmy";
 import { buildPayload, type BuildResult } from "@/components/service/buildPayload";
 import { resolveBait } from "@/components/service/bait";
 import { agPointFromStation } from "@/components/service/formState";
@@ -82,11 +83,6 @@ export function buildBaitPayload(form: FormState, contractId: string, stations: 
   return buildPayload(prepareBaitForm(form), contractId, stations);
 }
 
-const fmtDmy = (iso: string) => {
-  const [y, m, d] = iso.split("-");
-  return y && m && d ? `${d}/${m}/${y}` : iso;
-};
-
 export interface BaitIssues extends FormIssues {
   /** ข้อความเตือนลำดับวันที่ (ก่อนวันติดตั้ง) — แสดงสด และบล็อกการบันทึก */
   order: string[];
@@ -150,7 +146,7 @@ export function validateBait(
       const installed = station?.installedAt ?? null;
       if (installed && form.visitDate < installed) {
         order.push(
-          `จุดที่ ${p.no ?? "?"} ติดตั้งเมื่อ ${fmtDmy(installed)} — วันที่เข้านี้อยู่ก่อนหน้านั้น กรอกการติดตั้งก่อน หรือแก้วันที่`,
+          `จุดที่ ${p.no ?? "?"} ติดตั้งเมื่อ ${formatDmy(installed)} — วันที่เข้านี้อยู่ก่อนหน้านั้น กรอกการติดตั้งก่อน หรือแก้วันที่`,
         );
       }
     }

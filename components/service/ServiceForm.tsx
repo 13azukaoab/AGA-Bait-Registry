@@ -20,6 +20,7 @@ import { useMemo, useState } from "react";
 
 import { CustomerLink } from "@/components/links/CustomerLink";
 import { Alert, Button, Chip, TierBadge } from "@/components/ui";
+import { formatDmy } from "@/lib/dates/dmy";
 import { cx } from "@/components/ui/cx";
 import { customerLinkContexts } from "@/lib/links/customerLink";
 
@@ -275,7 +276,7 @@ export function ServiceForm({
             <span className="text-[12.5px] text-fg-muted">การเข้าในเดือนนี้:</span>
             {visitChoices.map((v, i) => (
               <Chip key={v.id} tone="info" selected={chosenVisitId === v.id} onClick={() => onChooseVisit(v.id)}>
-                ครั้งที่ {i + 1} · {v.visitDate.slice(8)}/{v.visitDate.slice(5, 7)}
+                ครั้งที่ {i + 1} · {formatDmy(v.visitDate)}
                 {v.makeupForMonth ? " · ชดเชย" : ""}
               </Chip>
             ))}

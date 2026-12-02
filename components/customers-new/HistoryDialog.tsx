@@ -9,6 +9,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { useEffect, useState } from "react";
 
 import { Alert } from "@/components/ui";
+import { formatDmyDateTime } from "@/lib/dates/dmy";
 
 import { Modal } from "./Modal";
 
@@ -69,7 +70,7 @@ export function HistoryDialog({
           {rows.map((r) => (
             <li key={r.id} className="flex flex-wrap gap-2 border-b border-border py-1">
               <span className="num text-fg-muted">
-                {new Date(r.changed_at).toLocaleString("th-TH", { timeZone: "Asia/Bangkok" })}
+                {formatDmyDateTime(r.changed_at)}
               </span>
               <span>
                 {ACTION_TH[r.action] ?? r.action} · {TABLE_TH[r.table_name] ?? r.table_name}

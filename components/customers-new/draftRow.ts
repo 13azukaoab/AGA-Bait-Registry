@@ -13,6 +13,7 @@
 import { isCustomTerm, isValidTermMonths } from "@/lib/rules";
 
 import { resolveBranch, type BranchOption } from "./branchMatch";
+import { checkContact, contactMissingParts, NEW_CUSTOMER_CONTACT_ERROR } from "./contactRules";
 import { normalizeContractNo } from "./contractNo";
 import { checkRenewDraft, DEFAULT_RENEW_POLICY } from "./renewRules";
 import { autoEndDate, endDateWarning, isPlausibleDate, parseMoney } from "./rowCalc";
@@ -29,10 +30,17 @@ export type DraftField =
   | "serviceDate"
   | "value"
   | "renewLink"
-  | "renewReason";
+  | "renewReason"
+  /** ลูกค้าใหม่ขาดที่อยู่/เบอร์ (ดู `DraftCheck.contactMissing` ว่าขาดอะไร) */
+  | "contact"
+  /** ข้อมูลติดต่อผิดรูปแบบ (เบอร์ผิด/ซ้ำ/เกิน 10 · ที่อยู่ยาวเกิน) */
+  | "contactFormat";
 
 /** ข้อความของช่องวันที่ที่พิมพ์ไม่ถูก (ใช้ทั้งเป็น error ของช่อง และในชิปสถานะแถว) */
 export const INVALID_DATE_MESSAGE = "วันที่ไม่ถูกต้อง";
+
+/** ยังไม่ใส่เลขที่สัญญา = "ขาด" · error อื่นของช่องนี้ (รูปแบบผิด/ซ้ำ) แสดงข้อความของมันเอง */
+const CONTRACT_NO_MISSING_ERROR = "ใส่เลขที่สัญญา";
 
 /** ช่องวันที่ใน DraftRow → คีย์ error ใน DraftCheck */
 export const DATE_FIELD_ERROR_KEY: Record<DraftDateField, DraftField> = {
@@ -66,6 +74,10 @@ export interface DraftCheck {
   endDate: string | null;
   /** ยังไม่นัดบริการ (ไม่มีวันที่บริการ) = "รอนัดบริการ" */
   pendingService: boolean;
+  /** ลูกค้าใหม่ที่ขาดข้อมูลติดต่อ (ทั้งคู่ false = ไม่ขาด) — ใช้ขึ้นขอบแดงช่องที่ขาด + ชิป "ขาด ที่อยู่ · เบอร์โทร" */
+  contactMissing: { address: boolean; phone: boolean };
+  /** Renew ที่ลูกค้าเดิมยังไม่มีที่อยู่/เบอร์ (และผู้ใช้ไม่ได้เติม) — เตือนอย่างเดียว ไม่บล็อก */
+  contactWarn: boolean;
 }
 
 /** เวลานัดบริการที่เลือกได้: 08:00–17:30 นาที 00/30 (ตาม mockup — time picker 24 ชม.) */
@@ -107,6 +119,9 @@ export function createDraft(): DraftRow {
     customTermMonths: null,
     pendingPdf: null,
     saveError: null,
+    address: "",
+    contactName: "",
+    phones: [],
   };
 }
 
@@ -146,13 +161,18 @@ export function checkDraft(
   /** ข้อความ error ของเลขที่สัญญาจาก `checkContractNos` (ซ้ำ/รูปแบบ) ถ้ามี */
   contractNoError: string | undefined,
   /** M28: นโยบาย Renew ไม่ผูก + โหมดแก้ (ไม่ส่ง = เปิด/แถวใหม่ — โค้ดจริงของหน้าจอส่งเสมอ) */
-  renewCtx: { policy?: RenewPolicy; isEdit?: boolean } = {},
+  renewCtx: {
+    policy?: RenewPolicy;
+    isEdit?: boolean;
+    /** ข้ามด่านข้อมูลติดต่อ (ใช้เฉพาะตัวนำเข้าไฟล์ Excel ที่ไม่มีที่อยู่/เบอร์) — หน้าเปิดงานไม่ส่ง */
+    skipContact?: boolean;
+  } = {},
 ): DraftCheck {
   const errors: Partial<Record<DraftField, string>> = {};
   const warnings: string[] = [];
 
   const no = normalizeContractNo(draft.contractNo);
-  if (!no) errors.contractNo = "ใส่เลขที่สัญญา";
+  if (!no) errors.contractNo = CONTRACT_NO_MISSING_ERROR;
   else if (contractNoError) errors.contractNo = contractNoError;
 
   if (!draft.customerName.trim()) errors.customerName = "ใส่ชื่อลูกค้า";
@@ -206,6 +226,17 @@ export function checkDraft(
   Object.assign(errors, checkRenewDraft(draft, renewCtx.policy ?? DEFAULT_RENEW_POLICY, renewCtx.isEdit === true));
   if (!draft.pendingPdf) warnings.push("ยังไม่แนบไฟล์สัญญา + Site plan");
 
+  // ข้อมูลติดต่อ (2.142/2.144): โหมดแก้ไม่ตรวจ (แก้ที่หน้ารายละเอียดลูกค้า)
+  let contactMissing = { address: false, phone: false };
+  let contactWarn = false;
+  if (renewCtx.isEdit !== true && renewCtx.skipContact !== true) {
+    const contact = checkContact(draft);
+    contactMissing = contact.missing;
+    contactWarn = contact.renewWarn;
+    if (contact.missing.address || contact.missing.phone) errors.contact = NEW_CUSTOMER_CONTACT_ERROR;
+    if (contact.formatError) errors.contactFormat = contact.formatError;
+  }
+
   return {
     errors,
     warnings,
@@ -214,6 +245,8 @@ export function checkDraft(
     valueTotal,
     endDate,
     pendingService: !draft.firstServiceDate,
+    contactMissing,
+    contactWarn,
   };
 }
 
@@ -236,13 +269,22 @@ export function missingLabel(check: DraftCheck): string {
     value: "มูลค่า",
     renewLink: "ผูกสัญญาเก่า/ช่วง Renew",
     renewReason: "เหตุผลที่ไม่ผูกสัญญาเก่า",
+    contact: "ข้อมูลติดต่อ",
+    contactFormat: "ข้อมูลติดต่อ",
   };
   const keys = Object.keys(check.errors) as DraftField[];
   // ช่องวันที่ที่พิมพ์ไม่ถูก แยกข้อความออกจาก "ขาด" (ไม่ได้ขาด แต่ผิด)
   const bad = keys.filter((f) => check.errors[f] === INVALID_DATE_MESSAGE);
-  const missing = keys.filter((f) => !bad.includes(f)).map((f) => names[f]);
+  // ข้อมูลติดต่อ: "ขาด" เฉพาะส่วนที่ขาดจริง (ที่อยู่ · เบอร์โทร) · ผิดรูปแบบแสดงข้อความของมันเอง
+  const wrongNo = keys.includes("contractNo") && check.errors.contractNo !== CONTRACT_NO_MISSING_ERROR;
+  const missing = keys
+    .filter((f) => !bad.includes(f) && f !== "contact" && f !== "contactFormat" && !(wrongNo && f === "contractNo"))
+    .map((f) => names[f]);
+  if (keys.includes("contact")) missing.push(...contactMissingParts(check.contactMissing));
   const parts: string[] = [];
+  if (wrongNo) parts.push(check.errors.contractNo ?? "");
   if (missing.length) parts.push(`ขาด ${missing.join(" · ")}`);
   if (bad.length) parts.push(`${INVALID_DATE_MESSAGE} (${bad.map((f) => names[f]).join(" · ")})`);
+  if (keys.includes("contactFormat")) parts.push(check.errors.contactFormat ?? "ข้อมูลติดต่อไม่ถูกต้อง");
   return parts.join(" · ");
 }

@@ -20,6 +20,7 @@ import { useUnsavedWork } from "@/components/shell/unsaved-work";
 import { Alert, Button, Chip, Toast, cx } from "@/components/ui";
 import type { UserRole } from "@/lib/db/types";
 import { customerDetailHref, customerLinkContexts } from "@/lib/links/customerLink";
+import { formatDmy } from "@/lib/dates/dmy";
 import { monthLabel } from "@/lib/service/months";
 import { createClient } from "@/lib/supabase/client";
 
@@ -31,8 +32,6 @@ import type { CollectionRow, HeldContract, MonthFilter, StatusFilter, TeamOption
 const CONTROL =
   "min-h-10 rounded-lg border border-border-strong bg-surface px-2.5 py-1.5 text-[13px] text-fg focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent max-[767px]:min-h-11 max-[767px]:text-base";
 const LABEL = "text-[12px] font-semibold text-fg-muted";
-
-const fmtDate = (d: string): string => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}`;
 
 function Bar({ got, skip, rest, total, label, small }: { got: number; skip: number; rest: number; total: number; label: string; small?: boolean }) {
   const t = total || 1;
@@ -413,7 +412,7 @@ function Row({
         <div className="max-[767px]:text-right">
           <span className="tabular-nums">{r.contractNo}</span>
           <small className="block text-[12px] tabular-nums text-fg-muted">
-            {fmtDate(r.startDate)} – {fmtDate(r.endDate)}
+            {formatDmy(r.startDate)} – {formatDmy(r.endDate)}
           </small>
           <span className="mt-1 inline-block">{statusChip}</span>
         </div>
@@ -443,7 +442,7 @@ function Row({
         <div className="tabular-nums max-[767px]:text-right">
           {r.last ? (
             <>
-              {fmtDate(r.last.date)}
+              {formatDmy(r.last.date)}
               <small className="block text-[12px] text-fg-muted">
                 {teamCode ? `ทีม ${teamCode}` : "ไม่ระบุทีม"}
                 {r.last.kind === "not_collected" ? " · ลูกค้าไม่ให้เก็บ" : ""}

@@ -17,6 +17,13 @@ describe("TierBadge", () => {
     expect(renderToStaticMarkup(<TierBadge tier="XXL" termMonths={36} />)).toContain("tier xxl3");
     expect(renderToStaticMarkup(<TierBadge tier="XXL" termMonths={5} />)).toContain("tier xxl1");
   });
+  it("สัญญา Custom: ป้ายเล็กบอกจำนวนเดือนตรงๆ (ไม่ต้องชี้เมาส์) · 12/36 เดือนไม่มีป้ายเพิ่ม", () => {
+    const custom = renderToStaticMarkup(<TierBadge tier="L" termMonths={18} />);
+    expect(custom).toContain(">18 เดือน<"); // ข้อความที่เห็นบนจอ ไม่ใช่แค่ title
+    expect(custom).toContain("Custom 18 เดือน"); // title เดิมยังอยู่
+    expect(renderToStaticMarkup(<TierBadge tier="L" termMonths={12} />)).not.toContain("เดือน");
+    expect(renderToStaticMarkup(<TierBadge tier="L" termMonths={36} />)).not.toContain("เดือน");
+  });
   it("8 แบบเดิมไม่เปลี่ยน", () => {
     expect(renderToStaticMarkup(<TierBadge tier="XL" years={3} />)).toContain('class="tier xl3"');
     expect(renderToStaticMarkup(<TierBadge tier="S" years={1} />)).toContain('class="tier s1"');

@@ -12,6 +12,7 @@
  *   * วันจบ/มูลค่า/Tier ไม่คำนวณซ้ำที่นี่ — ใช้ lib/rules (effectiveEndDate · annualValueForTerm · tierOf)
  */
 import { effectiveContractStatus } from "@/components/todo/contractEnd";
+import { formatDmy } from "@/lib/dates/dmy";
 import { rulesForMonth, type Tier, type TierRule } from "@/lib/rules";
 
 import type { DbContractStatus, RegistryStatus } from "./registryTypes";
@@ -71,8 +72,7 @@ export const STATUS_ORDER: readonly RegistryStatus[] = ["active", "near_end", "p
 
 /** 'YYYY-MM-DD' → 'DD/MM/YYYY' (ค.ศ. — SPEC §12) */
 export function fmtDate(iso: string): string {
-  const [y, m, d] = iso.slice(0, 10).split("-");
-  return `${d}/${m}/${y}`;
+  return formatDmy(iso) || iso;
 }
 
 export interface Remaining {

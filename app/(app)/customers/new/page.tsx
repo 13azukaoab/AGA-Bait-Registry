@@ -69,7 +69,9 @@ export default async function NewContractsPage({
   }
 
   return (
-    <div className="p-4 max-[640px]:p-3">
+    // md ขึ้นไป: หน้าสูงพอดีจอ (ใต้ Topbar) ให้เลื่อนเฉพาะในตาราง · จอเตี้ยมากจนตารางเหลือน้อยกว่าขั้นต่ำ หน้าจึงเลื่อนได้เอง
+    // มือถือ (< md): เลื่อนทั้งหน้าตามปกติ
+    <div className="p-4 max-[640px]:p-3 md:h-[calc(100dvh-var(--topbar-h))] md:overflow-y-auto">
       <NewContractsClient
         role={profile.role}
         month={month}
