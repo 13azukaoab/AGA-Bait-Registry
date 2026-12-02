@@ -3,7 +3,7 @@
 --   * admin: ตารางอื่น = 0 · เขียน (INSERT / UPDATE / DELETE) ไม่ได้
 --   * recorder / viewer = 0 · host เห็นทุกแถวเหมือนเดิม · anon ไม่มี GRANT
 -- ผู้ใช้ (ชื่อสมมติ): a1 = host · a2 = admin (central) · a3 = recorder · a4 = viewer · ข้อมูลสมมติทั้งหมด
--- แถวทดสอบติดป้ายด้วย contract_id = pg_temp.id('kNN') เพื่อนับเฉพาะของไฟล์นี้
+-- แถวทดสอบติดป้ายด้วย contract_id = pg_temp.id('e1'…'ec') เพื่อนับเฉพาะของไฟล์นี้
 BEGIN;
 SELECT plan(32);
 
@@ -19,10 +19,10 @@ GRANT EXECUTE ON FUNCTION pg_temp.bc() TO PUBLIC;
 CREATE FUNCTION pg_temp.bp() RETURNS uuid LANGUAGE sql STABLE AS
   $$ SELECT id FROM branches WHERE division = 'province' ORDER BY name LIMIT 1 $$;
 GRANT EXECUTE ON FUNCTION pg_temp.bp() TO PUBLIC;
--- จำนวนแถวทดสอบ (ป้าย k01–k12) ที่ผู้ใช้ปัจจุบันมองเห็น
+-- จำนวนแถวทดสอบ (ป้าย e1–ec) ที่ผู้ใช้ปัจจุบันมองเห็น
 CREATE FUNCTION pg_temp.tagged() RETURNS int LANGUAGE sql STABLE AS
   $$ SELECT count(*)::int FROM public.audit_log
-      WHERE contract_id IN (SELECT pg_temp.id('k' || lpad(n::text, 2, '0')) FROM generate_series(1, 12) n) $$;
+      WHERE contract_id IN (SELECT pg_temp.id('e' || to_hex(n)) FROM generate_series(1, 12) n) $$;
 GRANT EXECUTE ON FUNCTION pg_temp.tagged() TO PUBLIC;
 
 INSERT INTO auth.users (id, instance_id, aud, role, email)
@@ -36,18 +36,18 @@ INSERT INTO profiles (user_id, display_name, username, role, division_scope) VAL
 
 -- แถว audit ทดสอบ (ใส่ตรงในฐานะ postgres · ข้อมูลสมมติ)
 INSERT INTO audit_log (table_name, row_id, action, old_data, new_data, branch_id, contract_id) VALUES
-  ('contracts',      pg_temp.id('r01'), 'update', '{"value_total":1000}', '{"value_total":2000}', pg_temp.bc(), pg_temp.id('k01')),
-  ('customers',      pg_temp.id('r02'), 'update', '{"address":"ที่อยู่เก่าสมมติ"}', '{"address":"ที่อยู่ใหม่สมมติ"}', pg_temp.bp(), pg_temp.id('k02')),
-  ('contract_teams', NULL,              'insert', NULL, '{"team":"สมมติ"}', NULL, pg_temp.id('k03')),
-  ('visits',         pg_temp.id('r04'), 'update', '{}', '{}', pg_temp.bc(), pg_temp.id('k04')),
-  ('stations',       pg_temp.id('r05'), 'update', '{}', '{}', pg_temp.bc(), pg_temp.id('k05')),
-  ('station_checks', pg_temp.id('r06'), 'update', '{}', '{}', pg_temp.bc(), pg_temp.id('k06')),
-  ('month_closures', NULL,              'insert', NULL, '{}', NULL,         pg_temp.id('k07')),
-  ('sellers',        pg_temp.id('r08'), 'insert', NULL, '{}', NULL,         pg_temp.id('k08')),
-  ('customer_phones',pg_temp.id('r09'), 'delete', '{"phone":"0800000000"}', NULL, pg_temp.bc(), pg_temp.id('k09')),
-  ('monthly_branch_snapshots', NULL,    'update', '{}', '{}', pg_temp.bc(), pg_temp.id('k10')),
-  ('profiles',       pg_temp.id('r11'), 'update', '{}', '{}', NULL,         pg_temp.id('k11')),
-  ('contract_pauses',pg_temp.id('r12'), 'insert', NULL, '{}', pg_temp.bc(), pg_temp.id('k12'));
+  ('contracts',      pg_temp.id('d1'), 'update', '{"value_total":1000}', '{"value_total":2000}', pg_temp.bc(), pg_temp.id('e1')),
+  ('customers',      pg_temp.id('d2'), 'update', '{"address":"ที่อยู่เก่าสมมติ"}', '{"address":"ที่อยู่ใหม่สมมติ"}', pg_temp.bp(), pg_temp.id('e2')),
+  ('contract_teams', NULL,              'insert', NULL, '{"team":"สมมติ"}', NULL, pg_temp.id('e3')),
+  ('visits',         pg_temp.id('d4'), 'update', '{}', '{}', pg_temp.bc(), pg_temp.id('e4')),
+  ('stations',       pg_temp.id('d5'), 'update', '{}', '{}', pg_temp.bc(), pg_temp.id('e5')),
+  ('station_checks', pg_temp.id('d6'), 'update', '{}', '{}', pg_temp.bc(), pg_temp.id('e6')),
+  ('month_closures', NULL,              'insert', NULL, '{}', NULL,         pg_temp.id('e7')),
+  ('sellers',        pg_temp.id('d8'), 'insert', NULL, '{}', NULL,         pg_temp.id('e8')),
+  ('customer_phones',pg_temp.id('d9'), 'delete', '{"phone":"0800000000"}', NULL, pg_temp.bc(), pg_temp.id('e9')),
+  ('monthly_branch_snapshots', NULL,    'update', '{}', '{}', pg_temp.bc(), pg_temp.id('ea')),
+  ('profiles',       pg_temp.id('db'), 'update', '{}', '{}', NULL,         pg_temp.id('eb')),
+  ('contract_pauses',pg_temp.id('dc'), 'insert', NULL, '{}', pg_temp.bc(), pg_temp.id('ec'));
 
 -- แถวจาก audit_trigger จริง (ลูกค้าสาขาภูมิภาค)
 INSERT INTO customers (id, branch_id, name) VALUES (pg_temp.id('c9'), pg_temp.bp(), 'ลูกค้าสมมติ ประวัติ');
@@ -75,24 +75,24 @@ SET LOCAL ROLE authenticated;
 -- =====================================================================
 SELECT pg_temp.login('a2');
 SELECT is(pg_temp.tagged(), 3, 'admin sees 3 of 12 tagged rows (contracts / customers / contract_teams)');
-SELECT is((SELECT count(*)::int FROM audit_log WHERE contract_id = pg_temp.id('k01')), 1,
+SELECT is((SELECT count(*)::int FROM audit_log WHERE contract_id = pg_temp.id('e1')), 1,
   'admin sees contracts row (central branch)');
-SELECT is((SELECT count(*)::int FROM audit_log WHERE contract_id = pg_temp.id('k02')), 1,
+SELECT is((SELECT count(*)::int FROM audit_log WHERE contract_id = pg_temp.id('e2')), 1,
   'admin sees customers row in a province branch (not limited by division_scope central)');
-SELECT is((SELECT count(*)::int FROM audit_log WHERE contract_id = pg_temp.id('k03')), 1,
+SELECT is((SELECT count(*)::int FROM audit_log WHERE contract_id = pg_temp.id('e3')), 1,
   'admin sees contract_teams row with NULL branch_id');
-SELECT is((SELECT new_data ->> 'address' FROM audit_log WHERE contract_id = pg_temp.id('k02')), 'ที่อยู่ใหม่สมมติ',
+SELECT is((SELECT new_data ->> 'address' FROM audit_log WHERE contract_id = pg_temp.id('e2')), 'ที่อยู่ใหม่สมมติ',
   'admin reads full new_data');
-SELECT is((SELECT old_data ->> 'address' FROM audit_log WHERE contract_id = pg_temp.id('k02')), 'ที่อยู่เก่าสมมติ',
+SELECT is((SELECT old_data ->> 'address' FROM audit_log WHERE contract_id = pg_temp.id('e2')), 'ที่อยู่เก่าสมมติ',
   'admin reads full old_data');
-SELECT is((SELECT count(*)::int FROM audit_log WHERE contract_id = pg_temp.id('k09')), 0,
+SELECT is((SELECT count(*)::int FROM audit_log WHERE contract_id = pg_temp.id('e9')), 0,
   'admin cannot see customer_phones rows (old phone numbers stay hidden)');
 SELECT is((SELECT count(*)::int FROM audit_log
-            WHERE contract_id IN (pg_temp.id('k04'), pg_temp.id('k05'), pg_temp.id('k06'))), 0,
+            WHERE contract_id IN (pg_temp.id('e4'), pg_temp.id('e5'), pg_temp.id('e6'))), 0,
   'admin cannot see visits / stations / station_checks rows');
 SELECT is((SELECT count(*)::int FROM audit_log
-            WHERE contract_id IN (pg_temp.id('k07'), pg_temp.id('k08'), pg_temp.id('k10'),
-                                  pg_temp.id('k11'), pg_temp.id('k12'))), 0,
+            WHERE contract_id IN (pg_temp.id('e7'), pg_temp.id('e8'), pg_temp.id('ea'),
+                                  pg_temp.id('eb'), pg_temp.id('ec'))), 0,
   'admin cannot see month_closures / sellers / snapshots / profiles / contract_pauses rows');
 SELECT is((SELECT count(*)::int FROM audit_log
             WHERE table_name NOT IN ('contracts', 'customers', 'contract_teams')), 0,
@@ -102,9 +102,9 @@ SELECT is((SELECT count(*)::int FROM audit_log
   'admin sees the real audit_trigger row of a new province customer');
 SELECT throws_ok($$INSERT INTO audit_log (table_name, action) VALUES ('contracts', 'insert')$$,
   '42501', NULL, 'admin cannot INSERT into audit_log');
-SELECT throws_ok($$UPDATE audit_log SET new_data = '{}' WHERE contract_id = pg_temp.id('k01')$$,
+SELECT throws_ok($$UPDATE audit_log SET new_data = '{}' WHERE contract_id = pg_temp.id('e1')$$,
   '42501', NULL, 'admin cannot UPDATE audit_log');
-SELECT throws_ok($$DELETE FROM audit_log WHERE contract_id = pg_temp.id('k01')$$,
+SELECT throws_ok($$DELETE FROM audit_log WHERE contract_id = pg_temp.id('e1')$$,
   '42501', NULL, 'admin cannot DELETE audit_log');
 
 -- =====================================================================
@@ -129,12 +129,12 @@ SELECT is((SELECT count(*)::int FROM audit_log), 0, 'authenticated without profi
 -- =====================================================================
 SELECT pg_temp.login('a1');
 SELECT is(pg_temp.tagged(), 12, 'host sees all 12 tagged rows');
-SELECT is((SELECT count(*)::int FROM audit_log WHERE contract_id = pg_temp.id('k09')), 1,
+SELECT is((SELECT count(*)::int FROM audit_log WHERE contract_id = pg_temp.id('e9')), 1,
   'host still sees customer_phones rows');
 SELECT is((SELECT count(*)::int FROM audit_log
             WHERE table_name = 'customers' AND row_id = pg_temp.id('c9')), 1,
   'host sees the real audit_trigger row');
-SELECT throws_ok($$DELETE FROM audit_log WHERE contract_id = pg_temp.id('k01')$$,
+SELECT throws_ok($$DELETE FROM audit_log WHERE contract_id = pg_temp.id('e1')$$,
   '42501', NULL, 'host cannot DELETE audit_log either');
 
 SELECT * FROM finish();
