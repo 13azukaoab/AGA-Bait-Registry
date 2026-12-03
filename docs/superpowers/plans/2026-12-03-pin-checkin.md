@@ -1,0 +1,501 @@
+# ปักหมุด Check-in งาน — Implementation Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** เว็บแอปมือถือ (PWA) ให้ช่างถ่ายการ์ดบริการ + หน้าบ้าน แล้วปักหมุด GPS ต่อสัญญา และหน้าตรวจหมุดสำหรับออฟฟิศ แยกขาดจาก Bait Registry
+
+**Architecture:** repo ใหม่ `13azukaoab/AGA-Pin-Checkin` · Next.js App Router บน Vercel โปรเจกต์ใหม่ · Supabase โปรเจกต์ใหม่ (Postgres + RLS + Auth ผู้ตรวจ) · รูปอยู่ Cloudflare R2 (bucket ส่วนตัว, presigned PUT / signed GET) · ช่างไม่มีบัญชี เข้าด้วยรหัสพื้นที่ → cookie ลงลายเซ็น → API route เขียนฐานข้อมูลด้วย service role เฉพาะสิ่งที่อนุญาต · AI อ่านการ์ดผ่านตัวกลาง `readCard()` เปลี่ยนผู้ให้บริการได้ (Claude / Gemini บน Vertex / Cloud Vision OCR) · ข้อมูลอ้างอิงสัญญาสร้างจาก Registry (อ่านอย่างเดียว) + Excel HUB แล้วนำเข้าด้วยสคริปต์
+
+**Tech Stack:** Next.js (App Router) + TypeScript strict · Tailwind · zod · @supabase/supabase-js + @supabase/ssr · @aws-sdk/client-s3 + @aws-sdk/s3-request-presigner (R2) · @anthropic-ai/sdk · @google/genai (Vertex) · @google-cloud/vision · idb · @googlemaps/js-api-loader · Vitest + fake-indexeddb · Playwright · pgTAP (supabase test db) · Python pandas (อ่าน Excel HUB)
+
+**Spec:** [`docs/superpowers/specs/2026-12-03-pin-checkin-design.md`](../specs/2026-12-03-pin-checkin-design.md) (อ่านคู่กันทุกครั้ง · mockup `docs/mockup/pin-checkin.html`)
+
+## Global Constraints
+
+- repo ใหม่เท่านั้น — **ห้ามแก้โค้ด / ฐานข้อมูล / Storage ของ Bait Registry** ยกเว้นสคริปต์อ่านอย่างเดียวใน `scripts/pin-reference/**` ของ repo Registry (Task 12–13)
+- ต่อฐานข้อมูลผ่าน PostgREST ด้วย anon / authenticated / service_role เท่านั้น ห้าม role `postgres` (กฎ Registry)
+- **RLS เปิดทุกตาราง** · anon อ่าน/เขียนอะไรไม่ได้เลย · ช่างไม่ต่อฐานข้อมูลตรง
+- **ตารางอ้างอิงไม่มีคอลัมน์ราคา/มูลค่า และไม่มีเบอร์โทร** · สคริปต์สร้างรายการอ้างอิงคำนวณ tier แล้วทิ้งมูลค่าทันที
+- ห้าม hardcode เกณฑ์ tier — คำนวณด้วย `tierOf()` ของ Registry `lib/rules/tier.ts` + แถว `tier_rules` ที่อ่านจาก Registry
+- กุญแจหลัก = เลข CT รูปแบบ `CT\d{2}-\d{7}` · PC (`PC-\d{7}`) เก็บอย่างเดียว
+- 1 สัญญา = 1 หมุดที่ใช้งาน · หมุด `approved` เดิมใช้ต่อจนหมุดใหม่ของสัญญาเดียวกันถูก `approved` แล้วเดิมจึงเป็น `superseded`
+- GPS: `watchPosition` high accuracy สูงสุด **20 วินาที** หยุดเมื่อ **≤ 20 ม.** · **> 50 ม.** = เตือน + ลากหมุด · ห่างพิกัดอ้างอิง **> 3 กม.** = เตือน (ค่าเป็นค่าตั้งได้)
+- รูป: การ์ดด้านยาว ~1600 px ~200 KB · หน้าบ้าน ~1280 px ~150 KB · JPEG
+- เวลา: `card_photo_at`, `house_photo_at`, `pinned_at` จากนาฬิกาเครื่อง + `received_at` จาก server · `clock_skew_s = received_at − client_sent_at` (เวลาเครื่องตอนกดส่งจริง — งานที่ค้างออฟไลน์จึงไม่ถูกนับผิด) · ห่างเกิน **600 วินาที** = ธง `clock_skew` · เขตเวลา `Asia/Bangkok` · เก็บเป็น `timestamptz`
+- แผนที่: Google Maps JavaScript API + ภาพดาวเทียม · **สร้างแผนที่ 1 ตัวต่อการเปิดแอป** (ห้ามสร้างใหม่ทุกงาน) · key แยกของเว็บนี้ ล็อก referrer
+- UI ภาษาไทยทั้งหมด · ฟอนต์ Noto Sans Thai · สีอ้าง CSS variable ที่คัดจาก Registry `app/globals.css` — ห้าม hex ในโค้ด
+- secret อยู่ใน env ของ Vercel เท่านั้น เจ้าของเป็นคนวาง · ห้าม commit `.env*` (ยกเว้น `.env.example` ไม่มีค่า)
+- ข้อมูลลูกค้าจริง (Excel, JSON อ้างอิง, รูป golden set) อยู่ใน `fixtures/` ที่ gitignore เท่านั้น
+- ชื่อตาราง/ฟิลด์/ตัวแปร/commit ภาษาอังกฤษ · commit ตาม Conventional Commits · stage ด้วยชื่อไฟล์ ห้าม `git add -A`
+- Supabase local ของ repo ใหม่ใช้ **พอร์ตชุด 554xx** (`supabase/config.toml`) ไม่ชน Registry (543xx) · `db reset` / `supabase test db` ยังต้องขอคิว DB จาก HQ
+
+## Review Focus
+
+1. **ส่งซ้ำ / สองเครื่องปักสัญญาเดียวกัน** — เน็ตหลุดแล้วส่งซ้ำต้องได้หมุดเดียว (client_uuid) · สองเครื่องปักเลขเดียวกัน = 2 หมุด pending ผู้ตรวจเห็นทั้งคู่ อนุมัติตัวหนึ่งแล้วอีกตัวไม่หายเงียบ (Task 4, 6, 8)
+2. **รหัสพื้นที่ถูกเปลี่ยนตอนช่างมีงานค้างในคิวออฟไลน์** — คิวต้องไม่หาย แอปขอรหัสใหม่แล้วส่งต่อ (Task 5, 9)
+3. **ปิด GPS / ไม่อนุญาตตำแหน่ง / ในอาคารไม่มีสัญญาณ** — ช่างยังลากหมุดบนแผนที่ได้ หมุดติดธง ไม่ค้างหน้าจอ (Task 9, 10)
+4. **เลข CT พิมพ์/อ่านเพี้ยน** — ช่องว่าง ตัวเล็ก เลขไทย ตัว O แทนเลข 0 ขีดยาว ต้องปรับเป็นรูปแบบเดียวก่อนค้น · รูปแบบผิดแบบ `CT25-0001234-1` ต้องติดธงไม่ใช่ถูกตัดทิ้ง (Task 4)
+5. **อัปรูปสำเร็จแต่ส่งหมุดไม่สำเร็จ (หรือกลับกัน)** — คิวส่งรูปก่อนแล้วค่อยส่งหมุด · server ตรวจว่ารูปมีจริง ไม่มี = ติดธง `photo_missing` ไม่ปฏิเสธหมุด (Task 6, 9)
+
+---
+
+## หมวดที่รับงาน · โมเดล · ลำดับ
+
+| Task | หมวด | โมเดล | วัน | ต้องรอ |
+|---|---|---|---|---|
+| 1 ตั้ง repo | 3 INFRA | Sonnet | 4 ธ.ค. หลัง 09:45 | เจ้าของสร้าง repo |
+| 2 ต่อ Supabase/Vercel/R2/Maps | 3 INFRA | Sonnet | 4 ธ.ค. | Task 1 + secret ที่เจ้าของวาง |
+| 3 schema + RLS | 2 BE | Opus | 4 ธ.ค. | Task 1 · คิว DB |
+| 4 domain + API schema | 2 BE | Opus | 4 ธ.ค. (ทำก่อน — FE รอ) | Task 1 |
+| 5 session รหัสพื้นที่ + rate limit | 2 BE | Opus | 4–5 ธ.ค. | 3, 4 |
+| 6 API ช่าง | 2 BE | Opus | 5 ธ.ค. | 3, 4, 5 |
+| 7 ตัวอ่านการ์ด | 2 BE | Opus | 5 ธ.ค. | 4 |
+| 8 ผู้ตรวจ + ตรวจหมุด + ส่งออก | 2 BE | Opus | 5 ธ.ค. | 3, 4 |
+| 9 ไลบรารีฝั่งมือถือ | 1 FE | Sonnet | 4–5 ธ.ค. | 4 |
+| 10 หน้าจอช่าง 7 ขั้น | 1 FE | Sonnet | 5 ธ.ค. | 4, 9 (API จำลอง) |
+| 11 หน้าตรวจ + หน้าเจ้าของ | 1 FE | Sonnet | 5–6 ธ.ค. | 4 |
+| 12 ส่งออกรายการอ้างอิงส่วนกลาง | 4 DATA | Opus | 4 ธ.ค. | — (repo Registry) |
+| 13 รายการอ้างอิง HUB | 4 DATA | Opus | 4 ธ.ค. | 12 (ใช้ `tier_rules.json`) |
+| 14 นำเข้ารายการอ้างอิง | 4 DATA | Opus | 5 ธ.ค. | 3, 12, 13 |
+| 15 golden set + เทียบผู้ให้บริการ | 4 DATA | Opus | 5–6 ธ.ค. | 7 + รูปเจ้าของ (≤ 5 ธ.ค. 12:00) |
+| 16 คู่มือช่าง + ผู้ตรวจ | 5 DOC | Sonnet | 5–6 ธ.ค. | mockup |
+| 17 ประตูปล่อย + ทดสอบหน้างาน | HQ | Opus | 6 ธ.ค. | ทุก task |
+
+**เจ้าของพื้นที่ไฟล์ (repo ใหม่ · ห้ามข้าม):** INFRA = ไฟล์ตั้งค่าราก, `.github/**`, `public/**`, `app/layout.tsx`, `app/globals.css` · BE = `supabase/**`, `lib/domain/**`, `lib/server/**`, `app/api/**` · FE = `app/(tech)/**`, `app/review/**`, `app/owner/**`, `lib/client/**`, `components/**`, `e2e/**` · DATA = `scripts/**` · DOC = `docs/**` · ทุก task จบรายงานแบบ 6.1 ให้ HQ (repo ใหม่อยู่นอก 7 phase ของ Registry → ไม่ขยับ %)
+
+---
+
+## โครงไฟล์ repo ใหม่
+
+```
+app/
+  layout.tsx, globals.css                  INFRA  ฟอนต์ + CSS variable
+  (tech)/pin/[group]/page.tsx              FE     แอปช่าง (group = central | hub)
+  review/page.tsx, review/login/page.tsx   FE     หน้าตรวจ
+  owner/page.tsx                           FE     เปลี่ยนรหัสพื้นที่
+  api/session/route.ts                     BE     ใส่รหัส → cookie
+  api/contracts/lookup/route.ts            BE     ค้นเลขสัญญา
+  api/progress/route.ts                    BE     ปักแล้ว N / M
+  api/uploads/presign/route.ts             BE     presigned PUT
+  api/card/read/route.ts                   BE     AI อ่านการ์ด
+  api/pins/route.ts                        BE     ส่งหมุด (idempotent)
+  api/review/photo/route.ts                BE     signed GET (ผู้ตรวจ)
+  api/review/export/route.ts               BE     CSV/JSON
+  api/owner/rotate-code/route.ts           BE     เปลี่ยนรหัส
+lib/domain/   types.ts api.ts contractNo.ts geo.ts flags.ts review.ts export.ts   (pure · BE)
+lib/server/   env.ts supabaseAdmin.ts session.ts rateLimit.ts r2.ts
+              readCard/{index.ts,schema.ts,claude.ts,gemini.ts,visionOcr.ts,ocrParse.ts}
+lib/client/   image.ts queue.ts geo.ts map.ts sender.ts apiClient.ts
+components/   ui/** tech/** review/**
+supabase/     config.toml  migrations/*.sql  tests/*.sql
+scripts/      import-reference.ts  golden/run.ts  golden/score.ts
+docs/         tech-guide.md reviewer-guide.md line-announcement.md
+e2e/          tech-flow.spec.ts review-flow.spec.ts
+```
+
+---
+
+## หมวด 3 INFRA
+
+### Task 1: ตั้ง repo + เครื่องมือตรวจ + PWA shell
+
+**Files:**
+- Create: `package.json`, `tsconfig.json` (strict), `next.config.ts`, `eslint.config.mjs`, `vitest.config.ts`, `playwright.config.ts`, `tailwind` config, `.gitignore`, `.env.example`, `app/layout.tsx`, `app/globals.css`, `public/manifest.webmanifest`, `public/sw.js`, `public/icons/*`, `.github/workflows/ci.yml`, `README.md`
+- Test: `app/__tests__/smoke.test.ts`
+
+**Interfaces:**
+- Produces: scripts `npm run typecheck` · `npm run lint` · `npm test` (vitest) · `npm run e2e` (playwright) · `npm run build`
+- Produces: CSS variable ทุกตัวที่คัดจาก Registry `app/globals.css` (ชุดสีพื้น/ตัวอักษร/เส้น/accent/warn/danger/ok + tier) ทั้ง light/dark
+
+- [ ] **Step 1:** สร้าง Next.js App Router + TS strict + Tailwind ด้วย `create-next-app` (ไม่ใช้ src/ · alias `@/*`)
+- [ ] **Step 2:** `.gitignore` ต้องมี `/fixtures/`, `/golden/`, `.env*` และ `!.env.example`
+- [ ] **Step 3:** `.env.example` (ชื่ออย่างเดียว ไม่มีค่า): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `SESSION_SECRET`, `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`, `ANTHROPIC_API_KEY`, `GOOGLE_CLOUD_PROJECT`, `GOOGLE_CLOUD_LOCATION`, `GOOGLE_SERVICE_ACCOUNT_JSON`, `NEXT_PUBLIC_GOOGLE_MAPS_KEY`, `CARD_READER_PRIMARY`, `CARD_READER_FALLBACK`
+- [ ] **Step 4:** `app/layout.tsx` โหลด Noto Sans Thai (`next/font/google`, subsets `thai`,`latin`) · `lang="th"` · `app/globals.css` คัด CSS variable จาก Registry (ไม่ hex ในไฟล์อื่น)
+- [ ] **Step 5:** PWA: `manifest.webmanifest` (name "ปักหมุด AGA", `display: standalone`, `start_url: "/pin/central"` ปรับได้) · `sw.js` cache app shell (HTML/JS/CSS/font) แบบ network-first สำหรับหน้า, cache-first สำหรับ static · **ไม่ cache `/api/**`**
+- [ ] **Step 6:** เขียน smoke test `smoke.test.ts`: import `metadata` จาก `app/layout.tsx` แล้ว `expect(metadata.title).toBeTruthy()`
+- [ ] **Step 7:** CI `ci.yml`: Node 22 · `npm ci` → typecheck → lint → test → build (ไม่มี secret ใน CI)
+- [ ] **Step 8:** Run `npm run typecheck && npm run lint && npm test && npm run build` → ผ่านทั้งหมด
+- [ ] **Step 9:** Commit `chore: scaffold pin check-in app`
+
+### Task 2: ต่อบริการจริง (หลังเจ้าของตั้งระบบ 4 ธ.ค. 09:00)
+
+**Files:**
+- Create: `supabase/config.toml` (พอร์ต 55421 api / 55422 db / 55423 studio / 55424 inbucket · `project_id = "aga-pin-checkin"`), `docs/setup.md` (เจ้าของ DOC แก้ทีหลังได้ — INFRA สร้างครั้งแรก)
+- Test: `scripts/check-env.ts` (เป็นของ INFRA ไฟล์เดียวในโฟลเดอร์ scripts)
+
+**Interfaces:**
+- Produces: `npm run check:env` → พิมพ์ว่าตัวแปรไหนขาด (ไม่พิมพ์ค่า) exit 1 ถ้าขาดตัวบังคับ
+
+- [ ] **Step 1:** `supabase init` แล้วแก้พอร์ตตามข้างบน · `supabase start` ได้โดยไม่ชน stack Registry (ขอคิว DB จาก HQ ก่อน start)
+- [ ] **Step 2:** Vercel: link โปรเจกต์ใหม่ในทีม AGA · region `sin1` · ตรวจว่า env ครบใน Production + Preview ด้วย `vercel env ls` (ไม่ดึงค่าลงไฟล์)
+- [ ] **Step 3:** R2 bucket: ปิด public access · CORS อนุญาต `PUT` จากโดเมน Vercel ของเว็บนี้ + `http://localhost:3000` เท่านั้น · header `Content-Type`
+- [ ] **Step 4:** Google Cloud: ตรวจว่า Maps key ล็อก referrer = โดเมนเว็บนี้ + localhost · ล็อก API = Maps JavaScript API · quota รายวัน ~300 map loads · budget alert มีแล้ว
+- [ ] **Step 5:** เขียน `scripts/check-env.ts` + test: env ว่าง → exit 1 และรายชื่อที่ขาด · ครบ → exit 0 · ไม่มีค่า secret ใน output
+- [ ] **Step 6:** Deploy preview แรก → เปิดได้ · `curl -I https://<bucket>.r2.cloudflarestorage.com/<anykey>` ไม่ผ่าน signature → 403
+- [ ] **Step 7:** Commit `chore: wire supabase, vercel, r2 config`
+
+---
+
+## หมวด 2 BE (Opus · skills: code-review-and-quality, security-review)
+
+### Task 3: Schema + RLS + pgTAP
+
+**Files:**
+- Create: `supabase/migrations/20261204000100_core.sql`, `supabase/migrations/20261204000200_rls.sql`, `supabase/migrations/20261204000300_review_fn.sql`, `supabase/seed.sql` (areas + link_groups แบบไม่มีรหัสจริง)
+- Test: `supabase/tests/rls.test.sql`, `supabase/tests/review_fn.test.sql`
+
+**Interfaces:**
+- Produces ตาราง (ตาม spec §13 + การตัดสินของแผนนี้):
+  - `areas(code text pk check in ('central','hub_phuket','hub_khonkaen'), name text, link_group text)`
+  - `link_groups(code text pk check in ('central','hub'), access_code_hash text, code_rotated_at timestamptz)`
+  - `branches(id uuid pk, area_code text fk, name text unique)`
+  - `reference_contracts(contract_no text pk, pc_no text, area_code, branch_id fk, customer_name text, service_address text, tier text check in ('S','M','L','XL','XXL'), term_months smallint, sale_type text, start_date date, end_date date, status text check in ('active','ended','cancelled'), renewed_to_contract_no text, ref_lat float8, ref_lng float8, ref_precision text, source text check in ('registry','excel'), imported_at timestamptz)` — **ไม่มีคอลัมน์ราคา/โทร**
+  - `pins(...)` ฟิลด์ตาม spec §13 (ตัด `card_expired_stamp` แล้ว) + `flags text[] not null default '{}'` + `card_photo_key`/`house_photo_key` nullable
+  - `pin_reviews(id, pin_id fk, action text check in ('approve','edit','reject'), old_data jsonb, new_data jsonb, by uuid, at timestamptz)`
+  - `reviewers(user_id uuid pk fk auth.users, display_name, role text check in ('reviewer','owner'), areas text[], branches uuid[])`
+  - `rate_limits(key text, window_start timestamptz, count int, pk(key, window_start))`
+  - SQL `is_reviewer_for(p_branch uuid) returns boolean` (SECURITY DEFINER, `search_path` ตายตัว)
+  - SQL `review_pin(p_pin uuid, p_action text, p_patch jsonb, p_note text) returns pins` — ตรวจสิทธิ์ด้วย `is_reviewer_for` · เขียน `pin_reviews` · approve แล้วหมุด `approved` เดิมของ contract_no เดียวกัน → `superseded` · reject ต้องมี note
+  - unique partial index: `pins(contract_no) where status = 'approved'`
+
+- [ ] **Step 1: เขียน pgTAP ที่ต้องล้มก่อน** (`rls.test.sql`):
+  - `anon` select จาก `pins`, `reference_contracts`, `branches`, `link_groups`, `reviewers` = 0 แถว / permission denied
+  - `anon` insert `pins` → error
+  - reviewer ขอบเขต branch A อ่าน pin ของ branch B ไม่ได้ (0 แถว) · ขอบเขตว่าง (`branches = '{}'`) + area ตรง = อ่านได้ทั้งพื้นที่
+  - `columns_are('public','reference_contracts', ...)` = รายชื่อข้างบนตรงตัว (กันคอลัมน์ราคาเล็ดลอด)
+  - authenticated ที่ไม่อยู่ใน `reviewers` อ่านอะไรไม่ได้
+- [ ] **Step 2:** `review_fn.test.sql`: approve P1 (CT26-0000001) → approved · approve P2 เลขเดียวกัน → P2 approved, P1 superseded · reject ไม่มี note → error · approve P3 pending ไม่ทำให้ P2 เปลี่ยนก่อนถูก approve · ทุก action มีแถวใน `pin_reviews`
+- [ ] **Step 3:** Run `supabase test db` (ขอคิว HQ) → FAIL
+- [ ] **Step 4:** เขียน migration 3 ไฟล์ · RLS เปิดทุกตาราง · revoke ทุกสิทธิ์จาก anon · authenticated: select `pins`/`reference_contracts`/`branches`/`pin_reviews` ผ่าน `is_reviewer_for(branch_id)` · ไม่มี update/insert ตรง (ผ่าน `review_pin` เท่านั้น)
+- [ ] **Step 5:** `supabase db reset && supabase test db` → PASS
+- [ ] **Step 6:** Commit `feat: pin schema with rls and review function`
+
+### Task 4: Domain pure functions + API schema (ทำก่อน — FE ใช้สร้าง API จำลอง)
+
+**Files:**
+- Create: `lib/domain/types.ts`, `lib/domain/api.ts`, `lib/domain/contractNo.ts`, `lib/domain/geo.ts`, `lib/domain/flags.ts`, `lib/domain/export.ts`
+- Test: `lib/domain/*.test.ts`
+
+**Interfaces:**
+- Produces:
+  - `normalizeContractNo(raw: string): { value: string; valid: boolean }` — trim · ตัวใหญ่ · เลขไทย→อารบิก · `O`/`o` ในส่วนตัวเลข → `0` · ขีดทุกแบบ (`–`,`—`,`−`) → `-` · ลบช่องว่าง · `valid` = ตรง `^CT\d{2}-\d{7}$`
+  - `normalizePcNo(raw: string): { value: string; valid: boolean }` — `^PC-\d{7}$`
+  - `distanceMeters(a: LatLng, b: LatLng): number` (haversine, R = 6371008.8)
+  - `gpsQuality(accuracyM: number | null): 'good' | 'fair' | 'weak' | 'none'` — ≤20 good · ≤50 fair · >50 weak · null none
+  - `computeFlags(input: FlagInput): PinFlag[]`
+  - `type PinFlag = 'not_in_reference' | 'ai_mismatch' | 'gps_weak' | 'gps_none' | 'dragged' | 'far_from_reference' | 'clock_skew' | 'duplicate_contract' | 'house_skipped' | 'ref_ended' | 'renewed' | 'photo_missing' | 'invalid_contract_no' | 'tier_mismatch'`
+  - `tiersEquivalent(card: string | null, ref: string | null): boolean` — XXL เทียบเท่า XL (การ์ดพิมพ์ได้แค่ S/M/L/XL)
+  - `toExportRows(pins: ApprovedPin[]): ExportRow[]` และ `toCsv(rows: ExportRow[]): string` — คอลัมน์ `contract_no,lat,lng,accuracy_m,precision,source,tech_name,team_code,pinned_at` · `precision='exact'` · `source='field_pin'` · BOM UTF-8 นำหน้า (Excel อ่านไทยได้)
+  - `api.ts`: zod schema + type ของทุก request/response ใน Task 5–8 (`SessionReq`, `LookupRes`, `ProgressRes`, `PresignReq/Res`, `CardReadRes`, `PinSubmit`, `PinSubmitRes`, `ExportQuery`) — **นี่คือสัญญาระหว่าง FE กับ BE**
+  - `PinSubmit` ฟิลด์: `client_uuid` (uuid) · `branch_id` · `team_code` (`^[A-OZ]$`) · `tech_name` (1–40 ตัว) · `contract_no` · `pc_no?` · `ai_raw?` · `ai_fields_low_conf: string[]` · `fields_edited: string[]` · `customer_name?` · `tier?` · `area_sqm?` · `building_type?` · `sale_type?` · `term?` · `start_date?` · `end_date?` · `lat`/`lng` (nullable คู่กัน) · `accuracy_m?` · `gps_wait_s` · `dragged` · `drag_distance_m?` · `house_lat?`/`house_lng?` · `card_photo_key` · `house_photo_key?` · `house_skip_reason?` (ต้องมีถ้าไม่มี house_photo_key) · `card_photo_at` · `house_photo_at?` · `pinned_at` · `client_sent_at` (ใส่ตอนส่งจริงใน sender) · `replaces_pin_id?`
+
+- [ ] **Step 1: เขียน test ที่ต้องล้ม**
+  - `normalizeContractNo(' ct26-0001234 ')` → `{value:'CT26-0001234', valid:true}`
+  - `normalizeContractNo('CT26–OO01234')` → `{value:'CT26-0001234', valid:true}`
+  - `normalizeContractNo('CT๒๖-๐๐๐๑๒๓๔')` → `valid:true`, value `CT26-0001234`
+  - `normalizeContractNo('CT25-0001234-1')` → `valid:false` (value คงไว้ ไม่ตัดทิ้ง)
+  - `normalizeContractNo('CT25-00012345')` → `valid:false`
+  - `distanceMeters({lat:13.7563,lng:100.5018},{lat:13.7563,lng:100.5018})` → `0` · กรุงเทพ→นครปฐม (13.8199,100.0621) ≈ 47,9xx ม. (`toBeCloseTo` ±500)
+  - `gpsQuality(20)='good'`, `gpsQuality(20.1)='fair'`, `gpsQuality(50.1)='weak'`, `gpsQuality(null)='none'`
+  - `computeFlags`: ไม่พบในรายการ → `not_in_reference` · AI CT ≠ CT ที่ส่ง → `ai_mismatch` · accuracy 80 → `gps_weak` · ห่างพิกัดอ้างอิง 3,001 ม. → `far_from_reference` · 2,999 ม. → ไม่มี · `|received_at − client_sent_at| = 601 s` → `clock_skew` · 600 → ไม่มี · `pinned_at` เมื่อวาน (ค้างออฟไลน์) แต่ `client_sent_at` ตรงเวลา server → **ไม่มี** `clock_skew` · ref status ended → `ref_ended` · ref มี `renewed_to_contract_no` → `renewed` · ไม่มีรูปหน้าบ้าน → `house_skipped` · card tier `XL` ref `XXL` → ไม่มี `tier_mismatch` · card `M` ref `L` → `tier_mismatch`
+  - `toCsv` แถวชื่อไทย → เริ่มด้วย `﻿` และ header ตรงตามลำดับ
+  - `PinSubmit.parse` ไม่มีทั้ง `house_photo_key` และ `house_skip_reason` → throw · `team_code:'P'` → throw · `lat` มีแต่ `lng` null → throw
+- [ ] **Step 2:** Run `npx vitest run lib/domain` → FAIL
+- [ ] **Step 3:** implement ตาม signature ข้างบน
+- [ ] **Step 4:** Run `npx vitest run lib/domain` → PASS · `npm run typecheck` → PASS
+- [ ] **Step 5:** Commit `feat: pin domain rules and api schema` · **แจ้ง HQ ทันที** ว่า `lib/domain/api.ts` พร้อม (FE เริ่ม Task 10–11 ได้)
+
+### Task 5: Session รหัสพื้นที่ + rate limit
+
+**Files:**
+- Create: `lib/server/env.ts`, `lib/server/supabaseAdmin.ts`, `lib/server/session.ts`, `lib/server/rateLimit.ts`, `app/api/session/route.ts`
+- Test: `lib/server/session.test.ts`, `lib/server/rateLimit.test.ts`, `app/api/session/route.test.ts`
+
+**Interfaces:**
+- Consumes: `link_groups`, `rate_limits` (Task 3) · `SessionReq` (Task 4)
+- Produces:
+  - `hashAccessCode(code: string): Promise<string>` / `verifyAccessCode(code: string, hash: string): Promise<boolean>` — `node:crypto` scrypt + salt สุ่ม · เทียบด้วย `timingSafeEqual`
+  - `signSession(s: TechSession): string` / `readSession(cookie: string | undefined): TechSession | null` — HMAC-SHA256 ด้วย `SESSION_SECRET` · `TechSession = { group: 'central'|'hub'; sid: string; rotatedAt: string; exp: number }` · อายุ **90 วัน**
+  - `requireTechSession(req: Request): Promise<TechSession>` — cookie ไม่มี/ปลอม/หมดอายุ/`rotatedAt` ไม่ตรง `link_groups.code_rotated_at` → throw `HttpError(401, 'code_changed' | 'no_session')`
+  - `checkRate(key: string, limit: number, windowSec: number): Promise<void>` — นับในตาราง `rate_limits` · เกิน → `HttpError(429)`
+  - ค่าคงที่: ใส่รหัสผิด **5 ครั้ง / 15 นาที / IP** · ค้นเลขสัญญา **60 ครั้ง / ชม. / sid** · อ่านการ์ด **120 / วัน / sid** · ส่งหมุด **200 / วัน / sid** · presign **400 / วัน / sid**
+  - `POST /api/session` body `{group, code}` → 200 + `Set-Cookie: pin_session=…; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=7776000`
+
+- [ ] **Step 1: test ที่ต้องล้ม:** รหัสถูก → cookie อ่านกลับได้ group ตรง · รหัสผิด → 401 · ผิดครั้งที่ 6 ใน 15 นาที → 429 · cookie ที่แก้ 1 ตัวอักษร → `readSession` = null · เปลี่ยน `code_rotated_at` แล้วเรียก `requireTechSession` → 401 `code_changed` · `exp` ผ่านไปแล้ว → null
+- [ ] **Step 2:** Run → FAIL
+- [ ] **Step 3:** implement · `supabaseAdmin()` ใช้ service role เฉพาะฝั่ง server (`import 'server-only'`)
+- [ ] **Step 4:** Run → PASS
+- [ ] **Step 5:** Commit `feat: area access code session and rate limits`
+
+### Task 6: API ฝั่งช่าง (ค้นเลข · ความคืบหน้า · presign · ส่งหมุด)
+
+**Files:**
+- Create: `lib/server/r2.ts`, `app/api/contracts/lookup/route.ts`, `app/api/progress/route.ts`, `app/api/uploads/presign/route.ts`, `app/api/pins/route.ts`
+- Test: `app/api/**/route.test.ts` (Supabase local + R2 จำลองด้วย mock `S3Client`)
+
+**Interfaces:**
+- Consumes: `requireTechSession`, `checkRate` (Task 5) · `normalizeContractNo`, `computeFlags`, schema ใน `api.ts` (Task 4)
+- Produces:
+  - `GET /api/contracts/lookup?no=` → `LookupRes = { found: false } | { found: true; contract_no; branch_name; customer_name; service_address; status; renewed_to_contract_no; pinned_at: string | null }` — ค้นเฉพาะสาขาในกลุ่มลิงก์ของ session · เลขไม่ valid → 400 ไม่ค้น
+  - `GET /api/progress?branch_id=` → `{ pinned: number; total: number }` · total = reference `status='active'` ของสาขา · pinned = contract_no ที่มีหมุด `pending|approved` (นับไม่ซ้ำ)
+  - `POST /api/uploads/presign` `{client_uuid, kind:'card'|'house'}` → `{ key, url }` · key = `pins/{area_code}/{yyyy-mm}/{client_uuid}-{kind}.jpg` · `ContentType: image/jpeg` · อายุ URL 15 นาที · `ContentLength` ≤ 1,000,000 bytes
+  - `presignPut(key: string, maxBytes: number): Promise<string>` · `presignGet(key: string, ttlSec = 300): Promise<string>` · `objectExists(key: string): Promise<boolean>` ใน `lib/server/r2.ts`
+  - `POST /api/pins` (`PinSubmit`) → `{ id, status: 'pending', flags, duplicate: boolean }` · `client_uuid` ซ้ำ → คืนหมุดเดิม 200 ไม่สร้างใหม่ · `branch_id` นอกกลุ่มลิงก์ → 403 · คำนวณ `area_code` จาก branch · `received_at = now()` · `objectExists` ทั้ง 2 key ไม่มี → ธง `photo_missing` · มีหมุด pending/approved ของเลขเดียวกันอยู่แล้ว → ธง `duplicate_contract`
+
+- [ ] **Step 1: test ที่ต้องล้ม:**
+  - lookup เลขของสาขา HUB จาก session `central` → `{found:false}`
+  - lookup พบ → response **ไม่มี key ชื่อ** `value`, `value_total`, `price`, `phone` (ตรวจ `Object.keys`)
+  - lookup ครั้งที่ 61 ใน 1 ชม. → 429
+  - ส่งหมุด `client_uuid` เดิม 2 ครั้ง → แถวใน `pins` = 1 · response ครั้งที่ 2 `id` เดิม
+  - ส่งหมุดเลขเดียวกันคนละ `client_uuid` → 2 แถว ตัวที่ 2 มีธง `duplicate_contract`
+  - `objectExists` คืน false → ธง `photo_missing` และ status 200
+  - cookie ไม่มี → 401 ทุก route
+  - presign `kind:'card'` → key ขึ้นต้น `pins/central/2026-12/`
+- [ ] **Step 2:** Run → FAIL
+- [ ] **Step 3:** implement
+- [ ] **Step 4:** Run → PASS
+- [ ] **Step 5:** Commit `feat: tech api for lookup, progress, uploads and pins`
+
+### Task 7: ตัวอ่านการ์ด (หลายผู้ให้บริการ + ส่งต่อเมื่อไม่ชัด)
+
+**Files:**
+- Create: `lib/server/readCard/schema.ts`, `index.ts`, `claude.ts`, `gemini.ts`, `visionOcr.ts`, `ocrParse.ts`, `app/api/card/read/route.ts`
+- Test: `lib/server/readCard/*.test.ts` (provider จำลอง — **CI ไม่เรียก API จริง**)
+
+**Interfaces:**
+- Consumes: `normalizeContractNo`, `normalizePcNo` (Task 4) · `requireTechSession`, `checkRate` (Task 5) · lookup query (Task 6)
+- Produces:
+  - `CardFields` (zod ใน `schema.ts`) ช่องละ `{ value: string | null; confidence: number }` (0–1): `contract_no, pc_no, branch, customer_name, service_address, tier, area_sqm, building_type, sale_type, term, start_date, end_date` (spec §7 · ไม่มีช่องตรา)
+  - `interface CardReader { id: string; read(jpeg: Uint8Array): Promise<CardReadRaw> }` · `CardReadRaw = { fields: CardFields; usage: { inputTokens?: number; outputTokens?: number; units?: number }; latencyMs: number }`
+  - `readerFromId(id: string): CardReader` รองรับ id: `claude-haiku-5-5`, `claude-sonnet-5-5`, `gemini:<model>`, `vision-ocr`
+  - `readCard(jpeg, opts: { primary: string; fallback?: string; lookup: (no: string) => Promise<boolean> }): Promise<CardReadResult>` — อ่านด้วย primary · **ส่งต่อ fallback เมื่อ** CT ไม่ valid หรือ `confidence < 0.8` หรือ `lookup` = false · `CardReadResult = { fields: CardFields; readerUsed: string[]; lowConfidence: string[] }` (ช่อง confidence < 0.8)
+  - `POST /api/card/read` (multipart `image`) → `CardReadRes` · ใช้ `CARD_READER_PRIMARY` / `CARD_READER_FALLBACK` จาก env (ค่าตัดสินหลัง Task 15) · error ผู้ให้บริการ → 200 `{ fields: null, error: 'reader_unavailable' }` ให้ช่างพิมพ์เอง (ไม่ 500)
+  - `claude.ts`: `@anthropic-ai/sdk` · `messages.create` · รูป base64 `image/jpeg` · `output_config: { format: json_schema ของ CardFields, effort: 'low' }` · ห้าม `tool_choice` any/tool (400 บนรุ่น 5.5) · ตรวจ `stop_reason === 'refusal'` → ถือว่าอ่านไม่ได้ · ถ้าเป็น `claude-sonnet-5-5` ใส่ beta `server-side-fallback-2026-07-01` + `fallbacks: 'default'`
+  - `gemini.ts`: `@google/genai` แบบ Vertex (`vertexai: true`, project/location จาก env) · ขอ JSON ตาม schema เดียวกัน · **ห้ามใช้ Gemini API key แบบ free tier**
+  - `visionOcr.ts` + `ocrParse.ts`: `@google-cloud/vision` `documentTextDetection` → ข้อความ → `parseCardText(text: string): CardFields` (regex หา CT/PC · tier จากตัวอักษรเดี่ยว S/M/L/XL ใกล้คำ "ขนาด" · ที่เหลือ confidence 0.3)
+  - คำสั่ง (prompt) ภาษาไทยอธิบายหัวการ์ด 2 แบบฟอร์ม + บอกว่า "สถานที่ทำบริการ" ไม่ใช่ "ที่อยู่" + ตอบ null ถ้าไม่เห็น — **เริ่มแบบไม่มีรูปตัวอย่างในคำสั่ง** (spec §7)
+
+- [ ] **Step 1: test ที่ต้องล้ม:**
+  - primary คืน CT `CT26-0001234` conf 0.95 + lookup true → `readerUsed = ['p']` เรียก fallback 0 ครั้ง
+  - primary คืน CT conf 0.6 → เรียก fallback · `readerUsed = ['p','f']` · ใช้ผล fallback
+  - primary CT valid แต่ lookup false → เรียก fallback
+  - primary throw → ใช้ fallback · ทั้งคู่ throw → route คืน `{fields:null, error:'reader_unavailable'}` 200
+  - `parseCardText('สัญญาเลขที่ PC-0001234/CT25-0001234 ... ขนาด L')` → contract_no `CT25-0001234`, pc_no `PC-0001234`, tier `L`
+  - `parseCardText('PC-0001234CT25-0001234')` (ติดกันไม่มีตัวคั่น) → แยกได้ทั้งคู่
+  - claude adapter (mock SDK): request ไม่มี `tool_choice` · มี `output_config.format` · stop_reason refusal → throw `ReaderRefused`
+- [ ] **Step 2:** Run → FAIL
+- [ ] **Step 3:** implement
+- [ ] **Step 4:** Run → PASS
+- [ ] **Step 5:** Commit `feat: pluggable card reader with fallback`
+
+### Task 8: ผู้ตรวจ — login · ตรวจหมุด · รูป · ส่งออก · เปลี่ยนรหัส
+
+**Files:**
+- Create: `app/api/review/photo/route.ts`, `app/api/review/export/route.ts`, `app/api/owner/rotate-code/route.ts`, `lib/server/reviewerAuth.ts`
+- Test: route tests + `supabase/tests/review_fn.test.sql` (เพิ่มกรณี)
+
+**Interfaces:**
+- Consumes: `review_pin` (Task 3) · `presignGet` (Task 6) · `toExportRows`, `toCsv` (Task 4)
+- Produces:
+  - login ผู้ตรวจ = Supabase Auth อีเมล + รหัสผ่าน · ปิด sign-up สาธารณะ (เจ้าของเชิญ/สร้างบัญชีเอง) · หน้า FE เรียก `review_pin` ผ่าน supabase-js ด้วย session ผู้ตรวจ (RLS บังคับ)
+  - `requireReviewer(req): Promise<{ userId; role: 'reviewer'|'owner' }>` — อ่าน session Supabase จาก cookie (`@supabase/ssr`) แล้วเช็กแถว `reviewers`
+  - `GET /api/review/photo?key=` → 302 ไป signed GET อายุ 300 วิ · ตรวจว่า key เป็นของหมุดที่ผู้ตรวจคนนี้มีสิทธิ์ (ผ่าน RLS query `pins`)
+  - `GET /api/review/export?format=csv|json&area=` → เฉพาะ `status='approved'` ในขอบเขตผู้ตรวจ
+  - `POST /api/owner/rotate-code` `{group, newCode}` (เฉพาะ `role='owner'` · รหัส ≥ 6 ตัว) → อัปเดต hash + `code_rotated_at = now()` → session ช่างเดิมทุกเครื่องได้ 401 `code_changed`
+  - ปุ่ม "ถูกต้องทั้งหมดที่เลือก" = เรียก `review_pin` ทีละหมุด (FE วนเรียก · สูงสุด 50 ต่อครั้ง) — ไม่ทำ RPC แบบกลุ่มในรอบนี้
+
+- [ ] **Step 1: test ที่ต้องล้ม:** คนที่ไม่อยู่ใน `reviewers` เรียก export → 403 · reviewer (ไม่ใช่ owner) เรียก rotate-code → 403 · owner rotate แล้ว `requireTechSession` cookie เก่า → 401 `code_changed` · photo key ของหมุดนอกขอบเขต → 404 · export csv มีเฉพาะ approved และ header ตาม Task 4
+- [ ] **Step 2:** Run → FAIL
+- [ ] **Step 3:** implement
+- [ ] **Step 4:** Run → PASS · `supabase test db` → PASS
+- [ ] **Step 5:** Commit `feat: reviewer auth, photo access, export and code rotation`
+
+---
+
+## หมวด 1 FE (Sonnet · skills: webapp-testing · หน้าตาตาม mockup ที่อนุมัติแล้ว)
+
+### Task 9: ไลบรารีฝั่งมือถือ (ย่อรูป · คิวออฟไลน์ · GPS · แผนที่ตัวเดียว)
+
+**Files:**
+- Create: `lib/client/image.ts`, `lib/client/queue.ts`, `lib/client/sender.ts`, `lib/client/geo.ts`, `lib/client/map.ts`, `lib/client/apiClient.ts`
+- Test: `lib/client/*.test.ts` (Vitest + `fake-indexeddb` + timer จำลอง)
+
+**Interfaces:**
+- Consumes: schema/type ใน `lib/domain/api.ts` (Task 4)
+- Produces:
+  - `resizeJpeg(file: Blob, maxEdge: number, targetBytes: number): Promise<Blob>` — card `(1600, 200_000)` · house `(1280, 150_000)` · ลด quality ทีละขั้นจาก 0.85 ถึงต่ำสุด 0.5 · อ่าน EXIF orientation (`createImageBitmap(..., {imageOrientation:'from-image'})`)
+  - `queue`: `enqueue(job: QueuedJob): Promise<void>` · `listJobs(): Promise<QueuedJob[]>` · `markStep(client_uuid, step: 'card_uploaded'|'house_uploaded'|'pin_sent', data?): Promise<void>` · `removeJob(client_uuid)` · `QueuedJob = { client_uuid; submit: PinSubmit (ยกเว้น photo keys); cardJpeg: Blob; houseJpeg: Blob | null; steps; lastError?: string; createdAt }`
+  - `runSender(api: ApiClient): Promise<{ sent: number; failed: number; needCode: boolean }>` — ทีละงาน ลำดับ: presign+PUT การ์ด → presign+PUT หน้าบ้าน → POST pin · step ที่ทำแล้วไม่ทำซ้ำ · 401 `code_changed` → หยุด คืน `needCode:true` **ไม่ลบงาน** · เรียกเมื่อ `online` event, เปิดแอป, และทุก 60 วิ
+  - `watchBestPosition(opts?: { maxWaitMs?: number; goodM?: number }): { stop(): void; result: Promise<PositionFix | null> }` — default 20,000 ms / 20 ม. · `PositionFix = { lat; lng; accuracyM; waitedS; samples: number }` · ปฏิเสธสิทธิ์/ไม่มี GPS → `null` (ไม่ throw)
+  - `getMap(container: HTMLElement): Promise<google.maps.Map>` — **สร้างครั้งเดียวต่อการเปิดแอป** แล้วย้าย DOM node ไปยัง container ใหม่ · `mapTypeId: 'hybrid'` · คืนตัวเดิมทุกครั้งที่เรียก
+  - `ApiClient` = fetch wrapper ตาม `api.ts` (ใช้ได้ทั้งจริงและ mock)
+  - `sentHistory`: ส่งสำเร็จแล้วเก็บ `{contract_no, customer_name, sent_at, status}` ล่าสุด 50 รายการใน IndexedDB (ช่างเห็นประวัติของเครื่องตัวเอง spec §2 · ไม่มี API อ่านย้อนจาก server) · `listSent(): Promise<SentItem[]>` · sender ใส่ `client_sent_at = new Date().toISOString()` ตอน POST
+
+- [ ] **Step 1: test ที่ต้องล้ม:**
+  - enqueue 1 งาน → ปิด/เปิด DB ใหม่ (fake-indexeddb instance เดิม) → `listJobs()` ยังมี
+  - PUT การ์ดสำเร็จแต่ POST pin ล้ม → รอบถัดไปไม่ PUT การ์ดซ้ำ (นับ call = 1)
+  - POST pin คืน 401 `code_changed` → `needCode:true` และ `listJobs().length === 1`
+  - POST pin คืน 200 → งานถูกลบ และ `listSent()` มีรายการนั้น
+  - `watchBestPosition` ได้ fix 35 ม. แล้ว 18 ม. ที่ 5 วิ → คืน 18 ม. ก่อนครบ 20 วิ · ไม่มี fix ≤ 20 ม. ใน 20 วิ → คืนตัวที่ดีที่สุด · error PERMISSION_DENIED → `null`
+  - `getMap` เรียก 3 ครั้ง → constructor `google.maps.Map` ถูกเรียก 1 ครั้ง
+- [ ] **Step 2:** Run → FAIL
+- [ ] **Step 3:** implement
+- [ ] **Step 4:** Run → PASS
+- [ ] **Step 5:** Commit `feat: client image, offline queue, gps and single map`
+
+### Task 10: หน้าจอช่าง 7 ขั้น (`/pin/central`, `/pin/hub`)
+
+**Files:**
+- Create: `app/(tech)/pin/[group]/page.tsx`, `components/tech/{CodeStep,SetupStep,HomeStep,CardStep,HouseStep,PinStep,DoneStep}.tsx`, `components/tech/useTechProfile.ts` (localStorage: branch/team/name), `e2e/tech-flow.spec.ts`, `e2e/mockApi.ts`
+- Test: `e2e/tech-flow.spec.ts` (Playwright + API จำลอง + geolocation จำลอง)
+
+**Interfaces:**
+- Consumes: Task 9 ทั้งหมด · endpoint ตาม `api.ts`
+- Produces: หน้าจอตาม mockup แท็บ 2 (`docs/mockup/pin-checkin.html` · `data-s` 1, 2, 3, 4, 45, 5, 6)
+  - ขั้น 2 เลือกสาขาเฉพาะสาขาของกลุ่มลิงก์ · ทีม A–O, Z · ชื่อ · แก้ได้มุมขวาบน
+  - ขั้น 3 ปุ่มใหญ่ถ่ายการ์ด (`<input type="file" accept="image/*" capture="environment">`) · แถบ "สาขา … ปักแล้ว N / M" · รายการรอส่ง N + ส่งแล้วจาก `listSent()`
+  - ขั้น 4 ช่อง `CTyy-` (เลือก) + 7 หลัก · ช่อง confidence < 0.8 พื้นเหลือง · ผลค้น "พบในทะเบียน / ไม่อยู่ในรายการ / สิ้นสุดแล้วตามทะเบียน / ต่อสัญญาเป็น … แล้ว / เคยปักแล้วเมื่อ …" · เคยปักแล้ว → ให้เลือก "ปักใหม่แทนที่" (ส่ง `replaces_pin_id`) หรือ "ยกเลิก" · **ไม่มีเน็ต** → ข้าม AI ให้พิมพ์เอง
+  - ขั้น 4.5 รูปหน้าบ้าน · ข้าม = ต้องเลือกเหตุผล (`ลูกค้าไม่อนุญาต` · `ไม่มีหน้าบ้าน/อยู่ในอาคาร` · `อื่นๆ`)
+  - ขั้น 5 แผนที่ (getMap) + วงความคลาดเคลื่อน · > 50 ม. หรือไม่มี GPS → แถบเหลือง "ลองออกไปที่โล่ง หรือลากหมุดไปวางบนตัวอาคาร" · ไม่มี GPS → ศูนย์กลางแผนที่ = พิกัดอ้างอิง (ถ้ามี) ไม่งั้นสาขา · ห่างพิกัดอ้างอิง > 3 กม. → ยืนยันอีกครั้ง
+  - ขั้น 6 enqueue แล้ว `runSender()` ทันที · "ปักหมุดงานถัดไป"
+  - `needCode` → กลับขั้น 1 พร้อมข้อความ "รหัสพื้นที่เปลี่ยนแล้ว — มีงานรอส่ง N งาน ใส่รหัสใหม่เพื่อส่งต่อ"
+
+- [ ] **Step 1: เขียน e2e ที่ต้องล้ม:**
+  - ไหลครบ 7 ขั้นด้วย API จำลอง → mock ได้ POST pin 1 ครั้ง ข้อมูล `contract_no:'CT26-0001234'`, `team_code:'C'`
+  - geolocation ถูกปฏิเสธ → ยังกดยืนยันได้หลังลากหมุด · payload `lat` ไม่ null และ `dragged:true`
+  - ออฟไลน์ (`context.setOffline(true)`) → ขั้น 6 แสดง "รอส่ง 1" · กลับออนไลน์ → ส่งเอง รอส่ง 0
+  - API ตอบ 401 `code_changed` → เห็นข้อความรหัสเปลี่ยน + "งานรอส่ง 1 งาน"
+  - ลิงก์ `/pin/hub` → ตัวเลือกสาขามีแค่ 6 สาขา HUB
+- [ ] **Step 2:** Run `npm run e2e -- tech-flow` → FAIL
+- [ ] **Step 3:** implement ตาม mockup · Tailwind + CSS variable · ไม่ใช้ไลบรารี UI สำเร็จรูป
+- [ ] **Step 4:** Run → PASS · ตรวจด้วยตาในจอมือถือ 375×812 (browser ของแอป Claude)
+- [ ] **Step 5:** Commit `feat: tech pin flow screens`
+
+### Task 11: หน้าตรวจ + หน้าเจ้าของ
+
+**Files:**
+- Create: `app/review/login/page.tsx`, `app/review/page.tsx`, `components/review/{PinList,PinDetail,Filters,BulkApprove}.tsx`, `app/owner/page.tsx`, `e2e/review-flow.spec.ts`
+
+**Interfaces:**
+- Consumes: `review_pin` RPC (Task 3) · `/api/review/photo`, `/api/review/export`, `/api/owner/rotate-code` (Task 8) · `getMap` (Task 9) · `PinFlag` (Task 4)
+- Produces: หน้าตาตาม mockup แท็บ 3
+  - ตัวกรอง: พื้นที่ · สาขา · สถานะ · ธง (ทุก `PinFlag` แสดงเป็นป้ายไทย)
+  - รายละเอียด: รูปการ์ด + หน้าบ้าน (ผ่าน `/api/review/photo`) · แผนที่ตัวเดียว เลื่อนไปทีละหมุด แสดงหมุดช่าง + พิกัดอ้างอิง + ระยะห่าง · ผู้ปัก/เวลา/ความแม่นยำ
+  - ปุ่ม ถูกต้อง · แก้เลขสัญญา/ย้ายหมุด · ปฏิเสธ (ต้องใส่เหตุผล)
+  - **ถูกต้องทีละหลายหมุด:** เลือกได้เฉพาะหมุดที่ `flags` ว่าง · สูงสุด 50
+  - ปุ่มส่งออก CSV/JSON
+  - `/owner`: เปลี่ยนรหัส central / hub (เฉพาะ owner)
+
+- [ ] **Step 1: e2e ที่ต้องล้ม:** login (ผู้ใช้ทดสอบใน Supabase local) → เห็นหมุด pending · กดถูกต้อง → หายจากตัวกรอง "รอตรวจ" · ปฏิเสธไม่ใส่เหตุผล → ปุ่มกดไม่ได้ · bulk เลือกหมุดที่มีธงไม่ได้ · export ได้ไฟล์ขึ้นต้น BOM
+- [ ] **Step 2:** Run → FAIL
+- [ ] **Step 3:** implement
+- [ ] **Step 4:** Run → PASS
+- [ ] **Step 5:** Commit `feat: review page and owner code rotation`
+
+---
+
+## หมวด 4 DATA (Opus · skills: code-review-and-quality)
+
+### Task 12: ส่งออกรายการอ้างอิงส่วนกลาง (repo Registry · อ่านอย่างเดียว)
+
+**Files (repo `AGA-Bait-Registry`):**
+- Create: `scripts/pin-reference/export-central.ts`, `scripts/pin-reference/buildRows.ts`, `scripts/pin-reference/README.md`
+- Test: `scripts/pin-reference/buildRows.test.ts`
+
+**Interfaces:**
+- Consumes: Registry `lib/rules/tier.ts` `tierOf(annual, rules, month?)` + `lib/rules/term.ts` `annualValueForTerm(valueTotal, termMonths)` · ตาราง `contracts`, `customers`, `branches`, `tier_rules` ผ่าน PostgREST (GET เท่านั้น)
+- Produces:
+  - `buildReferenceRows(input: { contracts; customers; branches; tierRules; today: string }): ReferenceRow[]` — ตรงกับคอลัมน์ `reference_contracts` (Task 3) · `status`: `active` / `ended` (end_date < today) / `cancelled` · `renewed_to_contract_no` จาก `contracts.renewed_from_contract_id` (หาสัญญาที่ต่อจากตัวนี้) · `service_address` = `customers.address` · **ไม่มี value_total / phone ใน output**
+  - ไฟล์ `fixtures/pin-reference/central.json` + `fixtures/pin-reference/tier_rules.json` + `fixtures/pin-reference/branches.json` (gitignore อยู่แล้ว)
+  - รัน: `npx tsx scripts/pin-reference/export-central.ts` อ่าน `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` จาก env (HQ ตั้งตอนรัน — ห้ามเขียนลงไฟล์)
+
+- [ ] **Step 1: test ที่ต้องล้ม** (`buildRows.test.ts` ข้อมูลสมมติ):
+  - 50,000 / 36 เดือน → tier `S` (ตรงกรณีบังคับ Registry: 50,000/3 ปี → S3) · 150,000 / 12 → `XL`
+  - ทุกแถว `Object.keys` ไม่มี `value_total`, `phone`
+  - สัญญา A ต่อเป็น B → แถว A `renewed_to_contract_no = B.contract_no`
+  - end_date ก่อน today → `ended` · ยังรวมอยู่ใน output
+  - สัญญา status cancelled → `cancelled`
+- [ ] **Step 2:** Run `npx vitest run scripts/pin-reference` → FAIL
+- [ ] **Step 3:** implement · `export-central.ts` ใช้เฉพาะ `.select()` ของ supabase-js · ใส่ assertion ในโค้ดว่า method เป็น GET
+- [ ] **Step 4:** Run → PASS · Registry `npm run typecheck && npm run lint` → PASS
+- [ ] **Step 5:** Commit (repo Registry · stage ชื่อไฟล์) `feat: read-only pin reference export`
+
+### Task 13: รายการอ้างอิง HUB จาก Excel OCT.26
+
+**Files (repo Registry):**
+- Create: `scripts/pin-reference/parse_hub_excel.py`, `scripts/pin-reference/build-hub.ts`
+- Test: `scripts/pin-reference/test_parse_hub_excel.py` (pytest · ไฟล์ Excel สมมติที่สร้างใน test) · `scripts/pin-reference/build-hub.test.ts`
+
+**Interfaces:**
+- Consumes: `fixtures/OCT.26_เขต 8 …xlsx`, `…เขต 10 …xlsx`, `…เขต 11 …xlsx` · `tier_rules.json` (Task 12) · `tierOf` / `annualValueForTerm`
+- Produces:
+  - `parse_hub_excel.py <out.json> <xlsx...>` → `fixtures/pin-reference/hub_raw.json` แถวละ `{branch, contract_no, customer_name, address, start_date, end_date, value_total}` · อ่านเฉพาะแผ่น **ภูเก็ต กระบี่ พังงา ขอนแก่น โคราช อุดรธานี** · หาแถวหัวจากเซลล์ "เลขที่สัญญา" · แถวข้อมูล = มีเลขลำดับเป็นตัวเลข · trim ทุกช่อง · วันที่รับทั้ง Excel date และ `dd/mm/yyyy` · ไม่อ่านคอลัมน์เบอร์โทร
+  - `build-hub.ts` → `fixtures/pin-reference/hub.json` รูปแบบเดียวกับ central (`source:'excel'`) · term_months จากวันเริ่ม–สิ้นสุด · tier ด้วย `tierOf` · **ทิ้ง value_total** · เลข CT ไม่ valid คงไว้พร้อม log รายการ
+- [ ] **Step 1: test ที่ต้องล้ม:** Excel สมมติที่หัวตารางอยู่แถว 4 และแถว 5 อ่านได้ทั้งคู่ · แถวหมายเหตุใต้ตารางที่มีเลข CT แต่ไม่มีเลขลำดับ → ข้าม · `" CT26-0001234"` → trim · แผ่น "อุบลราชธานี" ไม่ถูกอ่าน · output ไม่มีคอลัมน์โทร · `build-hub` output ไม่มี `value_total`
+- [ ] **Step 2:** Run `python -m pytest scripts/pin-reference -q` และ vitest → FAIL
+- [ ] **Step 3:** implement
+- [ ] **Step 4:** Run → PASS · รันกับไฟล์จริง: **174 แถว · CT ผิดรูปแบบ 2 (พังงา 1 · ขอนแก่น 1) · ended 27** (ตัวเลข spec §6 · ไม่ตรง = หยุดแจ้ง HQ)
+- [ ] **Step 5:** Commit (repo Registry) `feat: hub pin reference from oct26 excel`
+
+### Task 14: นำเข้ารายการอ้างอิง (repo ใหม่)
+
+**Files:**
+- Create: `scripts/import-reference.ts`
+- Test: `scripts/import-reference.test.ts` (Supabase local)
+
+**Interfaces:**
+- Consumes: `central.json`, `hub.json`, `branches.json` (path เป็น argument) · ตาราง Task 3
+- Produces: `npx tsx scripts/import-reference.ts --central <file> --hub <file> --branches <file>` — upsert `branches` (เฉพาะสาขาของ 3 พื้นที่ · ชื่อตรง Registry) แล้ว upsert `reference_contracts` ตาม `contract_no` · **ไม่ลบแถวที่ไม่มาในรอบนี้** · พิมพ์สรุป เพิ่ม/แก้/คงเดิม ต่อพื้นที่ · zod `.strict()` → key แปลก (เช่น `value_total`) = หยุดทั้งไฟล์
+- [ ] **Step 1: test ที่ต้องล้ม:** นำเข้า 2 รอบไฟล์เดิม → จำนวนแถวเท่าเดิม · รอบ 2 แก้ชื่อ 1 แถว → แก้ 1 · แถวมี `value_total` → throw และ DB ไม่เปลี่ยน (transaction) · สาขานอก 3 พื้นที่ → ข้ามพร้อม log
+- [ ] **Step 2:** Run → FAIL
+- [ ] **Step 3:** implement
+- [ ] **Step 4:** Run → PASS · รันกับ cloud ใหม่ (HQ ยืนยันกับเจ้าของก่อน — นำเข้าข้อมูลลูกค้าจริงขึ้น cloud)
+- [ ] **Step 5:** Commit `feat: reference contract import script`
+
+### Task 15: golden set + เทียบผู้ให้บริการ AI
+
+**Files:**
+- Create: `scripts/golden/run.ts`, `scripts/golden/score.ts`, `scripts/golden/README.md`
+- Test: `scripts/golden/score.test.ts`
+
+**Interfaces:**
+- Consumes: `readerFromId`, `readCard` (Task 7) · รูปเจ้าของ `fixtures/golden-cards/*.jpg` (repo Registry · ส่ง path เป็น argument) · คำตอบ `golden/answers.json` (gitignore · หมวด 4 ทำจากรูปเทียบรายการอ้างอิง ถามเจ้าของเฉพาะใบไม่แน่ใจ)
+- Produces:
+  - `scoreRun(answers: GoldenAnswer[], results: GoldenResult[]): Score` — `ctExact` (สัดส่วน CT ตรงทุกตัวหลัง normalize) · `ctExactByStyle` (แยกตามแบบถ่าย 1–8 ของ spec §7) · ความแม่นรายช่อง · `costUsdPerCard` (จาก usage × ราคาที่ส่งเข้า) · `p50/p95 latencyMs`
+  - `npx tsx scripts/golden/run.ts --images <dir> --answers <file> --readers claude-haiku-5-5,claude-sonnet-5-5,gemini:<model>,vision-ocr --cascade claude-haiku-5-5>claude-sonnet-5-5` → ตารางผล + `golden/report-<date>.md` (ไม่ commit — มีชื่อลูกค้า)
+  - ราคาต่อ token อยู่ใน `scripts/golden/prices.json` (กรอกจากหน้าราคาจริงตอนรัน · ไม่เดา)
+- [ ] **Step 1: test ที่ต้องล้ม:** 10 คำตอบ ผลตรง 9 → `ctExact = 0.9` · ผล `' ct26-0001234'` นับว่าตรงกับ `CT26-0001234` · ผล null นับว่าผิด
+- [ ] **Step 2:** Run → FAIL · **Step 3:** implement · **Step 4:** Run → PASS
+- [ ] **Step 5:** รันจริงเมื่อได้รูป (≤ 5 ธ.ค. 12:00) — **ขอ HQ อนุมัติงบเรียก API ก่อน** · เริ่มแบบไม่มีรูปตัวอย่างในคำสั่ง
+- [ ] **Step 6:** ส่ง HQ: ตาราง ctExact / ค่าใช้จ่ายต่อใบ / ความเร็ว ของแต่ละตัว + แบบ cascade → HQ สรุปให้เจ้าของเลือก → ตั้ง `CARD_READER_PRIMARY` / `CARD_READER_FALLBACK`
+- [ ] **Step 7:** Commit `feat: golden set runner and scoring`
+
+---
+
+## หมวด 5 DOC (Sonnet)
+
+### Task 16: คู่มือช่าง + ผู้ตรวจ + ข้อความประกาศ
+
+**Files:**
+- Create: `docs/tech-guide.md` (1 หน้า · พิมพ์/ส่งรูปได้), `docs/reviewer-guide.md`, `docs/line-announcement.md`
+- Modify: `docs/setup.md` (ต่อจาก INFRA)
+
+- [ ] **Step 1:** คู่มือช่าง: เปิดลิงก์ + ติดตั้งลงจอ (Android Chrome "เพิ่มไปยังหน้าจอหลัก") · ใส่รหัส · **ปักตอนมาถึง ก่อนเริ่มงาน** · ถ่ายการ์ดยังไง (วางราบ แสงพอ เห็นหัวการ์ดครบ) · ยืนตรงไหนตอนปัก (หน้าประตูทางเข้า) · GPS ไม่ดีทำยังไง · ไม่มีเน็ตทำยังไง · **ห้ามล้างข้อมูลเบราว์เซอร์ก่อน "รอส่ง 0"** · รหัสเปลี่ยนทำยังไง
+- [ ] **Step 2:** คู่มือผู้ตรวจ: ความหมายป้ายธงทุกตัว (`PinFlag`) · เมื่อไหร่กดถูกต้อง/แก้/ปฏิเสธ · ถูกต้องทีละหลายหมุด · ส่งออก · เปลี่ยนรหัส
+- [ ] **Step 3:** ข้อความประกาศ LINE: ลิงก์ + `<รหัส>` เป็นที่ว่างให้เจ้าของเติมเอง · ย้ำ "ห้ามส่งต่อนอกกลุ่ม"
+- [ ] **Step 4:** ให้ HQ ตรวจภาษา · Commit `docs: tech and reviewer guides`
+
+---
+
+## HQ
+
+### Task 17: ประตูปล่อย + ทดสอบหน้างาน (6 ธ.ค.)
+
+- [ ] **Step 1:** ทุก repo: `npm run typecheck && npm run lint && npm test && npm run e2e` + `supabase test db` → ผ่าน (รันเองจริง)
+- [ ] **Step 2:** ตรวจความปลอดภัยบน cloud: anon key `GET /rest/v1/pins` → 0 แถว/401 · `GET /rest/v1/reference_contracts` → 0 แถว/401 · URL รูป R2 ไม่ลงลายเซ็น → 403 · Maps key จากโดเมนอื่น → ถูกปฏิเสธ · โควตารายวัน + budget alert ตั้งแล้ว
+- [ ] **Step 3:** golden set: ตัวที่เจ้าของเลือก `ctExact ≥ 0.95` — **ไม่ถึง = ไม่ปล่อย** (เจ้าของตัดสิน 3 ธ.ค.) แจ้งเจ้าของทันที
+- [ ] **Step 4:** ทดสอบหน้างาน 1–2 ทีม: วัดเวลาต่องาน (เป้า ~45 วิ · เกิน 60 วิ = แก้ก่อนปล่อย) · ทดสอบออฟไลน์จริง 1 งาน · ผู้ตรวจ (เจ้าของ) ตรวจหมุดทดสอบครบวงจร + ส่งออก
+- [ ] **Step 5:** เจ้าของตั้งรหัสจริง 2 ชุดในหน้า `/owner` → ประกาศ LINE (Task 16) → 7 ธ.ค. 12:00
+- [ ] **Step 6:** push / merge ทุก branch เมื่อเจ้าของยืนยันเท่านั้น · อัปเดต `task.md`
+
+**ถ้าไม่ทัน ตัดตามลำดับ (spec §16):** แถบความคืบหน้า (Task 6 progress + ขั้น 3) → เตือนระยะห่าง (`far_from_reference`) → ปุ่มส่งออก (ใช้สคริปต์แทน) · **ห้ามตัด:** รหัสพื้นที่/สิทธิ์ (Task 3, 5), คิวออฟไลน์ (Task 9), หน้าตรวจขั้นพื้นฐาน (Task 8, 11)
