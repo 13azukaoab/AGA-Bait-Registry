@@ -99,10 +99,10 @@ e2e/          tech-flow.spec.ts review-flow.spec.ts
 
 ## หมวด 3 INFRA
 
-### Task 1: ตั้ง repo + เครื่องมือตรวจ + PWA shell
+### Task 1: ตั้ง repo + เครื่องมือตรวจ + PWA (manifest · ไม่แคชแอปออฟไลน์)
 
 **Files:**
-- Create: `package.json`, `tsconfig.json` (strict), `next.config.ts`, `eslint.config.mjs`, `vitest.config.ts`, `playwright.config.ts`, `tailwind` config, `.gitignore`, `.env.example`, `app/layout.tsx`, `app/globals.css`, `public/manifest.webmanifest`, `public/sw.js`, `public/icons/*`, `.github/workflows/ci.yml`, `README.md`
+- Create: `package.json`, `tsconfig.json` (strict), `next.config.ts`, `eslint.config.mjs`, `vitest.config.ts`, `playwright.config.ts`, `tailwind` config, `.gitignore`, `.env.example`, `app/layout.tsx`, `app/globals.css`, `public/manifest.webmanifest`, `public/offline.html` + `public/sw.js` (ถ้าเลือกทาง ก ใน Step 5), `public/icons/*`, `.github/workflows/ci.yml`, `README.md`
 - Test: `app/__tests__/smoke.test.ts`
 
 **Interfaces:**
@@ -113,7 +113,7 @@ e2e/          tech-flow.spec.ts review-flow.spec.ts
 - [ ] **Step 2:** `.gitignore` ต้องมี `/fixtures/`, `/golden/`, `.env*` และ `!.env.example`
 - [ ] **Step 3:** `.env.example` (ชื่ออย่างเดียว ไม่มีค่า): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `SESSION_SECRET`, `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`, `ANTHROPIC_API_KEY`, `GOOGLE_CLOUD_PROJECT`, `GOOGLE_CLOUD_LOCATION`, `GOOGLE_SERVICE_ACCOUNT_JSON`, `NEXT_PUBLIC_GOOGLE_MAPS_KEY`, `CARD_READER_PRIMARY`, `CARD_READER_FALLBACK`
 - [ ] **Step 4:** `app/layout.tsx` โหลด Noto Sans Thai (`next/font/google`, subsets `thai`,`latin`) · `lang="th"` · `app/globals.css` คัด CSS variable จาก Registry (ไม่ hex ในไฟล์อื่น)
-- [ ] **Step 5:** PWA: `manifest.webmanifest` (name "ปักหมุด AGA", `display: standalone`, `start_url: "/pin/central"` ปรับได้) · `sw.js` cache app shell (HTML/JS/CSS/font) แบบ network-first สำหรับหน้า, cache-first สำหรับ static · **ไม่ cache `/api/**`**
+- [ ] **Step 5:** PWA: `manifest.webmanifest` (name "ปักหมุด AGA", `display: standalone`, `start_url: "/pin/central"` ปรับได้) · **ออฟไลน์ "ทางกลาง" (เจ้าของ 5 ธ.ค. · spec §9): ห้ามแคช app shell / JS / `/api/**` ให้เปิดแอปตอนออฟไลน์** · เลือก 1 ทาง (builder ตัดสิน): **ก (แนะนำ)** `sw.js` ตัวเล็กที่แคช `offline.html` ไฟล์เดียว แล้วตอบหน้านั้นเฉพาะเมื่อ navigation ล้ม (ข้อความ "ต้องมีสัญญาณเน็ตก่อนเริ่มงาน" + ปุ่ม "ลองใหม่" = reload · อ่านจำนวนงานรอส่งจาก IndexedDB ได้ถ้าทำง่าย) · **ข** ไม่มี service worker เลย (เบราว์เซอร์โชว์หน้าออฟไลน์ของมันเอง · ข้อความไทยขึ้นเฉพาะกรณี Task 10 `NoNetScreen`)
 - [ ] **Step 6:** เขียน smoke test `smoke.test.ts`: import `metadata` จาก `app/layout.tsx` แล้ว `expect(metadata.title).toBeTruthy()`
 - [ ] **Step 7:** CI `ci.yml`: Node 22 · `npm ci` → typecheck → lint → test → build (ไม่มี secret ใน CI)
 - [ ] **Step 8:** Run `npm run typecheck && npm run lint && npm test && npm run build` → ผ่านทั้งหมด
@@ -323,7 +323,7 @@ e2e/          tech-flow.spec.ts review-flow.spec.ts
   - `GET /api/review/photo?key=` → 302 ไป signed GET อายุ 300 วิ · ตรวจว่า key เป็นของหมุดที่ผู้ตรวจคนนี้มีสิทธิ์ (ผ่าน RLS query `pins`)
   - `GET /api/review/export?format=csv|json&area=` → เฉพาะ `status='approved'` ในขอบเขตผู้ตรวจ
   - ~~`POST /api/owner/rotate-code`~~ **ตัดออก 5 ธ.ค.** — ไม่มีรหัสพื้นที่แล้ว (เจ้าของตัดสิน 5 ธ.ค.: "มีรหัสพนักงานของบริษัท ประจำคนอยู่แล้ว แค่เขากรอก ระบบจะรู้ว่า ใครคือใครง่ายดีด้วย") · ปิดสิทธิ์ช่าง = `technicians.active=false` (Task 14 / ผู้ดูแลฐานข้อมูล) · ทางถอยตั้งรหัสด้วย SQL ตาม runbook
-  - **`GET /api/review/coverage?area=`** (แท็บ "ความครบ" · HQ เสนอ 5 ธ.ค. · รอเจ้าของยืนยัน spec §14 ข้อ 13) → `{ areas: { code; name; approved; total; branches: { branch_id; name; approved; total }[] }[] }` · `approved` = `contract_no` ไม่ซ้ำที่ `status='approved'` · `total` = reference `status='active'` · ในขอบเขตผู้ตรวจ · `GET /api/review/coverage/missing?branch_id=&format=json|csv` → สัญญาในรายการอ้างอิงที่ยังไม่มีหมุด approved (`contract_no, customer_name, service_address`)
+  - **`GET /api/review/coverage?area=`** (แท็บ "ความครบ" · เจ้าของยืนยัน 5 ธ.ค. "เพิ่ม" · spec §11) → `{ areas: { code; name; approved; total; branches: { branch_id; name; approved; total }[] }[] }` · `approved` = `contract_no` ไม่ซ้ำที่ `status='approved'` · `total` = reference `status='active'` · ในขอบเขตผู้ตรวจ · `GET /api/review/coverage/missing?branch_id=&format=json|csv` → สัญญาในรายการอ้างอิงที่ยังไม่มีหมุด approved (`contract_no, customer_name, service_address`)
   - **เก็บรูป 3 เดือนหลังตรวจ (เจ้าของ 5 ธ.ค. · spec §10):** `review_pin` approve/reject ตั้ง `photos_purge_after = now() + interval '3 months'` (ตรวจใหม่ = นับใหม่) · `GET /api/cron/purge-photos` (Vercel Cron `0 20 * * *` UTC = 03:00 ไทย · เช็ก `CRON_SECRET`) → ลบ object R2 ของหมุดที่ `photos_purge_after < now()` และ `photos_purged_at is null` ทีละไม่เกิน 500 · ลบสำเร็จ → ตั้ง `photos_purged_at` + ล้าง key · ลบไม่สำเร็จ → ข้ามไว้รอบหน้า (ไม่ตั้ง purged) · หมุด pending ไม่ถูกลบ · พิกัด/ข้อมูลหมุดไม่ลบ · `/api/review/photo` ของหมุดที่ลบแล้ว → 410 `photo_purged`
   - ปุ่ม "ถูกต้องทั้งหมดที่เลือก" = เรียก `review_pin` ทีละหมุด (FE วนเรียก · สูงสุด 50 ต่อครั้ง) — ไม่ทำ RPC แบบกลุ่มในรอบนี้
 
@@ -348,17 +348,17 @@ e2e/          tech-flow.spec.ts review-flow.spec.ts
 - Produces:
   - `resizeJpeg(file: Blob, maxEdge: number, targetBytes: number): Promise<Blob>` — card `(1600, 200_000)` · house `(1280, 150_000)` · ลด quality ทีละขั้นจาก 0.85 ถึงต่ำสุด 0.5 · อ่าน EXIF orientation (`createImageBitmap(..., {imageOrientation:'from-image'})`)
   - `queue`: `enqueue(job: QueuedJob): Promise<void>` · `listJobs(): Promise<QueuedJob[]>` · `markStep(client_uuid, step: 'card_uploaded'|'house_uploaded'|'pin_sent', data?): Promise<void>` · `removeJob(client_uuid)` · `QueuedJob = { client_uuid; submit: PinSubmit (ยกเว้น photo keys); cardJpeg: Blob; houseJpeg: Blob | null; steps; lastError?: string; createdAt }`
-  - `runSender(api: ApiClient): Promise<{ sent: number; failed: number; blocked: null | 'employee_inactive' | 'code_changed' }>` — ทีละงาน ลำดับ: presign+PUT การ์ด → presign+PUT หน้าบ้าน → POST pin · step ที่ทำแล้วไม่ทำซ้ำ · 401 `employee_inactive` (หรือ `code_changed` ถ้าเปิดทางถอย) → หยุด คืน `blocked` ตามนั้น **ไม่ลบงาน** · 401 `no_session` → ขอ session ใหม่เองเงียบๆ (hub) / คืน `blocked:'employee_inactive'` ให้ยืนยันรหัสพนักงานใหม่ (central) · เรียกเมื่อ `online` event, เปิดแอป, และทุก 60 วิ
+  - `runSender(api: ApiClient): Promise<{ sent: number; failed: number; blocked: null | 'employee_inactive' | 'code_changed' }>` — ทีละงาน ลำดับ: presign+PUT การ์ด → presign+PUT หน้าบ้าน → POST pin · step ที่ทำแล้วไม่ทำซ้ำ · 401 `employee_inactive` (หรือ `code_changed` ถ้าเปิดทางถอย) → หยุด คืน `blocked` ตามนั้น **ไม่ลบงาน** · 401 `no_session` → ขอ session ใหม่เองเงียบๆ (hub) / คืน `blocked:'employee_inactive'` ให้ยืนยันรหัสพนักงานใหม่ (central) · เรียกเมื่อ `online` event, เปิดแอป, และทุก 60 วิ (เฉพาะตอนแอปเปิดอยู่ · ไม่มี background sync เพราะไม่มี service worker แคชแอป · spec §9 ทางกลาง) · **งานเขียนลงเครื่องก่อนเริ่มส่ง และ `removeJob` ทันทีที่ POST pin สำเร็จ** (ในเครื่องค้างเฉพาะงานที่ยังส่งไม่ถึง · PDPA) (เฉพาะตอนแอปเปิดอยู่ · ไม่มี background sync เพราะไม่มี service worker แคชแอป · spec §9) · **งานเขียนลงเครื่องก่อนเริ่มส่ง และ `removeJob` ทันทีที่ POST pin สำเร็จ** (ในเครื่องค้างเฉพาะงานที่ยังส่งไม่ถึง · PDPA)
   - `startGpsSession(opts?: { goodM?: number; capMs?: number }): GpsSession` — **เริ่มตอนเปิดขั้นถ่ายการ์ด** (spec §8 · เจ้าของตัดสิน 5 ธ.ค.) · `watchPosition` ต่อเนื่อง เก็บ fix ที่ accuracy ดีที่สุด · default goodM 20 ม. · capMs 300,000 (5 นาที แล้วหยุดเอง) · `GpsSession = { best(): PositionFix | null; waitForGood(maxWaitMs = 20_000): Promise<PositionFix | null>; stop(): void }` · `waitForGood` คืนทันทีถ้า best ≤ goodM ไม่งั้นรอถึง maxWaitMs แล้วคืน best · `PositionFix = { lat; lng; accuracyM; waitedS; samples: number }` (`waitedS` = วินาทีที่รอในขั้นปักหมุด → `gps_wait_s`) · ปฏิเสธสิทธิ์/ไม่มี GPS → `best()`=null ไม่ throw · `visibilitychange` กลับมาเห็น → watch ใหม่โดยคง best เดิม · ต้องเรียก `stop()` ตอนกดส่ง/ล้างงาน/ออกจากหน้า (v2)
   - `getMap(container: HTMLElement): Promise<google.maps.Map>` — **สร้างครั้งเดียวต่อการเปิดแอป** แล้วย้าย DOM node ไปยัง container ใหม่ · `mapTypeId: 'hybrid'` · คืนตัวเดิมทุกครั้งที่เรียก
   - `ApiClient` = fetch wrapper ตาม `api.ts` (ใช้ได้ทั้งจริงและ mock)
-  - `sentHistory`: ส่งสำเร็จแล้วเก็บ `{contract_no, customer_name, sent_at, status}` ล่าสุด 50 รายการใน IndexedDB (**v3: ไม่มีหน้าแสดงประวัติแล้ว** · ใช้เตือนเลขซ้ำในเครื่องตอนออฟไลน์ (lookup ไม่ได้) · ไม่มี API อ่านย้อนจาก server) · `listSent(): Promise<SentItem[]>` · sender ใส่ `client_sent_at = new Date().toISOString()` ตอน POST
+  - `sentHistory`: ส่งสำเร็จแล้วเก็บ `{contract_no, sent_at}` ล่าสุด 50 รายการ (**ไม่เก็บชื่อลูกค้า/รูป** · spec §9 ทางกลาง)ใน IndexedDB (**v3: ไม่มีหน้าแสดงประวัติแล้ว** · ใช้เตือนเลขซ้ำในเครื่องตอนออฟไลน์ (lookup ไม่ได้) · ไม่มี API อ่านย้อนจาก server) · `listSent(): Promise<SentItem[]>` · sender ใส่ `client_sent_at = new Date().toISOString()` ตอน POST
 
 - [ ] **Step 1: test ที่ต้องล้ม:**
   - enqueue 1 งาน → ปิด/เปิด DB ใหม่ (fake-indexeddb instance เดิม) → `listJobs()` ยังมี
   - PUT การ์ดสำเร็จแต่ POST pin ล้ม → รอบถัดไปไม่ PUT การ์ดซ้ำ (นับ call = 1)
   - POST pin คืน 401 `employee_inactive` → `blocked:'employee_inactive'` และ `listJobs().length === 1`
-  - POST pin คืน 200 → งานถูกลบ และ `listSent()` มีรายการนั้น
+  - POST pin คืน 200 → งานถูกลบ (รวม Blob รูป) และ `listSent()` มีรายการนั้น · รายการใน `listSent()` ไม่มี key `customer_name`
   - `startGpsSession`: fix 50 ม. → 10 ม. → 30 ม. → `best()` = 10 ม. · best 18 ม. แล้ว → `waitForGood()` คืนทันที (waitedS 0) · best 35 ม. ไม่มีค่าดีขึ้น → `waitForGood()` คืน 35 ม. ที่ 20 วิ · PERMISSION_DENIED → `best()` null · ครบ 5 นาที → `clearWatch` ถูกเรียก · `stop()` → `clearWatch` ถูกเรียกและไม่รับ fix เพิ่ม · hidden→visible → watch ใหม่ best เดิมยังอยู่
   - `getMap` เรียก 3 ครั้ง → constructor `google.maps.Map` ถูกเรียก 1 ครั้ง
 - [ ] **Step 2:** Run → FAIL
@@ -369,13 +369,13 @@ e2e/          tech-flow.spec.ts review-flow.spec.ts
 ### Task 10: หน้าจอช่าง 2 หน้า + popup (`/pin/central`, `/pin/hub`) — v3 (เจ้าของ 5 ธ.ค.: เข้าระบบ · งานนี้หน้าเดียว · popup บันทึกเสร็จ)
 
 **Files:**
-- Create: `app/(tech)/pin/[group]/page.tsx`, `components/tech/{StartScreen,JobScreen,SavedPopup}.tsx` + ส่วนย่อยของ JobScreen `components/tech/job/{MiniMap,PhotoPair,CheckPanel,FullMapEditor,BranchPicker,HubBranchBadge,QueueBadge}.tsx`, `components/tech/useTechProfile.ts` (localStorage: (central) employeeCode + team/nickname ที่ยืนยันแล้วไว้โชว์ + lastBranchId · (hub) `hubBranchId` + `hubBranchDay` (`YYYY-MM-DD` เวลาไทย)), `e2e/tech-flow.spec.ts`, `e2e/mockApi.ts`
+- Create: `app/(tech)/pin/[group]/page.tsx`, `components/tech/{StartScreen,JobScreen,SavedPopup,NoNetScreen}.tsx` + ส่วนย่อยของ JobScreen `components/tech/job/{MiniMap,PhotoPair,CheckPanel,FullMapEditor,BranchPicker,HubBranchBadge,QueueBadge}.tsx`, `components/tech/useTechProfile.ts` (localStorage: (central) employeeCode + team/nickname ที่ยืนยันแล้วไว้โชว์ + lastBranchId · (hub) `hubBranchId` + `hubBranchDay` (`YYYY-MM-DD` เวลาไทย)), `e2e/tech-flow.spec.ts`, `e2e/mockApi.ts`
 - Test: `e2e/tech-flow.spec.ts` (Playwright + API จำลอง + geolocation จำลอง)
 
 **Interfaces:**
 - Consumes: Task 9 ทั้งหมด · endpoint ตาม `api.ts`
 - Produces: หน้าจอตาม mockup กดได้ `docs/mockup/pin-checkin-app.html` (v3 · section `s-start`, `s-job` + `#pop`) — **เจ้าของ 5 ธ.ค.: ตัดหน้า 3 "หากบันทึกครบ ก็ แสดง pop up บันทึกเสร็จแล้วก็พอ"** · ต่องานใช้หน้าเดียว (job → popup → job ใหม่) · **ไม่มี DoneScreen / ไม่มีปุ่ม "งานถัดไป" / ไม่มีหน้าความคืบหน้าฝั่งช่าง**
-  - **เปิดลิงก์:** `useTechProfile` บอกว่าเข้าระบบแล้ว (central = มี session รหัสพนักงาน · hub = `hubBranchDay` = วันนี้) → **JobScreen งานใหม่ทันที** · ไม่ใช่ → StartScreen (เจ้าของ 5 ธ.ค. "เมื่อเขาเข้าลิ้งค์ มา ใหม่ ก็แค่จำ การ login และสามารถไปหน้า 2 ได้เลย") · ไม่กู้ popup เดิม · ไม่เก็บร่างงานที่ยังไม่กดส่ง
+  - **เปิดลิงก์:** (ออฟไลน์ทางกลาง · spec §9 · เจ้าของ 5 ธ.ค.) เรียก API เบาๆ ก่อน (เช่น ตรวจ session) ล้มเพราะไม่มีเน็ต → **`NoNetScreen`** "ต้องมีสัญญาณเน็ตก่อนเริ่มงาน" + ปุ่ม "ลองใหม่" + (มีงานรอส่ง) "มีงานรอส่ง N งาน · ยังอยู่ในเครื่อง" · ผ่าน → `useTechProfile` บอกว่าเข้าระบบแล้ว (central = มี session รหัสพนักงาน · hub = `hubBranchDay` = วันนี้) → **JobScreen งานใหม่ทันที** · ไม่ใช่ → StartScreen (เจ้าของ 5 ธ.ค. "เมื่อเขาเข้าลิ้งค์ มา ใหม่ ก็แค่จำ การ login และสามารถไปหน้า 2 ได้เลย") · ไม่กู้ popup เดิม · ไม่เก็บร่างงานที่ยังไม่กดส่ง
   - **StartScreen `/pin/central`** (ครั้งแรกครั้งเดียว · เครื่องจำ) (เจ้าของ 5 ธ.ค. "ส่วนกลางทุกอย่างเหมือน HUB ต่างกันแค่หน้าแรก · ให้ใส่รหัสพนักงาน ระบบจะรู้ว่าอยู่ทีมไหน จะได้ไม่ต้องเลือกทีม"): **ช่องรหัสพนักงานช่องเดียว** (ไม่มีรหัสพื้นที่) (`AG-` นำหน้าให้แล้ว · `inputmode="numeric"` 5 หลัก) → กด "ตรวจรหัส" → `POST /api/session/identify` → การ์ดยืนยัน **"ทีม X · ชื่อเล่น ✓ ใช่คุณไหม"** ปุ่ม "ใช่ เริ่มงาน" (→ `POST /api/session`) / "ไม่ใช่ ใส่ใหม่" · 404 → "ไม่พบรหัสนี้ หรือรหัสใช้ไม่ได้แล้ว — ติดต่อหัวหน้างาน" · 429 → "ลองผิดหลายครั้ง พัก 15 นาทีแล้วลองใหม่ หรือติดต่อหัวหน้างาน" (ปุ่มล็อก) · ไม่มีตารางเลือกทีม ไม่มีช่องชื่อ · มุมขวาบนของ JobScreen "ทีม X · ชื่อเล่น" แตะ = เปลี่ยนคน (มีงานรอส่ง → ล็อก "มีงานรอส่ง N งาน · ส่งให้เสร็จก่อนเปลี่ยนคน")
   - **StartScreen `/pin/hub` = "วันนี้ไปสาขาไหน"** (เจ้าของ 5 ธ.ค. "HUB ให้เข้าเลือก สาขาที่เขาไป เพราะจะได้รู้ว่า ข้อมูลมาจาสาขาไหน แต่ไม่ต้องกรอก รหัสพนักงาน"): 6 ปุ่มใหญ่ 2 กลุ่ม (HUB.ขอนแก่น: ขอนแก่น · โคราช · อุดรธานี | HUB.ภูเก็ต: ภูเก็ต · พังงา · กระบี่) · ปุ่มเริ่ม "เริ่มงาน · สาขา X" ล็อกจนเลือก · ขอ session เงียบๆ (ไม่มีรหัส/ชื่อ/ทีม) · บันทึก `hubBranchId` + `hubBranchDay` · **วันใหม่ (เวลาไทย) → StartScreen อีกครั้งโดยเลือกสาขาเมื่อวานไว้ให้** (spec §14 ข้อ 12 รอยืนยัน · เปลี่ยนเป็นจำข้ามวันได้ด้วย flag เดียวใน `useTechProfile`) · มุมขวาบนของ JobScreen "HUB.… · สาขาวันนี้ X ⇄" แตะ = เปลี่ยนสาขาประจำวัน (StartScreen) · `PinSubmit` ของ hub ไม่ส่ง team/name
   - **GPS:** `startGpsSession()` ตอนเปิด JobScreen · ป้าย GPS ซ้อนบนแผนที่เล็กแสดงค่าดีที่สุดตลอด · `house_lat/lng` = `best()` ตอนถ่ายรูปหน้าบ้าน · **หมุด = `best()` ตอนกด "ตรวจแล้ว ส่ง"** (หรือตำแหน่งที่ลากใน FullMapEditor) · ไม่ใช้ `waitForGood()` (เวลาถ่ายรูป + ตรวจข้อมูลพอให้ GPS นิ่ง) · `gps_wait_s` = 0 · `stop()` ตอนกดส่ง/ล้างงาน/unmount
@@ -400,7 +400,8 @@ e2e/          tech-flow.spec.ts review-flow.spec.ts
   - geolocation ถูกปฏิเสธ → ปุ่มส่งล็อก บอก "กด แก้ตำแหน่ง" → เต็มจอ ลากหมุด → "ใช้ตำแหน่งนี้" → ส่งได้ · payload `lat` ไม่ null และ `dragged:true`
   - GPS ดี ไม่แตะแผนที่เลย → ส่งได้ · payload `lat/lng` = fix ที่แม่นที่สุด และ `dragged:false`
   - AI อ่านชื่อ "ก" แล้วช่างแก้เป็น "ข" → ป้าย "แก้แล้ว · AI อ่านว่า ก" · payload `customer_name:'ข'` · `ai_raw.customer_name:'ก'` · `fields_edited` มี `customer_name`
-  - ออฟไลน์ (`context.setOffline(true)`) → popup เหลือง "บันทึกในเครื่องแล้ว รอส่ง" ไม่มีตัวเลขยอด → JobScreen ใหม่มีป้าย "รอส่ง 1 งาน" · กลับออนไลน์ → ส่งเอง ป้ายหาย
+  - เปิดหน้าแล้วตัดเน็ตก่อนกดส่ง (`context.setOffline(true)`) → popup เหลือง "บันทึกในเครื่องแล้ว รอส่ง" ไม่มีตัวเลขยอด → JobScreen ใหม่มีป้าย "รอส่ง 1 งาน" · กลับออนไลน์ → ส่งเอง ป้ายหาย และ IndexedDB ไม่มีงานนั้นแล้ว
+  - เปิดลิงก์ตอน API ตรวจ session ล้ม (route abort) → `NoNetScreen` "ต้องมีสัญญาณเน็ตก่อนเริ่มงาน" ไม่เห็นหน้า ①/② · ปลด route แล้วกด "ลองใหม่" → JobScreen (หรือ StartScreen ถ้ายังไม่เข้าระบบ)
   - `/pin/central` mock `identify` ตอบ 429 → "พัก 15 นาที" และปุ่มตรวจรหัสกดไม่ได้ · หน้าแรกไม่มีช่องรหัสพื้นที่
   - central งานแรกของเครื่อง + เลขไม่พบในทะเบียน → ปุ่มส่งล็อก บอก "เลือกสาขาของงานนี้ก่อน" · เลือกแล้วส่งได้ · งานใหม่ปุ่มสาขาเลือกค่าเดิมไว้ให้ · เลขพบในทะเบียนสาขาอื่น → ปุ่มสาขาเปลี่ยนตามทะเบียนเอง · ช่างกดเปลี่ยน → "ไม่ตรงทะเบียน · ออฟฟิศจะเห็นป้าย"
 - [ ] **Step 2:** Run `npm run e2e -- tech-flow` → FAIL
@@ -421,7 +422,7 @@ e2e/          tech-flow.spec.ts review-flow.spec.ts
   - ปุ่ม ถูกต้อง · แก้เลขสัญญา/ย้ายหมุด · ปฏิเสธ (ต้องใส่เหตุผล)
   - **ถูกต้องทีละหลายหมุด:** เลือกได้เฉพาะหมุดที่ `flags` ว่าง · สูงสุด 50
   - ปุ่มส่งออก CSV/JSON
-  - **2 แท็บ: "ตรวจหมุด" · "ความครบ"** (v3 · HQ เสนอ · รอเจ้าของยืนยัน) — `CoverageTab`: การ์ดต่อพื้นที่ (ส่วนกลาง · HUB.ขอนแก่น · HUB.ภูเก็ต) แสดง approved / total + แถบ % · แถวสาขากดได้ → รายชื่อสัญญาที่ยังไม่มีหมุด (แสดง 50 แรก + "…และอีก N") + ปุ่มส่งออก CSV · คีย์ลัด J/K/A/E/R ทำงานเฉพาะแท็บตรวจหมุด
+  - **2 แท็บ: "ตรวจหมุด" · "ความครบ"** (v3 · เจ้าของยืนยัน 5 ธ.ค.) — `CoverageTab`: การ์ดต่อพื้นที่ (ส่วนกลาง · HUB.ขอนแก่น · HUB.ภูเก็ต) แสดง approved / total + แถบ % · แถวสาขากดได้ → รายชื่อสัญญาที่ยังไม่มีหมุด (แสดง 50 แรก + "…และอีก N") + ปุ่มส่งออก CSV · คีย์ลัด J/K/A/E/R ทำงานเฉพาะแท็บตรวจหมุด
   - หมุดที่รูปถูกลบตามกำหนด 3 เดือน → แสดง "ลบรูปตามกำหนดเก็บ 3 เดือน" แทนรูป
   - **ไม่มีปุ่มเปลี่ยนรหัสพื้นที่** (ตัด 5 ธ.ค. · ไม่มีรหัสพื้นที่แล้ว) · ไม่มีหน้า `/owner` แยก (เจ้าของสั่ง 5 ธ.ค.: หน้าน้อยที่สุด) · ออฟฟิศมี 2 หน้า: login + review
 
@@ -534,8 +535,8 @@ e2e/          tech-flow.spec.ts review-flow.spec.ts
 - [ ] **Step 1:** ทุก repo: `npm run typecheck && npm run lint && npm test && npm run e2e` + `supabase test db` → ผ่าน (รันเองจริง)
 - [ ] **Step 2:** ตรวจความปลอดภัยบน cloud: anon key `GET /rest/v1/pins` → 0 แถว/401 · `GET /rest/v1/reference_contracts` → 0 แถว/401 · URL รูป R2 ไม่ลงลายเซ็น → 403 · Maps key จากโดเมนอื่น → ถูกปฏิเสธ · โควตารายวัน + budget alert ตั้งแล้ว
 - [ ] **Step 3:** golden set: ตัวที่เจ้าของเลือก `ctExact ≥ 0.95` — **ไม่ถึง = ไม่ปล่อย** (เจ้าของตัดสิน 3 ธ.ค.) แจ้งเจ้าของทันที
-- [ ] **Step 4:** ทดสอบหน้างาน 1–2 ทีม: วัดเวลาต่องาน (เป้า ~45 วิ · เกิน 60 วิ = แก้ก่อนปล่อย) · ทดสอบออฟไลน์จริง 1 งาน · ผู้ตรวจ (เจ้าของ) ตรวจหมุดทดสอบครบวงจร + ส่งออก
+- [ ] **Step 4:** ทดสอบหน้างาน 1–2 ทีม: วัดเวลาต่องาน (เป้า ~45 วิ · เกิน 60 วิ = แก้ก่อนปล่อย) · ทดสอบเน็ตหลุดตอนกดส่งจริง 1 งาน (ส่งเองเมื่อสัญญาณกลับ · ในเครื่องไม่ค้าง) + เปิดแอปตอนไม่มีเน็ต (ขึ้นข้อความ "ต้องมีสัญญาณเน็ตก่อนเริ่มงาน") · ผู้ตรวจ (เจ้าของ) ตรวจหมุดทดสอบครบวงจร + ส่งออก
 - [ ] **Step 5:** ตรวจว่านำเข้า `technicians` แล้ว (นับคน active ตรงกับข้อมูลทีม 2027 · ลองรหัสสมมติไม่ผ่าน) · ไม่มีรหัสพื้นที่ให้ตั้ง → ประกาศ LINE (Task 16) → ปล่อย D4 12:00
 - [ ] **Step 6:** push / merge ทุก branch เมื่อเจ้าของยืนยันเท่านั้น · อัปเดต `task.md`
 
-**ถ้าไม่ทัน ตัดตามลำดับ (spec §16):** แท็บ "ความครบ" (Task 8 coverage + Task 11 CoverageTab · ยอดสะสมใน popup คงไว้) → เตือนระยะห่าง (`far_from_reference`) → ปุ่มส่งออก (ใช้สคริปต์แทน) · **ห้ามตัด:** รหัสพนักงาน/สิทธิ์/rate limit (Task 3, 5), คิวออฟไลน์ (Task 9), หน้าตรวจขั้นพื้นฐาน (Task 8, 11)
+**ถ้าไม่ทัน ตัดตามลำดับ (spec §16):** เตือนระยะห่าง (`far_from_reference`) → ปุ่มส่งออก (ใช้สคริปต์แทน) → แท็บ "ความครบ" (Task 8 coverage + Task 11 CoverageTab · เจ้าของยืนยันให้มีแล้ว **ตัดต้องถามเจ้าของก่อน** · ยอดสะสมใน popup คงไว้) · **ห้ามตัด:** รหัสพนักงาน/สิทธิ์/rate limit (Task 3, 5), คิวงานที่ส่งไม่ถึง (Task 9 · spec §9 ทางกลาง), หน้าตรวจขั้นพื้นฐาน (Task 8, 11)
