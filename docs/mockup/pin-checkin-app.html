@@ -77,6 +77,8 @@ label.f{display:block;font-size:13.5px;color:var(--fg-muted);margin:12px 0 5px}
 .teamgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
 .teamgrid button{min-height:46px;border-radius:10px;border:1px solid var(--border);background:var(--surface);font-weight:700;cursor:pointer;color:var(--fg-muted)}
 .brgrid{display:flex;flex-wrap:wrap;gap:6px}
+.brgl{font-size:12px;color:var(--fg-muted);margin:6px 0 4px}
+.brgl:first-of-type{margin-top:0}
 .brgrid button{min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--border);background:var(--surface);font-weight:600;cursor:pointer;color:var(--fg-muted);font-family:inherit;font-size:14.5px}
 .brgrid button.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
 .brrow{display:grid;grid-template-columns:1fr auto;gap:2px 10px;margin-top:9px;font-size:13px}
@@ -245,6 +247,7 @@ label.f{display:block;font-size:13.5px;color:var(--fg-muted);margin:12px 0 5px}
     <div id="queuebox"></div>
     <div class="listh"><span>ส่งแล้วจากเครื่องนี้</span><span style="font-weight:400;color:var(--fg-muted)">ล่าสุดก่อน</span></div>
     <div id="sentlist"></div>
+    <div style="text-align:center;margin-top:18px"><button class="lnk muted" data-nav="login">สำหรับออฟฟิศ: เข้าสู่ระบบผู้ตรวจ → <small>(ทางลัดใน mockup)</small></button></div>
   </div>
   <div class="ft"><button class="btn big" id="newjob">📷 ถ่ายรูปการ์ดบริการ</button></div>
 </section>
@@ -382,8 +385,13 @@ const BRANCH_DONE={'นครปฐม':52,'หัวหิน':77,'ราชบ
 const TEAMS='ABCDEFGHIJKLMNOZ'.split('');
 const FAKE_NAMES=['คุณตัวอย่าง ก.','บจก. ตัวอย่างสมมติ','คุณสมมติ ข.','หจก. ทดลองระบบ','คุณตัวอย่าง ค.'];
 // ลิงก์ HUB ไม่มีรหัส (เจ้าของตัดสิน 5 ธ.ค.) · ลิงก์ส่วนกลางยังมีรหัส — สลับดูได้ในเมนูเดโม
-const LINKS={hub:{sub:'AGA · ลิงก์ <b>HUB</b> (HUB.ภูเก็ต + HUB.ขอนแก่น) · ไม่ต้องใส่รหัส',code:false,groups:[['HUB.ภูเก็ต',['ภูเก็ต','กระบี่','พังงา']],['HUB.ขอนแก่น',['ขอนแก่น','โคราช','อุดรธานี']]]},
+const LINKS={hub:{sub:'AGA · ลิงก์ <b>HUB</b> (HUB.ภูเก็ต + HUB.ขอนแก่น) · ไม่ต้องใส่รหัส',code:false,groups:[['HUB.ขอนแก่น',['ขอนแก่น','โคราช','อุดรธานี']],['HUB.ภูเก็ต',['ภูเก็ต','พังงา','กระบี่']]]},
   central:{sub:'AGA · ลิงก์ <b>ส่วนกลาง</b> (ตัวอย่าง 3 สาขา · สมมติ)',code:true,groups:[['ส่วนกลาง',['นครปฐม','หัวหิน','ราชบุรี']]]}};
+// ลิงก์ HUB: ไม่มีหน้าเริ่มใช้งาน ไม่มีชื่อ/ทีม (เจ้าของ 5 ธ.ค. "งานต่างจังหวัด ไม่ต้องใส่ชื่อ ไม่ต้องให้เลือกทีม") · ทีม = HUB ของสาขางาน
+function isHub(){return S.link==='hub';}
+const HUB_OF={'ขอนแก่น':'HUB.ขอนแก่น','โคราช':'HUB.ขอนแก่น','อุดรธานี':'HUB.ขอนแก่น','ภูเก็ต':'HUB.ภูเก็ต','พังงา':'HUB.ภูเก็ต','กระบี่':'HUB.ภูเก็ต'};
+function teamLabel(branch,team){return HUB_OF[branch]?'ทีม '+HUB_OF[branch]:'ทีม '+team;}
+function enterHub(){S.profile={team:null,name:null};nav('home');}
 function linkNeedsCode(){return LINKS[S.link].code;}
 function renderLink(){$('linksub').innerHTML=LINKS[S.link].sub;}
 function linkBranches(){return LINKS[S.link].groups.flatMap(g=>g[1]);}
@@ -431,6 +439,7 @@ $('teams').innerHTML=TEAMS.map(t=>`<button data-team="${t}">${t}</button>`).join
 $('teams').addEventListener('click',e=>{const b=e.target.closest('[data-team]');if(!b)return;pickedTeam=b.dataset.team;document.querySelectorAll('#teams button').forEach(x=>x.classList.toggle('on',x===b));});
 let startMode='first'; // first | edit | code
 function openStart(mode){
+  if(isHub()&&mode!=='code'){enterHub();return;}
   startMode=mode;
   $('codechanged').hidden=mode!=='code';
   renderLink();$('codeblock').hidden=mode==='edit'||!linkNeedsCode();
@@ -453,7 +462,7 @@ $('whobtn').onclick=()=>openStart('edit');
 
 /* ===================== หน้าหลัก ===================== */
 function renderHome(){
-  const p=S.profile;$('whobtn').innerHTML=`ทีม ${p.team}<br>${p.name} ✎`;
+  const p=S.profile;$('whobtn').hidden=isHub();if(!isHub())$('whobtn').innerHTML=`ทีม ${p.team}<br>${p.name} ✎`;
   const r=S.lastResult,hb=$('homebanner');hb.innerHTML='';
   if(r==='sent')hb.innerHTML=`<div class="banner ok"><div class="ic">✅</div><div><b>ส่งแล้ว ✓ ล็อกเครื่องได้</b><small>${S.sent[0].ct} · ข้อมูลถึงระบบแล้ว</small></div></div>`;
   if(r==='queued')hb.innerHTML=`<div class="banner wq"><div class="ic">💾</div><div><b>บันทึกในเครื่องแล้ว · ล็อกเครื่องได้</b><small>ยังไม่มีสัญญาณ จะส่งให้เองเมื่อมีเน็ต · ห้ามล้างข้อมูลเบราว์เซอร์</small></div></div>`;
@@ -518,7 +527,9 @@ function branchHTML(){
   else if(j.branchRef&&j.branch)note=`<div class="hint w">⚠ ไม่ตรงทะเบียน (ทะเบียน: สาขา${j.branchRef}) · ออฟฟิศจะเห็นป้าย</div>`;
   else if(!j.branch)note='<div class="hint w">ไม่พบในทะเบียน · เลือกสาขาของงานนี้ก่อนส่ง</div>';
   else note='<div class="hint">ใช้สาขาเดียวกับงานก่อน · แตะเปลี่ยนได้</div>';
-  return `<div class="brbox"><label class="f">สาขาของงานนี้ *</label><div class="brgrid">${linkBranches().map(b=>`<button data-br="${b}" class="${j.branch===b?'on':''}">${b}</button>`).join('')}</div>${note}</div>`;
+  const btn=b=>`<button data-br="${b}" class="${j.branch===b?'on':''}">${b}</button>`;
+  const grid=isHub()?LINKS.hub.groups.map(([g,bs])=>`<div class="brgl">${g}</div><div class="brgrid">${bs.map(btn).join('')}</div>`).join(''):`<div class="brgrid">${linkBranches().map(btn).join('')}</div>`;
+  return `<div class="brbox"><label class="f">สาขาของงานนี้ *</label>${grid}${note}</div>`;
 }
 function cardWhy(){const j=S.job;return !/^\d{7}$/.test(j.ct)?'ใส่เลขสัญญา 7 หลักก่อน':j.matched==='dup'?'เลือก "ปักใหม่แทนที่" หรือยกเลิกก่อน':!j.branch?'เลือกสาขาของงานนี้ก่อน':'';}
 function renderCardBodies(){
@@ -701,7 +712,7 @@ function submitJob(){
   const j=S.job;if(!cardOk()){toast(cardWhy()||'ตรวจเลขสัญญาก่อน');return;}if(!houseOk()){toast('ถ่ายรูปหน้าบ้าน หรือเลือกเหตุผลข้ามก่อน');return;}if(!pinReady()){toast('ลากหมุดไปวางบนบ้านลูกค้าก่อน');return;}
   stopGps();
   const rec={ct:j.prefix+j.ct,name:j.name||'ลูกค้า (สมมติ)',at:new Date(),acc:j.gps.best?j.gps.best.acc:null,dragged:j.dragged,status:'รอตรวจ',card:j.card,house:j.house,houseSkip:j.houseSkip,matched:j.matched,replaces:!!j.replaces,
-    team:S.profile.team,tech:S.profile.name,branch:j.branch,branchRef:j.branchRef};
+    team:isHub()?null:S.profile.team,tech:isHub()?'':S.profile.name,branch:j.branch,branchRef:j.branchRef};
   S.lastBranch=j.branch;S.recentBranches=[j.branch,...S.recentBranches.filter(b=>b!==j.branch)].slice(0,4);
   if(S.demo.net==='off'){S.queue.unshift(rec);S.lastResult='queued';}
   else{S.sent.unshift(rec);addPinFromTech(rec);S.lastResult='sent';}
@@ -718,7 +729,7 @@ function flushQueue(silent){
 const FLAG_TXT={branch_mismatch:['สาขาไม่ตรงทะเบียน','w'],gps_weak:['GPS ไม่แม่น','w'],dragged:['ถูกลาก','w'],dup:['เลขสัญญาซ้ำ','b'],not_ref:['ไม่อยู่ในรายการอ้างอิง','b'],house_skip:['ข้ามรูปหน้าบ้าน','w'],ai_low:['AI อ่านไม่ครบ','w']};
 function seedPins(){
   const base=[['CT26-0001190','ภูเก็ต','A','ช่างเอก',62,['gps_weak','dragged']],['CT25-0008811','ภูเก็ต','B','ช่างโอ๊ต',9,['dup']],['CT26-0001245','ขอนแก่น','A','ช่างนัท',5,[]],['CT26-0001301','ภูเก็ต','C','ช่างบี',12,['not_ref','house_skip']],['CT26-0001310','ขอนแก่น','D','ช่างโอ๊ต',7,[]],['CT26-0001322','โคราช','B','ช่างต้น',11,[]],['CT2?-00012??','ภูเก็ต','B','ช่างบี',11,['ai_low']],['CT25-0007710','กระบี่','A','ช่างแบงค์',6,[]]];
-  pins=base.map((b,i)=>({id:'p'+i,ct:b[0],branch:b[1],team:b[2],tech:b[3]+' (สมมติ)',acc:b[4],flags:b[5],status:'pending',at:new Date(Date.now()-(i+1)*37*60000),name:FAKE_NAMES[i%FAKE_NAMES.length]+' (สมมติ)',card:null,house:null,mine:false}));
+  pins=base.map((b,i)=>({id:'p'+i,ct:b[0],branch:b[1],team:HUB_OF[b[1]]?null:b[2],tech:HUB_OF[b[1]]?'':b[3]+' (สมมติ)',acc:b[4],flags:b[5],status:'pending',at:new Date(Date.now()-(i+1)*37*60000),name:FAKE_NAMES[i%FAKE_NAMES.length]+' (สมมติ)',card:null,house:null,mine:false}));
 }
 function addPinFromTech(r){const flags=[];if(r.acc!=null&&r.acc>50)flags.push('gps_weak');if(r.dragged)flags.push('dragged');if(r.matched==='notfound')flags.push('not_ref');if(r.houseSkip)flags.push('house_skip');if(r.replaces)flags.push('dup');if(r.branchRef&&r.branch!==r.branchRef)flags.push('branch_mismatch');
   pins.unshift({id:'t'+Date.now(),ct:r.ct,branch:r.branch,team:r.team,tech:r.tech,acc:r.acc,flags,status:'pending',at:r.at,name:r.name,card:r.card,house:r.house,mine:true,ref:r});}
@@ -731,15 +742,15 @@ function renderReview(){
   const list=visPins();if(S.office.sel>=list.length)S.office.sel=Math.max(0,list.length-1);
   const canBulk=S.office.filter==='pending';
   $('rvlist').innerHTML=(canBulk?`<div class="bulk"><label style="display:flex;gap:6px;align-items:center;cursor:pointer"><input type="checkbox" id="bulkall" style="width:20px;height:20px"> เลือกทั้งหมด</label><button class="btn ok" id="bulkbtn" ${bulkSel.size?'':'disabled'}>✓ ถูกต้องที่เลือก (${bulkSel.size})</button></div><div class="hint" style="padding:4px 12px">เลือกได้เฉพาะหมุดที่ไม่มีป้ายเตือน · สูงสุด 50</div>`:'')+
-    (list.length?list.map((p,i)=>`<div class="prow ${i===S.office.sel?'on':''}" data-i="${i}">${canBulk?`<input type="checkbox" data-bk="${p.id}" ${p.flags.length?'disabled title="หมุดที่มีป้ายเตือนต้องดูทีละหมุด"':''} ${bulkSel.has(p.id)?'checked':''}>`:''}<div style="flex:1;min-width:0">${p.ct} ${p.mine?'<span class="chip ok">ใหม่จากเครื่องนี้</span>':''}<small>${p.branch} · ทีม ${p.team} · ${p.tech} · ${fmtTime(p.at)} · ${p.acc!=null?'±'+p.acc+' ม.':'ไม่มี GPS'}</small>${p.flags.length?`<div class="fl">${p.flags.map(f=>`<span class="chip ${FLAG_TXT[f][1]}">${FLAG_TXT[f][0]}</span>`).join('')}</div>`:''}</div></div>`).join(''):'<div class="empty">ไม่มีหมุดในตัวกรองนี้</div>');
+    (list.length?list.map((p,i)=>`<div class="prow ${i===S.office.sel?'on':''}" data-i="${i}">${canBulk?`<input type="checkbox" data-bk="${p.id}" ${p.flags.length?'disabled title="หมุดที่มีป้ายเตือนต้องดูทีละหมุด"':''} ${bulkSel.has(p.id)?'checked':''}>`:''}<div style="flex:1;min-width:0">${p.ct} ${p.mine?'<span class="chip ok">ใหม่จากเครื่องนี้</span>':''}<small>${p.branch} · ${teamLabel(p.branch,p.team)}${p.tech?' · '+p.tech:''} · ${fmtTime(p.at)} · ${p.acc!=null?'±'+p.acc+' ม.':'ไม่มี GPS'}</small>${p.flags.length?`<div class="fl">${p.flags.map(f=>`<span class="chip ${FLAG_TXT[f][1]}">${FLAG_TXT[f][0]}</span>`).join('')}</div>`:''}</div></div>`).join(''):'<div class="empty">ไม่มีหมุดในตัวกรองนี้</div>');
   const p=list[S.office.sel];
   if(!p){$('det').innerHTML='<div class="card empty">เลือกหมุดจากรายการ</div>';return;}
   $('det').innerHTML=`<div class="card"><b>รูปการ์ด · รูปหน้าบ้าน</b>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px"><img class="photo" src="${p.card||fakeCardImg(p.ct)}" alt="รูปการ์ด"><img class="photo" src="${p.house||fakeHouseImg()}" alt="รูปหน้าบ้าน"></div>
-    <div class="kv" style="margin-top:10px"><div><span>เลขที่สัญญา</span><b>${p.ct}</b></div><div><span>ลูกค้า</span><span>${p.name}</span></div><div><span>สาขา · ทีม</span><span>${p.branch} · ${p.team}</span></div></div></div>
+    <div class="kv" style="margin-top:10px"><div><span>เลขที่สัญญา</span><b>${p.ct}</b></div><div><span>ลูกค้า</span><span>${p.name}</span></div><div><span>สาขา · ทีม</span><span>${p.branch} · ${teamLabel(p.branch,p.team).replace('ทีม ','')}</span></div></div></div>
     <div class="card"><b>หมุด</b>
     <div class="map" style="height:240px;margin-top:8px;pointer-events:none">${$('map').innerHTML.replace(/id="[^"]*"/g,'').replace(/<button[^>]*>.*?<\/button>/,'')}</div>
-    <div class="kv" style="margin-top:10px"><div><span>ความแม่นยำ</span><span>${p.acc!=null?'±'+p.acc+' ม.':'ไม่มี GPS'}${p.flags.includes('dragged')?' · ลากหมุดเอง':''}</span></div><div><span>ผู้ปักหมุด</span><span>${p.tech} · ${fmtDate(p.at)}</span></div><div><span>สถานะ</span><span>${{pending:'รอตรวจ',approved:'ถูกต้อง',rejected:'ปฏิเสธ'}[p.status]}${p.note?' · '+p.note:''}</span></div></div>
+    <div class="kv" style="margin-top:10px"><div><span>ความแม่นยำ</span><span>${p.acc!=null?'±'+p.acc+' ม.':'ไม่มี GPS'}${p.flags.includes('dragged')?' · ลากหมุดเอง':''}</span></div><div><span>ผู้ปักหมุด</span><span>${p.tech||teamLabel(p.branch,p.team)} · ${fmtDate(p.at)}</span></div><div><span>สถานะ</span><span>${{pending:'รอตรวจ',approved:'ถูกต้อง',rejected:'ปฏิเสธ'}[p.status]}${p.note?' · '+p.note:''}</span></div></div>
     <div class="actions"><button class="btn ok" data-rv="approve">✓ ถูกต้อง<span class="kbd">A</span></button><button class="btn sec" data-rv="edit">แก้ / ย้ายหมุด<span class="kbd">E</span></button><button class="btn sec" data-rv="reject" style="color:var(--danger)">ปฏิเสธ<span class="kbd">R</span></button></div></div>`;
   // ภาพหมุดในรายละเอียด: วางหมุดกลางภาพ
   const dm=$('det').querySelector('.map');dm.querySelectorAll('.pin,.me,.acc').forEach(x=>{x.style.left='50%';x.style.top='55%';x.hidden=false;});const a=dm.querySelector('.acc');if(a){const r=p.acc?Math.min(110,p.acc*1.6):0;a.style.width=a.style.height=2*r+'px';if(!p.acc)a.hidden=true;}
@@ -786,7 +797,7 @@ document.querySelectorAll('#demomenu .seg[data-k]').forEach(seg=>seg.addEventLis
 $('dm-code').onclick=()=>{$('demomenu').hidden=true;if(!S.profile){toast('ตั้งค่าเริ่มใช้งานก่อน');return;}if(!linkNeedsCode()){toast('ลิงก์ HUB ไม่มีรหัส · สลับเป็นลิงก์ส่วนกลางก่อน');return;}openStart('code');};
 $('dm-link').addEventListener('click',e=>{const b=e.target.closest('[data-val]');if(!b||b.dataset.val===S.link)return;S.link=b.dataset.val;
   $('dm-link').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));$('demomenu').hidden=true;stopGps();S.job=null;S.profile=null;pickedTeam=null;S.lastBranch='';S.recentBranches=[];
-  document.querySelectorAll('#teams button').forEach(x=>x.classList.remove('on'));$('tname').value='';openStart('first');toast(S.link==='hub'?'ลิงก์ HUB: ไม่ต้องใส่รหัส':'ลิงก์ส่วนกลาง: ต้องใส่รหัส');});
+  document.querySelectorAll('#teams button').forEach(x=>x.classList.remove('on'));$('tname').value='';openStart('first');toast(isHub()?'ลิงก์ HUB: ไม่มีหน้าเริ่มใช้งาน เข้าหน้าหลักเลย':'ลิงก์ส่วนกลาง: ต้องใส่รหัส + ทีม + ชื่อ');});
 $('dm-reset').onclick=()=>{location.reload();};
 
 /* ===================== เริ่ม ===================== */
