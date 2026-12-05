@@ -225,6 +225,23 @@ label.f{display:block;font-size:13.5px;color:var(--fg-muted);margin:12px 0 5px}
 .otabs{display:flex;gap:4px;padding:10px 16px 0;border-bottom:1px solid var(--border);background:var(--surface)}
 .otabs button{min-height:42px;padding:0 16px;border:0;border-bottom:3px solid transparent;background:none;font-weight:600;font-size:14.5px;color:var(--fg-muted);cursor:pointer;font-family:inherit}
 .otabs button.on{color:var(--accent);border-bottom-color:var(--accent)}
+/* โหมด "เข้าด้วยชื่อ" (เจ้าของ 5 ธ.ค.) */
+.teamgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.teamgrid button{min-height:48px;border-radius:10px;border:1px solid var(--border);background:var(--surface);font-weight:700;font-size:15px;cursor:pointer;color:var(--fg);font-family:inherit}
+.teamgrid button.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+.teamgrid button.wide{grid-column:span 2}
+.nmin{width:100%;min-height:52px;border:1px solid var(--border-strong);border-radius:12px;padding:8px 12px;font-size:18px;background:var(--surface);color:var(--fg);font-family:inherit}
+.nmin:focus{outline:2px solid var(--accent);outline-offset:1px}
+.mtbox{margin-top:10px;border:1.5px dashed var(--warn);background:var(--warn-soft);border-radius:12px;padding:10px 12px}
+.mtbox .empin input{min-height:44px;font-size:18px}
+/* แท็บรายชื่อช่าง */
+.tt{padding:12px 16px 20px;display:grid;gap:12px}
+.tt table{width:100%;border-collapse:collapse;font-size:14px}
+.tt th,.tt td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--border);vertical-align:middle}
+.tt th{color:var(--fg-muted);font-weight:600;font-size:13px}
+.tt .tbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.tt input,.tt select{min-height:40px;border:1px solid var(--border-strong);border-radius:10px;padding:0 10px;background:var(--surface);color:var(--fg);font-family:inherit;font-size:14px}
+.tt .off td{color:var(--fg-muted)}
 .cov{display:grid;grid-template-columns:minmax(300px,1fr) minmax(280px,1fr);gap:14px;padding:12px 16px 20px}
 @media (max-width:760px){.cov{grid-template-columns:1fr}}
 .covr{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:8px 10px;border-radius:10px;cursor:pointer;border:1px solid transparent;width:100%;text-align:left;background:none;font-family:inherit;font-size:14px;color:inherit}
@@ -271,10 +288,22 @@ label.f{display:block;font-size:13.5px;color:var(--fg-muted);margin:12px 0 5px}
     </div>
     <div class="banner bad" id="empgone" hidden><div class="ic">⛔</div><div><b>รหัสพนักงานนี้ใช้ไม่ได้แล้ว</b><small>ติดต่อหัวหน้างาน · งานที่รอส่งยังอยู่ในเครื่อง ไม่หาย</small></div></div>
     <div id="profileblock">
+     <div id="codeblock">
       <label class="f" for="emp">รหัสพนักงาน</label>
       <div class="empin"><span>AG-</span><input id="emp" inputmode="numeric" autocomplete="off" maxlength="5" placeholder="00000" aria-describedby="emphint"></div>
-      <div class="hint" id="emphint">ระบบจะรู้เองว่าอยู่ทีมไหน ไม่ต้องเลือกทีม · ทำครั้งเดียว เครื่องจำไว้<br>รหัสทดลอง (สมมติ): ช่าง 10001 · 10002 · 10003 · OM 10021 · PM 10022 · หัวหน้างาน 10023 · 10099 = พ้นสภาพ</div>
+      <div class="hint" id="emphint">ระบบจะรู้เองว่าอยู่ทีมไหน ไม่ต้องเลือกทีม · ทำครั้งเดียว เครื่องจำไว้<br>รหัสทดลอง (สมมติ): ช่าง 10001 · 10002 · 10003 · OM 10021 · PM 10022 · หัวหน้างาน 10023 · 10099 = พ้นสภาพ · <b>ใส่ผิด 4 ครั้ง (เช่น 00000) = ดูโหมดเข้าด้วยชื่อ</b></div>
       <div class="whocard" id="whocard" hidden><div class="t" id="whotxt"></div><div class="q">ใช่คุณไหม?</div><button class="lnk" id="notme" style="margin-top:6px">ไม่ใช่ ใส่รหัสใหม่</button></div>
+     </div>
+     <!-- โหมด "เข้าด้วยชื่อ" · เจ้าของ 5 ธ.ค. "หาก กดผิดครบ 4 ครั้ง ให้เป็นแบบ พิมพ์ชื่อของพนักงานคนนั้นมาแทน การใส่รหัสพนักงาน" -->
+     <div id="nameblock" hidden>
+      <div class="banner wq"><div class="ic">✍️</div><div><b>เข้าด้วยชื่อแทนรหัส</b><small>ใส่รหัสไม่ผ่านครบ 4 ครั้ง · พิมพ์ชื่อแล้วทำงานต่อได้เลย ออฟฟิศจะตรวจยืนยันตัวให้ทีหลัง</small></div></div>
+      <label class="f" for="tname">ชื่อ-นามสกุล หรือชื่อเล่น <b style="color:var(--danger)">*</b></label>
+      <input id="tname" class="nmin" maxlength="60" autocomplete="off" placeholder="เช่น สมชาย ใจดี หรือ ต้น">
+      <label class="f">ทีม <b style="color:var(--danger)">*</b></label>
+      <div class="teamgrid" id="teamgrid"></div>
+      <div class="hint">โหมดนี้ค้นเลขสัญญาได้แค่ "พบ/ไม่พบ" ระบบไม่แสดงชื่อลูกค้า — ใช้ข้อมูลที่อ่านจากการ์ดแทน</div>
+      <div style="text-align:center;margin-top:10px"><button class="lnk" id="retrycode">ลองใส่รหัสอีกครั้ง</button></div>
+     </div>
     </div>
     <div id="hubblock" hidden>
       <label class="f">วันนี้ไปสาขาไหน</label>
@@ -371,8 +400,9 @@ label.f{display:block;font-size:13.5px;color:var(--fg-muted);margin:12px 0 5px}
       <button class="lnk muted" id="logoutbtn">ออกจากระบบ</button>
     </span>
   </div>
-  <div class="otabs" role="tablist"><button data-otab="review" class="on" role="tab">ตรวจหมุด</button><button data-otab="cover" role="tab">ความครบ</button></div>
+  <div class="otabs" role="tablist"><button data-otab="review" class="on" role="tab">ตรวจหมุด</button><button data-otab="cover" role="tab">ความครบ</button><button data-otab="techs" role="tab">รายชื่อช่าง</button></div>
   <div id="o-cover" hidden></div>
+  <div id="o-techs" hidden></div>
   <div id="o-review">
   <div class="filters" id="filters"></div>
   <div class="rv">
@@ -394,7 +424,7 @@ label.f{display:block;font-size:13.5px;color:var(--fg-muted);margin:12px 0 5px}
   <b>GPS</b><div class="seg" data-k="gps"><button data-val="auto" class="on">จริง/อัตโนมัติ</button><button data-val="good">ดี</button><button data-val="weak">อ่อน</button><button data-val="none">ไม่มี</button></div>
   <b>ลิงก์</b><div class="seg" id="dm-link"><button data-val="hub" class="on">HUB (เลือกสาขา)</button><button data-val="central">ส่วนกลาง (รหัสพนักงาน)</button></div>
   <b>อินเทอร์เน็ต</b><div class="seg" data-k="net"><button data-val="on" class="on">มีเน็ต</button><button data-val="off">ไม่มีเน็ต</button></div>
-  <b>อื่นๆ</b><div class="seg"><button id="dm-reopen">เปิดลิงก์ใหม่</button><button id="dm-dup">เลขซ้ำ (ใบถัดไป)</button><button id="dm-gone">จำลองพนักงานพ้นสภาพ</button><button id="dm-unlock">ปลดพักรหัส (เดโม)</button><button id="dm-reset">ล้างข้อมูลทดลอง</button></div>
+  <b>อื่นๆ</b><div class="seg"><button id="dm-reopen">เปิดลิงก์ใหม่</button><button id="dm-dup">เลขซ้ำ (ใบถัดไป)</button><button id="dm-gone">จำลองพนักงานพ้นสภาพ</button><button id="dm-namemode">จำลองรหัสผิดครบ 4 ครั้ง</button><button id="dm-unlock">ล้างตัวนับรหัสผิด (เดโม)</button><button id="dm-reset">ล้างข้อมูลทดลอง</button></div>
   <div class="hint" style="margin-top:8px">GPS "จริง" ใช้ตำแหน่งเครื่องนี้ ถ้าเปิดผ่าน https หรือ localhost และอนุญาตตำแหน่ง · ไม่ได้ส่งตำแหน่งไปไหน</div>
 </div>
 <input type="file" id="camCard" accept="image/*" capture="environment" hidden>
@@ -468,13 +498,24 @@ function fakeHouseImg(){return svgData(`<svg xmlns="http://www.w3.org/2000/svg" 
 /* ===================== เริ่มใช้งาน ===================== */
 let pendingWho=null; // ผลตรวจรหัสพนักงานที่รอช่างกด "ใช่"
 let startMode='first'; // first | edit (เปลี่ยนคน) | gone (พนักงานพ้นสภาพ)
-// ด่านกันเดารหัส (ทำฝั่งระบบ ช่างไม่ต้องทำอะไรเพิ่ม): ผิด 5 ครั้ง พัก 15 นาที · ของจริงนับต่อเครื่อง + ต่อ IP ที่ server
-const EMP_MAX_FAIL=5,EMP_LOCK_MS=15*60000;let empFails=0,empLockUntil=0;
+// ด่านรหัสพนักงาน (เจ้าของ 5 ธ.ค. · spec §5.1 · แทน "ผิด 5 ครั้ง พัก 15 นาที"):
+// · ผิดครั้งที่ 4 (ต่อเครื่อง) → โหมด "เข้าด้วยชื่อ" ทันที ไม่พัก · ใส่ถูก = ล้างตัวนับ
+// · กันไล่เดา: ผิด 8 ครั้ง/ชม. ต่อเครื่อง (ของจริงนับต่อ IP 20 ครั้ง/ชม. ด้วย) → ปิดช่องรหัส 1 ชม. เหลือโหมดชื่อ
+const EMP_NAME_AT=4,EMP_HR_MAX=8,EMP_LOCK_MS=60*60000;let empFails=0,empLockUntil=0,empHr=[];
+let startSub='code',pendingName={name:'',team:''}; // code | name
+const NAME_TEAMS=['A','B','C','D','E','F','G','H','I','J','K','L','M','N','O','Z','OM','PM','SUP'];
 function normEmp(v){const d=String(v).replace(/[๐-๙]/g,c=>'๐๑๒๓๔๕๖๗๘๙'.indexOf(c)).replace(/\D/g,'');return d.length===5?'AG-'+d:null;}
 function empLocked(){return Date.now()<empLockUntil;}
 function resetWho(){pendingWho=null;$('whocard').hidden=true;setStartBtn();}
-function setStartBtn(){const b=$('startbtn');b.textContent=pendingWho?'ใช่ เริ่มงาน':empLocked()?'พักก่อน 15 นาที':'ตรวจรหัส';b.disabled=!pendingWho&&empLocked();}
-function showLock(){const m=Math.ceil((empLockUntil-Date.now())/60000);$('starterr').innerHTML=`ลองผิดหลายครั้ง — <b>พัก ${m} นาที</b> แล้วลองใหม่ หรือติดต่อหัวหน้างาน`;$('starterr').hidden=false;}
+function nameOk(){return pendingName.name.trim().length>=2&&!!pendingName.team;}
+function setStartBtn(){const b=$('startbtn');
+  if(startSub==='name'){b.textContent=nameOk()?'เริ่มงาน':'พิมพ์ชื่อ + เลือกทีมก่อน';b.disabled=!nameOk();return;}
+  b.textContent=pendingWho?'ใช่ เริ่มงาน':empLocked()?'ช่องรหัสปิดชั่วคราว':'ตรวจรหัส';b.disabled=!pendingWho&&empLocked();}
+function showLock(){const m=Math.ceil((empLockUntil-Date.now())/60000);$('starterr').innerHTML=`ลองรหัสผิดถี่เกินไป — ช่องรหัสปิด ${m} นาที · <b>ใช้ "เข้าด้วยชื่อ" ได้เลย</b>`;$('starterr').hidden=false;}
+function renderTeamGrid(){$('teamgrid').innerHTML=NAME_TEAMS.map(t=>`<button data-nt="${t}" class="${pendingName.team===t?'on':''} ${t==='SUP'?'wide':''}">${teamName(t)}</button>`).join('');}
+function setStartSub(sub){startSub=sub;$('codeblock').hidden=sub!=='code';$('nameblock').hidden=sub!=='name';$('starterr').hidden=true;
+  if(sub==='name'){renderTeamGrid();$('tname').value=pendingName.name;}else{$('emp').value='';resetWho();if(empLocked())showLock();}
+  setStartBtn();}
 let pendingHub=''; // สาขาที่แตะเลือกในหน้า 1 (HUB)
 function renderHubGrid(){$('hubgrid').innerHTML=LINKS.hub.groups.map(([g,bs])=>`<div class="brgl">${g}</div><div class="brgrid">${bs.map(b=>`<button data-hb="${b}" class="${pendingHub===b?'on':''}">${b}</button>`).join('')}</div>`).join('');
   const b=$('startbtn');b.disabled=!pendingHub;b.textContent=pendingHub?`เริ่มงาน · สาขา${pendingHub}`:'เลือกสาขาก่อน';}
@@ -484,8 +525,11 @@ function openStart(mode){
   if(hub){pendingHub=S.hubBranch;renderHubGrid();nav('start');return;} // เลือกครั้งแรก / แตะป้ายมุมขวาบนเพื่อเปลี่ยน
   if(mode==='edit'&&S.queue.length){toast(`มีงานรอส่ง ${S.queue.length} งาน · ส่งให้เสร็จก่อนเปลี่ยนคน`,2600);return;}
   $('emp').value='';resetWho();
-  if(empLocked())showLock();nav('start');
+  setStartSub(empFails>=EMP_NAME_AT||empLocked()?'name':'code');nav('start');
 }
+$('teamgrid').addEventListener('click',e=>{const b=e.target.closest('[data-nt]');if(!b)return;pendingName.team=b.dataset.nt;renderTeamGrid();setStartBtn();});
+$('tname').addEventListener('input',e=>{pendingName.name=e.target.value;setStartBtn();});
+$('retrycode').onclick=()=>{setStartSub('code');if(!empLocked())$('emp').focus();};
 $('hubgrid').addEventListener('click',e=>{const b=e.target.closest('[data-hb]');if(!b)return;pendingHub=b.dataset.hb;renderHubGrid();});
 $('emp').addEventListener('input',()=>{if(pendingWho)resetWho();if(!empLocked())$('starterr').hidden=true;});
 $('emp').addEventListener('keydown',e=>{if(e.key==='Enter')$('startbtn').click();});
@@ -496,15 +540,22 @@ $('startbtn').onclick=()=>{
     if(S.job&&S.job.branch===old){S.job.branch=S.job.branchBase=pendingHub;lookup();}
     goJob();if(S.job)renderJob();return;}
   const err=$('starterr');err.hidden=true;
+  if(startSub==='name'){ // เข้าด้วยชื่อ (ของจริง = POST /api/session/name · server ตรวจว่าเครื่องนี้ผิดครบ 4 แล้ว)
+    if(!nameOk())return;
+    S.profile={emp:null,team:pendingName.team,name:pendingName.name.trim(),nameLogin:true};
+    if(startMode==='gone')flushQueue(true);
+    goJob();return;}
   if(!pendingWho){ // ขั้น 1: ตรวจรหัส (ของจริง = POST /api/session/identify · นับใน lookup_stats)
     if(empLocked()){showLock();setStartBtn();return;}
     const code=normEmp($('emp').value);
     if(!code){err.textContent='ใส่รหัสพนักงาน 5 หลัก';err.hidden=false;return;}
     const t=FAKE_TECH[code];
     if(!t||!t.active){ // ไม่พบ กับ พ้นสภาพ ตอบเหมือนกัน (เดาไม่ได้ว่ารหัสไหนมีจริง)
-      empFails++;if(empFails>=EMP_MAX_FAIL){empFails=0;empLockUntil=Date.now()+EMP_LOCK_MS;showLock();setStartBtn();return;}
-      err.innerHTML=`ไม่พบรหัสนี้ หรือรหัสใช้ไม่ได้แล้ว — <b>ติดต่อหัวหน้างาน</b> <small>(ลองได้อีก ${EMP_MAX_FAIL-empFails} ครั้ง)</small>`;err.hidden=false;return;}
-    empFails=0;pendingWho={emp:code,team:t.team,name:t.nick};
+      empFails++;const now=Date.now();empHr=empHr.filter(t=>now-t<3600000);empHr.push(now);
+      if(empHr.length>=EMP_HR_MAX)empLockUntil=now+EMP_LOCK_MS; // กันไล่เดา: ปิดช่องรหัส 1 ชม. (โหมดชื่อยังใช้ได้)
+      if(empFails>=EMP_NAME_AT){setStartSub('name');toast('ใส่รหัสไม่ผ่านครบ 4 ครั้ง · พิมพ์ชื่อแทนได้ ออฟฟิศจะตรวจให้ทีหลัง',3200);return;}
+      err.innerHTML=`ไม่พบรหัสนี้ หรือรหัสใช้ไม่ได้แล้ว — <b>ติดต่อหัวหน้างาน</b> <small>(ผิดอีก ${EMP_NAME_AT-empFails} ครั้ง จะให้พิมพ์ชื่อแทน)</small>`;err.hidden=false;return;}
+    empFails=0;empHr=[];pendingWho={emp:code,team:t.team,name:t.nick};
     $('whotxt').textContent=`ทีม ${teamName(t.team)} · ${t.nick} ✓`;$('whocard').hidden=false;setStartBtn();return;
   }
   // ขั้น 2: ช่างกด "ใช่" (ของจริง = POST /api/session)
@@ -520,7 +571,7 @@ document.addEventListener('click',e=>{if(e.target.closest('.whob'))openStart('ed
 // · ช่องที่ AI อ่าน (เลขสัญญา ชื่อ ที่อยู่) เก็บทั้งค่า AI และค่าที่ช่างแก้ → ออฟฟิศเห็นป้าย "ช่างแก้ข้อมูลจาก AI"
 const AI_FIELDS=['ct','name','place'],FLD_TH={ct:'เลขสัญญา',name:'ชื่อลูกค้า',place:'ที่อยู่'};
 function esc(v){return String(v==null?'':v).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
-function renderWho(){document.querySelectorAll('.whob').forEach(b=>{b.innerHTML=isHub()?`${HUB_OF[S.hubBranch]||'HUB'}<br><small>สาขา${S.hubBranch} · ⇄</small>`:`ทีม ${teamName(S.profile.team)} · ${S.profile.name}<br><small>${S.profile.emp} · เปลี่ยนคน ⇄</small>`;});}
+function renderWho(){document.querySelectorAll('.whob').forEach(b=>{b.innerHTML=isHub()?`${HUB_OF[S.hubBranch]||'HUB'}<br><small>สาขา${S.hubBranch} · ⇄</small>`:S.profile.nameLogin?`${esc(S.profile.name)} · ทีม ${teamName(S.profile.team)}<br><small>ยังไม่ยืนยัน · เปลี่ยนคน ⇄</small>`:`ทีม ${teamName(S.profile.team)} · ${S.profile.name}<br><small>${S.profile.emp} · เปลี่ยนคน ⇄</small>`;});}
 // ป้าย "รอส่ง N งาน" บนหน้า 2 (งานที่บันทึกในเครื่องตอนไม่มีเน็ต ยังไม่หาย)
 function renderQ(){const q=$('qbadge');q.hidden=!S.queue.length;q.textContent=`💾 รอส่ง ${S.queue.length} งาน`;}
 function goJob(){if(!S.job){startJob();return;}nav('job');placeMap();}
@@ -570,7 +621,7 @@ function inCls(f){return 'in '+({ai:'ai',ed:'ed'}[fieldState(f)]||'');}
 function fld(f,label,ctl){return `<div data-wrap="${f}"><label class="f">${label}<span class="tgw">${tagHTML(f)}</span></label>${ctl}</div>`;}
 function matchHTML(){const j=S.job,full=j.prefix+j.ct;
   if(j.replaces)return `<div class="match w">⚠ <span>ส่งแล้วจะ<b>แทนหมุดเดิม</b> · ออฟฟิศจะเห็นป้าย "เลขสัญญาซ้ำ"</span></div>`;
-  if(j.matched==='found')return `<div class="match ok">✓ <span><b>พบในทะเบียน</b> · สาขา${j.branchRef} · ยังไม่เคยปักหมุด</span></div>`;
+  if(j.matched==='found')return `<div class="match ok">✓ <span><b>พบในทะเบียน</b> · สาขา${j.branchRef} · ยังไม่เคยปักหมุด${!isHub()&&S.profile&&S.profile.nameLogin?'<br><small>เข้าด้วยชื่อ: ระบบตอบแค่ พบ/ไม่พบ ไม่แสดงชื่อลูกค้า</small>':''}</span></div>`;
   if(j.matched==='notfound')return `<div class="match w">⚠ <span><b>ไม่อยู่ในรายการอ้างอิง</b> · ส่งได้ ออฟฟิศจะตรวจให้</span></div>`;
   if(j.matched==='dup'){const o=S.sent.concat(S.queue).find(s=>s.ct===full);return `<div class="match b">⚠ <span><b>เลขนี้เคยปักแล้ว</b> เมื่อ ${fmtDate(o.at)}<div class="acts"><button data-act="replace">ปักใหม่แทนที่</button><button data-act="canceljob">ยกเลิกงานนี้</button></div></span></div>`;}
   return '';}
@@ -716,7 +767,8 @@ function submitJob(){
   stopGps(); // หมุด = ตำแหน่งที่ดีที่สุด ณ ตอนกดส่ง (หรือที่ช่างวางเองใน "แก้ตำแหน่ง")
   const edits={};AI_FIELDS.forEach(f=>{const a=j.ai?j.ai[f]:'';if(a&&j[f]!==a)edits[f]={ai:f==='ct'?j.prefix+a:a,val:f==='ct'?j.prefix+j[f]:j[f]};});
   const rec={ct:j.prefix+j.ct,name:j.name||'(ไม่ได้กรอกชื่อ)',place:j.place,at:new Date(),acc:j.gps.best?j.gps.best.acc:null,dragged:j.dragged,status:'รอตรวจ',card:j.card,house:j.house,houseSkip:j.houseSkip,matched:j.matched,replaces:!!j.replaces,
-    edits,aiMissing:!!(j.ai&&!j.ai.ct),team:isHub()?null:S.profile.team,tech:isHub()?'':S.profile.name+' · '+S.profile.emp,branch:j.branch,branchRef:j.branchRef};
+    edits,aiMissing:!!(j.ai&&!j.ai.ct),team:isHub()?null:S.profile.team,tech:isHub()?'':S.profile.nameLogin?S.profile.name+' (พิมพ์เอง)':S.profile.name+' · '+S.profile.emp,branch:j.branch,branchRef:j.branchRef,
+    nameLogin:!isHub()&&!!S.profile.nameLogin,typedName:!isHub()&&S.profile.nameLogin?S.profile.name:null};
   if(!isHub())S.lastBranch=j.branch;
   const q=S.demo.net==='off';
   if(q)S.queue.unshift(rec);else{S.sent.unshift(rec);addPinFromTech(rec);}
@@ -746,15 +798,17 @@ function flushQueue(silent){
 
 
 /* ===================== ออฟฟิศ ===================== */
-const FLAG_TXT={branch_mismatch:['สาขาไม่ตรงทะเบียน','w'],gps_weak:['GPS ไม่แม่น','w'],dragged:['ถูกลาก','w'],dup:['เลขสัญญาซ้ำ','b'],not_ref:['ไม่อยู่ในรายการอ้างอิง','b'],house_skip:['ข้ามรูปหน้าบ้าน','w'],ai_low:['AI อ่านไม่ครบ','w'],edited:['ช่างแก้ข้อมูลจาก AI','w']};
+const FLAG_TXT={branch_mismatch:['สาขาไม่ตรงทะเบียน','w'],gps_weak:['GPS ไม่แม่น','w'],dragged:['ถูกลาก','w'],dup:['เลขสัญญาซ้ำ','b'],not_ref:['ไม่อยู่ในรายการอ้างอิง','b'],house_skip:['ข้ามรูปหน้าบ้าน','w'],ai_low:['AI อ่านไม่ครบ','w'],edited:['ช่างแก้ข้อมูลจาก AI','w'],name_login:['เข้าด้วยชื่อ · ยังไม่ยืนยันตัว','w']};
 function seedPins(){
   const base=[['CT26-0001190','ภูเก็ต','A','ช่างเอก',62,['gps_weak','dragged']],['CT25-0008811','ภูเก็ต','B','ช่างโอ๊ต',9,['dup']],['CT26-0001245','ขอนแก่น','A','ช่างนัท',5,['edited']],['CT26-0001301','ภูเก็ต','C','ช่างบี',12,['not_ref','house_skip']],['CT26-0001310','ขอนแก่น','D','ช่างโอ๊ต',7,[]],['CT26-0001322','โคราช','B','ช่างต้น',11,[]],['CT2?-00012??','ภูเก็ต','B','ช่างบี',11,['ai_low']],['CT25-0007710','กระบี่','A','ช่างแบงค์',6,[]]];
   pins=base.map((b,i)=>({id:'p'+i,ct:b[0],branch:b[1],team:HUB_OF[b[1]]?null:b[2],tech:HUB_OF[b[1]]?'':b[3]+' (สมมติ)',acc:b[4],flags:b[5],status:'pending',at:new Date(Date.now()-(i+1)*37*60000),name:FAKE_NAMES[i%FAKE_NAMES.length]+' (สมมติ)',card:null,house:null,mine:false,edits:{}}));
   pins.forEach(p=>{if(p.flags.includes('edited'))p.edits={name:{ai:'คุณตัวอย่าง ก. (สมมติ)',val:p.name}};});
+  // หมุดตัวอย่างโหมด "เข้าด้วยชื่อ" (ส่วนกลาง · สมมติ)
+  pins.splice(2,0,{id:'pn',ct:'CT26-0001356',branch:'นครปฐม',team:'C',tech:'ต้น ใจดี (พิมพ์เอง · สมมติ)',typedName:'ต้น ใจดี (สมมติ)',acc:8,flags:['name_login'],status:'pending',at:new Date(Date.now()-20*60000),name:'คุณตัวอย่าง ง. (สมมติ)',card:null,house:null,mine:false,edits:{}});
 }
-function addPinFromTech(r){const flags=[];if(r.acc!=null&&r.acc>50)flags.push('gps_weak');if(r.dragged)flags.push('dragged');if(r.matched==='notfound')flags.push('not_ref');if(r.houseSkip)flags.push('house_skip');if(r.replaces)flags.push('dup');if(r.branchRef&&r.branch!==r.branchRef)flags.push('branch_mismatch');if(Object.keys(r.edits||{}).length)flags.push('edited');if(r.aiMissing)flags.push('ai_low');
-  pins.unshift({id:'t'+Date.now(),ct:r.ct,branch:r.branch,team:r.team,tech:r.tech,acc:r.acc,flags,status:'pending',at:r.at,name:r.name,place:r.place,edits:r.edits||{},card:r.card,house:r.house,mine:true,ref:r});}
-const FILTERS=[['pending','รอตรวจ',p=>p.status==='pending'],['flag','มีป้ายเตือน',p=>p.status==='pending'&&p.flags.length],['approved','ถูกต้องแล้ว',p=>p.status==='approved'],['rejected','ปฏิเสธ',p=>p.status==='rejected']];
+function addPinFromTech(r){const flags=[];if(r.acc!=null&&r.acc>50)flags.push('gps_weak');if(r.dragged)flags.push('dragged');if(r.matched==='notfound')flags.push('not_ref');if(r.houseSkip)flags.push('house_skip');if(r.replaces)flags.push('dup');if(r.branchRef&&r.branch!==r.branchRef)flags.push('branch_mismatch');if(Object.keys(r.edits||{}).length)flags.push('edited');if(r.aiMissing)flags.push('ai_low');if(r.nameLogin)flags.push('name_login');
+  pins.unshift({id:'t'+Date.now(),ct:r.ct,branch:r.branch,team:r.team,tech:r.tech,acc:r.acc,flags,status:'pending',at:r.at,name:r.name,place:r.place,edits:r.edits||{},card:r.card,house:r.house,mine:true,ref:r,typedName:r.typedName});}
+const FILTERS=[['pending','รอตรวจ',p=>p.status==='pending'],['flag','มีป้ายเตือน',p=>p.status==='pending'&&p.flags.length],['name','เข้าด้วยชื่อ',p=>p.status==='pending'&&p.flags.includes('name_login')],['approved','ถูกต้องแล้ว',p=>p.status==='approved'],['rejected','ปฏิเสธ',p=>p.status==='rejected']];
 let bulkSel=new Set();
 function visPins(){const f=FILTERS.find(x=>x[0]===S.office.filter);return pins.filter(f[2]);}
 function renderReview(){
@@ -767,7 +821,7 @@ function renderReview(){
   if(!p){$('det').innerHTML='<div class="card empty">เลือกหมุดจากรายการ</div>';return;}
   $('det').innerHTML=`<div class="card"><b>รูปการ์ด · รูปหน้าบ้าน</b>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px"><img class="photo" src="${p.card||fakeCardImg(p.ct)}" alt="รูปการ์ด"><img class="photo" src="${p.house||fakeHouseImg()}" alt="รูปหน้าบ้าน"></div>
-    <div class="kv" style="margin-top:10px"><div><span>เลขที่สัญญา</span><b>${p.ct}</b></div><div><span>ลูกค้า</span><span>${esc(p.name)}</span></div>${p.place?`<div><span>ที่อยู่</span><span>${esc(p.place)}</span></div>`:''}${Object.keys(p.edits||{}).length?`<div><span>ช่างแก้จาก AI</span><span style="text-align:right">${Object.entries(p.edits).map(([f,e])=>`${FLD_TH[f]}: <s>${esc(e.ai)}</s> → <b>${esc(e.val)}</b>`).join('<br>')}</span></div>`:''}<div><span>สาขา · ทีม</span><span>${p.branch} · ${teamLabel(p.branch,p.team).replace('ทีม ','')}</span></div></div></div>
+    <div class="kv" style="margin-top:10px"><div><span>เลขที่สัญญา</span><b>${p.ct}</b></div><div><span>ลูกค้า</span><span>${esc(p.name)}</span></div>${p.place?`<div><span>ที่อยู่</span><span>${esc(p.place)}</span></div>`:''}${Object.keys(p.edits||{}).length?`<div><span>ช่างแก้จาก AI</span><span style="text-align:right">${Object.entries(p.edits).map(([f,e])=>`${FLD_TH[f]}: <s>${esc(e.ai)}</s> → <b>${esc(e.val)}</b>`).join('<br>')}</span></div>`:''}<div><span>สาขา · ทีม</span><span>${p.branch} · ${teamLabel(p.branch,p.team).replace('ทีม ','')}${p.typedName?' (ช่างเลือกเอง)':''}</span></div></div>${matchTechHTML(p)}</div>
     <div class="card"><b>หมุด</b>
     <div class="map" style="height:240px;margin-top:8px;pointer-events:none">${$('map').innerHTML.replace(/id="[^"]*"/g,'').replace(/<button[^>]*>.*?<\/button>/,'')}</div>
     <div class="kv" style="margin-top:10px"><div><span>ความแม่นยำ</span><span>${p.acc!=null?'±'+p.acc+' ม.':'ไม่มี GPS'}${p.flags.includes('dragged')?' · ลากหมุดเอง':''}</span></div><div><span>ผู้ปักหมุด</span><span>${p.tech||teamLabel(p.branch,p.team)} · ${fmtDate(p.at)}</span></div><div><span>สถานะ</span><span>${{pending:'รอตรวจ',approved:'ถูกต้อง',rejected:'ปฏิเสธ'}[p.status]}${p.note?' · '+p.note:''}</span></div></div>
@@ -776,6 +830,20 @@ function renderReview(){
   const dm=$('det').querySelector('.map');dm.querySelectorAll('.pin,.me,.acc').forEach(x=>{x.style.left='50%';x.style.top='55%';x.hidden=false;});const a=dm.querySelector('.acc');if(a){const r=p.acc?Math.min(110,p.acc*1.6):0;a.style.width=a.style.height=2*r+'px';if(!p.acc)a.hidden=true;}
   const lb=dm.querySelector('.lbl');if(lb)lb.textContent='📍 หมุดช่าง · ภาพจำลอง';
 }
+// หมุด "เข้าด้วยชื่อ": ผู้ตรวจจับคู่รหัสพนักงาน หรือยืนยันชื่อ (ของจริง = match_pin_tech · ลง pin_reviews action match_tech)
+let mtFound=null;
+function matchTechHTML(p){
+  if(!p.typedName)return '';
+  if(!p.flags.includes('name_login'))return `<div class="hint" style="margin-top:8px">✓ ยืนยันตัวแล้ว · ${esc(p.verified||'')} · ชื่อที่ช่างพิมพ์: ${esc(p.typedName)}</div>`;
+  return `<div class="mtbox"><b>เข้าด้วยชื่อ · ยังไม่ยืนยันตัว</b><div class="hint">ช่างพิมพ์: <b>${esc(p.typedName)}</b> · เลือกทีม ${teamName(p.team)} · จับคู่กับรหัสพนักงาน หรือยืนยันชื่อนี้</div>
+    <div style="display:flex;gap:6px;margin-top:6px"><div class="empin" style="flex:1"><span>AG-</span><input id="mtcode" inputmode="numeric" maxlength="5" placeholder="00000"></div><button class="btn sec" data-mt="find" style="width:auto;padding:0 14px">ตรวจรหัส</button></div>
+    <div id="mtres" class="hint">${mtFound?`พบ: ทีม ${teamName(mtFound.t.team)} · ${esc(mtFound.t.nick)} <button class="btn ok" data-mt="match" style="width:auto;margin-left:6px;padding:0 12px;min-height:36px">จับคู่</button>`:'รหัสทดลอง (สมมติ): 10001 · 10002 · 10003'}</div>
+    <button class="lnk" data-mt="confirm" style="margin-top:4px">ยืนยันชื่อนี้ (ไม่มีรหัส)</button></div>`;}
+function mtAct(a){const p=visPins()[S.office.sel];if(!p)return;
+  if(a==='find'){const c=normEmp(($('mtcode')||{}).value||'');const t=c&&TECHS[c];mtFound=t&&t.active?{c,t}:null;if(!mtFound)toast('ไม่พบรหัสนี้ หรือปิดใช้อยู่');renderReview();return;}
+  if(a==='match'&&mtFound){p.team=mtFound.t.team;p.tech=mtFound.t.nick+' · '+mtFound.c;p.verified='จับคู่ '+mtFound.c+' โดยผู้ตรวจ';}
+  if(a==='confirm'){p.verified='ยืนยันชื่อโดยผู้ตรวจ (ไม่มีรหัส)';}
+  p.flags=p.flags.filter(f=>f!=='name_login');mtFound=null;toast('บันทึกแล้ว · ลงประวัติการตรวจ (match_tech)');renderReview();}
 function setStatus(p,st,note){p.status=st;p.note=note||'';if(p.ref){p.ref.status=st==='approved'?'ถูกต้อง':st==='rejected'?'ปฏิเสธ':'รอตรวจ';}}
 async function reviewAct(act){
   const p=visPins()[S.office.sel];if(!p)return;
@@ -790,7 +858,8 @@ $('s-review').addEventListener('click',e=>{
   if(e.target.id==='bulkall'){bulkSel.clear();if(e.target.checked)visPins().filter(p=>!p.flags.length).slice(0,50).forEach(p=>bulkSel.add(p.id));renderReview();return;}
   if(e.target.id==='bulkbtn'){const n=bulkSel.size;pins.forEach(p=>{if(bulkSel.has(p.id))setStatus(p,'approved');});bulkSel.clear();toast(`✓ ถูกต้อง ${n} หมุด`);renderReview();return;}
   const rv=e.target.closest('[data-rv]');if(rv){reviewAct(rv.dataset.rv);return;}
-  const row=e.target.closest('.prow');if(row){S.office.sel=+row.dataset.i;renderReview();}
+  const mt=e.target.closest('[data-mt]');if(mt){mtAct(mt.dataset.mt);return;}
+  const row=e.target.closest('.prow');if(row){S.office.sel=+row.dataset.i;mtFound=null;renderReview();}
 });
 document.addEventListener('keydown',e=>{
   if(!document.querySelector('#s-review.on')||S.office.tab!=='review'||e.target.matches('input,select,textarea')||!$('dlg').hidden)return;
@@ -825,7 +894,45 @@ function renderCover(){
       ${miss>show?`<div class="hint" style="text-align:center;margin-top:8px">…และอีก ${miss-show} สัญญา (ดูครบในไฟล์ส่งออก)</div>`:''}</div>`;}
   $('o-cover').innerHTML=`<div class="hint" style="padding:10px 16px 0">นับเฉพาะหมุดที่ตรวจแล้ว <b>ถูกต้อง</b> · 1 สัญญานับครั้งเดียว</div><div class="cov"><div style="display:grid;gap:12px;align-content:start">${areas}</div><div>${det}</div></div>`;
 }
-function setOtab(t){S.office.tab=t;document.querySelectorAll('[data-otab]').forEach(b=>b.classList.toggle('on',b.dataset.otab===t));$('o-review').hidden=t!=='review';$('o-cover').hidden=t!=='cover';if(t==='cover')renderCover();else renderReview();}
+/* ---- แท็บ "รายชื่อช่าง" (เจ้าของ 5 ธ.ค. · ผู้ตรวจเท่านั้น) ----
+   เพิ่ม/แก้/ปิดใช้/เปิดใช้ช่าง + ปลดล็อกเครื่องที่ถูกปิดช่องรหัส · ทุกการเปลี่ยนลง technician_audit · ข้อมูลสมมติ */
+const TECHS=FAKE_TECH; // ใช้ชุดเดียวกับหน้า ① → เพิ่ม/ปิดใช้ในแท็บนี้แล้วลองใส่รหัสฝั่งช่างได้ทันที
+Object.values(TECHS).forEach(t=>{t.src=t.src||'นำเข้า';});
+let techQ='',techTeam='',techAudit=[{at:new Date(Date.now()-86400000),who:'เจ้าของ',txt:'นำเข้ารายชื่อจากข้อมูลทีม 2027 (สมมติ)'}];
+let techBlocks=[{key:'เครื่อง a91f3c',n:9,until:new Date(Date.now()+42*60000)},{key:'IP 5be07d',n:21,until:new Date(Date.now()+15*60000)}];
+function auditAdd(txt){techAudit.unshift({at:new Date(),who:'เจ้าของ',txt});}
+function renderTechs(){
+  const rows=Object.entries(TECHS).filter(([c,t])=>(!techTeam||t.team===techTeam)&&(!techQ||(c+t.nick).toLowerCase().includes(techQ.toLowerCase())));
+  $('o-techs').innerHTML=`<div class="tt">
+    <div class="card"><b>เพิ่มช่าง</b><div class="tbar" style="margin-top:8px"><span class="empin" style="width:170px"><span>AG-</span><input id="tadd-code" inputmode="numeric" maxlength="5" placeholder="00000"></span>
+      <select id="tadd-team" aria-label="ทีม"><option value="">ทีม…</option>${NAME_TEAMS.map(t=>`<option value="${t}">${teamName(t)}</option>`).join('')}</select>
+      <input id="tadd-nick" placeholder="ชื่อเล่น" maxlength="40" style="flex:1;min-width:140px"><button class="btn ok" data-ta="add" style="width:auto;padding:0 16px">+ เพิ่ม</button></div>
+      <div class="hint">คนที่เพิ่มเองที่นี่ การนำเข้ารอบถัดไปไม่ปิดใช้ให้เอง · ปิดใช้แล้วรหัสนั้นใช้ต่อไม่ได้ทันที (งานรอส่งในเครื่องช่างไม่หาย)</div></div>
+    <div class="card"><div class="tbar"><b style="margin-right:auto">รายชื่อช่าง ${rows.length} คน</b><input id="tq" placeholder="ค้นรหัส / ชื่อเล่น" value="${esc(techQ)}"><select id="tteam" aria-label="กรองทีม"><option value="">ทุกทีม</option>${NAME_TEAMS.map(t=>`<option value="${t}" ${techTeam===t?'selected':''}>${teamName(t)}</option>`).join('')}</select></div>
+      <table><thead><tr><th>รหัส</th><th>ทีม</th><th>ชื่อเล่น</th><th>สถานะ</th><th>ที่มา</th><th></th></tr></thead><tbody>
+      ${rows.map(([c,t])=>`<tr class="${t.active?'':'off'}"><td>${c}</td><td>${teamName(t.team)}</td><td>${esc(t.nick)}</td><td><span class="chip ${t.active?'ok':'b'}">${t.active?'ใช้งาน':'ปิดใช้'}</span></td><td>${t.src}</td>
+        <td style="text-align:right;white-space:nowrap"><button class="lnk" data-ta="edit" data-c="${c}">แก้</button> · <button class="lnk" data-ta="${t.active?'off':'on'}" data-c="${c}" style="${t.active?'color:var(--danger)':''}">${t.active?'ปิดใช้':'เปิดใช้'}</button></td></tr>`).join('')}
+      </tbody></table></div>
+    <div class="card"><b>เครื่องที่ถูกปิดช่องรหัส (ลองผิดถี่)</b><div class="hint">แสดงรหัสเครื่องย่อ ไม่แสดง IP จริง · ระหว่างนี้ช่างยังเข้าด้วยชื่อได้</div>
+      ${techBlocks.length?techBlocks.map((b,i)=>`<div class="row" style="font-size:14px">🔒 <span style="flex:1">${b.key}<small>ผิด ${b.n} ครั้ง · เปิดเองเวลา ${fmtTime(b.until)}</small></span><button class="btn sec" data-ta="unlock" data-i="${i}" style="width:auto;padding:0 14px;min-height:38px">ปลดล็อก</button></div>`).join(''):'<div class="empty">ไม่มีเครื่องที่ถูกปิด</div>'}</div>
+    <div class="card"><b>ประวัติการเปลี่ยน (ล่าสุด)</b>${techAudit.slice(0,8).map(a=>`<div class="row" style="font-size:13.5px"><span>${fmtTime(a.at)} · ${a.who}<small>${esc(a.txt)}</small></span></div>`).join('')}</div>
+  </div>`;}
+async function techAct(a,el){
+  if(a==='add'){const c=normEmp($('tadd-code').value),tm=$('tadd-team').value,nk=$('tadd-nick').value.trim();
+    if(!c||!tm||!nk){toast('ใส่รหัส 5 หลัก + ทีม + ชื่อเล่น');return;}
+    if(TECHS[c]){toast('รหัสนี้มีอยู่แล้ว');return;}
+    TECHS[c]={team:tm,nick:nk,active:true,src:'เพิ่มเอง'};auditAdd(`เพิ่ม ${c} · ทีม ${teamName(tm)} · ${nk}`);toast('เพิ่มแล้ว · ลองใส่รหัสนี้ฝั่งช่างได้เลย');}
+  if(a==='off'||a==='on'){const c=el.dataset.c,t=TECHS[c];
+    const ok=await dialog(a==='off'?`ปิดใช้ ${c} (${t.nick})? รหัสนี้จะเข้าระบบไม่ได้ทันที`:`เปิดใช้ ${c} (${t.nick}) อีกครั้ง?`,[{label:a==='off'?'ปิดใช้':'เปิดใช้',value:'y'},{label:'ยกเลิก',value:''}]);if(!ok)return;
+    t.active=a==='on';auditAdd(`${a==='on'?'เปิดใช้':'ปิดใช้'} ${c} · ${t.nick}`);}
+  if(a==='edit'){const c=el.dataset.c,t=TECHS[c];const tm=await dialog(`ย้ายทีม ${c} (${t.nick}) · ตอนนี้ทีม ${teamName(t.team)}`,NAME_TEAMS.filter(x=>x!==t.team).slice(0,6).map(x=>({label:'ทีม '+teamName(x),value:x})));if(!tm)return;
+    auditAdd(`แก้ ${c}: ทีม ${teamName(t.team)} → ${teamName(tm)}`);t.team=tm;toast('ย้ายทีมแล้ว · หมุดเก่ายังเป็นทีมเดิม');}
+  if(a==='unlock'){const b=techBlocks.splice(+el.dataset.i,1)[0];auditAdd(`ปลดล็อก ${b.key}`);toast('ปลดล็อกแล้ว');}
+  renderTechs();}
+function setOtab(t){S.office.tab=t;document.querySelectorAll('[data-otab]').forEach(b=>b.classList.toggle('on',b.dataset.otab===t));$('o-review').hidden=t!=='review';$('o-cover').hidden=t!=='cover';$('o-techs').hidden=t!=='techs';if(t==='cover')renderCover();else if(t==='techs')renderTechs();else renderReview();}
+$('s-review').addEventListener('click',e=>{const ta=e.target.closest('[data-ta]');if(ta)techAct(ta.dataset.ta,ta);});
+$('s-review').addEventListener('input',e=>{if(e.target.id==='tq'){techQ=e.target.value;const pos=e.target.selectionStart;renderTechs();const q=$('tq');q.focus();q.setSelectionRange(pos,pos);}});
+$('s-review').addEventListener('change',e=>{if(e.target.id==='tteam'){techTeam=e.target.value;renderTechs();}});
 $('s-review').addEventListener('click',e=>{const t=e.target.closest('[data-otab]');if(t){setOtab(t.dataset.otab);return;}
   const cb=e.target.closest('[data-cb]');if(cb){S.office.coverBr=cb.dataset.cb;renderCover();return;}
   if(e.target.id==='covexp')toast(`ตัวอย่าง: ส่งออกสัญญาที่ยังไม่มีหมุดของสาขา${S.office.coverBr} เป็น CSV`);});
@@ -852,7 +959,8 @@ $('dm-reopen').onclick=reopenLink;
 $('nonetretry').onclick=()=>{if(S.demo.net==='off'){toast('ยังไม่มีสัญญาณ · ลองใหม่อีกครั้งเมื่อมีเน็ต');return;}flushQueue(false);reopenLink();};
 $('dm-dup').onclick=()=>{$('demomenu').hidden=true;if(!S.sent.length&&!S.queue.length){toast('ส่งงานก่อน 1 งาน แล้วค่อยลอง');return;}S.demo.dupNext=true;toast('การ์ดใบถัดไปจะอ่านได้เลขเดียวกับงานล่าสุด');};
 $('dm-reset').onclick=()=>{location.reload();};
-$('dm-unlock').onclick=()=>{empFails=0;empLockUntil=0;$('demomenu').hidden=true;if(document.querySelector('#s-start').classList.contains('on')&&!isHub())openStart(startMode);toast('ปลดพักรหัสพนักงานแล้ว (เดโม)');};
+$('dm-namemode').onclick=()=>{$('demomenu').hidden=true;if(isHub()){setDemoLink('central');}empFails=EMP_NAME_AT;S.profile=null;openStart('first');toast('จำลอง: ใส่รหัสผิดครบ 4 ครั้ง → เข้าด้วยชื่อ');};
+$('dm-unlock').onclick=()=>{empFails=0;empLockUntil=0;empHr=[];$('demomenu').hidden=true;if(document.querySelector('#s-start').classList.contains('on')&&!isHub())openStart(startMode);toast('ปลดพักรหัสพนักงานแล้ว (เดโม)');};
 
 /* ===================== เริ่ม ===================== */
 seedPins();openStart('first');
