@@ -19,7 +19,7 @@
 - ห้าม hardcode เกณฑ์ tier — คำนวณด้วย `tierOf()` ของ Registry `lib/rules/tier.ts` + แถว `tier_rules` ที่อ่านจาก Registry
 - กุญแจหลัก = เลข CT รูปแบบ `CT\d{2}-\d{7}` · PC (`PC-\d{7}`) เก็บอย่างเดียว
 - 1 สัญญา = 1 หมุดที่ใช้งาน · หมุด `approved` เดิมใช้ต่อจนหมุดใหม่ของสัญญาเดียวกันถูก `approved` แล้วเดิมจึงเป็น `superseded`
-- GPS: `watchPosition` high accuracy สูงสุด **20 วินาที** หยุดเมื่อ **≤ 20 ม.** · **> 50 ม.** = เตือน + ลากหมุด · ห่างพิกัดอ้างอิง **> 3 กม.** = เตือน (ค่าเป็นค่าตั้งได้)
+- GPS: `watchPosition` high accuracy **เริ่มตั้งแต่หน้าถ่ายการ์ด จับต่อเนื่องจนยืนยันหมุด เก็บค่าแม่นสุด** (เพดาน 5 นาที · ขั้นปักหมุดรอเพิ่มได้ ≤ 20 วิ ถ้ายังไม่ถึง **≤ 20 ม.**) · ล็อกจอ = GPS หยุด · **> 50 ม.** = เตือน + ลากหมุด · ห่างพิกัดอ้างอิง **> 3 กม.** = เตือน (ค่าเป็นค่าตั้งได้)
 - รูป: การ์ดด้านยาว ~1600 px ~200 KB · หน้าบ้าน ~1280 px ~150 KB · JPEG
 - เวลา: `card_photo_at`, `house_photo_at`, `pinned_at` จากนาฬิกาเครื่อง + `received_at` จาก server · `clock_skew_s = received_at − client_sent_at` (เวลาเครื่องตอนกดส่งจริง — งานที่ค้างออฟไลน์จึงไม่ถูกนับผิด) · ห่างเกิน **600 วินาที** = ธง `clock_skew` · เขตเวลา `Asia/Bangkok` · เก็บเป็น `timestamptz`
 - แผนที่: Google Maps JavaScript API + ภาพดาวเทียม · **สร้างแผนที่ 1 ตัวต่อการเปิดแอป** (ห้ามสร้างใหม่ทุกงาน) · key แยกของเว็บนี้ ล็อก referrer
@@ -330,7 +330,7 @@ e2e/          tech-flow.spec.ts review-flow.spec.ts
   - `resizeJpeg(file: Blob, maxEdge: number, targetBytes: number): Promise<Blob>` — card `(1600, 200_000)` · house `(1280, 150_000)` · ลด quality ทีละขั้นจาก 0.85 ถึงต่ำสุด 0.5 · อ่าน EXIF orientation (`createImageBitmap(..., {imageOrientation:'from-image'})`)
   - `queue`: `enqueue(job: QueuedJob): Promise<void>` · `listJobs(): Promise<QueuedJob[]>` · `markStep(client_uuid, step: 'card_uploaded'|'house_uploaded'|'pin_sent', data?): Promise<void>` · `removeJob(client_uuid)` · `QueuedJob = { client_uuid; submit: PinSubmit (ยกเว้น photo keys); cardJpeg: Blob; houseJpeg: Blob | null; steps; lastError?: string; createdAt }`
   - `runSender(api: ApiClient): Promise<{ sent: number; failed: number; needCode: boolean }>` — ทีละงาน ลำดับ: presign+PUT การ์ด → presign+PUT หน้าบ้าน → POST pin · step ที่ทำแล้วไม่ทำซ้ำ · 401 `code_changed` → หยุด คืน `needCode:true` **ไม่ลบงาน** · เรียกเมื่อ `online` event, เปิดแอป, และทุก 60 วิ
-  - `watchBestPosition(opts?: { maxWaitMs?: number; goodM?: number }): { stop(): void; result: Promise<PositionFix | null> }` — default 20,000 ms / 20 ม. · `PositionFix = { lat; lng; accuracyM; waitedS; samples: number }` · ปฏิเสธสิทธิ์/ไม่มี GPS → `null` (ไม่ throw)
+  - `startGpsSession(opts?: { goodM?: number; capMs?: number }): GpsSession` — **เริ่มตอนเปิดขั้นถ่ายการ์ด** (spec §8 · เจ้าของตัดสิน 5 ธ.ค.) · `watchPosition` ต่อเนื่อง เก็บ fix ที่ accuracy ดีที่สุด · default goodM 20 ม. · capMs 300,000 (5 นาที แล้วหยุดเอง) · `GpsSession = { best(): PositionFix | null; waitForGood(maxWaitMs = 20_000): Promise<PositionFix | null>; stop(): void }` · `waitForGood` คืนทันทีถ้า best ≤ goodM ไม่งั้นรอถึง maxWaitMs แล้วคืน best · `PositionFix = { lat; lng; accuracyM; waitedS; samples: number }` (`waitedS` = วินาทีที่รอในขั้นปักหมุด → `gps_wait_s`) · ปฏิเสธสิทธิ์/ไม่มี GPS → `best()`=null ไม่ throw · `visibilitychange` กลับมาเห็น → watch ใหม่โดยคง best เดิม · ต้องเรียก `stop()` ตอนยืนยันหมุด/ยกเลิก/ออกจากหน้า
   - `getMap(container: HTMLElement): Promise<google.maps.Map>` — **สร้างครั้งเดียวต่อการเปิดแอป** แล้วย้าย DOM node ไปยัง container ใหม่ · `mapTypeId: 'hybrid'` · คืนตัวเดิมทุกครั้งที่เรียก
   - `ApiClient` = fetch wrapper ตาม `api.ts` (ใช้ได้ทั้งจริงและ mock)
   - `sentHistory`: ส่งสำเร็จแล้วเก็บ `{contract_no, customer_name, sent_at, status}` ล่าสุด 50 รายการใน IndexedDB (ช่างเห็นประวัติของเครื่องตัวเอง spec §2 · ไม่มี API อ่านย้อนจาก server) · `listSent(): Promise<SentItem[]>` · sender ใส่ `client_sent_at = new Date().toISOString()` ตอน POST
@@ -340,7 +340,7 @@ e2e/          tech-flow.spec.ts review-flow.spec.ts
   - PUT การ์ดสำเร็จแต่ POST pin ล้ม → รอบถัดไปไม่ PUT การ์ดซ้ำ (นับ call = 1)
   - POST pin คืน 401 `code_changed` → `needCode:true` และ `listJobs().length === 1`
   - POST pin คืน 200 → งานถูกลบ และ `listSent()` มีรายการนั้น
-  - `watchBestPosition` ได้ fix 35 ม. แล้ว 18 ม. ที่ 5 วิ → คืน 18 ม. ก่อนครบ 20 วิ · ไม่มี fix ≤ 20 ม. ใน 20 วิ → คืนตัวที่ดีที่สุด · error PERMISSION_DENIED → `null`
+  - `startGpsSession`: fix 50 ม. → 10 ม. → 30 ม. → `best()` = 10 ม. · best 18 ม. แล้ว → `waitForGood()` คืนทันที (waitedS 0) · best 35 ม. ไม่มีค่าดีขึ้น → `waitForGood()` คืน 35 ม. ที่ 20 วิ · PERMISSION_DENIED → `best()` null · ครบ 5 นาที → `clearWatch` ถูกเรียก · `stop()` → `clearWatch` ถูกเรียกและไม่รับ fix เพิ่ม · hidden→visible → watch ใหม่ best เดิมยังอยู่
   - `getMap` เรียก 3 ครั้ง → constructor `google.maps.Map` ถูกเรียก 1 ครั้ง
 - [ ] **Step 2:** Run → FAIL
 - [ ] **Step 3:** implement
@@ -357,11 +357,12 @@ e2e/          tech-flow.spec.ts review-flow.spec.ts
 - Consumes: Task 9 ทั้งหมด · endpoint ตาม `api.ts`
 - Produces: หน้าจอตาม mockup แท็บ 2 (`docs/mockup/pin-checkin.html` · `data-s` 1, 2, 3, 4, 45, 5, 6)
   - ขั้น 2 เลือกสาขาเฉพาะสาขาของกลุ่มลิงก์ · ทีม A–O, Z · ชื่อ · แก้ได้มุมขวาบน
+  - **GPS:** `startGpsSession()` ตอนเข้าขั้น 3/4 (หน้าถ่ายการ์ด) · ส่ง session เดียวต่อไปถึงขั้น 5 · `house_lat/lng` = `best()` ตอนถ่ายรูปหน้าบ้าน · ขั้น 5 ใช้ `waitForGood()` · `stop()` ตอนยืนยันหมุด/ยกเลิก/unmount
   - ขั้น 3 ปุ่มใหญ่ถ่ายการ์ด (`<input type="file" accept="image/*" capture="environment">`) · แถบ "สาขา … ปักแล้ว N / M" · รายการรอส่ง N + ส่งแล้วจาก `listSent()`
   - ขั้น 4 ช่อง `CTyy-` (เลือก) + 7 หลัก · ช่อง confidence < 0.8 พื้นเหลือง · ผลค้น "พบในทะเบียน / ไม่อยู่ในรายการ / สิ้นสุดแล้วตามทะเบียน / ต่อสัญญาเป็น … แล้ว / เคยปักแล้วเมื่อ …" · เคยปักแล้ว → ให้เลือก "ปักใหม่แทนที่" (ส่ง `replaces_pin_id`) หรือ "ยกเลิก" · **ไม่มีเน็ต** → ข้าม AI ให้พิมพ์เอง
   - ขั้น 4.5 รูปหน้าบ้าน · ข้าม = ต้องเลือกเหตุผล (`ลูกค้าไม่อนุญาต` · `ไม่มีหน้าบ้าน/อยู่ในอาคาร` · `อื่นๆ`)
   - ขั้น 5 แผนที่ (getMap) + วงความคลาดเคลื่อน · > 50 ม. หรือไม่มี GPS → แถบเหลือง "ลองออกไปที่โล่ง หรือลากหมุดไปวางบนตัวอาคาร" · ไม่มี GPS → ศูนย์กลางแผนที่ = พิกัดอ้างอิง (ถ้ามี) ไม่งั้นสาขา · ห่างพิกัดอ้างอิง > 3 กม. → ยืนยันอีกครั้ง
-  - ขั้น 6 enqueue แล้ว `runSender()` ทันที · "ปักหมุดงานถัดไป"
+  - ขั้น 6 enqueue แล้ว `runSender()` ทันที · server รับครบ → **"ส่งแล้ว ✓ ล็อกเครื่องได้"** ตัวใหญ่ · ยังไม่ครบ → "บันทึกในเครื่องแล้ว จะส่งให้เองเมื่อเปิดแอปครั้งหน้า" · "ปักหมุดงานถัดไป"
   - `needCode` → กลับขั้น 1 พร้อมข้อความ "รหัสพื้นที่เปลี่ยนแล้ว — มีงานรอส่ง N งาน ใส่รหัสใหม่เพื่อส่งต่อ"
 
 - [ ] **Step 1: เขียน e2e ที่ต้องล้ม:**
