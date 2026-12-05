@@ -177,6 +177,18 @@ label.f{display:block;font-size:13px;color:var(--fg-muted);margin:10px 0 4px}
 .vB .ph-b.sheet{margin-top:-14px;border-radius:16px 16px 0 0;background:var(--bg);position:relative;z-index:6;box-shadow:0 -4px 12px var(--sat-shadow);padding-top:8px}
 .vB .ph-b.sheet::before{content:"";display:block;width:40px;height:4px;border-radius:4px;background:var(--border-strong);margin:0 auto 10px}
 .vB #pinsec{display:none}
+/* B-เล็ก: แผนที่ ~35% ของจอ · ปักหมุดในโหมดเต็มจอ */
+.vBs #maptop .map{height:200px!important}
+.vBs #maptop .gps{font-size:12.5px;padding:6px 9px}
+.vBs #maptop .gps span{display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
+#fsbar{display:none}
+.vBs.fs #maptop{position:absolute;top:26px;left:0;right:0;bottom:0;z-index:30;background:var(--bg);display:flex;flex-direction:column}
+.vBs.fs #maptop .map{flex:1;height:auto!important}
+.vBs.fs #maptop .gps span{-webkit-line-clamp:3}
+.vBs.fs #fsbar{display:block;padding:10px 12px;background:var(--surface);border-top:1px solid var(--border)}
+.vBs.fs #fsbar .row2{display:flex;gap:8px}
+.vBs.fs #fsbar .row2 .btn{margin:0}
+.vBs.fs #mapx{display:none}
 .kbd{display:inline-block;border:1px solid var(--border-strong);border-bottom-width:2px;border-radius:5px;padding:0 6px;font-size:12px;background:var(--surface);color:var(--fg)}
 .sec-h .okmark[hidden]{display:none}
 .housetile{border:2px dashed var(--accent);border-radius:12px;background:var(--accent-soft);color:var(--accent);padding:14px;display:flex;gap:10px;align-items:center;font-size:22px;cursor:pointer}
@@ -313,7 +325,7 @@ select.in{appearance:auto}
   <p class="lead">กดปุ่มในมือถือ หรือกดรายการด้านขวา · ข้อมูลในฟอร์มเป็นตัวอย่างสมมติ</p>
   <div class="phones">
     <div>
-    <div class="abtog" id="abtog"><button class="on" data-v="A">แบบ A<br><small>เลื่อนลงหน้าเดียว</small></button><button data-v="B">แบบ B<br><small>แผนที่บน + แผ่นข้อมูลล่าง</small></button></div>
+    <div class="abtog" id="abtog"><button class="on" data-v="A">แบบ A<br><small>เลื่อนลง</small></button><button data-v="B">แบบ B<br><small>แผนที่ครึ่งบน</small></button><button data-v="Bs">แบบ B-เล็ก<br><small>แผนที่เล็ก + เต็มจอตอนปัก</small></button></div>
     <div class="phone" id="ph">
       <!-- หน้า 1: เริ่มใช้งาน = รหัสพื้นที่ + สาขา/ทีม/ชื่อ ในหน้าเดียว (ครั้งแรกครั้งเดียว) -->
       <div class="scr on" data-s="start">
@@ -355,7 +367,7 @@ select.in{appearance:auto}
       <div class="scr" data-s="job">
         <div class="sb"><span>09:43</span><span>4G ▮▮▯</span></div>
         <div class="ph-h"><button class="xbtn" id="closejob" aria-label="ปิดงานนี้">✕</button><b>งานนี้</b><div class="who gpschip" id="gpschip">📍 GPS ±45 ม.<br><small>กำลังจับ…</small></div></div>
-        <div id="maptop"></div>
+        <div id="maptop"><div id="fsbar"><div class="hint" style="margin:0 0 8px">ลากหมุดไปวางบนหลังคาบ้านลูกค้า · วงกลม = ความคลาดเคลื่อน GPS</div><div class="row2"><button class="btn sec" id="fsback" style="flex:0 0 96px">← กลับ</button><button class="btn ok" id="fsconfirm" style="flex:1">ยืนยันหมุดนี้ + ส่ง</button></div></div></div>
         <div class="ph-b" id="jobbody">
           <!-- ① การ์ด -->
           <div class="sec-h"><span class="no">1</span> การ์ดบริการ <span class="okmark">✓</span></div>
@@ -497,6 +509,7 @@ function go(n,opt={}){
     document.getElementById('codein').value=ch?'':'••••••';document.getElementById('codein').placeholder='ใส่รหัสใหม่';
     document.getElementById('setuphint').textContent=ch?'สาขา / ทีม / ชื่อ เครื่องยังจำไว้ ไม่ต้องตั้งค่าใหม่':'ทำครั้งเดียว เครื่องจำไว้ · เปลี่ยนสาขา/ทีม/ชื่อได้ที่มุมขวาบนของหน้าหลัก';
     document.getElementById('startbtn').textContent=ch?'เข้าใช้งาน + ส่งงานที่ค้าง':'เริ่มใช้งาน';}
+  jobScr().classList.remove('fs');
   if(n==='home'){document.getElementById('sentok').hidden=opt.sent!=='ok';document.getElementById('queued').hidden=opt.sent!=='queued';
     gpsTimers.forEach(clearTimeout);gpsTimers=[];} // ออกจากหน้างาน = หยุด GPS
   if(n==='job'){
@@ -511,20 +524,27 @@ function go(n,opt={}){
   }
 }
 document.addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(!g)return;if(g.tagName==='A')e.preventDefault();
+  if(g.id==='confirmbtn'&&jobScr().classList.contains('vBs')){openFull();return;}
   if(g.id==='confirmbtn'&&g.disabled)return;go(g.dataset.go,{code:g.dataset.code,sent:g.dataset.sent});});
 // รูปหน้าบ้าน: แตะ = ถ่ายแล้ว (จำพิกัดที่ดีที่สุดตอนนั้นไว้ด้วย)
 document.getElementById('housetile').onclick=()=>{document.getElementById('housetile').hidden=true;document.getElementById('housepic').hidden=false;document.getElementById('houseok').hidden=false;};
 function setVariant(v){
   document.querySelectorAll('#abtog button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
   const job=document.querySelector('#ph .scr[data-s="job"]'),top=document.getElementById('maptop'),body=document.getElementById('jobbody'),move=document.getElementById('pinmove');
-  job.classList.toggle('vB',v==='B');body.classList.toggle('sheet',v==='B');
-  const m=document.getElementById('map'),g=document.getElementById('gpsbox');
-  if(v==='B'){top.append(m,g);}else{move.insertBefore(g,move.querySelector('#map')||move.children[2]);move.insertBefore(m,document.getElementById('pinhint'));}
+  const isB=v!=='A';
+  job.classList.toggle('vB',isB);job.classList.toggle('vBs',v==='Bs');job.classList.remove('fs');body.classList.toggle('sheet',isB);
+  const m=document.getElementById('map'),g=document.getElementById('gpsbox'),bar=document.getElementById('fsbar');
+  confirmBtn.textContent=v==='Bs'?'📍 ไปปักหมุด (แผนที่เต็มจอ)':'ยืนยันปักหมุด + ส่ง';
+  if(isB){top.insertBefore(m,bar);top.insertBefore(g,bar);}else{move.insertBefore(g,move.querySelector('#map')||move.children[2]);move.insertBefore(m,document.getElementById('pinhint'));}
   go('job');
 }
 document.querySelectorAll('#abtog button').forEach(b=>b.onclick=()=>setVariant(b.dataset.v));
 document.getElementById('closejob').onclick=()=>{if(confirm('ทิ้งงานนี้? รูปการ์ดและหมุดที่ยังไม่ส่งจะหายไป'))go('home');};
-document.getElementById('mapx').onclick=()=>alert('ตัวอย่าง: แผนที่ขยายเต็มจอ ลากหมุดได้ละเอียดขึ้น · กด "เสร็จ" กลับมาหน้านี้');
+const jobScr=()=>document.querySelector('#ph .scr[data-s="job"]');
+function openFull(){jobScr().classList.add('fs');document.getElementById('fsconfirm').disabled=confirmBtn.disabled;}
+document.getElementById('mapx').onclick=()=>{if(jobScr().classList.contains('vBs'))openFull();else alert('ตัวอย่าง: แผนที่ขยายเต็มจอ ลากหมุดได้ละเอียดขึ้น · กด "เสร็จ" กลับมาหน้านี้');};
+document.getElementById('fsback').onclick=()=>jobScr().classList.remove('fs');
+document.getElementById('fsconfirm').onclick=()=>{jobScr().classList.remove('fs');go('home',{sent:'ok'});};
 document.getElementById('houseskip').onclick=e=>{e.preventDefault();alert('ตัวอย่าง: เลือกเหตุผล — ลูกค้าไม่อนุญาต / ไม่มีหน้าบ้าน-อยู่ในอาคาร / อื่นๆ');};
 // ตัวอย่างสถานะ GPS: good = แม่น · bad = > 50 ม. · far = ห่างที่อยู่ในทะเบียน > 3 กม. · none = ไม่ได้รับตำแหน่งจากมือถือ
 const acc=document.getElementById('acc'),me=document.getElementById('me'),box=document.getElementById('gpsbox'),hint=document.getElementById('pinhint'),waitline=document.getElementById('waitline'),confirmBtn=document.getElementById('confirmbtn');
@@ -540,8 +560,10 @@ function setGps(state){
   acc.style.width=acc.style.height=state==='bad'?'150px':'34px';
   if(none){pin.style.left='50%';pin.style.top='50%';}else{pin.style.left='150px';pin.style.top='140px';}
   hint.textContent=none?'ลากหมุดไปวางบนหลังคาบ้านลูกค้า แล้วกดยืนยัน':HINT_DEFAULT;
-  confirmBtn.disabled=none; // ไม่มี GPS → ต้องลากหมุดก่อนถึงกดยืนยันได้
-  document.getElementById('confirmwhy').hidden=!none;
+  const bs=jobScr().classList.contains('vBs');
+  confirmBtn.disabled=none&&!bs; // ไม่มี GPS → ต้องลากหมุดก่อนถึงกดยืนยันได้ (B-เล็ก: ปุ่มล่างพาไปเต็มจอ ปุ่มยืนยันในเต็มจอถูกล็อกแทน)
+  document.getElementById('fsconfirm').disabled=none;
+  document.getElementById('confirmwhy').hidden=!none||bs;
   const chip=document.getElementById('gpschip');gpsTimers.forEach(clearTimeout);gpsTimers=[];
   if(none){chip.className='who gpschip';chip.innerHTML='📍 ไม่มี GPS<br><small>ลากหมุดเอง</small>';}
   else if(state==='bad'){chip.className='who gpschip';chip.innerHTML='📍 GPS ±62 ม.<br><small>ไม่แม่น</small>';}
@@ -574,7 +596,7 @@ let drag=false;
 pin.addEventListener('pointerdown',e=>{drag=true;pin.setPointerCapture(e.pointerId);e.preventDefault();});
 pin.addEventListener('pointermove',e=>{if(!drag)return;const r=map.getBoundingClientRect();
   pin.style.left=Math.max(10,Math.min(r.width-10,e.clientX-r.left))+'px';pin.style.top=Math.max(30,Math.min(r.height,e.clientY-r.top+16))+'px';
-  dragged=true;confirmBtn.disabled=false;document.getElementById('confirmwhy').hidden=true;
+  dragged=true;confirmBtn.disabled=false;document.getElementById('fsconfirm').disabled=false;document.getElementById('confirmwhy').hidden=true;
   hint.innerHTML='<b style="color:var(--warn)">ย้ายหมุดเองแล้ว</b> — วางบนหลังคาบ้านลูกค้า · ระบบบันทึกว่าหมุดนี้ถูกลาก (ออฟฟิศตรวจได้)';});
 const endDrag=()=>drag=false;
 pin.addEventListener('pointerup',endDrag);pin.addEventListener('pointercancel',endDrag);
