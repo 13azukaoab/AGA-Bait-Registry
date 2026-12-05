@@ -77,7 +77,8 @@ app/
   api/session/route.ts                     BE     ยืนยันตัว → cookie
   api/session/identify/route.ts            BE     รหัสพนักงาน → ทีม/ชื่อเล่น (ส่วนกลาง)
   api/contracts/lookup/route.ts            BE     ค้นเลขสัญญา
-  api/progress/route.ts                    BE     ปักแล้ว N / M
+  api/review/coverage/route.ts             BE     แท็บ "ความครบ" (approved / reference ต่อสาขา + สัญญาที่ยังไม่มีหมุด)
+  api/cron/purge-photos/route.ts           BE     ลบรูปที่เลย photos_purge_after (Vercel Cron รายวัน)
   api/uploads/presign/route.ts             BE     presigned PUT
   api/card/read/route.ts                   BE     AI อ่านการ์ด
   api/pins/route.ts                        BE     ส่งหมุด (idempotent)
@@ -196,7 +197,7 @@ e2e/          tech-flow.spec.ts review-flow.spec.ts
   - `normalizeTeam(raw: string): string | null` — ค่าทีมจากไฟล์รายชื่อ → รหัส: trim + ตัวใหญ่ · ตัวเดียว `A`–`O`/`Z` → ตัวนั้น · `OM` → `OM` · ขึ้นต้น `PM` (เช่น `Pm.xxx`) → `PM` · ขึ้นต้น `SUP` (เช่น `Sup.xxx`) → `SUP` · อื่น → null (ตัวนำเข้าหยุด) · **ส่วนหลังจุด (ชื่อคน) ทิ้ง ไม่เก็บในรหัสทีม**
   - `teamLabel(p: { areaCode: string; teamCode: string | null }): string` — central → `'ทีม ' + teamCode` ยกเว้น `SUP` → `'ทีม หัวหน้างาน'` (`OM`/`PM` แสดงตามรหัส) · hub_khonkaen → `'HUB.ขอนแก่น'` · hub_phuket → `'HUB.ภูเก็ต'` (HUB ละทีมเดียว · ทีมได้จากสาขาของงาน · เจ้าของ 5 ธ.ค.)
   - `toExportRows(pins: ApprovedPin[]): ExportRow[]` และ `toCsv(rows: ExportRow[]): string` — คอลัมน์ `contract_no,lat,lng,accuracy_m,precision,source,tech_name,team_code,pinned_at` (หมุด HUB: `tech_name` ว่าง · `team_code` = `HUB.ขอนแก่น`/`HUB.ภูเก็ต` จาก `teamLabel()`) · `precision='exact'` · `source='field_pin'` · BOM UTF-8 นำหน้า (Excel อ่านไทยได้)
-  - `api.ts`: zod schema + type ของทุก request/response ใน Task 5–8 (`SessionReq`, `LookupRes`, `ProgressRes`, `PresignReq/Res`, `CardReadRes`, `PinSubmit`, `PinSubmitRes`, `ExportQuery`) — **นี่คือสัญญาระหว่าง FE กับ BE**
+  - `api.ts`: zod schema + type ของทุก request/response ใน Task 5–8 (`SessionReq`, `LookupRes`, `PresignReq/Res`, `CardReadRes`, `PinSubmit`, `PinSubmitRes`, `ExportQuery`) — **นี่คือสัญญาระหว่าง FE กับ BE**
   - `PinSubmit` ฟิลด์: `client_uuid` (uuid) · `branch_id` (**สาขาของงานนี้** ช่างเลือกต่องานในหน้า "งานนี้" · ไม่ได้มาจาก session/โปรไฟล์ · 5 ธ.ค.) · **ไม่มี `team_code`/`tech_name`/`employee_code` ใน payload** — server เติมเองจาก session (central: `technicians` ของ `employeeCode` ใน cookie · hub: null ทั้งหมด) (เจ้าของ 5 ธ.ค. "ส่วนกลางทุกอย่างเหมือน HUB ต่างกันแค่หน้าแรก · ให้ใส่รหัสพนักงาน ระบบจะรู้ว่าอยู่ทีมไหน") · payload ที่มี key เหล่านี้ → 400 (zod `.strict()`) · `contract_no` · `pc_no?` · `ai_raw?` · `ai_fields_low_conf: string[]` · `fields_edited: string[]` · `customer_name?` · `service_address?` (v2 · ค่าที่ช่างยืนยัน ค่า AI อยู่ใน `ai_raw`) · `tier?` · `area_sqm?` · `building_type?` · `sale_type?` · `term?` · `start_date?` · `end_date?` · `lat`/`lng` (nullable คู่กัน) · `accuracy_m?` · `gps_wait_s` · `dragged` · `drag_distance_m?` · `house_lat?`/`house_lng?` · `card_photo_key` · `house_photo_key?` · `house_skip_reason?` (ต้องมีถ้าไม่มี house_photo_key) · `card_photo_at` · `house_photo_at?` · `pinned_at` · `client_sent_at` (ใส่ตอนส่งจริงใน sender) · `replaces_pin_id?`
 
 - [ ] **Step 1: เขียน test ที่ต้องล้ม**
@@ -246,17 +247,17 @@ e2e/          tech-flow.spec.ts review-flow.spec.ts
 ### Task 6: API ฝั่งช่าง (ค้นเลข · ความคืบหน้า · presign · ส่งหมุด)
 
 **Files:**
-- Create: `lib/server/r2.ts`, `app/api/contracts/lookup/route.ts`, `app/api/progress/route.ts`, `app/api/uploads/presign/route.ts`, `app/api/pins/route.ts`
+- Create: `lib/server/r2.ts`, `app/api/contracts/lookup/route.ts`, `app/api/uploads/presign/route.ts`, `app/api/pins/route.ts` (~~`app/api/progress/route.ts`~~ ตัด 5 ธ.ค. v3 — ช่างไม่มีหน้าความคืบหน้าแล้ว ยอดอยู่ในคำตอบ `POST /api/pins`)
 - Test: `app/api/**/route.test.ts` (Supabase local + R2 จำลองด้วย mock `S3Client`)
 
 **Interfaces:**
 - Consumes: `requireTechSession`, `checkRate` (Task 5) · `normalizeContractNo`, `computeFlags`, schema ใน `api.ts` (Task 4)
 - Produces:
   - `GET /api/contracts/lookup?no=` → `LookupRes = { found: false } | { found: true; contract_no; branch_id; branch_name; customer_name; service_address; status; renewed_to_contract_no; pinned_at: string | null }` — ค้นเฉพาะสาขาในกลุ่มลิงก์ของ session · เลขไม่ valid → 400 ไม่ค้น
-  - `GET /api/progress` → `{ link: { pinned; total }; branches: { branch_id; name; pinned; total }[] }` ทุกสาขาในกลุ่มลิงก์ของ session (ไม่รับ `branch_id` เพราะสาขาเลือกต่องาน · 5 ธ.ค.) · total = reference `status='active'` · pinned = contract_no ที่มีหมุด `pending|approved` (นับไม่ซ้ำ) · FE เลือกเองว่าจะโชว์สาขาไหน
+  - ~~`GET /api/progress`~~ **ตัด 5 ธ.ค. (v3)** · เดิม: `{ link: { pinned; total }; branches: { branch_id; name; pinned; total }[] }` ทุกสาขาในกลุ่มลิงก์ของ session (ไม่รับ `branch_id` เพราะสาขาเลือกต่องาน · 5 ธ.ค.) · total = reference `status='active'` · pinned = contract_no ที่มีหมุด `pending|approved` (นับไม่ซ้ำ) · FE เลือกเองว่าจะโชว์สาขาไหน
   - `POST /api/uploads/presign` `{client_uuid, kind:'card'|'house'}` → `{ key, url }` · key = `pins/{area_code}/{yyyy-mm}/{client_uuid}-{kind}.jpg` · `ContentType: image/jpeg` · อายุ URL 15 นาที · `ContentLength` ≤ 1,000,000 bytes
   - `presignPut(key: string, maxBytes: number): Promise<string>` · `presignGet(key: string, ttlSec = 300): Promise<string>` · `objectExists(key: string): Promise<boolean>` ใน `lib/server/r2.ts`
-  - `POST /api/pins` (`PinSubmit`) → `{ id, status: 'pending', flags, duplicate: boolean }` · `client_uuid` ซ้ำ → คืนหมุดเดิม 200 ไม่สร้างใหม่ · `branch_id` นอกกลุ่มลิงก์ → 403 · คำนวณ `area_code` จาก branch · central: เติม `employee_code` จาก session + `team_code`/`tech_name` จาก `findTechnician` ณ ตอนนี้ (ไม่พบ/พ้นสภาพ → 401 `employee_inactive` · คิวในเครื่องคงไว้) · hub: 3 ช่องนี้ = null · `received_at = now()` · `objectExists` ทั้ง 2 key ไม่มี → ธง `photo_missing` · มีหมุด pending/approved ของเลขเดียวกันอยู่แล้ว → ธง `duplicate_contract` · พบในทะเบียนแต่ `branch_id` ≠ สาขาในทะเบียน → ธง `branch_mismatch` (ไม่บล็อก)
+  - `POST /api/pins` (`PinSubmit`) → `{ id, status: 'pending', flags, duplicate: boolean, team_count: number, branch_count: number }` — **ยอดสะสมสำหรับ popup (v3 5 ธ.ค.):** `team_count` = จำนวน `contract_no` ไม่ซ้ำของหมุดที่ `status <> 'rejected'` ทีมเดียวกัน (central = `team_code` · hub = `area_code` ของสาขางาน) · `branch_count` = แบบเดียวกันแต่ `branch_id` เดียวกัน **รวมทุกทีม** · นับตั้งแต่เริ่มโครงการ · **ส่งกลับแค่ตัวเลข 2 ค่า ไม่มีชื่อ/รายชื่อ** · `client_uuid` ซ้ำ → คืนยอดปัจจุบันด้วย · `client_uuid` ซ้ำ → คืนหมุดเดิม 200 ไม่สร้างใหม่ · `branch_id` นอกกลุ่มลิงก์ → 403 · คำนวณ `area_code` จาก branch · central: เติม `employee_code` จาก session + `team_code`/`tech_name` จาก `findTechnician` ณ ตอนนี้ (ไม่พบ/พ้นสภาพ → 401 `employee_inactive` · คิวในเครื่องคงไว้) · hub: 3 ช่องนี้ = null · `received_at = now()` · `objectExists` ทั้ง 2 key ไม่มี → ธง `photo_missing` · มีหมุด pending/approved ของเลขเดียวกันอยู่แล้ว → ธง `duplicate_contract` · พบในทะเบียนแต่ `branch_id` ≠ สาขาในทะเบียน → ธง `branch_mismatch` (ไม่บล็อก)
 
 - [ ] **Step 1: test ที่ต้องล้ม:**
   - lookup เลขของสาขา HUB จาก session `central` → `{found:false}`
@@ -273,7 +274,8 @@ e2e/          tech-flow.spec.ts review-flow.spec.ts
 - [ ] **Step 2:** Run → FAIL
 - [ ] **Step 3:** implement
 - [ ] **Step 4:** Run → PASS
-- [ ] **Step 5:** Commit `feat: tech api for lookup, progress, uploads and pins`
+  - test เพิ่ม (v3): ส่งหมุด CT A (ทีม C) 2 ครั้งแบบปักซ้ำ → `team_count` บวกครั้งเดียว · หมุดที่ถูก reject ไม่นับ · หมุด pending นับ · `branch_count` นับรวมหมุดทีมอื่นในสาขาเดียวกัน · response ไม่มี key อื่นนอกจากที่กำหนด (zod strict)
+- [ ] **Step 5:** Commit `feat: tech api for lookup, uploads and pins`
 
 ### Task 7: ตัวอ่านการ์ด (หลายผู้ให้บริการ + ส่งต่อเมื่อไม่ชัด)
 
@@ -321,13 +323,15 @@ e2e/          tech-flow.spec.ts review-flow.spec.ts
   - `GET /api/review/photo?key=` → 302 ไป signed GET อายุ 300 วิ · ตรวจว่า key เป็นของหมุดที่ผู้ตรวจคนนี้มีสิทธิ์ (ผ่าน RLS query `pins`)
   - `GET /api/review/export?format=csv|json&area=` → เฉพาะ `status='approved'` ในขอบเขตผู้ตรวจ
   - ~~`POST /api/owner/rotate-code`~~ **ตัดออก 5 ธ.ค.** — ไม่มีรหัสพื้นที่แล้ว (เจ้าของตัดสิน 5 ธ.ค.: "มีรหัสพนักงานของบริษัท ประจำคนอยู่แล้ว แค่เขากรอก ระบบจะรู้ว่า ใครคือใครง่ายดีด้วย") · ปิดสิทธิ์ช่าง = `technicians.active=false` (Task 14 / ผู้ดูแลฐานข้อมูล) · ทางถอยตั้งรหัสด้วย SQL ตาม runbook
+  - **`GET /api/review/coverage?area=`** (แท็บ "ความครบ" · HQ เสนอ 5 ธ.ค. · รอเจ้าของยืนยัน spec §14 ข้อ 13) → `{ areas: { code; name; approved; total; branches: { branch_id; name; approved; total }[] }[] }` · `approved` = `contract_no` ไม่ซ้ำที่ `status='approved'` · `total` = reference `status='active'` · ในขอบเขตผู้ตรวจ · `GET /api/review/coverage/missing?branch_id=&format=json|csv` → สัญญาในรายการอ้างอิงที่ยังไม่มีหมุด approved (`contract_no, customer_name, service_address`)
+  - **เก็บรูป 3 เดือนหลังตรวจ (เจ้าของ 5 ธ.ค. · spec §10):** `review_pin` approve/reject ตั้ง `photos_purge_after = now() + interval '3 months'` (ตรวจใหม่ = นับใหม่) · `GET /api/cron/purge-photos` (Vercel Cron `0 20 * * *` UTC = 03:00 ไทย · เช็ก `CRON_SECRET`) → ลบ object R2 ของหมุดที่ `photos_purge_after < now()` และ `photos_purged_at is null` ทีละไม่เกิน 500 · ลบสำเร็จ → ตั้ง `photos_purged_at` + ล้าง key · ลบไม่สำเร็จ → ข้ามไว้รอบหน้า (ไม่ตั้ง purged) · หมุด pending ไม่ถูกลบ · พิกัด/ข้อมูลหมุดไม่ลบ · `/api/review/photo` ของหมุดที่ลบแล้ว → 410 `photo_purged`
   - ปุ่ม "ถูกต้องทั้งหมดที่เลือก" = เรียก `review_pin` ทีละหมุด (FE วนเรียก · สูงสุด 50 ต่อครั้ง) — ไม่ทำ RPC แบบกลุ่มในรอบนี้
 
-- [ ] **Step 1: test ที่ต้องล้ม:** คนที่ไม่อยู่ใน `reviewers` เรียก export → 403  photo key ของหมุดนอกขอบเขต → 404 · export csv มีเฉพาะ approved และ header ตาม Task 4
+- [ ] **Step 1: test ที่ต้องล้ม:** (v3) approve → `photos_purge_after` ≈ now+3 เดือน · pending → null · cron ลบเฉพาะที่เลยกำหนด ตั้ง `photos_purged_at` · cron ไม่มี `CRON_SECRET` → 401 · coverage นับเฉพาะ approved ไม่ซ้ำ + ผู้ตรวจเห็นเฉพาะขอบเขตตัวเอง · คนที่ไม่อยู่ใน `reviewers` เรียก export → 403  photo key ของหมุดนอกขอบเขต → 404 · export csv มีเฉพาะ approved และ header ตาม Task 4
 - [ ] **Step 2:** Run → FAIL
 - [ ] **Step 3:** implement
 - [ ] **Step 4:** Run → PASS · `supabase test db` → PASS
-- [ ] **Step 5:** Commit `feat: reviewer auth, photo access and export`
+- [ ] **Step 5:** Commit `feat: reviewer auth, photo access, export, coverage and photo retention`
 
 ---
 
@@ -348,7 +352,7 @@ e2e/          tech-flow.spec.ts review-flow.spec.ts
   - `startGpsSession(opts?: { goodM?: number; capMs?: number }): GpsSession` — **เริ่มตอนเปิดขั้นถ่ายการ์ด** (spec §8 · เจ้าของตัดสิน 5 ธ.ค.) · `watchPosition` ต่อเนื่อง เก็บ fix ที่ accuracy ดีที่สุด · default goodM 20 ม. · capMs 300,000 (5 นาที แล้วหยุดเอง) · `GpsSession = { best(): PositionFix | null; waitForGood(maxWaitMs = 20_000): Promise<PositionFix | null>; stop(): void }` · `waitForGood` คืนทันทีถ้า best ≤ goodM ไม่งั้นรอถึง maxWaitMs แล้วคืน best · `PositionFix = { lat; lng; accuracyM; waitedS; samples: number }` (`waitedS` = วินาทีที่รอในขั้นปักหมุด → `gps_wait_s`) · ปฏิเสธสิทธิ์/ไม่มี GPS → `best()`=null ไม่ throw · `visibilitychange` กลับมาเห็น → watch ใหม่โดยคง best เดิม · ต้องเรียก `stop()` ตอนกดส่ง/ล้างงาน/ออกจากหน้า (v2)
   - `getMap(container: HTMLElement): Promise<google.maps.Map>` — **สร้างครั้งเดียวต่อการเปิดแอป** แล้วย้าย DOM node ไปยัง container ใหม่ · `mapTypeId: 'hybrid'` · คืนตัวเดิมทุกครั้งที่เรียก
   - `ApiClient` = fetch wrapper ตาม `api.ts` (ใช้ได้ทั้งจริงและ mock)
-  - `sentHistory`: ส่งสำเร็จแล้วเก็บ `{contract_no, customer_name, sent_at, status}` ล่าสุด 50 รายการใน IndexedDB (ช่างเห็นประวัติของเครื่องตัวเอง spec §2 · ไม่มี API อ่านย้อนจาก server) · `listSent(): Promise<SentItem[]>` · sender ใส่ `client_sent_at = new Date().toISOString()` ตอน POST
+  - `sentHistory`: ส่งสำเร็จแล้วเก็บ `{contract_no, customer_name, sent_at, status}` ล่าสุด 50 รายการใน IndexedDB (**v3: ไม่มีหน้าแสดงประวัติแล้ว** · ใช้เตือนเลขซ้ำในเครื่องตอนออฟไลน์ (lookup ไม่ได้) · ไม่มี API อ่านย้อนจาก server) · `listSent(): Promise<SentItem[]>` · sender ใส่ `client_sent_at = new Date().toISOString()` ตอน POST
 
 - [ ] **Step 1: test ที่ต้องล้ม:**
   - enqueue 1 งาน → ปิด/เปิด DB ใหม่ (fake-indexeddb instance เดิม) → `listJobs()` ยังมี
@@ -362,38 +366,43 @@ e2e/          tech-flow.spec.ts review-flow.spec.ts
 - [ ] **Step 4:** Run → PASS
 - [ ] **Step 5:** Commit `feat: client image, offline queue, gps and single map`
 
-### Task 10: หน้าจอช่าง 3 หน้า (`/pin/central`, `/pin/hub`) — v2 (เจ้าของ 5 ธ.ค.: login · งานนี้หน้าเดียว · ส่งแล้ว)
+### Task 10: หน้าจอช่าง 2 หน้า + popup (`/pin/central`, `/pin/hub`) — v3 (เจ้าของ 5 ธ.ค.: เข้าระบบ · งานนี้หน้าเดียว · popup บันทึกเสร็จ)
 
 **Files:**
-- Create: `app/(tech)/pin/[group]/page.tsx`, `components/tech/{StartScreen,JobScreen,DoneScreen}.tsx` + ส่วนย่อยของ JobScreen `components/tech/job/{MiniMap,PhotoPair,CheckPanel,FullMapEditor}.tsx`, `components/tech/job/BranchPicker.tsx` (ปุ่มสาขาเรียงแถวในหน้า "งานนี้"), `components/tech/useTechProfile.ts` (localStorage: (central) employeeCode + team/nickname ที่ยืนยันแล้วไว้โชว์ + lastBranchId + recentBranchIds · ไม่มีสาขาประจำ), `e2e/tech-flow.spec.ts`, `e2e/mockApi.ts`
+- Create: `app/(tech)/pin/[group]/page.tsx`, `components/tech/{StartScreen,JobScreen,SavedPopup}.tsx` + ส่วนย่อยของ JobScreen `components/tech/job/{MiniMap,PhotoPair,CheckPanel,FullMapEditor,BranchPicker,HubBranchBadge,QueueBadge}.tsx`, `components/tech/useTechProfile.ts` (localStorage: (central) employeeCode + team/nickname ที่ยืนยันแล้วไว้โชว์ + lastBranchId · (hub) `hubBranchId` + `hubBranchDay` (`YYYY-MM-DD` เวลาไทย)), `e2e/tech-flow.spec.ts`, `e2e/mockApi.ts`
 - Test: `e2e/tech-flow.spec.ts` (Playwright + API จำลอง + geolocation จำลอง)
 
 **Interfaces:**
 - Consumes: Task 9 ทั้งหมด · endpoint ตาม `api.ts`
-- Produces: หน้าจอตาม mockup กดได้ `docs/mockup/pin-checkin-app.html` (v2 · section `s-start`, `s-job`, `s-done`) — **เจ้าของสั่ง 5 ธ.ค.: "หน้าขอ มี แค่ 1 -3"** · ต่องานใช้ 2 หน้า (job → done → job) · **ไม่มีแบบ A-ปรับ / B-เล็ก แล้ว**
-  - **StartScreen — เฉพาะ `/pin/central`** (ครั้งแรกครั้งเดียว · เครื่องจำ) (เจ้าของ 5 ธ.ค. "ส่วนกลางทุกอย่างเหมือน HUB ต่างกันแค่หน้าแรก · ให้ใส่รหัสพนักงาน ระบบจะรู้ว่าอยู่ทีมไหน จะได้ไม่ต้องเลือกทีม"): **ช่องรหัสพนักงานช่องเดียว** (ไม่มีรหัสพื้นที่ (เจ้าของตัดสิน 5 ธ.ค.: "มีรหัสพนักงานของบริษัท ประจำคนอยู่แล้ว แค่เขากรอก ระบบจะรู้ว่า ใครคือใครง่ายดีด้วย")) (`AG-` นำหน้าให้แล้ว · `inputmode="numeric"` 5 หลัก) → กด "ตรวจรหัส" → `POST /api/session/identify` → การ์ดยืนยัน **"ทีม X · ชื่อเล่น ✓ ใช่คุณไหม"** ปุ่ม "ใช่ เริ่มงาน" (→ `POST /api/session`) / "ไม่ใช่ ใส่ใหม่" · 404 → ข้อความแดง "ไม่พบรหัสนี้ หรือรหัสใช้ไม่ได้แล้ว — ติดต่อหัวหน้างาน" · 429 → "ลองผิดหลายครั้ง พัก 15 นาทีแล้วลองใหม่ หรือติดต่อหัวหน้างาน" (ปุ่มตรวจรหัสล็อก) · **ไม่มีตารางเลือกทีม ไม่มีช่องชื่อ** · **`/pin/hub` ไม่มี StartScreen** (เจ้าของ 5 ธ.ค. "งานต่างจังหวัด ไม่ต้องใส่ชื่อ ไม่ต้องให้เลือกทีม"): เปิดลิงก์ → ขอ session เงียบๆ → JobScreen ทันที (ยืนยันกับเจ้าของอีกครั้ง spec §14 ข้อ 11) · ไม่มีปุ่มแก้โปรไฟล์มุมขวาบน · `PinSubmit` ของ hub ไม่ส่ง team/name · **ไม่มีช่องสาขา** (เลือกต่องาน · เจ้าของสั่ง 5 ธ.ค.) · `/pin/central`: มุมขวาบนของ JobScreen / DoneScreen แสดง "ทีม X · ชื่อเล่น" แตะ = เปลี่ยนคนใช้เครื่อง (StartScreen ถามรหัสพนักงานใหม่) · ถ้ายังมีงานรอส่ง → ล็อกการเปลี่ยนคน แสดง "มีงานรอส่ง N งาน · ส่งให้เสร็จก่อนเปลี่ยนคน" (งานต้องส่งในชื่อคนที่ทำ · `runSender` ใช้ cookie ตอนส่ง)
-  - **GPS:** `startGpsSession()` ตอนเปิด JobScreen · ป้าย GPS ซ้อนบนแผนที่เล็กแสดงค่าดีที่สุดตลอด · `house_lat/lng` = `best()` ตอนถ่ายรูปหน้าบ้าน · **หมุด = `best()` ตอนกด "ตรวจแล้ว ส่ง"** (หรือตำแหน่งที่ลากใน FullMapEditor) · ไม่ใช้ `waitForGood()` ในหน้าจอ v2 (เวลาถ่ายรูป + ตรวจข้อมูลพอให้ GPS นิ่ง) · `gps_wait_s` = 0 · `stop()` ตอนกดส่ง/ล้างงาน/unmount
-  - **JobScreen (หน้าเดียว · v2):** บนสุด `MiniMap` สูง ~170 px (map DOM เดิมจาก `getMap` · หมุดล็อก ลากไม่ได้ · ยังไม่มีตำแหน่ง = ไม่โชว์หมุด) + ปุ่ม **"✎ แก้ตำแหน่ง"** → `FullMapEditor` เต็มจอ (ลากหมุด · "← กลับ" / **"✓ ใช้ตำแหน่งนี้"** กลับหน้างาน ไม่ส่ง · back ของ Android = กลับ · ปุ่มใช้ตำแหน่งล็อกถ้ายังไม่มี GPS และยังไม่ลาก) · หัวหน้า: "วันนี้ส่ง N" + (central) ทีม/ชื่อ + ปุ่ม ↺ ล้างงาน (dialog ยืนยันถ้ามีข้อมูล)
+- Produces: หน้าจอตาม mockup กดได้ `docs/mockup/pin-checkin-app.html` (v3 · section `s-start`, `s-job` + `#pop`) — **เจ้าของ 5 ธ.ค.: ตัดหน้า 3 "หากบันทึกครบ ก็ แสดง pop up บันทึกเสร็จแล้วก็พอ"** · ต่องานใช้หน้าเดียว (job → popup → job ใหม่) · **ไม่มี DoneScreen / ไม่มีปุ่ม "งานถัดไป" / ไม่มีหน้าความคืบหน้าฝั่งช่าง**
+  - **เปิดลิงก์:** `useTechProfile` บอกว่าเข้าระบบแล้ว (central = มี session รหัสพนักงาน · hub = `hubBranchDay` = วันนี้) → **JobScreen งานใหม่ทันที** · ไม่ใช่ → StartScreen (เจ้าของ 5 ธ.ค. "เมื่อเขาเข้าลิ้งค์ มา ใหม่ ก็แค่จำ การ login และสามารถไปหน้า 2 ได้เลย") · ไม่กู้ popup เดิม · ไม่เก็บร่างงานที่ยังไม่กดส่ง
+  - **StartScreen `/pin/central`** (ครั้งแรกครั้งเดียว · เครื่องจำ) (เจ้าของ 5 ธ.ค. "ส่วนกลางทุกอย่างเหมือน HUB ต่างกันแค่หน้าแรก · ให้ใส่รหัสพนักงาน ระบบจะรู้ว่าอยู่ทีมไหน จะได้ไม่ต้องเลือกทีม"): **ช่องรหัสพนักงานช่องเดียว** (ไม่มีรหัสพื้นที่) (`AG-` นำหน้าให้แล้ว · `inputmode="numeric"` 5 หลัก) → กด "ตรวจรหัส" → `POST /api/session/identify` → การ์ดยืนยัน **"ทีม X · ชื่อเล่น ✓ ใช่คุณไหม"** ปุ่ม "ใช่ เริ่มงาน" (→ `POST /api/session`) / "ไม่ใช่ ใส่ใหม่" · 404 → "ไม่พบรหัสนี้ หรือรหัสใช้ไม่ได้แล้ว — ติดต่อหัวหน้างาน" · 429 → "ลองผิดหลายครั้ง พัก 15 นาทีแล้วลองใหม่ หรือติดต่อหัวหน้างาน" (ปุ่มล็อก) · ไม่มีตารางเลือกทีม ไม่มีช่องชื่อ · มุมขวาบนของ JobScreen "ทีม X · ชื่อเล่น" แตะ = เปลี่ยนคน (มีงานรอส่ง → ล็อก "มีงานรอส่ง N งาน · ส่งให้เสร็จก่อนเปลี่ยนคน")
+  - **StartScreen `/pin/hub` = "วันนี้ไปสาขาไหน"** (เจ้าของ 5 ธ.ค. "HUB ให้เข้าเลือก สาขาที่เขาไป เพราะจะได้รู้ว่า ข้อมูลมาจาสาขาไหน แต่ไม่ต้องกรอก รหัสพนักงาน"): 6 ปุ่มใหญ่ 2 กลุ่ม (HUB.ขอนแก่น: ขอนแก่น · โคราช · อุดรธานี | HUB.ภูเก็ต: ภูเก็ต · พังงา · กระบี่) · ปุ่มเริ่ม "เริ่มงาน · สาขา X" ล็อกจนเลือก · ขอ session เงียบๆ (ไม่มีรหัส/ชื่อ/ทีม) · บันทึก `hubBranchId` + `hubBranchDay` · **วันใหม่ (เวลาไทย) → StartScreen อีกครั้งโดยเลือกสาขาเมื่อวานไว้ให้** (spec §14 ข้อ 12 รอยืนยัน · เปลี่ยนเป็นจำข้ามวันได้ด้วย flag เดียวใน `useTechProfile`) · มุมขวาบนของ JobScreen "HUB.… · สาขาวันนี้ X ⇄" แตะ = เปลี่ยนสาขาประจำวัน (StartScreen) · `PinSubmit` ของ hub ไม่ส่ง team/name
+  - **GPS:** `startGpsSession()` ตอนเปิด JobScreen · ป้าย GPS ซ้อนบนแผนที่เล็กแสดงค่าดีที่สุดตลอด · `house_lat/lng` = `best()` ตอนถ่ายรูปหน้าบ้าน · **หมุด = `best()` ตอนกด "ตรวจแล้ว ส่ง"** (หรือตำแหน่งที่ลากใน FullMapEditor) · ไม่ใช้ `waitForGood()` (เวลาถ่ายรูป + ตรวจข้อมูลพอให้ GPS นิ่ง) · `gps_wait_s` = 0 · `stop()` ตอนกดส่ง/ล้างงาน/unmount
+  - **JobScreen (หน้าเดียว):** บนสุด `MiniMap` สูง ~170 px (map DOM เดิมจาก `getMap` · หมุดล็อก ลากไม่ได้ · ยังไม่มีตำแหน่ง = ไม่โชว์หมุด) + ปุ่ม **"✎ แก้ตำแหน่ง"** → `FullMapEditor` เต็มจอ (ลากหมุด · "← กลับ" / **"✓ ใช้ตำแหน่งนี้"** กลับหน้างาน ไม่ส่ง · back ของ Android = กลับ · ปุ่มใช้ตำแหน่งล็อกถ้ายังไม่มี GPS และยังไม่ลาก) · หัว: `QueueBadge` **"💾 รอส่ง N งาน"** (จาก `listJobs()` · ซ่อนเมื่อ 0) + ทีม/ชื่อ (central) หรือ HUB/สาขาวันนี้ (hub) + ปุ่ม ↺ ล้างงาน (dialog ยืนยันถ้ามีข้อมูล)
   - `PhotoPair`: 2 กล่องสี่เหลี่ยมจัตุรัสคู่กัน — ซ้าย **รูปการ์ด** · ขวา **รูปหน้าบ้าน** (`<input type="file" accept="image/*" capture="environment">`) · มีรูปแล้ว = ภาพเต็มกล่อง + แถบ "✓ … · แตะถ่ายใหม่" · การ์ดกำลังอ่าน = ทับ "กำลังอ่านการ์ด…" · ใต้กล่องขวา "ถ่ายไม่ได้ →" = เลือกเหตุผล (`ลูกค้าไม่อนุญาต` · `ไม่มีหน้าบ้าน/อยู่ในอาคาร` · `อื่นๆ`) → กล่องเหลือง "ข้ามรูปหน้าบ้าน: …"
-  - `CheckPanel` (กล่องตรวจข้อมูล): เลขสัญญา (`CTyy-` เลือก + 7 หลัก) · ชื่อลูกค้า · ที่อยู่ · `BranchPicker` — **ทุกช่องพิมพ์แก้ได้** · ป้ายต่อช่อง `AI อ่าน` (ค่า = ที่ AI อ่าน) / `แก้แล้ว · AI อ่านว่า "…"` / `พิมพ์เอง` (AI ไม่มีค่า) · พื้นช่อง: AI = เขียว · แก้แล้ว/ความมั่นใจ < 0.8 = เหลือง · AI อ่านเสร็จ → เติมเฉพาะช่องที่ยังว่าง (ไม่ทับที่ช่างพิมพ์) · พิมพ์แล้ว**อัปเดตเฉพาะป้าย/ผลค้น ไม่ render ทั้งกล่อง** (กันคีย์บอร์ดหุบ) · ผลค้นใต้เลขสัญญา "พบในทะเบียน / ไม่อยู่ในรายการ / สิ้นสุดแล้วตามทะเบียน / ต่อสัญญาเป็น … แล้ว / เคยปักแล้วเมื่อ …" · เคยปักแล้ว → "ปักใหม่แทนที่" (ส่ง `replaces_pin_id` · ข้อความเหลือง "ส่งแล้วจะแทนหมุดเดิม") หรือ "ยกเลิกงานนี้" (ล้างงาน) · **ไม่มีเน็ต** → ข้าม AI ให้พิมพ์เอง
+  - `CheckPanel` (กล่องตรวจข้อมูล): เลขสัญญา (`CTyy-` เลือก + 7 หลัก) · ชื่อลูกค้า · ที่อยู่ · สาขา — **ทุกช่องพิมพ์แก้ได้** · ป้ายต่อช่อง `AI อ่าน` / `แก้แล้ว · AI อ่านว่า "…"` / `พิมพ์เอง` · พื้นช่อง: AI = เขียว · แก้แล้ว/ความมั่นใจ < 0.8 = เหลือง · AI อ่านเสร็จ → เติมเฉพาะช่องที่ยังว่าง · พิมพ์แล้ว**อัปเดตเฉพาะป้าย/ผลค้น ไม่ render ทั้งกล่อง** (กันคีย์บอร์ดหุบ) · ผลค้นใต้เลขสัญญา "พบในทะเบียน / ไม่อยู่ในรายการ / สิ้นสุดแล้วตามทะเบียน / ต่อสัญญาเป็น … แล้ว / เคยปักแล้วเมื่อ …" · เคยปักแล้ว → "ปักใหม่แทนที่" (ส่ง `replaces_pin_id`) หรือ "ยกเลิกงานนี้" · **ไม่มีเน็ต** → ข้าม AI ให้พิมพ์เอง
   - payload: `ai_raw` = ค่าที่ AI อ่านเดิม · `contract_no`/`customer_name`/`service_address` = ค่าที่ช่างยืนยัน · `fields_edited` = ช่องที่ต่างจาก `ai_raw` (เฉพาะช่องที่ AI มีค่า)
-  - `BranchPicker` (ในกล่องตรวจข้อมูล): ปุ่มสาขาเรียงแถว (wrap) เฉพาะสาขาในลิงก์ · ค่าเริ่มต้น `lastBranchId` · lookup พบ → ตั้ง `branch_id` ตามทะเบียน (ข้อความ "ตั้งตามทะเบียน") · ช่างกดสาขาอื่น → ข้อความเหลือง "ไม่ตรงทะเบียน · ออฟฟิศจะเห็นป้าย" · ไม่พบ + ยังไม่เลือก → ปุ่มส่งล็อก · ส่งสำเร็จ → `lastBranchId` = สาขานี้ + ดันเข้า `recentBranchIds`
-  - ปุ่มเดียวล่างจอ **"✓ ตรวจแล้ว ส่ง"**: ล็อกจนครบ + บรรทัดใต้ปุ่ม "ยังขาด: …" (รูปการ์ด · รูปหน้าบ้านหรือเหตุผล · เลขสัญญา 7 หลัก · ตัดสินเลขซ้ำ · สาขา · ตำแหน่ง (ไม่มี GPS → "กด แก้ตำแหน่ง")) · ห่างพิกัดอ้างอิง > 3 กม. → dialog ยืนยันอีกครั้งก่อนส่ง · กด → enqueue แล้ว `runSender()` ทันที → **DoneScreen**
-  - **DoneScreen (ส่งแล้ว · รวมหน้าหลักเดิม):** server รับครบ → วงกลม ✓ เขียวใหญ่ "ส่งแล้ว" + เลขสัญญา + ชื่อลูกค้า + สาขา + "ล็อกเครื่องได้" · ยังไม่ครบ → 💾 เหลือง "บันทึกในเครื่องแล้ว · จะส่งให้เองเมื่อมีเน็ต · ห้ามล้างข้อมูลเบราว์เซอร์" · "วันนี้ส่งแล้ว N งาน" · ความคืบหน้าจาก `/api/progress` (แถบรวม + แถวสาขาที่เครื่องนี้เคยส่ง สูงสุด 4) · รายการรอส่ง + ส่งแล้วจาก `listSent()` · ปุ่ม **"📷 งานถัดไป"** → JobScreen ใหม่ (GPS เริ่มใหม่)
-  - `blocked` (เกิดได้เฉพาะ `/pin/central` · `/pin/hub` ได้ 401 `no_session` → ขอ session ใหม่เองเงียบๆ แล้วส่งคิวต่อ) · `employee_inactive` → StartScreen ช่องรหัสพนักงาน + ข้อความ "รหัสพนักงานนี้ใช้ไม่ได้แล้ว — ติดต่อหัวหน้างาน · งานรอส่ง N งานยังอยู่ในเครื่อง"
+  - สาขา **central = `BranchPicker`**: ปุ่มสาขาเรียงแถว (wrap) เฉพาะสาขาในลิงก์ · ค่าเริ่มต้น `lastBranchId` · lookup พบ → ตั้ง `branch_id` ตามทะเบียน · ช่างกดสาขาอื่น → เหลือง "ไม่ตรงทะเบียน · ออฟฟิศจะเห็นป้าย" · ไม่พบ + ยังไม่เลือก → ปุ่มส่งล็อก · ส่งสำเร็จ → `lastBranchId` = สาขานี้
+  - สาขา **hub = `HubBranchBadge`**: ป้าย "📍 สาขา X · HUB.…" + ปุ่ม **"เปลี่ยน"** (dialog 6 สาขา · **เปลี่ยนเฉพาะงานนี้** งานใหม่กลับเป็น `hubBranchId`) · ค่าเริ่มต้น = `hubBranchId` · **lookup พบสาขาอื่นไม่สลับเอง** → เหลือง "ไม่ตรงทะเบียน (ทะเบียน: สาขา Y)" + ปุ่มลัด "ใช้สาขา Y" · ส่งได้ (server ติด `branch_mismatch`)
+  - ปุ่มเดียวล่างจอ **"✓ ตรวจแล้ว ส่ง"**: ล็อกจนครบ + บรรทัดใต้ปุ่ม "ยังขาด: …" (รูปการ์ด · รูปหน้าบ้านหรือเหตุผล · เลขสัญญา 7 หลัก · ตัดสินเลขซ้ำ · สาขา · ตำแหน่ง (ไม่มี GPS → "กด แก้ตำแหน่ง")) · ห่างพิกัดอ้างอิง > 3 กม. → dialog ยืนยันอีกครั้งก่อนส่ง · กด → enqueue แล้ว `runSender()` ทันที → **SavedPopup**
+  - **SavedPopup** (แทน DoneScreen): server รับครบ → ✓ เขียว **"บันทึกเสร็จแล้ว"** + เลขสัญญา + ชื่อลูกค้า · สาขา + ยอดสะสมจาก `PinSubmitRes` **"{ทีม X | HUB.…} เก็บข้อมูลได้แล้ว `team_count` ราย · สาขา Y `branch_count` ราย"** · ยังไม่ครบ (ออฟไลน์/ส่งไม่ผ่าน) → 💾 เหลือง **"บันทึกในเครื่องแล้ว รอส่ง"** ไม่มียอด · ปิดเอง 3 วิ (แถบนับถอยหลัง · `prefers-reduced-motion` = ไม่เคลื่อนไหวแต่ยังปิดเอง) หรือแตะ "ตกลง · เริ่มงานใหม่" / แตะพื้นหลัง → **JobScreen งานใหม่** (GPS เริ่มใหม่ · สาขา = เดิม) · `role="dialog"` + `aria-live="polite"` + focus ปุ่มตกลง · refresh ระหว่าง popup → JobScreen งานใหม่
+  - `blocked` (เกิดได้เฉพาะ `/pin/central` · `/pin/hub` ได้ 401 `no_session` → ขอ session ใหม่เองเงียบๆ แล้วส่งคิวต่อ) · `employee_inactive` → StartScreen ช่องรหัสพนักงาน + "รหัสพนักงานนี้ใช้ไม่ได้แล้ว — ติดต่อหัวหน้างาน · งานรอส่ง N งานยังอยู่ในเครื่อง"
 
 - [ ] **Step 1: เขียน e2e ที่ต้องล้ม:**
-  - `/pin/hub` เปิดครั้งแรก → เห็น JobScreen ทันที (ไม่มีช่องชื่อ/ทีม) → งาน → ปุ่มสาขา 6 ปุ่ม 2 กลุ่ม เรียง ขอนแก่น โคราช อุดรธานี | ภูเก็ต พังงา กระบี่ → ส่ง → mock ได้ POST ที่ไม่มี `team_code`/`tech_name`
-  - ไหลครบ (`/pin/central`) start (พิมพ์ `12345` → เห็น "ทีม C · ชื่อเล่น ✓ ใช่คุณไหม" → ใช่) → job (มุมขวาบน "ทีม C · …") → กด "ตรวจแล้ว ส่ง" → done ด้วย API จำลอง (เห็น "ส่งแล้ว" + เลขสัญญา) → "งานถัดไป" กลับ job → mock ได้ POST pin 1 ครั้ง ข้อมูล `contract_no:'CT26-0001234'` และ **ไม่มี** `team_code`/`tech_name`/`employee_code` ใน payload (server เติม)
-  - `/pin/central` ใส่รหัสที่ mock ตอบ 404 → เห็น "ติดต่อหัวหน้างาน" และปุ่มเริ่มงานไม่โผล่ · ไม่มีปุ่มเลือกทีม A–O และไม่มีช่องชื่อในหน้า
+  - `/pin/hub` เปิดครั้งแรก → StartScreen 6 ปุ่ม 2 กลุ่ม เรียง ขอนแก่น โคราช อุดรธานี | ภูเก็ต พังงา กระบี่ · ไม่มีช่องรหัส/ชื่อ/ทีม · ปุ่มเริ่มล็อกจนเลือก → เลือก "โคราช" → JobScreen ป้าย "สาขาโคราช · HUB.ขอนแก่น" → ส่ง → mock ได้ POST ที่ `branch_id` = โคราช และไม่มี `team_code`/`tech_name`
+  - `/pin/hub` reload วันเดียวกัน → JobScreen ทันที (ไม่ถามสาขา) · ตั้งนาฬิกาเป็นวันถัดไป (เวลาไทย) → StartScreen โดยปุ่ม "โคราช" ถูกเลือกไว้แล้ว
+  - `/pin/hub` กด "เปลี่ยน" → เลือกภูเก็ต → ส่ง → payload `branch_id` = ภูเก็ต · งานใหม่หลัง popup กลับเป็นโคราช · lookup ตอบสาขาอื่น → ป้ายเหลือง "ไม่ตรงทะเบียน" และ `branch_id` ยังเป็นสาขาที่เลือก
+  - ไหลครบ (`/pin/central`) start (พิมพ์ `12345` → "ทีม C · ชื่อเล่น ✓ ใช่คุณไหม" → ใช่) → job → "ตรวจแล้ว ส่ง" → popup "บันทึกเสร็จแล้ว" + "ทีม C เก็บข้อมูลได้แล้ว 128 ราย" + "สาขา… 24 ราย" (ค่าจาก mock) → 3 วิ popup หาย → JobScreen ว่าง (ไม่มีรูป/เลข) · ไม่มีปุ่ม "งานถัดไป" ในหน้า · mock ได้ POST pin 1 ครั้ง **ไม่มี** `team_code`/`tech_name`/`employee_code` ใน payload (server เติม)
+  - reload `/pin/central` หลังเข้าระบบ → JobScreen ทันที · reload ตอน popup ยังขึ้น → JobScreen งานใหม่ ไม่มี popup
+  - `/pin/central` ใส่รหัสที่ mock ตอบ 404 → "ติดต่อหัวหน้างาน" และปุ่มเริ่มงานไม่โผล่ · ไม่มีปุ่มเลือกทีม A–O และไม่มีช่องชื่อ
   - API ตอบ 401 `employee_inactive` ตอนส่ง → กลับหน้าแรกพร้อม "ติดต่อหัวหน้างาน" + "งานรอส่ง 1 งาน"
   - geolocation ถูกปฏิเสธ → ปุ่มส่งล็อก บอก "กด แก้ตำแหน่ง" → เต็มจอ ลากหมุด → "ใช้ตำแหน่งนี้" → ส่งได้ · payload `lat` ไม่ null และ `dragged:true`
   - GPS ดี ไม่แตะแผนที่เลย → ส่งได้ · payload `lat/lng` = fix ที่แม่นที่สุด และ `dragged:false`
-  - AI อ่านชื่อ "ก" แล้วช่างแก้เป็น "ข" → ป้ายช่องเป็น "แก้แล้ว · AI อ่านว่า ก" · payload `customer_name:'ข'` · `ai_raw.customer_name:'ก'` · `fields_edited` มี `customer_name`
-  - ออฟไลน์ (`context.setOffline(true)`) → done แสดง "บันทึกในเครื่องแล้ว" (เหลือง) + "รอส่ง 1" · กลับออนไลน์ → ส่งเอง รอส่ง 0
-  - `/pin/central` mock `identify` ตอบ 429 → เห็น "พัก 15 นาที" และปุ่มตรวจรหัสกดไม่ได้ · หน้าแรกไม่มีช่องรหัสพื้นที่
-  - ลิงก์ `/pin/hub` → ปุ่มสาขาในหน้า "งานนี้" มีแค่ 6 สาขา HUB
-  - งานแรกของเครื่อง + เลขไม่พบในทะเบียน → ปุ่มส่งล็อก บอก "เลือกสาขาของงานนี้ก่อน" · เลือกแล้วส่งได้ · งานถัดไปปุ่มสาขาเลือกค่าเดิมไว้ให้ · เลขพบในทะเบียนสาขาอื่น → ปุ่มสาขาเปลี่ยนตามทะเบียนเอง · ช่างกดเปลี่ยน → เห็นข้อความ "ไม่ตรงทะเบียน · ออฟฟิศจะเห็นป้าย"
+  - AI อ่านชื่อ "ก" แล้วช่างแก้เป็น "ข" → ป้าย "แก้แล้ว · AI อ่านว่า ก" · payload `customer_name:'ข'` · `ai_raw.customer_name:'ก'` · `fields_edited` มี `customer_name`
+  - ออฟไลน์ (`context.setOffline(true)`) → popup เหลือง "บันทึกในเครื่องแล้ว รอส่ง" ไม่มีตัวเลขยอด → JobScreen ใหม่มีป้าย "รอส่ง 1 งาน" · กลับออนไลน์ → ส่งเอง ป้ายหาย
+  - `/pin/central` mock `identify` ตอบ 429 → "พัก 15 นาที" และปุ่มตรวจรหัสกดไม่ได้ · หน้าแรกไม่มีช่องรหัสพื้นที่
+  - central งานแรกของเครื่อง + เลขไม่พบในทะเบียน → ปุ่มส่งล็อก บอก "เลือกสาขาของงานนี้ก่อน" · เลือกแล้วส่งได้ · งานใหม่ปุ่มสาขาเลือกค่าเดิมไว้ให้ · เลขพบในทะเบียนสาขาอื่น → ปุ่มสาขาเปลี่ยนตามทะเบียนเอง · ช่างกดเปลี่ยน → "ไม่ตรงทะเบียน · ออฟฟิศจะเห็นป้าย"
 - [ ] **Step 2:** Run `npm run e2e -- tech-flow` → FAIL
 - [ ] **Step 3:** implement ตาม mockup · Tailwind + CSS variable · ไม่ใช้ไลบรารี UI สำเร็จรูป
 - [ ] **Step 4:** Run → PASS · ตรวจด้วยตาในจอมือถือ 375×812 (browser ของแอป Claude)
@@ -402,19 +411,21 @@ e2e/          tech-flow.spec.ts review-flow.spec.ts
 ### Task 11: หน้าตรวจ
 
 **Files:**
-- Create: `app/review/login/page.tsx`, `app/review/page.tsx`, `components/review/{PinList,PinDetail,Filters,BulkApprove}.tsx`, `e2e/review-flow.spec.ts`
+- Create: `app/review/login/page.tsx`, `app/review/page.tsx`, `components/review/{PinList,PinDetail,Filters,BulkApprove,CoverageTab}.tsx`, `e2e/review-flow.spec.ts`
 
 **Interfaces:**
-- Consumes: `review_pin` RPC (Task 3) · `/api/review/photo`, `/api/review/export` (Task 8) · `getMap` (Task 9) · `PinFlag` (Task 4)
+- Consumes: `review_pin` RPC (Task 3) · `/api/review/photo`, `/api/review/export`, `/api/review/coverage` (Task 8) · `getMap` (Task 9) · `PinFlag` (Task 4)
 - Produces: หน้าตาตาม mockup แท็บ 3
   - ตัวกรอง: พื้นที่ · สาขา · สถานะ · ธง (ทุก `PinFlag` แสดงเป็นป้ายไทย) · รายละเอียดหมุดแสดงช่องใน `fields_edited` เป็น ~~ค่า AI~~ → ค่าที่ช่างแก้ (v2)
   - รายละเอียด: รูปการ์ด + หน้าบ้าน (ผ่าน `/api/review/photo`) · แผนที่ตัวเดียว เลื่อนไปทีละหมุด แสดงหมุดช่าง + พิกัดอ้างอิง + ระยะห่าง · ผู้ปัก (`teamLabel` + ชื่อ · หมุด HUB แสดง "ทีม HUB.ขอนแก่น/ภูเก็ต") / เวลา/ความแม่นยำ
   - ปุ่ม ถูกต้อง · แก้เลขสัญญา/ย้ายหมุด · ปฏิเสธ (ต้องใส่เหตุผล)
   - **ถูกต้องทีละหลายหมุด:** เลือกได้เฉพาะหมุดที่ `flags` ว่าง · สูงสุด 50
   - ปุ่มส่งออก CSV/JSON
+  - **2 แท็บ: "ตรวจหมุด" · "ความครบ"** (v3 · HQ เสนอ · รอเจ้าของยืนยัน) — `CoverageTab`: การ์ดต่อพื้นที่ (ส่วนกลาง · HUB.ขอนแก่น · HUB.ภูเก็ต) แสดง approved / total + แถบ % · แถวสาขากดได้ → รายชื่อสัญญาที่ยังไม่มีหมุด (แสดง 50 แรก + "…และอีก N") + ปุ่มส่งออก CSV · คีย์ลัด J/K/A/E/R ทำงานเฉพาะแท็บตรวจหมุด
+  - หมุดที่รูปถูกลบตามกำหนด 3 เดือน → แสดง "ลบรูปตามกำหนดเก็บ 3 เดือน" แทนรูป
   - **ไม่มีปุ่มเปลี่ยนรหัสพื้นที่** (ตัด 5 ธ.ค. · ไม่มีรหัสพื้นที่แล้ว) · ไม่มีหน้า `/owner` แยก (เจ้าของสั่ง 5 ธ.ค.: หน้าน้อยที่สุด) · ออฟฟิศมี 2 หน้า: login + review
 
-- [ ] **Step 1: e2e ที่ต้องล้ม:** login (ผู้ใช้ทดสอบใน Supabase local) → เห็นหมุด pending · กดถูกต้อง → หายจากตัวกรอง "รอตรวจ" · ปฏิเสธไม่ใส่เหตุผล → ปุ่มกดไม่ได้ · bulk เลือกหมุดที่มีธงไม่ได้ · export ได้ไฟล์ขึ้นต้น BOM
+- [ ] **Step 1: e2e ที่ต้องล้ม:** (v3) แท็บความครบ: approve 1 หมุด → ตัวเลขสาขานั้น +1 · กดสาขา → เลขสัญญาที่ approve แล้วไม่อยู่ในรายชื่อยังไม่มีหมุด · login (ผู้ใช้ทดสอบใน Supabase local) → เห็นหมุด pending · กดถูกต้อง → หายจากตัวกรอง "รอตรวจ" · ปฏิเสธไม่ใส่เหตุผล → ปุ่มกดไม่ได้ · bulk เลือกหมุดที่มีธงไม่ได้ · export ได้ไฟล์ขึ้นต้น BOM
 - [ ] **Step 2:** Run → FAIL
 - [ ] **Step 3:** implement
 - [ ] **Step 4:** Run → PASS
@@ -527,4 +538,4 @@ e2e/          tech-flow.spec.ts review-flow.spec.ts
 - [ ] **Step 5:** ตรวจว่านำเข้า `technicians` แล้ว (นับคน active ตรงกับข้อมูลทีม 2027 · ลองรหัสสมมติไม่ผ่าน) · ไม่มีรหัสพื้นที่ให้ตั้ง → ประกาศ LINE (Task 16) → ปล่อย D4 12:00
 - [ ] **Step 6:** push / merge ทุก branch เมื่อเจ้าของยืนยันเท่านั้น · อัปเดต `task.md`
 
-**ถ้าไม่ทัน ตัดตามลำดับ (spec §16):** แถบความคืบหน้า (Task 6 progress + ขั้น 3) → เตือนระยะห่าง (`far_from_reference`) → ปุ่มส่งออก (ใช้สคริปต์แทน) · **ห้ามตัด:** รหัสพนักงาน/สิทธิ์/rate limit (Task 3, 5), คิวออฟไลน์ (Task 9), หน้าตรวจขั้นพื้นฐาน (Task 8, 11)
+**ถ้าไม่ทัน ตัดตามลำดับ (spec §16):** แท็บ "ความครบ" (Task 8 coverage + Task 11 CoverageTab · ยอดสะสมใน popup คงไว้) → เตือนระยะห่าง (`far_from_reference`) → ปุ่มส่งออก (ใช้สคริปต์แทน) · **ห้ามตัด:** รหัสพนักงาน/สิทธิ์/rate limit (Task 3, 5), คิวออฟไลน์ (Task 9), หน้าตรวจขั้นพื้นฐาน (Task 8, 11)
