@@ -157,6 +157,7 @@ e2e/          tech-flow.spec.ts review-flow.spec.ts
   - `pin_reviews(id, pin_id fk, action text check in ('approve','edit','reject'), old_data jsonb, new_data jsonb, by uuid, at timestamptz)`
   - `reviewers(user_id uuid pk fk auth.users, display_name, role text check in ('reviewer','owner'), areas text[], branches uuid[])`
   - `rate_limits(key text, window_start timestamptz, count int, pk(key, window_start))`
+  - `lookup_stats(day date, link_group text, ip_hash text, sid text, total int default 0, found int default 0, not_found int default 0, pk(day, link_group, ip_hash, sid))` — นับการค้นเลขสัญญารายวัน ไม่มีคอลัมน์เลขสัญญา/ชื่อ · RLS: anon/authenticated อ่านไม่ได้ (เขียนผ่าน service role · ดูผ่าน SQL ของผู้ดูแล) · ลบแถวเก่ากว่า 90 วัน (job เดียวกับล้าง `rate_limits`)
   - SQL `is_reviewer_for(p_branch uuid) returns boolean` (SECURITY DEFINER, `search_path` ตายตัว)
   - SQL `review_pin(p_pin uuid, p_action text, p_patch jsonb, p_note text) returns pins` — ตรวจสิทธิ์ด้วย `is_reviewer_for` · เขียน `pin_reviews` · approve แล้วหมุด `approved` เดิมของ contract_no เดียวกัน → `superseded` · reject ต้องมี note
   - unique partial index: `pins(contract_no) where status = 'approved'`
@@ -221,11 +222,12 @@ e2e/          tech-flow.spec.ts review-flow.spec.ts
   - `signSession(s: TechSession): string` / `readSession(cookie: string | undefined): TechSession | null` — HMAC-SHA256 ด้วย `SESSION_SECRET` · `TechSession = { group: 'central'|'hub'; sid: string; rotatedAt: string; exp: number }` · อายุ **90 วัน**
   - `requireTechSession(req: Request): Promise<TechSession>` — cookie ไม่มี/ปลอม/หมดอายุ/`rotatedAt` ไม่ตรง `link_groups.code_rotated_at` → throw `HttpError(401, 'code_changed' | 'no_session')`
   - `checkRate(key: string, limit: number, windowSec: number): Promise<void>` — นับในตาราง `rate_limits` · เกิน → `HttpError(429)`
+  - `recordLookup(s: TechSession, ip: string, found: boolean): Promise<void>` — upsert +1 ใน `lookup_stats` (`ip_hash` = HMAC-SHA256(ip, `SESSION_SECRET`)) · **ห้ามรับ/เก็บเลขสัญญาหรือชื่อ** · เขียนไม่สำเร็จต้องไม่ทำให้ lookup ล้ม (log error แล้วไปต่อ) · เหตุผล: เจ้าของรับความเสี่ยง 5 ธ.ค. ว่าลิงก์ HUB ไม่มีรหัสแต่ lookup ส่งชื่อลูกค้า → ต้องตรวจการไล่ค้นได้ (spec §13)
   - ค่าคงที่: ใส่รหัสผิด **5 ครั้ง / 15 นาที / IP** · ค้นเลขสัญญา **60 ครั้ง / ชม. / sid** · อ่านการ์ด **120 / วัน / sid** · ส่งหมุด **200 / วัน / sid** · presign **400 / วัน / sid**
   - **ลิงก์ที่ไม่มีรหัส (`hub` · `access_code_hash is null` · เจ้าของตัดสิน 5 ธ.ค.)** ใช้ด่านแทนรหัส: เปิด session ใหม่ **10 ครั้ง / วัน / IP** · ทุกตัวนับข้างบนนับซ้ำอีกชุดต่อ IP (key `ip:<ip>:…`) ด้วยเพดาน ×3 ของค่าต่อ sid (หลายเครื่องในสาขาเดียวอาจใช้ IP เดียวกัน) · เกินอันใดอันหนึ่ง → 429 · `requireTechSession` ไม่เช็ก `code_rotated_at` ของลิงก์ที่ไม่มีรหัส
   - `POST /api/session` body `{group, code?}` (ลิงก์ไม่มีรหัส: ไม่ต้องส่ง `code`) → 200 + `Set-Cookie: pin_session=…; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=7776000`
 
-- [ ] **Step 1: test ที่ต้องล้ม:** รหัสถูก → cookie อ่านกลับได้ group ตรง · รหัสผิด → 401 · ผิดครั้งที่ 6 ใน 15 นาที → 429 · cookie ที่แก้ 1 ตัวอักษร → `readSession` = null · เปลี่ยน `code_rotated_at` แล้วเรียก `requireTechSession` → 401 `code_changed` · `exp` ผ่านไปแล้ว → null · `hub` ไม่ส่ง `code` → 200 · `hub` เปิด session ครั้งที่ 11 ใน 1 วันจาก IP เดียว → 429 · `central` ไม่ส่ง `code` → 401 · ค้นเลขสัญญาจาก `hub` หลาย sid แต่ IP เดียวเกินเพดานต่อ IP → 429
+- [ ] **Step 1: test ที่ต้องล้ม:** รหัสถูก → cookie อ่านกลับได้ group ตรง · รหัสผิด → 401 · ผิดครั้งที่ 6 ใน 15 นาที → 429 · cookie ที่แก้ 1 ตัวอักษร → `readSession` = null · เปลี่ยน `code_rotated_at` แล้วเรียก `requireTechSession` → 401 `code_changed` · `exp` ผ่านไปแล้ว → null · `hub` ไม่ส่ง `code` → 200 · `hub` เปิด session ครั้งที่ 11 ใน 1 วันจาก IP เดียว → 429 · `central` ไม่ส่ง `code` → 401 · ค้นเลขสัญญาจาก `hub` หลาย sid แต่ IP เดียวเกินเพดานต่อ IP → 429 · `recordLookup` 3 ครั้ง (พบ 1 ไม่พบ 2) → แถวเดียว total 3 / found 1 / not_found 2 · แถวไม่มีเลขสัญญา และ `ip_hash` ≠ IP ตรง
 - [ ] **Step 2:** Run → FAIL
 - [ ] **Step 3:** implement · `supabaseAdmin()` ใช้ service role เฉพาะฝั่ง server (`import 'server-only'`)
 - [ ] **Step 4:** Run → PASS
@@ -250,6 +252,7 @@ e2e/          tech-flow.spec.ts review-flow.spec.ts
   - lookup เลขของสาขา HUB จาก session `central` → `{found:false}`
   - lookup พบ → response **ไม่มี key ชื่อ** `value`, `value_total`, `price`, `phone` (ตรวจ `Object.keys`)
   - lookup ครั้งที่ 61 ใน 1 ชม. → 429
+  - lookup ทุกครั้ง (ทั้งพบ/ไม่พบ) เรียก `recordLookup` (Task 5) · ถูก 429 ไม่นับ
   - ส่งหมุด `client_uuid` เดิม 2 ครั้ง → แถวใน `pins` = 1 · response ครั้งที่ 2 `id` เดิม
   - ส่งหมุดเลขเดียวกันคนละ `client_uuid` → 2 แถว ตัวที่ 2 มีธง `duplicate_contract`
   - `objectExists` คืน false → ธง `photo_missing` และ status 200

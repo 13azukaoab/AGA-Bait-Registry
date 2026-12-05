@@ -253,6 +253,7 @@
 | ตาราง | ฟิลด์หลัก |
 |---|---|
 | `areas` | code (`central`/`hub_phuket`/`hub_khonkaen`), name, link_group (`central`/`hub`) |
+| `lookup_stats` | day, link_group, ip_hash (HMAC ของ IP · ไม่เก็บ IP ตรง), sid, total, found, not_found — **นับอย่างเดียว ไม่มีเลขสัญญา/ชื่อ** · เก็บ 90 วัน · ไว้ดูการไล่ค้น (ความเสี่ยงที่เจ้าของรับ 5 ธ.ค.) |
 | `link_groups` | code (`central`/`hub`), access_code_hash (**null = ไม่ต้องใส่รหัส** · hub เป็น null ตั้งแต่ 5 ธ.ค.), code_rotated_at |
 | `branches` | id, area_code, name (สะกดตรง Registry/Dashboard) |
 | `reference_contracts` | contract_no (unique), pc_no, area_code, branch_id, customer_name, service_address, tier, term, sale_type, start_date, end_date, ref_lat, ref_lng, ref_precision, source (`registry`/`excel`), imported_at — **ไม่มีราคา ไม่มีเบอร์โทร** |
@@ -261,6 +262,8 @@
 | `reviewers` | user_id, display_name, role (`reviewer`/`owner`), areas, branches (ว่าง = ทั้งพื้นที่) — **(HQ ตัดสิน) RLS รองรับระดับสาขาตั้งแต่แรก** เปลี่ยนทีหลังไม่ต้อง migration |
 
 **สิทธิ์:** RLS เปิดทุกตาราง · ฝั่งช่างไม่ได้ต่อฐานข้อมูลตรง — ผ่าน API route ของ Next.js ที่ตรวจ session พื้นที่ (cookie ลงลายเซ็น อายุจำกัด · ส่วนกลาง: ออกให้หลังใส่รหัสถูก · HUB: ออกให้ตอนเปิดลิงก์ ไม่ถามรหัส) แล้วเขียนด้วย service role เฉพาะสิ่งที่อนุญาต · anon อ่านอะไรไม่ได้เลย · ผู้ตรวจอ่าน/แก้ผ่าน RLS ตามพื้นที่ของตัวเอง · rate limit: ใส่รหัสผิด, ค้นเลขสัญญา, ส่งหมุด · **ลิงก์ HUB นับทั้งต่อเครื่อง (session) และต่อ IP** + จำกัดการเปิด session ใหม่ต่อ IP (กันคนล้าง cookie แล้วเริ่มใหม่) · จำกัดขนาดรูปตอนขอ URL อัปโหลด
+
+**เจ้าของรับความเสี่ยง 5 ธ.ค. 2026: ลิงก์ HUB ไม่มีรหัสและ lookup ส่งชื่อลูกค้ากลับ** (HQ แจ้งแล้วว่าใครได้ลิงก์ไปไล่ค้นเลขสัญญาแล้วเห็นชื่อลูกค้าได้ · rate limit แค่ทำให้ช้าลง · เจ้าของเลือกโชว์ชื่อเหมือนเดิม ไม่ใช้ข้อเสนอซ่อนชื่อ) · **เฝ้าดู:** ระบบนับการค้นต่อ IP/เครื่องเป็นรายวัน (นับอย่างเดียว ไม่เก็บเลขสัญญาหรือชื่อ · ตาราง `lookup_stats` §13) · **ทางถอย:** ถ้าพบการไล่ค้นผิดปกติ (ค้นเยอะ / ไม่พบเยอะผิดสังเกต) → เปิดรหัสลิงก์ HUB กลับ (ตั้ง `link_groups.access_code_hash` ของ hub ด้วยปุ่มเปลี่ยนรหัส) และ/หรือเปลี่ยน lookup ของ HUB ให้ตอบแค่ "พบ/ไม่พบ" ไม่ส่งชื่อ
 
 ---
 
