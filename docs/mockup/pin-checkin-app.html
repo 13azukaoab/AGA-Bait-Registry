@@ -52,9 +52,19 @@ button,input,select{font:inherit;color:inherit}
 .scr{display:none;flex:1;flex-direction:column;min-height:100dvh}
 .scr.on{display:flex}
 /* ป้ายข้อมูลสมมติ + เมนูเดโม */
-#demo{position:fixed;left:8px;bottom:calc(140px + env(safe-area-inset-bottom));z-index:90;font-size:11.5px;font-weight:600;padding:3px 9px;border-radius:99px;background:var(--warn-soft);color:var(--warn);border:1px solid var(--warn);cursor:pointer;opacity:.9}
-#demomenu{position:fixed;right:8px;bottom:44px;z-index:91;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:12px;width:260px;box-shadow:0 8px 24px var(--shade);font-size:13.5px}
+/* ปุ่ม/เมนูเดโมยึดขอบซ้ายของกรอบแอป (ไม่ใช่ขอบจอ) → อยู่ในจอเต็มเสมอทุกความกว้าง */
+:root{--demo-left:max(8px,calc((100vw - 430px) / 2 + 8px))}
+body:has(#app.wide){--demo-left:max(8px,calc((100vw - 1180px) / 2 + 8px))}
+#demo{position:fixed;left:var(--demo-left);bottom:calc(140px + env(safe-area-inset-bottom));white-space:nowrap;max-width:calc(100vw - 16px);z-index:90;font-size:11.5px;font-weight:600;padding:3px 9px;border-radius:99px;background:var(--warn-soft);color:var(--warn);border:1px solid var(--warn);cursor:pointer;opacity:.9}
+#demomenu{position:fixed;left:var(--demo-left);bottom:calc(172px + env(safe-area-inset-bottom));max-width:calc(100vw - 16px);max-height:calc(100dvh - 190px);overflow:auto;z-index:91;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:12px;width:260px;box-shadow:0 8px 24px var(--shade);font-size:13.5px}
 #demomenu[hidden]{display:none}
+.demoswitch{border:1.5px dashed var(--warn);border-radius:12px;padding:8px 10px;margin-bottom:14px;background:var(--warn-soft)}
+.demoswitch .r1{display:flex;align-items:center;gap:8px}
+.demoswitch .r1 b{font-size:13.5px;color:var(--warn);white-space:nowrap}
+.demoswitch .seg2{display:flex;gap:6px;flex:1}
+.demoswitch .seg2 button{flex:1;min-height:44px;border:1px solid var(--border);border-radius:10px;background:var(--surface);color:var(--fg);font-weight:700;font-size:14px;cursor:pointer}
+.demoswitch .seg2 button.on{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
+.demoswitch small{display:block;color:var(--fg-muted);font-size:12px;margin-top:5px}
 #demomenu b{display:block;margin:6px 0 4px}
 #demomenu .seg{display:flex;gap:4px;flex-wrap:wrap}
 #demomenu .seg button{flex:1;min-height:36px;border:1px solid var(--border);border-radius:8px;background:var(--surface-2);cursor:pointer;font-size:12.5px}
@@ -254,6 +264,10 @@ label.f{display:block;font-size:13.5px;color:var(--fg-muted);margin:12px 0 5px}
       <div style="font-size:44px;line-height:1.1">📍</div>
       <div style="font-size:21px;font-weight:700">ปักหมุด Check-in งาน</div>
       <div style="color:var(--fg-muted);font-size:13.5px" id="linksub"></div>
+    </div>
+    <div class="demoswitch" role="group" aria-label="สลับแบบเดโม">
+      <div class="r1"><b>ดูแบบ:</b><div class="seg2" id="demolink"><button data-val="hub">HUB</button><button data-val="central">ส่วนกลาง</button></div></div>
+      <small>แถบนี้มีเฉพาะเดโม · ระบบจริงไม่มี — ช่าง HUB กับส่วนกลางได้คนละลิงก์</small>
     </div>
     <div class="banner bad" id="empgone" hidden><div class="ic">⛔</div><div><b>รหัสพนักงานนี้ใช้ไม่ได้แล้ว</b><small>ติดต่อหัวหน้างาน · งานที่รอส่งยังอยู่ในเครื่อง ไม่หาย</small></div></div>
     <div id="profileblock">
@@ -824,9 +838,12 @@ document.querySelectorAll('#demomenu .seg[data-k]').forEach(seg=>seg.addEventLis
   if(seg.dataset.k==='gps'&&S.job){stopGps();S.job.gps={best:null,watch:null,timers:[],started:Date.now(),done:false};S.job.dragged=false;startGps();drawPin();setSendUI();}
 }));
 $('dm-gone').onclick=()=>{$('demomenu').hidden=true;if(isHub()||!S.profile){toast('ใช้กับลิงก์ส่วนกลางหลังเริ่มใช้งาน');return;}openStart('gone');};
-$('dm-link').addEventListener('click',e=>{const b=e.target.closest('[data-val]');if(!b||b.dataset.val===S.link)return;S.link=b.dataset.val;
-  $('dm-link').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));$('demomenu').hidden=true;closePop(false);stopGps();S.job=null;S.profile=null;S.lastBranch='';S.hubBranch='';
-  openStart('first');toast(isHub()?'ลิงก์ HUB: เลือกสาขาที่ไป ไม่ต้องใส่รหัส':'ลิงก์ส่วนกลาง: ใส่รหัสพนักงาน ระบบรู้ทีมเอง');});
+// สลับลิงก์เดโม (เมนู ⚙ หรือแถบ "ดูแบบ" บนหน้า ①) · ระบบจริงไม่มี — คนละลิงก์
+function syncDemoLink(){document.querySelectorAll('#dm-link [data-val],#demolink [data-val]').forEach(x=>x.classList.toggle('on',x.dataset.val===S.link));}
+function setDemoLink(v){if(v===S.link)return;S.link=v;syncDemoLink();$('demomenu').hidden=true;closePop(false);stopGps();S.job=null;S.profile=null;S.lastBranch='';S.hubBranch='';
+  openStart('first');toast(isHub()?'ลิงก์ HUB: เลือกสาขาที่ไป ไม่ต้องใส่รหัส':'ลิงก์ส่วนกลาง: ใส่รหัสพนักงาน ระบบรู้ทีมเอง');}
+['dm-link','demolink'].forEach(id=>$(id).addEventListener('click',e=>{const b=e.target.closest('[data-val]');if(b)setDemoLink(b.dataset.val);}));
+syncDemoLink();
 // เปิดลิงก์ใหม่ = จำการเข้าระบบ → หน้า 2 งานใหม่ (ไม่กลับไป popup เดิม · งานที่ยังไม่กดส่งไม่เก็บ)
 function reopenLink(){$('demomenu').hidden=true;closePop(false);closeFs();stopGps();S.job=null;
   if(S.demo.net==='off'){const q=S.queue.length;$('nonetq').hidden=!q;$('nonetq').innerHTML=q?`<span class="ic">💾</span><div><b>มีงานรอส่ง ${q} งาน · ยังอยู่ในเครื่อง</b><small>มีเน็ตแล้วระบบส่งให้เอง</small></div>`:'';nav('nonet');return;}
