@@ -11,19 +11,19 @@
   "dir": "ltr",
   "icons": [
     {
-      "src": "/icons/icon-192.3766d0db.png",
+      "src": "/icons/icon-192.879fcf57.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/icons/icon-512.3766d0db.png",
+      "src": "/icons/icon-512.879fcf57.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/icons/icon-maskable-512.3766d0db.png",
+      "src": "/icons/icon-maskable-512.879fcf57.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
