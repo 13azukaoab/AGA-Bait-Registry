@@ -9,8 +9,11 @@
 <!--
   Full mockup แบบกดได้จริง — ปักหมุด Check-in งาน (AGA-Bait-Pin-Checkin)
   ข้อมูลทั้งหมดเป็นข้อมูลสมมติ · ไม่ส่งข้อมูลออกนอกเครื่อง · ไม่มี backend
-  ไหล: ช่าง เริ่มใช้งาน → หน้าหลัก → งานนี้ → ส่งแล้วกลับหน้าหลัก · ออฟฟิศ login → หน้าตรวจ
-  หน้า "งานนี้" มีสวิตช์ 2 แบบ: A-ปรับ (ปุ่มเดียวติดล่าง ทำทีละขั้น) · B-เล็ก (แผนที่เล็กบน + เต็มจอตอนปัก)
+  v2 (เจ้าของ 5 ธ.ค. "ลอง A + B และหน้าขอ มี แค่ 1-3"): ช่างเหลือ 3 หน้า · แทนการเทียบ A-ปรับ / B-เล็ก เดิม
+    1 เริ่มใช้งาน (ส่วนกลาง = รหัสพนักงาน · HUB ไม่มีหน้านี้ เข้าหน้า 2 เลย)
+    2 งานนี้ หน้าเดียว: แผนที่เล็กบน (หมุดอัตโนมัติจาก GPS) + รูปการ์ด/รูปหน้าบ้านคู่กัน + กล่องตรวจข้อมูลที่ AI กรอก พิมพ์แก้ได้ทุกช่อง → ปุ่ม "ตรวจแล้ว ส่ง"
+    3 ส่งแล้ว: ✓ ใหญ่ + เลขสัญญา/ชื่อ + ยอดวันนี้ + ปุ่ม "งานถัดไป" (หน้าหลักเดิมรวมเข้าหน้านี้)
+  กรณีพิเศษ (เลขซ้ำ / ไม่มีเน็ต / ข้ามรูปบ้าน / GPS อ่อน / รหัสไม่พบ / ล็อก) เป็นสถานะในหน้าเดิม ไม่แยกหน้า · ออฟฟิศ login → หน้าตรวจ
   GPS: ใช้ navigator.geolocation จริงถ้าได้ (ต้องเปิดผ่าน https/localhost) ไม่ได้ = จำลอง · แผนที่: ภาพจำลองลากหมุดได้
   เมนูเดโม: แตะป้าย "ข้อมูลสมมติ" มุมจอ (สลับ GPS / เน็ต / ล้างข้อมูล)
 -->
@@ -45,7 +48,7 @@ button,input,select{font:inherit;color:inherit}
 .scr{display:none;flex:1;flex-direction:column;min-height:100dvh}
 .scr.on{display:flex}
 /* ป้ายข้อมูลสมมติ + เมนูเดโม */
-#demo{position:fixed;left:8px;bottom:calc(92px + env(safe-area-inset-bottom));z-index:90;font-size:11.5px;font-weight:600;padding:3px 9px;border-radius:99px;background:var(--warn-soft);color:var(--warn);border:1px solid var(--warn);cursor:pointer;opacity:.9}
+#demo{position:fixed;left:8px;bottom:calc(140px + env(safe-area-inset-bottom));z-index:90;font-size:11.5px;font-weight:600;padding:3px 9px;border-radius:99px;background:var(--warn-soft);color:var(--warn);border:1px solid var(--warn);cursor:pointer;opacity:.9}
 #demomenu{position:fixed;right:8px;bottom:44px;z-index:91;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:12px;width:260px;box-shadow:0 8px 24px var(--shade);font-size:13.5px}
 #demomenu[hidden]{display:none}
 #demomenu b{display:block;margin:6px 0 4px}
@@ -117,39 +120,42 @@ label.f{display:block;font-size:13.5px;color:var(--fg-muted);margin:12px 0 5px}
 .gpsb.y i{animation:blink 1s ease-in-out infinite alternate}
 @keyframes blink{to{opacity:.25}}
 @media (prefers-reduced-motion:reduce){.gpsb.y i{animation:none}}
-/* สวิตช์แบบ */
-.vsw{display:inline-flex;border:1px solid var(--border-strong);border-radius:9px;overflow:hidden;flex:none}
-.vsw button{border:0;background:var(--surface);min-height:34px;padding:0 9px;font-size:12px;font-weight:600;cursor:pointer;color:var(--fg-muted)}
-.vsw button.on{background:var(--accent);color:var(--accent-fg)}
-/* ขั้นตอน (A-ปรับ) */
-.step{background:var(--surface);border:1px solid var(--border);border-radius:14px;margin-bottom:10px;overflow:hidden}
-.step .sh{display:flex;align-items:center;gap:10px;padding:12px 14px;min-height:56px}
-.step .no{width:26px;height:26px;border-radius:50%;background:var(--surface-3);color:var(--fg-muted);font-weight:700;font-size:13px;display:inline-flex;align-items:center;justify-content:center;flex:none}
-.step.cur .no{background:var(--accent);color:var(--accent-fg)}
-.step.done .no{background:var(--ok);color:var(--ok-fg)}
-.step .st{font-weight:700}
-.step .sub{font-size:13px;color:var(--fg-muted);font-weight:400;display:block;line-height:1.3}
-.step .thumb{width:44px;height:44px;border-radius:8px;object-fit:cover;margin-left:auto;border:1px solid var(--border);flex:none}
-.step .sb{padding:0 14px 14px}
-.step:not(.cur) .sb{display:none}
-.step.todo{opacity:.6}
-.step.done .sh{cursor:pointer}
+/* หน้า 2: รูปคู่ + กล่องตรวจข้อมูล */
 .photo{width:100%;border-radius:12px;display:block;border:1px solid var(--border);background:var(--surface-3);aspect-ratio:4/3;object-fit:cover}
-.photo.card43{aspect-ratio:16/9}
 .reading{position:relative}
 .reading::after{content:"กำลังอ่านการ์ด…";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.45);color:#fff;font-weight:700;border-radius:12px}
+.ph2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pbox{position:relative;width:100%;aspect-ratio:1/1;border:2px dashed var(--accent);border-radius:14px;background:var(--accent-soft);color:var(--accent);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;cursor:pointer;padding:8px;text-align:center;font-size:14.5px}
+.pbox .ic{font-size:30px;line-height:1.1}
+.pbox small{font-size:12.5px;font-weight:400}
+.pbox.has{border:1px solid var(--border);padding:0;background:var(--surface-3);overflow:hidden}
+.pbox.has img{width:100%;height:100%;object-fit:cover;border-radius:12px}
+.pbox .cap{position:absolute;left:0;right:0;bottom:0;background:rgba(0,0,0,.55);color:#fff;font-size:12.5px;padding:3px 8px;text-align:left;border-radius:0 0 12px 12px}
+.pbox.skip{border-color:var(--warn);background:var(--warn-soft);color:var(--warn)}
+.plinks{display:flex;justify-content:space-between;flex-wrap:wrap}
+.plinks .lnk{min-height:40px;font-size:13px;padding:0 2px}
 .match{margin-top:8px;font-size:13.5px;border-radius:10px;padding:9px 11px;display:flex;gap:8px}
 .match.ok{background:var(--ok-soft);color:var(--ok)}
 .match.w{background:var(--warn-soft);color:var(--warn)}
 .match.b{background:var(--danger-soft);color:var(--danger)}
-.match .acts{display:flex;gap:6px;margin-top:6px}
-.match .acts button{min-height:40px;border-radius:9px;border:1px solid currentColor;background:var(--surface);color:inherit;padding:0 10px;cursor:pointer;font-weight:600}
+.match .acts{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}
+.match .acts button{min-height:44px;border-radius:9px;border:1px solid currentColor;background:var(--surface);color:inherit;padding:0 12px;cursor:pointer;font-weight:600}
 .ctrow{display:flex;gap:6px}
 .ctrow select{width:110px;flex:none}
 .ctrow input{letter-spacing:2px}
-.tile{border:2px dashed var(--accent);border-radius:14px;background:var(--accent-soft);color:var(--accent);padding:16px;display:flex;gap:12px;align-items:center;cursor:pointer;width:100%;text-align:left;min-height:64px}
-.tile .ic{font-size:26px}
-.tile small{display:block;font-weight:400;font-size:13px}
+.in.ed{border-color:var(--warn);background:var(--warn-soft)}
+.tg{display:inline-block;font-size:11.5px;font-weight:600;padding:1px 8px;border-radius:99px;margin-left:6px;vertical-align:1px}
+.tg.ai{background:var(--ok-soft);color:var(--ok)}.tg.ed{background:var(--warn-soft);color:var(--warn)}.tg.man{background:var(--surface-3);color:var(--fg-muted)}
+.chkh{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:16px}
+.legend{font-size:12.5px;color:var(--fg-muted);margin-top:12px;line-height:1.9}
+/* หน้า 3: ส่งแล้ว */
+.dn{text-align:center;border-radius:16px;padding:18px 14px;margin-bottom:12px;border:1.5px solid}
+.dn.ok{background:var(--ok-soft);border-color:var(--ok)}.dn.wq{background:var(--warn-soft);border-color:var(--warn)}
+.dn .ic{width:76px;height:76px;border-radius:50%;margin:0 auto 6px;display:flex;align-items:center;justify-content:center;font-size:40px;font-weight:700}
+.dn.ok .ic{background:var(--ok);color:var(--ok-fg)}.dn.wq .ic{background:var(--warn);color:#fff}
+.dn .h{font-size:22px;font-weight:700}.dn.ok .h{color:var(--ok)}.dn.wq .h{color:var(--warn)}
+.dn .ct{font-size:19px;font-weight:700;letter-spacing:1px;margin-top:4px}
+.dn small{display:block;color:var(--fg-muted);font-size:13px;margin-top:6px}
 /* แผนที่จำลอง (ภาพดาวเทียม) */
 .map{position:relative;height:260px;border-radius:12px;overflow:hidden;touch-action:none;user-select:none;border:1px solid var(--border-strong);
   background:radial-gradient(circle at 18% 22%,var(--sat-tree) 0 22px,transparent 23px),radial-gradient(circle at 82% 70%,var(--sat-tree) 0 28px,transparent 29px),radial-gradient(circle at 60% 12%,var(--sat-tree) 0 16px,transparent 17px),radial-gradient(circle at 35% 88%,var(--sat-tree) 0 20px,transparent 21px),repeating-linear-gradient(35deg,var(--sat-ground) 0 9px,var(--sat-ground-2) 9px 13px)}
@@ -167,17 +173,11 @@ label.f{display:block;font-size:13.5px;color:var(--fg-muted);margin:12px 0 5px}
 .map .lbl{position:absolute;left:6px;bottom:6px;font-size:11.5px;background:var(--sat-label-bg);color:var(--sat-label);padding:2px 7px;border-radius:6px;pointer-events:none;z-index:4}
 .map .exp{position:absolute;right:6px;bottom:6px;z-index:5;min-width:48px;min-height:44px;border:0;border-radius:10px;background:var(--sat-label-bg);color:var(--sat-label);cursor:pointer;font-size:13.5px;padding:0 10px}
 .map [hidden]{display:none}
-.maphint{font-size:13px;color:var(--fg-muted);margin-top:6px}
-/* B-เล็ก */
+.map.lock .pin{pointer-events:none;cursor:default}
+/* แผนที่เล็กบนหน้า 2 + เต็มจอ (แก้ตำแหน่ง) */
 .vb-top{position:relative;flex:none}
-.vb-top .map{height:200px;border-radius:0;border:0;border-bottom:1px solid var(--border-strong)}
+.vb-top .map{height:170px;border-radius:0;border:0;border-bottom:1px solid var(--border-strong)}
 .vb-top .gpsline{position:absolute;left:8px;top:8px;z-index:6}
-.vb-sheet{flex:1;padding:12px 14px 18px;border-radius:16px 16px 0 0;margin-top:-12px;background:var(--bg);position:relative;z-index:7;box-shadow:0 -4px 12px var(--sat-shadow)}
-.vb-sheet::before{content:"";display:block;width:40px;height:4px;border-radius:4px;background:var(--border-strong);margin:0 auto 10px}
-.sec-h{display:flex;align-items:center;gap:8px;font-weight:700;margin:16px 0 8px}
-.sec-h:first-of-type{margin-top:4px}
-.sec-h .no{width:24px;height:24px;border-radius:50%;background:var(--accent);color:var(--accent-fg);font-size:12.5px;display:inline-flex;align-items:center;justify-content:center}
-.sec-h .ck{margin-left:auto;color:var(--ok)}
 #fs{position:fixed;inset:0;z-index:60;background:var(--bg);display:flex;flex-direction:column;max-width:430px;margin:0 auto}
 #fs[hidden]{display:none}
 #fs .fsmap{flex:1;position:relative}
@@ -239,68 +239,41 @@ label.f{display:block;font-size:13.5px;color:var(--fg-muted);margin:12px 0 5px}
   <div class="ft"><button class="btn big" id="startbtn">เริ่มใช้งาน</button></div>
 </section>
 
-<!-- ============ ช่าง 2: หน้าหลัก ============ -->
-<section class="scr" id="s-home">
-  <div class="hd"><span class="t">📍 ปักหมุดงาน</span><button class="r lnk" id="whobtn" style="color:var(--fg-muted);text-align:right;line-height:1.3"></button></div>
+<!-- ============ ช่าง 2: งานนี้ (หน้าเดียว · รวม A+B) ============ -->
+<section class="scr" id="s-job">
+  <div class="hd"><span class="t">📍 งานนี้</span><span class="chip ok" id="todaychip">วันนี้ 0</span><button class="r lnk whob"></button><button class="iconbtn" id="clearjob" aria-label="ล้างงานนี้ เริ่มใหม่" title="ล้างงานนี้">↺</button></div>
+  <div class="vb-top" id="mapTop"><span class="gpsb y gpsline" id="gpsTop"><i></i>กำลังหาตำแหน่ง…</span></div>
   <div class="bd">
-    <div id="homebanner"></div>
-    <div class="today"><span>วันนี้ส่งแล้ว</span><span class="n" id="todayn">0</span><span>งาน <span id="todaychk" hidden style="color:var(--ok);font-weight:700">✓</span></span></div>
+    <div class="ph2"><div id="boxCard"></div><div id="boxHouse"></div></div>
+    <div class="card" id="chk" style="margin-top:6px"></div>
+  </div>
+  <div class="ft">
+    <button class="btn big ok" id="sendbtn">✓ ตรวจแล้ว ส่ง</button>
+    <div class="hint" id="sendwhy" style="text-align:center" hidden></div>
+  </div>
+</section>
+
+<!-- ============ ช่าง 3: ส่งแล้ว (รวมหน้าหลักเดิม) ============ -->
+<section class="scr" id="s-done">
+  <div class="hd"><span class="t">📍 ปักหมุดงาน</span><button class="r lnk whob"></button></div>
+  <div class="bd">
+    <div id="donebig"></div>
+    <div class="today"><span>วันนี้ส่งแล้ว</span><span class="n" id="todayn">0</span><span>งาน</span></div>
     <div class="card"><div style="display:flex;justify-content:space-between;font-size:14px"><b id="progtitle">ปักแล้ว</b><span><b id="progn">0</b> / <span id="progm">0</span> ราย</span></div><div class="bar"><i id="progbar" style="width:0"></i></div><div id="progbr"></div><div class="hint">นับอย่างเดียว ไม่แสดงรายชื่อลูกค้า</div></div>
     <div id="queuebox"></div>
     <div class="listh"><span>ส่งแล้วจากเครื่องนี้</span><span style="font-weight:400;color:var(--fg-muted)">ล่าสุดก่อน</span></div>
     <div id="sentlist"></div>
     <div style="text-align:center;margin-top:18px"><button class="lnk muted" data-nav="login">สำหรับออฟฟิศ: เข้าสู่ระบบผู้ตรวจ → <small>(ทางลัดใน mockup)</small></button></div>
   </div>
-  <div class="ft"><button class="btn big" id="newjob">📷 ถ่ายรูปการ์ดบริการ</button></div>
+  <div class="ft"><button class="btn big" id="nextjob">📷 งานถัดไป</button></div>
 </section>
 
-<!-- ============ ช่าง 3: งานนี้ ============ -->
-<section class="scr" id="s-job">
-  <div class="hd">
-    <button class="iconbtn" id="closejob" aria-label="ปิดงานนี้">✕</button><span class="t">งานนี้</span>
-    <div style="margin-left:auto;display:flex;gap:6px;align-items:center">
-      <div class="vsw" id="vsw" title="สลับแบบหน้าจอ (สำหรับเทียบ)"><button data-v="A" class="on">A-ปรับ</button><button data-v="B">B-เล็ก</button></div>
-    </div>
-  </div>
-  <!-- แบบ A-ปรับ -->
-  <div id="vA" class="bd">
-    <div style="display:flex;justify-content:flex-end;margin:-4px 0 8px"><span class="gpsb y" id="gpsA"><i></i>รอสักครู่</span></div>
-    <div class="step cur" id="stCard">
-      <div class="sh" data-open="card"><span class="no">1</span><span class="st">การ์ดบริการ<span class="sub" id="cardSub">ถ่ายครึ่งบนของการ์ด ให้เห็นเลขสัญญา</span></span><img class="thumb" id="cardThumb" hidden alt=""></div>
-      <div class="sb" id="cardBodyA"></div>
-    </div>
-    <div class="step todo" id="stHouse">
-      <div class="sh" data-open="house"><span class="no">2</span><span class="st">รูปหน้าบ้าน<span class="sub" id="houseSub">ให้เห็นประตู/รั้ว + เลขที่บ้าน</span></span><img class="thumb" id="houseThumb" hidden alt=""></div>
-      <div class="sb" id="houseBodyA"></div>
-    </div>
-    <div class="step todo" id="stPin">
-      <div class="sh"><span class="no">3</span><span class="st">ปักหมุด<span class="sub">หมุดอยู่ตรงตำแหน่งมือถือ ลากแก้ได้</span></span></div>
-      <div class="sb" id="pinBodyA"></div>
-    </div>
-  </div>
-  <!-- แบบ B-เล็ก -->
-  <div id="vB" hidden style="flex:1;flex-direction:column">
-    <div class="vb-top" id="mapTopB"><span class="gpsb y gpsline" id="gpsB"><i></i>รอสักครู่</span></div>
-    <div class="vb-sheet">
-      <div class="sec-h"><span class="no">1</span>การ์ดบริการ<span class="ck" id="ckCardB" hidden>✓</span></div>
-      <div id="cardBodyB"></div>
-      <div class="sec-h"><span class="no">2</span>รูปหน้าบ้าน<span class="ck" id="ckHouseB" hidden>✓</span></div>
-      <div id="houseBodyB"></div>
-    </div>
-  </div>
-  <div class="ft">
-    <button class="btn big" id="mainbtn">📷 ถ่ายการ์ด</button>
-    <div class="hint" id="mainwhy" style="text-align:center" hidden></div>
-    <div style="text-align:center" id="skipwrap" hidden><button class="lnk muted" id="skiphouse">ถ่ายหน้าบ้านไม่ได้ → เลือกเหตุผล</button></div>
-  </div>
-</section>
-
-<!-- แผนที่เต็มจอ (B-เล็ก) -->
+<!-- แก้ตำแหน่ง: แผนที่เต็มจอ (ใช้เมื่อ GPS อ่อน/ไม่มี หรือหมุดไม่ตรงบ้าน) -->
 <div id="fs" hidden>
-  <div class="fsmap" id="fsmap"><span class="gpsb y gpsline" id="gpsFs"><i></i>รอสักครู่</span></div>
+  <div class="fsmap" id="fsmap"><span class="gpsb y gpsline" id="gpsFs"><i></i>กำลังหาตำแหน่ง…</span></div>
   <div class="ft">
     <div class="hint" style="margin:0 0 8px">ลากหมุดไปวางบนหลังคาบ้านลูกค้า · วงกลม = ระยะคลาดเคลื่อนของ GPS</div>
-    <div style="display:flex;gap:8px"><button class="btn sec" id="fsback" style="flex:0 0 100px">← กลับ</button><button class="btn ok" id="fsconfirm" style="flex:1">ยืนยันหมุดนี้ + ส่ง</button></div>
+    <div style="display:flex;gap:8px"><button class="btn sec" id="fsback" style="flex:0 0 100px">← กลับ</button><button class="btn ok" id="fsconfirm" style="flex:1">✓ ใช้ตำแหน่งนี้</button></div>
   </div>
 </div>
 
@@ -324,8 +297,8 @@ label.f{display:block;font-size:13.5px;color:var(--fg-muted);margin:12px 0 5px}
     <div class="acc" id="acc"></div><div class="me" id="me"></div>
     <div class="pin" id="pin" role="slider" aria-label="หมุด ลากเพื่อย้าย">📍</div>
     <div class="brand">ภาพดาวเทียม (จำลอง)</div>
-    <div class="lbl" id="maplbl">ลากหมุดได้</div>
-    <button class="exp" id="mapexp">⤢ ขยาย</button>
+    <div class="lbl" id="maplbl">หมุดอัตโนมัติจาก GPS</div>
+    <button class="exp" id="mapexp">✎ แก้ตำแหน่ง</button>
   </div>
 </div>
 
@@ -371,7 +344,7 @@ label.f{display:block;font-size:13.5px;color:var(--fg-muted);margin:12px 0 5px}
   <b>GPS</b><div class="seg" data-k="gps"><button data-val="auto" class="on">จริง/อัตโนมัติ</button><button data-val="good">ดี</button><button data-val="weak">อ่อน</button><button data-val="none">ไม่มี</button></div>
   <b>ลิงก์</b><div class="seg" id="dm-link"><button data-val="hub" class="on">HUB (ไม่มีรหัส)</button><button data-val="central">ส่วนกลาง (รหัสพนักงาน)</button></div>
   <b>อินเทอร์เน็ต</b><div class="seg" data-k="net"><button data-val="on" class="on">มีเน็ต</button><button data-val="off">ไม่มีเน็ต</button></div>
-  <b>อื่นๆ</b><div class="seg"><button id="dm-gone">จำลองพนักงานพ้นสภาพ</button><button id="dm-unlock">ปลดพักรหัส (เดโม)</button><button id="dm-reset">ล้างข้อมูลทดลอง</button></div>
+  <b>อื่นๆ</b><div class="seg"><button id="dm-dup">เลขซ้ำ (ใบถัดไป)</button><button id="dm-gone">จำลองพนักงานพ้นสภาพ</button><button id="dm-unlock">ปลดพักรหัส (เดโม)</button><button id="dm-reset">ล้างข้อมูลทดลอง</button></div>
   <div class="hint" style="margin-top:8px">GPS "จริง" ใช้ตำแหน่งเครื่องนี้ ถ้าเปิดผ่าน https หรือ localhost และอนุญาตตำแหน่ง · ไม่ได้ส่งตำแหน่งไปไหน</div>
 </div>
 <input type="file" id="camCard" accept="image/*" capture="environment" hidden>
@@ -398,19 +371,19 @@ const LINKS={hub:{sub:'AGA · ลิงก์ <b>HUB</b> (HUB.ภูเก็ต
 function isHub(){return S.link==='hub';}
 const HUB_OF={'ขอนแก่น':'HUB.ขอนแก่น','โคราช':'HUB.ขอนแก่น','อุดรธานี':'HUB.ขอนแก่น','ภูเก็ต':'HUB.ภูเก็ต','พังงา':'HUB.ภูเก็ต','กระบี่':'HUB.ภูเก็ต'};
 function teamLabel(branch,team){return HUB_OF[branch]?'ทีม '+HUB_OF[branch]:'ทีม '+teamName(team);}
-function enterHub(){S.profile={team:null,name:null};nav('home');}
+function enterHub(){S.profile={team:null,name:null};goJob();}
 function renderLink(){$('linksub').innerHTML=LINKS[S.link].sub;}
 function linkBranches(){return LINKS[S.link].groups.flatMap(g=>g[1]);}
 const S={link:'hub',
   profile:null,          // {team, name} · สาขาไม่ผูกกับเครื่อง เลือกต่องาน (เจ้าของสั่ง 5 ธ.ค.)
   lastBranch:'',         // สาขาของงานก่อนหน้า = ค่าเริ่มต้นของงานถัดไป
   recentBranches:[],     // สาขาที่เครื่องนี้เคยส่ง (ล่าสุดก่อน · สูงสุด 4) ใช้โชว์ความคืบหน้าหน้าหลัก
-  variant:'A',           // A | B (B-เล็ก)
   demo:{gps:'auto',net:'on'},
   sent:[],               // {ct, name, at, acc, status}
   queue:[],
   job:null,
-  lastResult:null,
+  lastResult:null,       // sent | queued (หน้า 3)
+  lastDone:null,         // งานล่าสุดที่กดส่ง (หน้า 3)
   office:{role:'reviewer',filter:'pending',sel:0},
 };
 let pins=[]; // สำหรับหน้าตรวจ
@@ -420,7 +393,8 @@ function nav(id){
   document.querySelectorAll('.scr').forEach(s=>s.classList.toggle('on',s.id==='s-'+id));
   $('app').classList.toggle('wide',id==='review'||id==='login');
   window.scrollTo(0,0);
-  if(id==='home')renderHome();
+  if(id==='job'){renderWho();$('todaychip').textContent='วันนี้ส่ง '+(S.sent.length+S.queue.length);}
+  if(id==='done')renderDone();
   if(id==='review')renderReview();
 }
 function toast(msg,ms=2200){const t=$('toast');t.textContent=msg;t.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>t.hidden=true,ms);}
@@ -475,233 +449,171 @@ $('startbtn').onclick=()=>{
   // ขั้น 2: ช่างกด "ใช่" (ของจริง = POST /api/session)
   S.profile=pendingWho;pendingWho=null;
   if(startMode==='gone'){S.lastResult=null;flushQueue(true);}
-  nav('home');
+  goJob();
 };
-$('whobtn').onclick=()=>openStart('edit');
+document.addEventListener('click',e=>{if(e.target.closest('.whob'))openStart('edit');});
 
-/* ===================== หน้าหลัก ===================== */
-function renderHome(){
-  const p=S.profile;$('whobtn').hidden=isHub();if(!isHub())$('whobtn').innerHTML=`ทีม ${teamName(p.team)} · ${p.name}<br><small>${p.emp} · เปลี่ยนคน ⇄</small>`;
-  const r=S.lastResult,hb=$('homebanner');hb.innerHTML='';
-  if(r==='sent')hb.innerHTML=`<div class="banner ok"><div class="ic">✅</div><div><b>ส่งแล้ว ✓ ล็อกเครื่องได้</b><small>${S.sent[0].ct} · ข้อมูลถึงระบบแล้ว</small></div></div>`;
-  if(r==='queued')hb.innerHTML=`<div class="banner wq"><div class="ic">💾</div><div><b>บันทึกในเครื่องแล้ว · ล็อกเครื่องได้</b><small>ยังไม่มีสัญญาณ จะส่งให้เองเมื่อมีเน็ต · ห้ามล้างข้อมูลเบราว์เซอร์</small></div></div>`;
-  const today=S.sent.length;$('todayn').textContent=today;$('todaychk').hidden=today===0;
-  // ความคืบหน้า: แถบรวมของลิงก์ + แถวย่อยเฉพาะสาขาที่เครื่องนี้เคยส่ง (ลิงก์ส่วนกลางมี 24 สาขา โชว์ทั้งหมดยาวเกิน)
-  const bdone=b=>(BRANCH_DONE[b]||0)+S.sent.filter(s=>s.branch===b).length,btot=b=>BRANCH_TOTAL[b]||1;
-  const bs=linkBranches(),done=bs.reduce((a,b)=>a+bdone(b),0),tot=bs.reduce((a,b)=>a+btot(b),0);
-  $('progtitle').textContent=(S.link==='hub'?'ลิงก์ HUB':'ลิงก์ส่วนกลาง')+' ปักแล้ว';$('progn').textContent=done;$('progm').textContent=tot;$('progbar').style.width=Math.min(100,done/tot*100)+'%';
-  $('progbr').innerHTML=S.recentBranches.length?S.recentBranches.map(b=>`<div class="brrow"><span>สาขา${b}</span><span><b>${bdone(b)}</b> / ${btot(b)}</span><div class="bar"><i style="width:${Math.min(100,bdone(b)/btot(b)*100)}%"></i></div></div>`).join(''):'<div class="hint" style="margin-top:6px">สาขาที่คุณส่งงานจะขึ้นแยกตรงนี้</div>';
-  $('queuebox').innerHTML=S.queue.length?`<div class="listh"><span style="color:var(--warn)">รอส่ง ${S.queue.length}</span><span style="font-weight:400;color:var(--fg-muted)">ส่งเองเมื่อมีเน็ต</span></div>`+S.queue.map(q=>`<div class="row">⏳ <span>${q.ct}<small>${fmtDate(q.at)}</small></span><span class="tag chip w">รอสัญญาณ</span></div>`).join(''):'';
-  $('sentlist').innerHTML=S.sent.length?S.sent.map(s=>`<div class="row">✅ <span>${s.ct} · ${s.name}<small>${fmtDate(s.at)}</small></span><span class="tag chip ${s.status==='ถูกต้อง'?'ok':s.status==='ปฏิเสธ'?'b':'n'}">${s.status}</span></div>`).join(''):'<div class="empty">ยังไม่มีงานที่ส่งจากเครื่องนี้</div>';
-}
-$('newjob').onclick=()=>{startJob();$('camCard').click();};
-
-/* ===================== งานนี้ ===================== */
-function newJob(){return{branch:S.lastBranch||'',branchBase:S.lastBranch||'',branchRef:null,card:null,cardReal:false,reading:false,ct:'',prefix:'CT26-',name:'',place:'',matched:null,dupOk:false,house:null,houseSkip:null,step:'card',
+/* ===================== ช่าง 2: งานนี้ (หน้าเดียว) ===================== */
+// เจ้าของ 5 ธ.ค.: รวม A+B → "2. ถ่ายรูปการ์ด + ถ่ายรูปหน้าบ้าน + บันทึกแผนที่ (อัตโนมัติ) = ตรวจสอบข้อมูลหาก ผิด พิมพ์ แก้ได้"
+// · หมุด = ตำแหน่ง GPS ที่แม่นที่สุด ณ ตอนกดส่ง ไม่ต้องลาก · GPS อ่อน/ไม่มี → "แก้ตำแหน่ง" เปิดแผนที่เต็มจอลากเอง
+// · ช่องที่ AI อ่าน (เลขสัญญา ชื่อ ที่อยู่) เก็บทั้งค่า AI และค่าที่ช่างแก้ → ออฟฟิศเห็นป้าย "ช่างแก้ข้อมูลจาก AI"
+const AI_FIELDS=['ct','name','place'],FLD_TH={ct:'เลขสัญญา',name:'ชื่อลูกค้า',place:'ที่อยู่'};
+function esc(v){return String(v==null?'':v).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+function renderWho(){document.querySelectorAll('.whob').forEach(b=>{b.hidden=isHub();b.innerHTML=isHub()?'':`ทีม ${teamName(S.profile.team)} · ${S.profile.name}<br><small>${S.profile.emp} · เปลี่ยนคน ⇄</small>`;});}
+function goJob(){if(!S.job){startJob();return;}nav('job');placeMap();}
+function newJob(){return{branch:S.lastBranch||'',branchBase:S.lastBranch||'',branchRef:null,card:null,reading:false,prefix:'CT26-',ct:'',name:'',place:'',ai:null,matched:null,dupOk:false,replaces:false,house:null,houseSkip:null,
   gps:{best:null,watch:null,timers:[],started:Date.now(),done:false},pinPx:null,dragged:false};}
-function startJob(){
-  stopGps();S.job=newJob();S.lastResult=null;
-  renderCardBodies();renderHouseBodies();nav('job');if(S.variant==='A')goStep('card');placeMap();setStepUI();startGps();
-}
-/* ---- การ์ด ---- */
+function startJob(){stopGps();S.job=newJob();nav('job');renderJob();placeMap();startGps();}
+function renderJob(){$('boxCard').innerHTML=cardBoxHTML();$('boxHouse').innerHTML=houseBoxHTML();$('chk').innerHTML=chkHTML();setSendUI();}
+/* ---- รูปการ์ด → AI อ่าน ---- */
 $('camCard').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(f)setCard(URL.createObjectURL(f),true);});
 function setCard(src,real){
-  const j=S.job;j.card=src;j.cardReal=real;j.reading=true;renderCardBodies();setStepUI();
+  const j=S.job;j.card=src;j.reading=true;renderJob();
   setTimeout(()=>{ // จำลอง AI อ่านการ์ด (ระบบจริง: Claude อ่านฝั่ง server)
     if(S.job!==j)return;j.reading=false;
-    if(S.demo.net==='off'){j.ct='';j.matched=null;toast('ไม่มีเน็ต: พิมพ์เลขสัญญาเอง ระบบจะอ่านการ์ดให้ทีหลัง',3000);}
-    else{j.ct=String(1000000+rnd(9000)).slice(1).padStart(7,'0');j.name=FAKE_NAMES[rnd(FAKE_NAMES.length)]+' (สมมติ)';j.place='88/'+(1+rnd(90))+' หมู่บ้านตัวอย่าง (สมมติ)';if(!real)j.card=fakeCardImg(j.prefix+j.ct);lookup();}
-    renderCardBodies();setStepUI();
+    if(S.demo.net==='off'){j.ai={ct:'',name:'',place:''};toast('ไม่มีเน็ต: AI อ่านการ์ดไม่ได้ · พิมพ์เลขสัญญาเอง ระบบจะอ่านการ์ดให้ทีหลัง',3200);}
+    else{let ct=String(rnd(10000000)).padStart(7,'0');
+      const last=S.sent.concat(S.queue).sort((a,b)=>b.at-a.at)[0];
+      if(S.demo.dupNext&&last){ct=last.ct.slice(5);j.prefix=last.ct.slice(0,5);S.demo.dupNext=false;}
+      j.ai={ct,name:FAKE_NAMES[rnd(FAKE_NAMES.length)]+' (สมมติ)',place:'88/'+(1+rnd(90))+' หมู่บ้านตัวอย่าง (สมมติ)'};
+      if(!real)j.card=fakeCardImg(j.prefix+ct);}
+    AI_FIELDS.forEach(f=>{if(!j[f])j[f]=j.ai[f];}); // ช่องที่ช่างพิมพ์ไว้ก่อน ไม่ทับ
+    lookup();renderJob();
   },1300);
 }
 function lookup(){
   const j=S.job,full=j.prefix+j.ct;
   if(!/^\d{7}$/.test(j.ct)){j.matched=null;return;}
-  if(S.sent.some(s=>s.ct===full)&&!j.dupOk){j.matched='dup';return;}
+  if(S.sent.concat(S.queue).some(s=>s.ct===full)&&!j.dupOk){j.matched='dup';return;}
   j.matched=j.ct.endsWith('13')?'notfound':'found';
   // พบในทะเบียน → ตั้งสาขาตามทะเบียนให้เอง (สาขาทะเบียนสมมติจากเลขท้าย) · ไม่พบ → คงที่ช่างเลือกไว้
   const ref=j.matched==='found'?linkBranches()[parseInt(j.ct.slice(-2),10)%linkBranches().length]:null;
-  if(ref!==j.branchRef){j.branchRef=ref;j.branch=ref||j.branchBase;} // ไม่พบแล้ว → กลับไปค่าที่ช่างเลือก/ค่าจากงานก่อน
+  if(ref!==j.branchRef){j.branchRef=ref;j.branch=ref||j.branchBase;}
 }
-function cardBodyHTML(sfx){
-  const j=S.job;
-  if(!j.card)return `<button class="tile" data-act="camcard"><span class="ic">📷</span><span><b>แตะเพื่อถ่ายการ์ด</b><small>ครึ่งบนของการ์ด ให้เห็นเลขสัญญาชัด</small></span></button><div style="text-align:center"><button class="lnk muted" data-act="samplecard">ไม่มีการ์ดใกล้ตัว? ใช้รูปตัวอย่าง</button></div>`;
-  const full=j.prefix+j.ct;
-  let m='';
-  if(j.matched==='found')m=`<div class="match ok">✓ <span><b>พบในทะเบียน</b> · สาขา${j.branchRef} · ${j.name||'ลูกค้า (สมมติ)'} · ยังไม่เคยปักหมุด</span></div>`;
-  if(j.matched==='notfound')m=`<div class="match w">⚠ <span><b>ไม่อยู่ในรายการอ้างอิง</b> · ส่งได้ ออฟฟิศจะตรวจให้</span></div>`;
-  if(j.matched==='dup')m=`<div class="match b">⚠ <span><b>เลขนี้เคยปักแล้ว</b> เมื่อ ${fmtDate(S.sent.find(s=>s.ct===full).at)}<div class="acts"><button data-act="replace">ปักใหม่แทนที่</button><button data-act="canceljob">ยกเลิกงานนี้</button></div></span></div>`;
-  return `<div class="${j.reading?'reading':''}"><img class="photo card43" src="${j.card}" alt="รูปการ์ด"></div>
-  <div style="display:flex;justify-content:flex-end"><button class="lnk muted" data-act="camcard">↻ ถ่ายการ์ดใหม่</button></div>
-  <label class="f">เลขที่สัญญา *</label>
-  <div class="ctrow"><select class="in ${j.ct&&!j.reading?'ai':''}" data-f="prefix"><option${j.prefix==='CT25-'?' selected':''}>CT25-</option><option${j.prefix==='CT26-'?' selected':''}>CT26-</option></select><input class="in ${j.ct&&!j.reading?'ai':''}" data-f="ct" inputmode="numeric" maxlength="7" placeholder="7 หลัก" value="${j.ct}" ${j.reading?'disabled':''}></div>
-  ${j.reading?'<div class="hint">AI กำลังอ่าน…</div>':j.ct?'<div class="hint">สีเขียว = AI อ่านให้ แตะเพื่อแก้ได้</div>':'<div class="hint w">พิมพ์ 7 หลักจากการ์ด</div>'}
-  ${m}
-  ${j.reading?'':branchHTML()}
-  ${j.place?`<label class="f">สถานที่ทำบริการ</label><input class="in low" data-f="place" value="${j.place}"><div class="hint w">⚠ AI ไม่แน่ใจ (สีเหลือง) ตรวจแล้วแก้ได้</div>`:''}`;
-}
+function cardBoxHTML(){const j=S.job;
+  if(!j.card)return `<button class="pbox" data-act="camcard"><span class="ic">📷</span><b>รูปการ์ด</b><small>ครึ่งบน ให้เห็นเลขสัญญา</small></button><div class="plinks"><button class="lnk muted" data-act="samplecard">ใช้รูปตัวอย่าง</button></div>`;
+  return `<button class="pbox has ${j.reading?'reading':''}" data-act="camcard" aria-label="ถ่ายการ์ดใหม่"><img src="${j.card}" alt="รูปการ์ด"><span class="cap">✓ การ์ด · แตะถ่ายใหม่</span></button>`;}
+function houseBoxHTML(){const j=S.job;
+  if(j.house)return `<button class="pbox has" data-act="camhouse" aria-label="ถ่ายหน้าบ้านใหม่"><img src="${j.house}" alt="รูปหน้าบ้าน"><span class="cap">✓ หน้าบ้าน · แตะถ่ายใหม่</span></button>`;
+  if(j.houseSkip)return `<button class="pbox skip" data-act="camhouse"><span class="ic">⚠</span><b>ข้ามรูปหน้าบ้าน</b><small>${esc(j.houseSkip)} · แตะเพื่อถ่าย</small></button>`;
+  return `<button class="pbox" data-act="camhouse"><span class="ic">🏠</span><b>รูปหน้าบ้าน</b><small>ประตู/รั้ว + เลขที่บ้าน</small></button><div class="plinks"><button class="lnk muted" data-act="samplehouse">ตัวอย่าง</button><button class="lnk muted" data-act="skiphouse">ถ่ายไม่ได้ →</button></div>`;}
+/* ---- กล่องตรวจข้อมูล: AI กรอก · พิมพ์แก้ได้ทุกช่อง ---- */
+function fieldState(f){const j=S.job,v=j[f],a=j.ai?j.ai[f]:'';if(!v)return '';if(a&&v===a)return 'ai';return a?'ed':'man';}
+function tagHTML(f){const st=fieldState(f),a=S.job.ai?S.job.ai[f]:'';
+  return st==='ai'?'<span class="tg ai">AI อ่าน</span>':st==='ed'?`<span class="tg ed">แก้แล้ว · AI อ่านว่า “${esc(a)}”</span>`:st==='man'?'<span class="tg man">พิมพ์เอง</span>':'';}
+function inCls(f){return 'in '+({ai:'ai',ed:'ed'}[fieldState(f)]||'');}
+function fld(f,label,ctl){return `<div data-wrap="${f}"><label class="f">${label}<span class="tgw">${tagHTML(f)}</span></label>${ctl}</div>`;}
+function matchHTML(){const j=S.job,full=j.prefix+j.ct;
+  if(j.replaces)return `<div class="match w">⚠ <span>ส่งแล้วจะ<b>แทนหมุดเดิม</b> · ออฟฟิศจะเห็นป้าย "เลขสัญญาซ้ำ"</span></div>`;
+  if(j.matched==='found')return `<div class="match ok">✓ <span><b>พบในทะเบียน</b> · สาขา${j.branchRef} · ยังไม่เคยปักหมุด</span></div>`;
+  if(j.matched==='notfound')return `<div class="match w">⚠ <span><b>ไม่อยู่ในรายการอ้างอิง</b> · ส่งได้ ออฟฟิศจะตรวจให้</span></div>`;
+  if(j.matched==='dup'){const o=S.sent.concat(S.queue).find(s=>s.ct===full);return `<div class="match b">⚠ <span><b>เลขนี้เคยปักแล้ว</b> เมื่อ ${fmtDate(o.at)}<div class="acts"><button data-act="replace">ปักใหม่แทนที่</button><button data-act="canceljob">ยกเลิกงานนี้</button></div></span></div>`;}
+  return '';}
+function chkHTML(){const j=S.job,dis=j.reading?'disabled':'';
+  return `<div class="chkh"><b>ตรวจข้อมูล</b>${j.reading?'<span class="chip n">AI กำลังอ่านการ์ด…</span>':''}</div>
+  <div class="hint">${j.card?'AI กรอกให้จากรูปการ์ด · ผิดตรงไหน แตะพิมพ์แก้ได้ทุกช่อง':'ถ่ายรูปการ์ดแล้ว AI จะกรอกให้ · หรือพิมพ์เองก็ได้'}</div>
+  ${fld('ct','เลขที่สัญญา *',`<div class="ctrow"><select class="${inCls('ct')}" data-f="prefix" aria-label="ปีของเลขสัญญา" ${dis}><option${j.prefix==='CT25-'?' selected':''}>CT25-</option><option${j.prefix==='CT26-'?' selected':''}>CT26-</option></select><input class="${inCls('ct')}" data-f="ct" inputmode="numeric" maxlength="7" placeholder="7 หลัก" aria-label="เลขที่สัญญา 7 หลัก" value="${esc(j.ct)}" ${dis}></div>`)}
+  <div id="ctmatch">${matchHTML()}</div>
+  ${fld('name','ชื่อลูกค้า',`<input class="${inCls('name')}" data-f="name" placeholder="ตามการ์ด" aria-label="ชื่อลูกค้า" value="${esc(j.name)}" ${dis}>`)}
+  ${fld('place','ที่อยู่ / สถานที่ทำบริการ',`<input class="${inCls('place')}" data-f="place" placeholder="ตามการ์ด" aria-label="ที่อยู่" value="${esc(j.place)}" ${dis}>`)}
+  <div id="brwrap">${j.reading?'':branchHTML()}</div>
+  <div class="legend"><span class="tg ai" style="margin:0">AI อ่าน</span> ตรงกับการ์ด · <span class="tg ed" style="margin:0">แก้แล้ว</span> ออฟฟิศเห็นทั้งค่าที่ AI อ่านและค่าที่แก้</div>`;}
+function refreshField(f){const w=document.querySelector(`[data-wrap="${f}"]`);if(!w)return;w.querySelector('.tgw').innerHTML=tagHTML(f);const st=fieldState(f);
+  w.querySelectorAll('.in').forEach(i=>{i.classList.toggle('ai',st==='ai');i.classList.toggle('ed',st==='ed');});}
 function branchHTML(){
   const j=S.job;let note;
   if(j.branchRef&&j.branch===j.branchRef)note='<div class="hint">ตั้งตามทะเบียนให้แล้ว · แตะเปลี่ยนได้</div>';
   else if(j.branchRef&&j.branch)note=`<div class="hint w">⚠ ไม่ตรงทะเบียน (ทะเบียน: สาขา${j.branchRef}) · ออฟฟิศจะเห็นป้าย</div>`;
-  else if(!j.branch)note='<div class="hint w">ไม่พบในทะเบียน · เลือกสาขาของงานนี้ก่อนส่ง</div>';
+  else if(!j.branch)note='<div class="hint w">เลือกสาขาของงานนี้ก่อนส่ง</div>';
   else note='<div class="hint">ใช้สาขาเดียวกับงานก่อน · แตะเปลี่ยนได้</div>';
   const btn=b=>`<button data-br="${b}" class="${j.branch===b?'on':''}">${b}</button>`;
   const grid=isHub()?LINKS.hub.groups.map(([g,bs])=>`<div class="brgl">${g}</div><div class="brgrid">${bs.map(btn).join('')}</div>`).join(''):`<div class="brgrid">${linkBranches().map(btn).join('')}</div>`;
-  return `<div class="brbox"><label class="f">สาขาของงานนี้ *</label>${grid}${note}</div>`;
+  return `<label class="f">สาขาของงานนี้ *</label>${grid}${note}`;
 }
-function cardWhy(){const j=S.job;return !/^\d{7}$/.test(j.ct)?'ใส่เลขสัญญา 7 หลักก่อน':j.matched==='dup'?'เลือก "ปักใหม่แทนที่" หรือยกเลิกก่อน':!j.branch?'เลือกสาขาของงานนี้ก่อน':'';}
-function renderCardBodies(){
-  $('cardBodyA').innerHTML=cardBodyHTML('A');$('cardBodyB').innerHTML=cardBodyHTML('B');
-  const j=S.job;$('cardThumb').hidden=!j.card;if(j.card)$('cardThumb').src=j.card;
-  $('cardSub').textContent=cardOk()?(j.prefix+j.ct+(j.name?' · '+j.name:'')):'ถ่ายครึ่งบนของการ์ด ให้เห็นเลขสัญญา';
-  $('ckCardB').hidden=!cardOk();
-}
-function cardOk(){const j=S.job;return !!j.card&&!j.reading&&/^\d{7}$/.test(j.ct)&&j.matched!=='dup'&&!!j.branch;}
 /* ---- หน้าบ้าน ---- */
 $('camHouse').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(f)setHouse(URL.createObjectURL(f));});
-function setHouse(src){const j=S.job;j.house=src;j.houseSkip=null;j.houseAt=Date.now();j.houseFix=j.gps.best;renderHouseBodies();if(S.variant==='A')goStep('pin');setStepUI();}
-function houseBodyHTML(){
-  const j=S.job;
-  if(j.house)return `<img class="photo" src="${j.house}" alt="รูปหน้าบ้าน"><div style="display:flex;justify-content:flex-end"><button class="lnk muted" data-act="camhouse">↻ ถ่ายใหม่</button></div>`;
-  if(j.houseSkip)return `<div class="match w">⚠ <span>ข้ามรูปหน้าบ้าน: <b>${j.houseSkip}</b></span></div><div style="display:flex;justify-content:flex-end"><button class="lnk muted" data-act="camhouse">ถ่ายรูปแทน</button></div>`;
-  return `<button class="tile" data-act="camhouse"><span class="ic">🏠</span><span><b>แตะเพื่อถ่ายหน้าบ้าน</b><small>ให้เห็นประตู/รั้ว + เลขที่บ้านหรือป้ายชื่อ</small></span></button><div style="display:flex;justify-content:space-between"><button class="lnk muted" data-act="samplehouse">ใช้รูปตัวอย่าง</button><button class="lnk muted" data-act="skiphouse">ถ่ายไม่ได้ →</button></div>`;
-}
-function renderHouseBodies(){
-  const h=houseBodyHTML();$('houseBodyA').innerHTML=h;$('houseBodyB').innerHTML=h;
-  const j=S.job;$('houseThumb').hidden=!j.house;if(j.house)$('houseThumb').src=j.house;
-  $('houseSub').textContent=j.house?'ถ่ายแล้ว':j.houseSkip?'ข้าม: '+j.houseSkip:'ให้เห็นประตู/รั้ว + เลขที่บ้าน';
-  $('ckHouseB').hidden=!houseOk();
-}
+function setHouse(src){const j=S.job;j.house=src;j.houseSkip=null;j.houseAt=Date.now();$('boxHouse').innerHTML=houseBoxHTML();setSendUI();}
 function houseOk(){const j=S.job;return !!(j.house||j.houseSkip);}
 async function askSkip(){
   const r=await dialog('ถ่ายรูปหน้าบ้านไม่ได้ เพราะ…',[{label:'ลูกค้าไม่อนุญาต',value:'ลูกค้าไม่อนุญาต'},{label:'ไม่มีหน้าบ้าน / อยู่ในอาคาร',value:'ไม่มีหน้าบ้าน/อยู่ในอาคาร'},{label:'อื่นๆ',value:'อื่นๆ'}]);
-  if(!r)return;S.job.houseSkip=r;S.job.house=null;renderHouseBodies();if(S.variant==='A')goStep('pin');setStepUI();
+  if(!r)return;S.job.houseSkip=r;S.job.house=null;$('boxHouse').innerHTML=houseBoxHTML();setSendUI();
 }
 /* ---- event รวมในหน้างาน ---- */
+function refreshCt(){lookup();refreshField('ct');$('ctmatch').innerHTML=matchHTML();$('brwrap').innerHTML=branchHTML();setSendUI();}
 $('s-job').addEventListener('click',async e=>{
   const a=e.target.closest('[data-act]');
-  if(a){const act=a.dataset.act;
-    if(act==='camcard')$('camCard').click();
+  if(a){const act=a.dataset.act,j=S.job;
+    if(act==='camcard'&&!j.reading)$('camCard').click();
     if(act==='samplecard')setCard(fakeCardImg('CT26-xxxxxxx'),false);
     if(act==='camhouse')$('camHouse').click();
     if(act==='samplehouse')setHouse(fakeHouseImg());
     if(act==='skiphouse')askSkip();
-    if(act==='replace'){S.job.dupOk=true;S.job.replaces=true;lookup();renderCardBodies();setStepUI();}
-    if(act==='canceljob'){stopGps();nav('home');}
+    if(act==='replace'){j.dupOk=true;j.replaces=true;refreshCt();}
+    if(act==='canceljob'){startJob();toast('ยกเลิกงานนี้แล้ว');}
     return;}
-  const br=e.target.closest('[data-br]');if(br){S.job.branch=S.job.branchBase=br.dataset.br;renderCardBodies();setStepUI();return;}
-  const o=e.target.closest('[data-open]');
-  if(o&&S.variant==='A'){const st=o.dataset.open;if(st==='card'||(st==='house'&&cardOk()))goStep(st);}
+  const br=e.target.closest('[data-br]');if(br){S.job.branch=S.job.branchBase=br.dataset.br;$('brwrap').innerHTML=branchHTML();setSendUI();}
 });
 $('s-job').addEventListener('input',e=>{
-  const f=e.target.dataset.f;if(!f)return;const j=S.job;
-  if(f==='ct'){e.target.value=e.target.value.replace(/\D/g,'').slice(0,7);j.ct=e.target.value;j.dupOk=false;lookup();
-    // อัปเดตเฉพาะกล่องผลค้น ไม่ render ใหม่ทั้งก้อน (กันคีย์บอร์ดหุบ)
-    const box=e.target.closest('.sb, #cardBodyB');const old=box.querySelector('.match');const tmp=document.createElement('div');tmp.innerHTML=cardBodyHTML();const nm=tmp.querySelector('.match');
-    if(old)old.remove();if(nm)e.target.closest('.ctrow').nextElementSibling.after(nm);
-    const ob=box.querySelector('.brbox'),nb=tmp.querySelector('.brbox');if(ob&&nb)ob.replaceWith(nb);
-    syncOtherCard(box);setStepUI();}
-  if(f==='place')j.place=e.target.value;
+  const f=e.target.dataset.f;if(!f||f==='prefix')return;const j=S.job;
+  if(f==='ct'){e.target.value=e.target.value.replace(/\D/g,'').slice(0,7);j.dupOk=false;j.replaces=false;}
+  j[f]=e.target.value;
+  if(f==='ct')refreshCt();else{refreshField(f);setSendUI();} // อัปเดตเฉพาะส่วนที่เปลี่ยน ไม่ render ใหม่ทั้งก้อน (กันคีย์บอร์ดหุบ)
 });
-$('s-job').addEventListener('change',e=>{if(e.target.dataset.f==='prefix'){S.job.prefix=e.target.value;lookup();renderCardBodies();setStepUI();}});
-function syncOtherCard(box){const other=box.id==='cardBodyB'?$('cardBodyA'):$('cardBodyB');other.innerHTML=cardBodyHTML();$('cardSub').textContent=cardOk()?S.job.prefix+S.job.ct:'ถ่ายครึ่งบนของการ์ด ให้เห็นเลขสัญญา';$('ckCardB').hidden=!cardOk();}
-$('closejob').onclick=async()=>{
-  const j=S.job;if(j.card||j.house){const r=await dialog('ทิ้งงานนี้? รูปและหมุดที่ยังไม่ส่งจะหายไป',[{label:'ทิ้งงานนี้',value:'y'}]);if(!r)return;}
-  stopGps();nav('home');
-};
-/* ---- ขั้นตอน + ปุ่มหลัก ---- */
-function goStep(st){
-  S.job.step=st;
-  const order=['card','house','pin'],idx=order.indexOf(st);
-  [['stCard','card'],['stHouse','house'],['stPin','pin']].forEach(([id,k],i)=>{const el=$(id);
-    const done=(k==='card'&&cardOk()&&st!=='card')||(k==='house'&&houseOk()&&st==='pin');
-    el.className='step '+(k===st?'cur':done?'done':'todo');});
-  placeMap();
-  setTimeout(()=>{const el=$({card:'stCard',house:'stHouse',pin:'stPin'}[st]);el.scrollIntoView({behavior:'smooth',block:'start'});},60);
-}
-function setStepUI(){
-  const j=S.job;if(!j)return;const b=$('mainbtn'),why=$('mainwhy');why.hidden=true;b.disabled=false;b.className='btn big';
-  $('skipwrap').hidden=true;
-  if(S.variant==='A'){
-    if(j.step==='card'){
-      if(!j.card){b.textContent='📷 ถ่ายการ์ด';}
-      else if(j.reading){b.textContent='กำลังอ่านการ์ด…';b.disabled=true;}
-      else if(!cardOk()){b.textContent='📷 ถ่ายหน้าบ้าน';b.disabled=true;why.hidden=false;why.textContent=cardWhy();}
-      else b.textContent='📷 ถ่ายหน้าบ้าน';
-    }else if(j.step==='house'){b.textContent='📷 ถ่ายหน้าบ้าน';$('skipwrap').hidden=false;}
-    else{b.textContent='✓ ยืนยันหมุด + ส่ง';b.className='btn big ok';
-      if(!pinReady()){b.disabled=true;why.hidden=false;why.textContent=j.gps.best===null&&!j.dragged?(gpsGaveUp()?'ไม่มี GPS: ลากหมุดไปวางบนบ้านลูกค้าก่อน':'รอตำแหน่งสักครู่ หรือลากหมุดเอง'):'';}}
-  }else{
-    b.textContent='📍 ไปปักหมุด (แผนที่เต็มจอ)';
-    if(!cardOk()||!houseOk()){why.hidden=false;why.textContent='ยังขาด: '+[!cardOk()&&(/^\d{7}$/.test(S.job.ct)&&S.job.matched!=='dup'?'สาขาของงาน':'เลขสัญญา'),!houseOk()&&'รูปหน้าบ้าน (หรือเหตุผลข้าม)'].filter(Boolean).join(' · ');}
-  }
-  $('fsconfirm').disabled=!pinReady();
-  updateGpsBadges();
-}
-$('mainbtn').onclick=()=>{
-  const j=S.job;
-  if(S.variant==='A'){
-    if(j.step==='card'){if(!j.card){$('camCard').click();return;}goStep('house');setStepUI();$('camHouse').click();return;}
-    if(j.step==='house'){$('camHouse').click();return;}
-    if(j.step==='pin'){submitJob();return;}
-  }else{
-    if(!cardOk()||!houseOk()){toast(!cardOk()?cardWhy():'ถ่ายรูปหน้าบ้าน หรือเลือกเหตุผลข้ามก่อน');const sh=document.querySelector(!cardOk()?'#cardBodyB':'#houseBodyB');sh.scrollIntoView({behavior:'smooth',block:'center'});sh.style.outline='3px solid var(--warn)';setTimeout(()=>sh.style.outline='',1500);return;}
-    openFs();
-  }
-};
-$('skiphouse').onclick=askSkip;
-/* ---- สลับแบบ ---- */
-$('vsw').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(!b)return;setVariant(b.dataset.v);});
-function setVariant(v){
-  S.variant=v;document.querySelectorAll('#vsw button').forEach(x=>x.classList.toggle('on',x.dataset.v===v));
-  $('vA').hidden=v!=='A';$('vB').hidden=v!=='B';$('vB').style.display=v==='B'?'flex':'none';
-  if(S.job){if(v==='A'){goStep(cardOk()?(houseOk()?'pin':'house'):'card');}placeMap();setStepUI();}
-}
+$('s-job').addEventListener('change',e=>{if(e.target.dataset.f==='prefix'){const j=S.job;j.prefix=e.target.value;j.dupOk=false;j.replaces=false;refreshCt();}});
+$('clearjob').onclick=async()=>{const j=S.job;if(j&&(j.card||j.house||j.ct)){const r=await dialog('ล้างงานนี้ เริ่มใหม่? รูปและข้อมูลที่ยังไม่ส่งจะหายไป',[{label:'ล้างงานนี้',value:'y'}]);if(!r)return;}startJob();};
+/* ---- ปุ่มส่ง: บอกว่ายังขาดอะไร ---- */
+function missing(){const j=S.job,m=[];
+  if(j.reading)return ['รอ AI อ่านการ์ด'];
+  if(!j.card)m.push('รูปการ์ด');
+  if(!houseOk())m.push('รูปหน้าบ้าน (หรือเหตุผลที่ถ่ายไม่ได้)');
+  if(!/^\d{7}$/.test(j.ct))m.push('เลขสัญญา 7 หลัก');else if(j.matched==='dup')m.push('เลขซ้ำ: เลือก "ปักใหม่แทนที่" หรือยกเลิก');
+  if(!j.branch)m.push('สาขาของงาน');
+  if(!pinReady())m.push(gpsGaveUp()?'ตำแหน่ง — ไม่มี GPS กด "แก้ตำแหน่ง" บนแผนที่':'ตำแหน่ง GPS (รอสักครู่)');
+  return m;}
+function setSendUI(){const j=S.job;if(!j)return;const m=missing(),b=$('sendbtn'),w=$('sendwhy');
+  b.disabled=m.length>0;b.textContent=j.reading?'กำลังอ่านการ์ด…':'✓ ตรวจแล้ว ส่ง';
+  w.hidden=!m.length;w.textContent='ยังขาด: '+m.join(' · ');
+  $('fsconfirm').disabled=!pinReady();updateGpsBadges();}
+$('sendbtn').onclick=()=>submitJob();
 
 /* ===================== แผนที่ + หมุด ===================== */
+// หน้า 2: แผนที่เล็กล็อกหมุด (อัตโนมัติ) · "แก้ตำแหน่ง" = เต็มจอ ลากหมุดได้
 const PX_PER_M=1.6; // มาตราส่วนภาพจำลอง
-function placeMap(){$("demo").hidden=!$("fs").hidden;
+function placeMap(){$('demo').hidden=!$('fs').hidden;
   const m=$('map');if(!S.job)return;
-  if(!$('fs').hidden)$('fsmap').appendChild(m);
-  else if(S.variant==='B')$('mapTopB').appendChild(m);
-  else if(S.job.step==='pin')$('pinBodyA').appendChild(m),ensureMapHint();
-  else $('mapstore').appendChild(m);
-  $('mapexp').hidden=!$('fs').hidden;
+  const full=!$('fs').hidden;(full?$('fsmap'):$('mapTop')).appendChild(m);
+  m.classList.toggle('lock',!full);$('mapexp').hidden=full;
   requestAnimationFrame(drawPin);
 }
-function ensureMapHint(){if(!$('pinBodyA').querySelector('.maphint')){const d=document.createElement('div');d.className='maphint';d.id='maphintA';d.textContent='นิ้วเดียวบนแผนที่ = ลากหมุด · กด ⤢ ขยาย เพื่อวางให้แม่น';$('pinBodyA').appendChild(d);}else $('pinBodyA').appendChild($('pinBodyA').querySelector('.maphint'));}
 function drawPin(){
   const j=S.job,m=$('map');if(!j)return;const W=m.clientWidth,H=m.clientHeight;if(!W)return;
-  const best=j.gps.best;
-  const cx=W/2,cy=H*0.55;
+  const best=j.gps.best,cx=W/2,cy=H*0.55,full=!$('fs').hidden;
   if(!j.dragged)j.pinPx={x:cx,y:cy};
   const p=j.pinPx;$('pin').style.left=p.x+'px';$('pin').style.top=p.y+'px';
-  const showAcc=!!best;$('acc').hidden=$('me').hidden=!showAcc;
+  $('pin').hidden=!best&&!j.dragged&&!full; // ยังไม่มีตำแหน่ง = ยังไม่โชว์หมุดบนแผนที่เล็ก
+  $('acc').hidden=$('me').hidden=!best;
   if(best){const r=Math.max(12,Math.min(W*0.45,best.acc*PX_PER_M));$('acc').style.width=$('acc').style.height=(2*r)+'px';$('acc').style.left=cx+'px';$('acc').style.top=cy+'px';$('me').style.left=cx+'px';$('me').style.top=cy+'px';}
-  $('maplbl').textContent=j.dragged?'ย้ายหมุดเองแล้ว':'ลากหมุดได้';
+  $('maplbl').textContent=j.dragged?'วางหมุดเองแล้ว':full?'ลากหมุดได้':'หมุดอัตโนมัติจาก GPS';
 }
 (function(){let drag=false;const pin=$('pin');
-  pin.addEventListener('pointerdown',e=>{drag=true;pin.setPointerCapture(e.pointerId);e.preventDefault();});
+  pin.addEventListener('pointerdown',e=>{if($('fs').hidden)return;drag=true;pin.setPointerCapture(e.pointerId);e.preventDefault();});
   pin.addEventListener('pointermove',e=>{if(!drag||!S.job)return;const r=$('map').getBoundingClientRect();
-    S.job.pinPx={x:Math.max(12,Math.min(r.width-12,e.clientX-r.left)),y:Math.max(40,Math.min(r.height-4,e.clientY-r.top+20))};S.job.dragged=true;drawPin();setStepUI();});
+    S.job.pinPx={x:Math.max(12,Math.min(r.width-12,e.clientX-r.left)),y:Math.max(40,Math.min(r.height-4,e.clientY-r.top+20))};S.job.dragged=true;drawPin();setSendUI();});
   const end=()=>drag=false;pin.addEventListener('pointerup',end);pin.addEventListener('pointercancel',end);})();
 window.addEventListener('resize',()=>requestAnimationFrame(drawPin));
 $('mapexp').onclick=()=>openFs();
-function openFs(){$('fs').hidden=false;placeMap();setStepUI();history.pushState({fs:1},'');}
-function closeFs(){if($('fs').hidden)return;$('fs').hidden=true;placeMap();setStepUI();}
+function openFs(){$('fs').hidden=false;placeMap();setSendUI();history.pushState({fs:1},'');}
+function closeFs(){if($('fs').hidden)return;$('fs').hidden=true;placeMap();setSendUI();}
 $('fsback').onclick=()=>{history.back();};
 window.addEventListener('popstate',()=>closeFs()); // ปุ่ม back ของ Android = ออกจากเต็มจอ
-$('fsconfirm').onclick=()=>{if(S.variant==='A'){closeFsSilently();submitJob();return;}
-  if(!cardOk()||!houseOk()){history.back();setTimeout(()=>$('mainbtn').click(),50);return;}closeFsSilently();submitJob();};
-function closeFsSilently(){if(!$('fs').hidden){$('fs').hidden=true;history.back();}}
+$('fsconfirm').onclick=()=>{history.back();toast('ใช้ตำแหน่งนี้แล้ว · บันทึกตอนกดส่ง');};
 
 /* ===================== GPS ===================== */
 // จับตั้งแต่เปิดหน้างาน (ตอนถ่ายการ์ด) เก็บค่าที่แม่นที่สุด หยุดตอนยืนยัน/ปิดงาน · เพดาน 5 นาที
 const GOOD_M=20,GIVEUP_MS=25000,CAP_MS=300000;
 function startGps(){
   const g=S.job.gps,mode=S.demo.gps;
-  const take=(acc,lat,lng)=>{if(!S.job||S.job.gps!==g||g.done)return;if(!g.best||acc<g.best.acc){g.best={acc:Math.round(acc),lat,lng,at:Date.now()};drawPin();setStepUI();}};
+  const take=(acc,lat,lng)=>{if(!S.job||S.job.gps!==g||g.done)return;if(!g.best||acc<g.best.acc){g.best={acc:Math.round(acc),lat,lng,at:Date.now()};drawPin();setSendUI();}};
   const sim=seq=>seq.forEach(([ms,acc])=>g.timers.push(setTimeout(()=>take(acc,7.0084+Math.random()*1e-4,100.4747+Math.random()*1e-4),ms)));
   if(mode==='good')sim([[800,45],[2000,18],[3200,8]]);
   else if(mode==='weak')sim([[1500,95],[5000,62]]);
@@ -710,7 +622,7 @@ function startGps(){
     try{g.watch=navigator.geolocation.watchPosition(p=>take(p.coords.accuracy,p.coords.latitude,p.coords.longitude),()=>{if(!g.best)sim([[600,45],[1800,18],[3000,8]]);},{enableHighAccuracy:true,maximumAge:0,timeout:20000});}
     catch(_){sim([[800,45],[2000,18],[3200,8]]);}
   }else sim([[800,45],[2000,18],[3200,8]]);
-  g.timers.push(setTimeout(()=>setStepUI(),GIVEUP_MS+50));
+  g.timers.push(setTimeout(()=>setSendUI(),GIVEUP_MS+50));
   g.timers.push(setTimeout(()=>stopGps(),CAP_MS));
 }
 function stopGps(){const j=S.job;if(!j)return;const g=j.gps;g.done=true;g.timers.forEach(clearTimeout);g.timers=[];if(g.watch!=null&&navigator.geolocation)navigator.geolocation.clearWatch(g.watch);g.watch=null;}
@@ -718,40 +630,58 @@ function gpsGaveUp(){return Date.now()-S.job.gps.started>GIVEUP_MS;}
 function pinReady(){const j=S.job;if(!j)return false;return j.dragged||(!!j.gps.best);}
 function updateGpsBadges(){
   const j=S.job;if(!j)return;const b=j.gps.best;
-  let cls='y',txtA='รอสักครู่',txtB='GPS กำลังจับ…';
-  if(b&&b.acc<=50){cls='g';txtA='ตำแหน่งพร้อม';txtB=`GPS ±${b.acc} ม. · พร้อม`;}
-  else if(b){txtA='สัญญาณอ่อน — ลากหมุดได้';txtB=`GPS ±${b.acc} ม. · ไม่แม่น ลากหมุดไปวางบนบ้าน`;}
-  else if(gpsGaveUp()){txtA='ไม่มี GPS — ลากหมุดเอง';txtB='ไม่มี GPS · ลากหมุดไปวางบนบ้านลูกค้า';}
-  if(j.dragged){cls='g';txtA='วางหมุดเองแล้ว';txtB=(b?`GPS ±${b.acc} ม. · `:'')+'วางหมุดเองแล้ว';}
-  [['gpsA',txtA],['gpsB',txtB],['gpsFs',txtB]].forEach(([id,t])=>{const el=$(id);el.className='gpsb '+cls+(id!=='gpsA'?' gpsline':'');el.innerHTML='<i></i>'+t;});
+  let cls='y',txt='กำลังหาตำแหน่ง…';
+  if(b&&b.acc<=50){cls='g';txt=`GPS ±${b.acc} ม. · หมุดอัตโนมัติ`;}
+  else if(b)txt=`GPS ±${b.acc} ม. · ไม่แม่น กด "แก้ตำแหน่ง"`;
+  else if(gpsGaveUp())txt='ไม่มี GPS · กด "แก้ตำแหน่ง" วางหมุดเอง';
+  if(j.dragged){cls='g';txt=(b?`GPS ±${b.acc} ม. · `:'')+'วางหมุดเองแล้ว';}
+  ['gpsTop','gpsFs'].forEach(id=>{const el=$(id);el.className='gpsb '+cls+' gpsline';el.innerHTML='<i></i>'+txt;});
+  drawPin();
 }
 
 /* ===================== ส่งงาน ===================== */
 function submitJob(){
-  const j=S.job;if(!cardOk()){toast(cardWhy()||'ตรวจเลขสัญญาก่อน');return;}if(!houseOk()){toast('ถ่ายรูปหน้าบ้าน หรือเลือกเหตุผลข้ามก่อน');return;}if(!pinReady()){toast('ลากหมุดไปวางบนบ้านลูกค้าก่อน');return;}
-  stopGps();
-  const rec={ct:j.prefix+j.ct,name:j.name||'ลูกค้า (สมมติ)',at:new Date(),acc:j.gps.best?j.gps.best.acc:null,dragged:j.dragged,status:'รอตรวจ',card:j.card,house:j.house,houseSkip:j.houseSkip,matched:j.matched,replaces:!!j.replaces,
-    team:isHub()?null:S.profile.team,tech:isHub()?'':S.profile.name+' · '+S.profile.emp,branch:j.branch,branchRef:j.branchRef};
+  const j=S.job,m=missing();if(m.length){toast('ยังขาด: '+m[0]);return;}
+  stopGps(); // หมุด = ตำแหน่งที่ดีที่สุด ณ ตอนกดส่ง (หรือที่ช่างวางเองใน "แก้ตำแหน่ง")
+  const edits={};AI_FIELDS.forEach(f=>{const a=j.ai?j.ai[f]:'';if(a&&j[f]!==a)edits[f]={ai:f==='ct'?j.prefix+a:a,val:f==='ct'?j.prefix+j[f]:j[f]};});
+  const rec={ct:j.prefix+j.ct,name:j.name||'(ไม่ได้กรอกชื่อ)',place:j.place,at:new Date(),acc:j.gps.best?j.gps.best.acc:null,dragged:j.dragged,status:'รอตรวจ',card:j.card,house:j.house,houseSkip:j.houseSkip,matched:j.matched,replaces:!!j.replaces,
+    edits,aiMissing:!!(j.ai&&!j.ai.ct),team:isHub()?null:S.profile.team,tech:isHub()?'':S.profile.name+' · '+S.profile.emp,branch:j.branch,branchRef:j.branchRef};
   S.lastBranch=j.branch;S.recentBranches=[j.branch,...S.recentBranches.filter(b=>b!==j.branch)].slice(0,4);
   if(S.demo.net==='off'){S.queue.unshift(rec);S.lastResult='queued';}
   else{S.sent.unshift(rec);addPinFromTech(rec);S.lastResult='sent';}
-  S.job=null;nav('home');
+  S.lastDone=rec;S.job=null;nav('done');
 }
 function flushQueue(silent){
   if(S.demo.net==='off'||!S.queue.length)return;
   const n=S.queue.length;S.queue.forEach(r=>{S.sent.unshift(r);addPinFromTech(r);});S.queue=[];if(S.lastResult==='queued')S.lastResult='sent';
   if(!silent)toast(`มีเน็ตแล้ว ส่งงานที่ค้าง ${n} งานให้เองเรียบร้อย`);
-  if(document.querySelector('#s-home.on'))renderHome();
+  if(document.querySelector('#s-done.on'))renderDone();
 }
 
-/* ===================== ออฟฟิศ ===================== */
-const FLAG_TXT={branch_mismatch:['สาขาไม่ตรงทะเบียน','w'],gps_weak:['GPS ไม่แม่น','w'],dragged:['ถูกลาก','w'],dup:['เลขสัญญาซ้ำ','b'],not_ref:['ไม่อยู่ในรายการอ้างอิง','b'],house_skip:['ข้ามรูปหน้าบ้าน','w'],ai_low:['AI อ่านไม่ครบ','w']};
-function seedPins(){
-  const base=[['CT26-0001190','ภูเก็ต','A','ช่างเอก',62,['gps_weak','dragged']],['CT25-0008811','ภูเก็ต','B','ช่างโอ๊ต',9,['dup']],['CT26-0001245','ขอนแก่น','A','ช่างนัท',5,[]],['CT26-0001301','ภูเก็ต','C','ช่างบี',12,['not_ref','house_skip']],['CT26-0001310','ขอนแก่น','D','ช่างโอ๊ต',7,[]],['CT26-0001322','โคราช','B','ช่างต้น',11,[]],['CT2?-00012??','ภูเก็ต','B','ช่างบี',11,['ai_low']],['CT25-0007710','กระบี่','A','ช่างแบงค์',6,[]]];
-  pins=base.map((b,i)=>({id:'p'+i,ct:b[0],branch:b[1],team:HUB_OF[b[1]]?null:b[2],tech:HUB_OF[b[1]]?'':b[3]+' (สมมติ)',acc:b[4],flags:b[5],status:'pending',at:new Date(Date.now()-(i+1)*37*60000),name:FAKE_NAMES[i%FAKE_NAMES.length]+' (สมมติ)',card:null,house:null,mine:false}));
+/* ===================== ช่าง 3: ส่งแล้ว (รวมหน้าหลักเดิม) ===================== */
+function renderDone(){
+  renderWho();const r=S.lastDone,q=S.lastResult==='queued';
+  $('donebig').innerHTML=r?`<div class="dn ${q?'wq':'ok'}"><div class="ic">${q?'💾':'✓'}</div><div class="h">${q?'บันทึกในเครื่องแล้ว':'ส่งแล้ว'}</div><div class="ct">${esc(r.ct)}</div><div>${esc(r.name)} · สาขา${r.branch}</div><small>${q?'ยังไม่มีสัญญาณ จะส่งให้เองเมื่อมีเน็ต · ล็อกเครื่องได้ · ห้ามล้างข้อมูลเบราว์เซอร์':'ข้อมูลและหมุดถึงระบบแล้ว · ล็อกเครื่องได้'}</small></div>`:'';
+  $('todayn').textContent=S.sent.length+S.queue.length;
+  // ความคืบหน้า: แถบรวมของลิงก์ + แถวย่อยเฉพาะสาขาที่เครื่องนี้เคยส่ง
+  const bdone=b=>(BRANCH_DONE[b]||0)+S.sent.filter(s=>s.branch===b).length,btot=b=>BRANCH_TOTAL[b]||1;
+  const bs=linkBranches(),done=bs.reduce((a,b)=>a+bdone(b),0),tot=bs.reduce((a,b)=>a+btot(b),0);
+  $('progtitle').textContent=(isHub()?'ลิงก์ HUB':'ลิงก์ส่วนกลาง')+' ปักแล้ว';$('progn').textContent=done;$('progm').textContent=tot;$('progbar').style.width=Math.min(100,done/tot*100)+'%';
+  $('progbr').innerHTML=S.recentBranches.map(b=>`<div class="brrow"><span>สาขา${b}</span><span><b>${bdone(b)}</b> / ${btot(b)}</span><div class="bar"><i style="width:${Math.min(100,bdone(b)/btot(b)*100)}%"></i></div></div>`).join('');
+  $('queuebox').innerHTML=S.queue.length?`<div class="listh"><span style="color:var(--warn)">รอส่ง ${S.queue.length}</span><span style="font-weight:400;color:var(--fg-muted)">ส่งเองเมื่อมีเน็ต</span></div>`+S.queue.map(x=>`<div class="row">⏳ <span>${esc(x.ct)}<small>${fmtDate(x.at)}</small></span><span class="tag chip w">รอสัญญาณ</span></div>`).join(''):'';
+  $('sentlist').innerHTML=S.sent.length?S.sent.map(s=>`<div class="row">✅ <span>${esc(s.ct)} · ${esc(s.name)}<small>${fmtDate(s.at)}</small></span><span class="tag chip ${s.status==='ถูกต้อง'?'ok':s.status==='ปฏิเสธ'?'b':'n'}">${s.status}</span></div>`).join(''):'<div class="empty">ยังไม่มีงานที่ส่งถึงระบบ</div>';
 }
-function addPinFromTech(r){const flags=[];if(r.acc!=null&&r.acc>50)flags.push('gps_weak');if(r.dragged)flags.push('dragged');if(r.matched==='notfound')flags.push('not_ref');if(r.houseSkip)flags.push('house_skip');if(r.replaces)flags.push('dup');if(r.branchRef&&r.branch!==r.branchRef)flags.push('branch_mismatch');
-  pins.unshift({id:'t'+Date.now(),ct:r.ct,branch:r.branch,team:r.team,tech:r.tech,acc:r.acc,flags,status:'pending',at:r.at,name:r.name,card:r.card,house:r.house,mine:true,ref:r});}
+$('nextjob').onclick=()=>startJob();
+
+/* ===================== ออฟฟิศ ===================== */
+const FLAG_TXT={branch_mismatch:['สาขาไม่ตรงทะเบียน','w'],gps_weak:['GPS ไม่แม่น','w'],dragged:['ถูกลาก','w'],dup:['เลขสัญญาซ้ำ','b'],not_ref:['ไม่อยู่ในรายการอ้างอิง','b'],house_skip:['ข้ามรูปหน้าบ้าน','w'],ai_low:['AI อ่านไม่ครบ','w'],edited:['ช่างแก้ข้อมูลจาก AI','w']};
+function seedPins(){
+  const base=[['CT26-0001190','ภูเก็ต','A','ช่างเอก',62,['gps_weak','dragged']],['CT25-0008811','ภูเก็ต','B','ช่างโอ๊ต',9,['dup']],['CT26-0001245','ขอนแก่น','A','ช่างนัท',5,['edited']],['CT26-0001301','ภูเก็ต','C','ช่างบี',12,['not_ref','house_skip']],['CT26-0001310','ขอนแก่น','D','ช่างโอ๊ต',7,[]],['CT26-0001322','โคราช','B','ช่างต้น',11,[]],['CT2?-00012??','ภูเก็ต','B','ช่างบี',11,['ai_low']],['CT25-0007710','กระบี่','A','ช่างแบงค์',6,[]]];
+  pins=base.map((b,i)=>({id:'p'+i,ct:b[0],branch:b[1],team:HUB_OF[b[1]]?null:b[2],tech:HUB_OF[b[1]]?'':b[3]+' (สมมติ)',acc:b[4],flags:b[5],status:'pending',at:new Date(Date.now()-(i+1)*37*60000),name:FAKE_NAMES[i%FAKE_NAMES.length]+' (สมมติ)',card:null,house:null,mine:false,edits:{}}));
+  pins.forEach(p=>{if(p.flags.includes('edited'))p.edits={name:{ai:'คุณตัวอย่าง ก. (สมมติ)',val:p.name}};});
+}
+function addPinFromTech(r){const flags=[];if(r.acc!=null&&r.acc>50)flags.push('gps_weak');if(r.dragged)flags.push('dragged');if(r.matched==='notfound')flags.push('not_ref');if(r.houseSkip)flags.push('house_skip');if(r.replaces)flags.push('dup');if(r.branchRef&&r.branch!==r.branchRef)flags.push('branch_mismatch');if(Object.keys(r.edits||{}).length)flags.push('edited');if(r.aiMissing)flags.push('ai_low');
+  pins.unshift({id:'t'+Date.now(),ct:r.ct,branch:r.branch,team:r.team,tech:r.tech,acc:r.acc,flags,status:'pending',at:r.at,name:r.name,place:r.place,edits:r.edits||{},card:r.card,house:r.house,mine:true,ref:r});}
 const FILTERS=[['pending','รอตรวจ',p=>p.status==='pending'],['flag','มีป้ายเตือน',p=>p.status==='pending'&&p.flags.length],['approved','ถูกต้องแล้ว',p=>p.status==='approved'],['rejected','ปฏิเสธ',p=>p.status==='rejected']];
 let bulkSel=new Set();
 function visPins(){const f=FILTERS.find(x=>x[0]===S.office.filter);return pins.filter(f[2]);}
@@ -765,7 +695,7 @@ function renderReview(){
   if(!p){$('det').innerHTML='<div class="card empty">เลือกหมุดจากรายการ</div>';return;}
   $('det').innerHTML=`<div class="card"><b>รูปการ์ด · รูปหน้าบ้าน</b>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px"><img class="photo" src="${p.card||fakeCardImg(p.ct)}" alt="รูปการ์ด"><img class="photo" src="${p.house||fakeHouseImg()}" alt="รูปหน้าบ้าน"></div>
-    <div class="kv" style="margin-top:10px"><div><span>เลขที่สัญญา</span><b>${p.ct}</b></div><div><span>ลูกค้า</span><span>${p.name}</span></div><div><span>สาขา · ทีม</span><span>${p.branch} · ${teamLabel(p.branch,p.team).replace('ทีม ','')}</span></div></div></div>
+    <div class="kv" style="margin-top:10px"><div><span>เลขที่สัญญา</span><b>${p.ct}</b></div><div><span>ลูกค้า</span><span>${esc(p.name)}</span></div>${p.place?`<div><span>ที่อยู่</span><span>${esc(p.place)}</span></div>`:''}${Object.keys(p.edits||{}).length?`<div><span>ช่างแก้จาก AI</span><span style="text-align:right">${Object.entries(p.edits).map(([f,e])=>`${FLD_TH[f]}: <s>${esc(e.ai)}</s> → <b>${esc(e.val)}</b>`).join('<br>')}</span></div>`:''}<div><span>สาขา · ทีม</span><span>${p.branch} · ${teamLabel(p.branch,p.team).replace('ทีม ','')}</span></div></div></div>
     <div class="card"><b>หมุด</b>
     <div class="map" style="height:240px;margin-top:8px;pointer-events:none">${$('map').innerHTML.replace(/id="[^"]*"/g,'').replace(/<button[^>]*>.*?<\/button>/,'')}</div>
     <div class="kv" style="margin-top:10px"><div><span>ความแม่นยำ</span><span>${p.acc!=null?'±'+p.acc+' ม.':'ไม่มี GPS'}${p.flags.includes('dragged')?' · ลากหมุดเอง':''}</span></div><div><span>ผู้ปักหมุด</span><span>${p.tech||teamLabel(p.branch,p.team)} · ${fmtDate(p.at)}</span></div><div><span>สถานะ</span><span>${{pending:'รอตรวจ',approved:'ถูกต้อง',rejected:'ปฏิเสธ'}[p.status]}${p.note?' · '+p.note:''}</span></div></div>
@@ -802,19 +732,20 @@ $('logoutbtn').onclick=()=>nav('login');
 $('exportbtn').onclick=()=>{const ok=pins.filter(p=>p.status==='approved').length;toast(`ตัวอย่าง: ส่งออกหมุดที่ "ถูกต้อง" ${ok} หมุด เป็น CSV`);};
 document.addEventListener('click',e=>{const n=e.target.closest('[data-nav]');if(!n)return;
   if(n.dataset.nav==='login')nav('login');
-  if(n.dataset.nav==='techback'){if(S.profile)nav('home');else openStart('first');}});
+  if(n.dataset.nav==='techback'){if(isHub()||S.profile)goJob();else openStart('first');}});
 
 /* ===================== เมนูเดโม ===================== */
 $('demo').onclick=()=>$('demomenu').hidden=!$('demomenu').hidden;
 document.querySelectorAll('#demomenu .seg[data-k]').forEach(seg=>seg.addEventListener('click',e=>{const b=e.target.closest('[data-val]');if(!b)return;
   S.demo[seg.dataset.k]=b.dataset.val;seg.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));
   if(seg.dataset.k==='net'&&b.dataset.val==='on')flushQueue(false);
-  if(seg.dataset.k==='gps'&&S.job){stopGps();S.job.gps={best:null,watch:null,timers:[],started:Date.now(),done:false};startGps();drawPin();setStepUI();}
+  if(seg.dataset.k==='gps'&&S.job){stopGps();S.job.gps={best:null,watch:null,timers:[],started:Date.now(),done:false};S.job.dragged=false;startGps();drawPin();setSendUI();}
 }));
 $('dm-gone').onclick=()=>{$('demomenu').hidden=true;if(isHub()||!S.profile){toast('ใช้กับลิงก์ส่วนกลางหลังเริ่มใช้งาน');return;}openStart('gone');};
 $('dm-link').addEventListener('click',e=>{const b=e.target.closest('[data-val]');if(!b||b.dataset.val===S.link)return;S.link=b.dataset.val;
   $('dm-link').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));$('demomenu').hidden=true;stopGps();S.job=null;S.profile=null;S.lastBranch='';S.recentBranches=[];
-  openStart('first');toast(isHub()?'ลิงก์ HUB: ไม่มีหน้าเริ่มใช้งาน เข้าหน้าหลักเลย':'ลิงก์ส่วนกลาง: ใส่รหัสพนักงาน ระบบรู้ทีมเอง');});
+  openStart('first');toast(isHub()?'ลิงก์ HUB: ไม่มีหน้าเริ่มใช้งาน เข้าหน้างานเลย':'ลิงก์ส่วนกลาง: ใส่รหัสพนักงาน ระบบรู้ทีมเอง');});
+$('dm-dup').onclick=()=>{$('demomenu').hidden=true;if(!S.sent.length&&!S.queue.length){toast('ส่งงานก่อน 1 งาน แล้วค่อยลอง');return;}S.demo.dupNext=true;toast('การ์ดใบถัดไปจะอ่านได้เลขเดียวกับงานล่าสุด');};
 $('dm-reset').onclick=()=>{location.reload();};
 $('dm-unlock').onclick=()=>{empFails=0;empLockUntil=0;$('demomenu').hidden=true;if(document.querySelector('#s-start').classList.contains('on'))openStart(startMode);toast('ปลดพักรหัสพนักงานแล้ว (เดโม)');};
 
