@@ -293,7 +293,8 @@
 - [ ] **TODO เจ้าของ:** R2 bucket (ชื่อเสนอ `aga-bait-pin-checkin-photos`) + API token เฉพาะ bucket — พักไว้ก่อน
 - [ ] **TODO เจ้าของ:** ถ่ายรูป golden set ~40 รูปตาม §7 → `fixtures/golden-cards/` — ยังไม่ได้ถ่าย · ไม่มีรูป = ปล่อยไม่ได้ (§16)
 - [x] Anthropic API key `aga-bait-pin-checkin-reader` · workspace Default · ผูกบัญชีเจ้าของ · **หมดอายุ 5 ธ.ค. 2027 12:00** (ต้องสร้างใหม่ก่อนวันนั้น) · เครดิต $4.95 ตอนสร้าง (เทียบ Sonnet/Opus ต้องเติม) · ยังไม่ตั้งวงเงินระดับองค์กร
-- [ ] Google Cloud: Maps key ใหม่ (+ Vertex AI / Vision ถ้าเทียบ)
+- [x] Google Maps key `aga-bait-pin-checkin-maps` ในโปรเจกต์ GCP `aga-pm-oab-map` (โปรเจกต์เดียวกับแผนที่หมุดลูกค้า) · ใช้ได้เฉพาะ Maps JavaScript API · ล็อกเว็บ `https://aga-bait-pin-checkin.vercel.app/*` + `http://localhost:3000/*` (ชื่อ Vercel ต่างจากนี้ = ต้องแก้ key) · **Map loads per day = 300 ทั้งโปรเจกต์** (ใช้ร่วมกับแผนที่หมุดลูกค้า · 300×30 = 9,000 < ฟรี 10,000/เดือน → ค่าแผนที่ = 0) · budget `aga-bait-pin-checkin-budget` ฿300/เดือน เตือน 50/90/100%
+- [ ] (ถ้าเทียบ Google §14 ข้อ 8) Vertex AI / Vision — ยังไม่ทำ
 - [ ] Vercel โปรเจกต์ใหม่ — **ทำหลัง INFRA วางโครงลง repo** (repo ว่าง = ขึ้นเว็บไม่ได้)
 - [ ] วาง secret ทั้งหมดใน Vercel env · ตั้ง CORS ของ R2 ให้โดเมน Vercel
 
