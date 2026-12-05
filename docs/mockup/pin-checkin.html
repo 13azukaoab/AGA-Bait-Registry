@@ -15,6 +15,11 @@
   --ok:#1a8a5c;--ok-soft:#e3f4ec;--warn:#b4740a;--warn-soft:#fbf0db;--danger:#c23b2e;--danger-soft:#fbe8e5;
   --map-land:#e8efe4;--map-road:#ffffff;--map-water:#cfe0f0;--map-block:#dde6d8;
   --radius:10px;--shadow:0 1px 2px rgba(20,40,70,.06),0 1px 3px rgba(20,40,70,.05);
+  /* ภาพดาวเทียม (จำลองหน้าตา Google Maps hybrid) — ภาพถ่ายจริงไม่เปลี่ยนตามธีม จึงใช้ค่าเดียวกันทั้ง light/dark */
+  --sat-ground:#3b4a3a;--sat-ground-2:#4a5745;--sat-tree:#24361f;--sat-road:#8d8f88;--sat-road-line:rgba(255,236,160,.55);
+  --sat-roof:#9a8f82;--sat-roof-2:#b5544a;--sat-roof-3:#c9c7c0;--sat-water:#1f3a4a;
+  --sat-label:rgba(255,255,255,.92);--sat-label-bg:rgba(0,0,0,.55);
+  --sat-acc-fill:rgba(120,190,255,.22);--sat-acc-line:rgba(190,225,255,.95);--sat-shadow:rgba(0,0,0,.35);
 }
 @media (prefers-color-scheme:dark){:root{
   --bg:#0e1621;--surface:#16202c;--surface-2:#1b2733;--surface-3:#222f3d;
@@ -22,6 +27,10 @@
   --accent:#4a90d9;--accent-strong:#6aa6e3;--accent-fg:#0b1420;--accent-soft:#16304a;
   --ok:#3bb183;--ok-soft:#133227;--warn:#d99b3e;--warn-soft:#332713;--danger:#e2675b;--danger-soft:#3a1d1a;
   --map-land:#1d2a22;--map-road:#33424f;--map-water:#16304a;--map-block:#243329;
+  --sat-ground:#3b4a3a;--sat-ground-2:#4a5745;--sat-tree:#24361f;--sat-road:#8d8f88;--sat-road-line:rgba(255,236,160,.55);
+  --sat-roof:#9a8f82;--sat-roof-2:#b5544a;--sat-roof-3:#c9c7c0;--sat-water:#1f3a4a;
+  --sat-label:rgba(255,255,255,.92);--sat-label-bg:rgba(0,0,0,.55);
+  --sat-acc-fill:rgba(120,190,255,.22);--sat-acc-line:rgba(190,225,255,.95);--sat-shadow:rgba(0,0,0,.35);
 }}
 *{box-sizing:border-box}
 body{margin:0;font-family:"Noto Sans Thai","Segoe UI",system-ui,sans-serif;background:var(--bg);color:var(--fg);line-height:1.55}
@@ -88,6 +97,45 @@ label.f{display:block;font-size:13px;color:var(--fg-muted);margin:10px 0 4px}
 .map .pin{position:absolute;transform:translate(-50%,-100%);font-size:34px;cursor:grab;user-select:none;filter:drop-shadow(0 2px 2px rgba(0,0,0,.3))}
 .map .me{position:absolute;width:14px;height:14px;border-radius:50%;background:var(--accent);border:3px solid #fff;transform:translate(-50%,-50%)}
 .map .lbl{position:absolute;left:8px;bottom:8px;font-size:11px;background:var(--surface);padding:2px 6px;border-radius:6px;color:var(--fg-muted)}
+/* แผนที่แบบดาวเทียม (จำลอง Google Maps hybrid · ไม่โหลดแผนที่จริง) */
+.map.sat{background:
+  radial-gradient(circle at 18% 22%,var(--sat-tree) 0 22px,transparent 23px),
+  radial-gradient(circle at 82% 70%,var(--sat-tree) 0 28px,transparent 29px),
+  radial-gradient(circle at 60% 12%,var(--sat-tree) 0 16px,transparent 17px),
+  radial-gradient(circle at 35% 88%,var(--sat-tree) 0 20px,transparent 21px),
+  repeating-linear-gradient(35deg,var(--sat-ground) 0 9px,var(--sat-ground-2) 9px 13px);border-color:var(--border-strong)}
+.map.sat .road{background:var(--sat-road);box-shadow:0 0 0 1px var(--sat-shadow)}
+.map.sat .road::after{content:"";position:absolute;inset:0;margin:auto;background:var(--sat-road-line)}
+.map.sat .road.h::after{height:1px;left:0;right:0}
+.map.sat .road.v::after{width:1px;top:0;bottom:0}
+.map.sat .water{background:var(--sat-water)}
+.map.sat .blk{background:transparent;border-radius:2px}
+.map.sat .roof{position:absolute;background:var(--sat-roof);border-radius:1px;box-shadow:2px 2px 0 var(--sat-shadow);background-image:linear-gradient(90deg,transparent 49%,var(--sat-shadow) 50%,transparent 51%)}
+.map.sat .roof.r2{background-color:var(--sat-roof-2)}
+.map.sat .roof.r3{background-color:var(--sat-roof-3)}
+.map.sat .acc{background:var(--sat-acc-fill);border:2px solid var(--sat-acc-line)}
+.map.sat .lbl{background:var(--sat-label-bg);color:var(--sat-label)}
+.map.sat .rname{position:absolute;font-size:10.5px;color:var(--sat-label);text-shadow:0 0 3px var(--sat-label-bg),0 0 2px var(--sat-label-bg);white-space:nowrap;pointer-events:none}
+.map .gbrand{position:absolute;right:6px;top:6px;font-size:10.5px;background:var(--sat-label-bg);color:var(--sat-label);padding:1px 6px;border-radius:5px;pointer-events:none}
+.map .acc,.map .me{z-index:2}.map .pin{z-index:3;touch-action:none}
+.map .me[hidden],.map .acc[hidden]{display:none}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+/* ส่งแล้วจากเครื่องนี้ */
+.sent-h{margin-top:16px;font-size:13px;font-weight:600;display:flex;justify-content:space-between}
+.sent{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:8px 11px;margin-top:6px;font-size:13px;display:flex;gap:8px;align-items:center}
+.sent small{display:block;color:var(--fg-muted);font-size:11.5px}
+.sent .chip{margin-left:auto;flex:none}
+/* bulk bar หน้าตรวจ */
+.bulk{display:flex;align-items:center;gap:10px;padding:8px 14px;background:var(--surface-2);border-bottom:1px solid var(--border);font-size:13px;position:sticky;top:0;z-index:1}
+.bulk .btn{width:auto;padding:6px 10px;font-size:12.5px;border-radius:8px;margin-left:auto;white-space:nowrap}
+.bulk label{white-space:nowrap}
+.bulk small{color:var(--fg-muted)}
+.rv .list .row{display:flex;gap:10px;align-items:flex-start}
+.rv .list .row .rbody{flex:1;min-width:0}
+.rv .list .row .ck{padding-top:2px;flex:none}
+.rv .list .row .ck input{width:16px;height:16px;cursor:pointer}
+.rv .list .row .ck.dis{cursor:not-allowed}.rv .list .row .ck.dis input{pointer-events:none}
+.rv .list .row .flags{display:flex;gap:4px;flex-wrap:wrap;margin-top:3px}
 .gps{border-radius:10px;padding:9px 11px;font-size:13.5px;margin-bottom:10px;display:flex;gap:8px;align-items:flex-start}
 .gps.good{background:var(--ok-soft);color:var(--ok)}
 .gps.bad{background:var(--warn-soft);color:var(--warn)}
@@ -169,7 +217,7 @@ select.in{appearance:auto}
         <td class="rec"><b>หน้าตรวจหมุด</b> รูปการ์ดคู่หมุด กด "ถูกต้อง" · กรองหมุดที่ GPS ไม่แม่น / ถูกลาก / ซ้ำ / อ่านไม่ครบ · หมุดที่ตรวจแล้วเท่านั้นที่ไปต่อ</td></tr>
     </tbody>
   </table>
-  <div class="note"><b>ยังไม่ทำในรอบ 7 ธ.ค. (แอปเดิมมี):</b> ปุ่มเริ่มงาน/เลิกงาน/ถึงที่พัก · ตารางงานล่วงหน้า · วัดเวลาทำงาน (workload) — รอเจ้าของตัดสินว่าจะรวมแอปเดิมเข้ามาทีหลังหรือใช้คู่กัน</div>
+  <div class="note"><b>ยังไม่ทำในรอบแรก (วันปล่อย: เลื่อน — กำหนดใหม่หลังตั้งระบบ) (แอปเดิมมี):</b> ปุ่มเริ่มงาน/เลิกงาน/ถึงที่พัก · ตารางงานล่วงหน้า · วัดเวลาทำงาน (workload) — รอเจ้าของตัดสินว่าจะรวมแอปเดิมเข้ามาทีหลังหรือใช้คู่กัน</div>
 </section>
 
 <!-- ================= PART 1 ================= -->
@@ -198,7 +246,7 @@ select.in{appearance:auto}
         <td class="rec"><span class="g">เก็บได้เลย</span> ไม่ต้องรอ</td>
         <td><span class="g">เก็บได้เลย</span></td>
         <td><span class="w">เก็บได้</span> แต่จับคู่กับสัญญาไม่ได้จนกว่าจะนำเข้าทะเบียนต่างจังหวัด</td></tr>
-      <tr><th>ทัน 7 ธ.ค. 12:00</th>
+      <tr><th>ทันวันปล่อย (เลื่อน — กำหนดใหม่หลังตั้งระบบ)</th>
         <td class="rec"><span class="g">ทัน</span> (เจ้าของสร้าง Supabase + Vercel ใหม่ ~15 นาที)</td>
         <td><span class="g">ทัน</span></td>
         <td><span class="w">เสี่ยง</span> — ต้องผ่านหมวด 2 ตรวจสิทธิ์ + ส่ง migration ขึ้นฐานข้อมูลจริง</td></tr>
@@ -246,6 +294,21 @@ select.in{appearance:auto}
           <div class="hint">ลิงก์ HUB ใช้ร่วมกัน 2 HUB · ส่วนกลางใช้ลิงก์ของตัวเอง</div>
           <div style="height:14px"></div>
           <button class="btn" data-go="2">เข้าใช้งาน</button>
+          <div style="text-align:center;margin-top:12px;font-size:12.5px"><a href="#" data-go="1c" style="color:var(--accent)">ดูตัวอย่าง: รหัสเปลี่ยน</a></div>
+        </div>
+      </div>
+      <!-- s1c รหัสพื้นที่เปลี่ยน (sender ได้ 401 code_changed → กลับขั้น 1 · งานในคิวไม่ถูกลบ) -->
+      <div class="scr" data-s="1c">
+        <div class="sb"><span>13:05</span><span>4G ▮▮▮</span></div>
+        <div class="ph-b" style="display:flex;flex-direction:column;justify-content:center">
+          <div style="text-align:center;margin-bottom:16px"><div style="font-size:42px">📍</div><b style="font-size:19px">ปักหมุด Check-in งาน</b><div style="color:var(--fg-muted);font-size:13.5px">AGA · ลิงก์ <b>HUB</b> (HUB.ภูเก็ต + HUB.แก่น)</div></div>
+          <div class="gps bad" style="margin-bottom:4px">⚠ <span><b>รหัสพื้นที่เปลี่ยนแล้ว</b> — มีงานรอส่ง 2 งาน ใส่รหัสใหม่เพื่อส่งต่อ (งานไม่หาย)</span></div>
+          <label class="f">รหัสพื้นที่ใหม่ (ถามหัวหน้างาน)</label>
+          <input class="in" value="" placeholder="ใส่รหัสใหม่" style="letter-spacing:4px;text-align:center">
+          <div class="hint">สาขา / ทีม / ชื่อ เครื่องยังจำไว้ ไม่ต้องตั้งค่าใหม่</div>
+          <div style="height:14px"></div>
+          <button class="btn" data-go="3">เข้าใช้งาน + ส่งงานที่ค้าง</button>
+          <div style="text-align:center;margin-top:12px;font-size:12.5px"><a href="#" data-go="1" style="color:var(--accent)">← กลับหน้าใส่รหัสปกติ</a></div>
         </div>
       </div>
       <!-- s2 ตั้งค่าครั้งแรก -->
@@ -268,11 +331,13 @@ select.in{appearance:auto}
         <div class="ph-b">
           <div class="big-cam" data-go="4"><div class="ic">📷</div>ถ่ายรูปการ์ดบริการ<div style="font-weight:400;font-size:12.5px;margin-top:4px">เริ่มปักหมุดงานใหม่</div></div>
           <div class="prog"><div style="display:flex;justify-content:space-between;font-size:13px"><b>สาขาภูเก็ต ปักแล้ว</b><span><b>120</b> / 310 ราย</span></div><div class="bar"><i style="width:39%"></i></div><div class="hint">ทีม B ปักแล้ว 34 ราย · นับอย่างเดียว ไม่แสดงรายชื่อ</div></div>
-          <div style="margin-top:14px;font-size:13px;color:var(--fg-muted)">วันนี้ส่งแล้ว 3 งาน · รอส่ง 1</div>
+          <div style="margin-top:14px;font-size:13px;color:var(--fg-muted)">วันนี้ส่งแล้ว 3 งาน · <b style="color:var(--warn)">รอส่ง 1</b></div>
           <div class="q">⏳ <span>สัญญา CT26-0001190</span><span class="st" style="color:var(--warn)">รอสัญญาณ</span></div>
-          <div class="q">✅ <span>สัญญา CT26-0001102</span><span class="st" style="color:var(--ok)">ส่งแล้ว 09:15</span></div>
-          <div class="q">✅ <span>สัญญา CT25-0009876</span><span class="st" style="color:var(--ok)">ส่งแล้ว 08:40</span></div>
-          <div class="q">✅ <span>สัญญา CT25-0009540</span><span class="st" style="color:var(--ok)">ส่งแล้ว 08:05</span></div>
+          <div class="sent-h"><span>ส่งแล้วจากเครื่องนี้</span><span style="font-weight:400;color:var(--fg-muted)">ล่าสุดก่อน</span></div>
+          <div class="sent">✅ <span>CT26-0001234 · บจก. ตัวอย่างสมมติ<small>3 ธ.ค. 09:44</small></span><span class="chip n">รอตรวจ</span></div>
+          <div class="sent">✅ <span>CT26-0001102 · คุณตัวอย่าง ข.<small>3 ธ.ค. 09:15</small></span><span class="chip n">รอตรวจ</span></div>
+          <div class="sent">✅ <span>CT25-0009876 · คุณตัวอย่าง ค.<small>2 ธ.ค. 16:20</small></span><span class="chip ok">ถูกต้อง</span></div>
+          <div class="hint" style="margin-top:6px">เก็บ 50 รายการล่าสุดในเครื่องนี้</div>
         </div>
       </div>
       <!-- s4 AI อ่านการ์ด -->
@@ -310,26 +375,34 @@ select.in{appearance:auto}
         <div class="sb"><span>09:44</span><span>4G ▮▮▯</span></div>
         <div class="ph-h"><b>3/3 ปักหมุดที่หน้างาน</b></div>
         <div class="ph-b">
-          <div class="toggle"><button class="on" data-gps="good">GPS ดี</button><button data-gps="bad">GPS ไม่แม่น</button><button data-gps="far">ห่างที่อยู่</button></div>
+          <div class="toggle"><button class="on" data-gps="good">GPS ดี</button><button data-gps="bad">ไม่แม่น</button><button data-gps="far">ห่างที่อยู่</button><button data-gps="none">ไม่มี GPS</button></div>
           <div class="wait" id="waitline">จับสัญญาณ 6 วินาที: ±45 → ±18 → <b>±8 ม.</b> นิ่งแล้ว</div>
           <div class="gps good" id="gpsbox">✅ <span>ตำแหน่งแม่นยำ ±8 เมตร · ยืนหน้าประตูทางเข้าแล้วกดยืนยัน</span></div>
-          <div class="map" id="map">
-            <div class="water" style="left:-40px;top:240px;width:180px;height:140px"></div>
-            <div class="road" style="left:0;right:0;top:120px;height:14px"></div>
-            <div class="road" style="left:170px;top:0;bottom:0;width:12px"></div>
-            <div class="road" style="left:0;right:0;top:230px;height:8px"></div>
-            <div class="blk" style="left:30px;top:30px;width:110px;height:70px"></div>
-            <div class="blk" style="left:200px;top:25px;width:80px;height:80px"></div>
-            <div class="blk" style="left:200px;top:150px;width:90px;height:65px"></div>
-            <div class="blk" style="left:30px;top:150px;width:115px;height:60px"></div>
+          <div class="map sat" id="map">
+            <div class="water" style="left:-40px;top:250px;width:150px;height:120px"></div>
+            <div class="road h" style="left:0;right:0;top:120px;height:14px"></div>
+            <div class="road v" style="left:170px;top:0;bottom:0;width:12px"></div>
+            <div class="road h" style="left:110px;right:0;top:236px;height:8px"></div>
+            <div class="roof" style="left:34px;top:34px;width:44px;height:30px"></div>
+            <div class="roof r3" style="left:88px;top:40px;width:40px;height:52px"></div>
+            <div class="roof r2" style="left:206px;top:28px;width:34px;height:40px"></div>
+            <div class="roof" style="left:246px;top:58px;width:30px;height:46px"></div>
+            <div class="roof r3" style="left:206px;top:154px;width:56px;height:34px"></div>
+            <div class="roof" style="left:34px;top:150px;width:40px;height:34px"></div>
+            <div class="roof r2" style="left:118px;top:146px;width:40px;height:32px"></div>
+            <div class="roof r3" style="left:52px;top:196px;width:46px;height:28px"></div>
+            <div class="roof" style="left:200px;top:258px;width:48px;height:36px"></div>
+            <span class="rname" style="left:8px;top:104px">ซ.ตัวอย่าง 3</span>
+            <span class="rname" style="left:186px;top:142px;transform:rotate(90deg);transform-origin:left top">ถ.สมมติ</span>
             <div class="acc" id="acc" style="left:155px;top:165px;width:34px;height:34px"></div>
             <div class="me" id="me" style="left:155px;top:165px"></div>
             <div class="pin" id="pin" style="left:155px;top:165px">📍</div>
-            <div class="lbl">แผนที่ตัวอย่าง · ลากหมุดได้</div>
+            <div class="gbrand">Google · ภาพดาวเทียม (ตัวอย่าง)</div>
+            <div class="lbl">ภาพจำลอง · ลากหมุดไปวางบนหลังคาบ้าน</div>
           </div>
-          <div class="hint" id="pinhint">หมุดอยู่ตรงตำแหน่งมือถือ · ลากได้ถ้าไม่ตรงตัวอาคาร</div>
+          <div class="hint" id="pinhint">หมุดอยู่ตรงตำแหน่งมือถือ · ถ้าไม่ตรง ลากไปวางบนหลังคาบ้านลูกค้า</div>
         </div>
-        <div class="ph-f"><button class="btn ok" data-go="6">ยืนยันปักหมุด + ส่ง</button></div>
+        <div class="ph-f"><button class="btn ok" id="confirmbtn" data-go="6">ยืนยันปักหมุด + ส่ง</button></div>
       </div>
       <!-- s6 ส่งแล้ว -->
       <div class="scr" data-s="6">
@@ -358,11 +431,12 @@ select.in{appearance:auto}
       <b>ขั้นตอน (กดเพื่อข้าม)</b>
       <ol id="steplist">
         <li data-go="1" class="on">เปิดลิงก์พื้นที่ + ใส่รหัส <small>(ทำครั้งแรกครั้งเดียว)</small></li>
+        <li data-go="1c" style="display:block;font-size:13px;color:var(--warn)">↳ ตัวอย่าง: รหัสพื้นที่เปลี่ยน (งานรอส่งไม่หาย)</li>
         <li data-go="2">เลือกสาขา / ทีม / ชื่อ <small>(ครั้งแรกครั้งเดียว)</small></li>
         <li data-go="3">หน้าหลัก: ปุ่มถ่ายรูปการ์ด + รายการที่ส่ง/รอส่ง</li>
         <li data-go="4">AI อ่านการ์ด → ช่างตรวจ/แก้</li>
         <li data-go="45">ถ่ายรูปหน้าบ้าน (ประตู + เลขที่บ้าน)</li>
-        <li data-go="5">ปักหมุด (GPS ดี / ไม่แม่น → ลากหมุด)</li>
+        <li data-go="5">ปักหมุด (GPS ดี / ไม่แม่น / ไม่มี GPS → ลากไปวางบนหลังคาบ้าน)</li>
         <li data-go="6">บันทึกแล้ว · ส่งเองเมื่อมีเน็ต</li>
       </ol>
       <div class="note"><b>ช่างทำต่อ 1 งาน:</b> ถ่ายการ์ด → ตรวจ 1 หน้า → ถ่ายหน้าบ้าน → กดยืนยันหมุด = ~45 วินาที<br><b>ระบบเก็บให้เอง:</b> สาขา·ทีม·ชื่อ·เวลา·พิกัด·ความแม่นยำ·หมุดถูกลากไหม·รูปการ์ด (~200 KB) + รูปหน้าบ้าน (~150 KB)</div>
@@ -376,16 +450,23 @@ select.in{appearance:auto}
   <h2>หน้าตรวจหมุด — สำหรับ PM / OM (อยู่ในเครื่องมือใหม่ ไม่ใช่ใน Registry)</h2>
   <p class="lead">ดูรูปการ์ดคู่กับหมุด แล้วกด "ถูกต้อง" หรือแก้ · เฉพาะหมุดที่ "ถูกต้อง" จะถูกเชื่อมเข้า Registry</p>
   <div class="filters">
-    <button class="on">รอตรวจ 42</button><button>GPS ไม่แม่น / ถูกลาก 9</button><button>เลขสัญญาซ้ำ 3</button><button>ถูกต้องแล้ว 318</button>
+    <button class="on">รอตรวจ 42</button><button>GPS ไม่แม่น / ถูกลาก 9</button><button>เลขสัญญาซ้ำ 3</button><button>ไม่อยู่ในรายการอ้างอิง 4</button><button>ถูกต้องแล้ว 318</button>
     <span style="margin-left:auto;font-size:13px;color:var(--fg-muted);align-self:center">พื้นที่: <b>HUB.ภูเก็ต</b> ▾ · สาขา: ทั้งหมด ▾</span>
   </div>
   <div class="rv">
-    <div class="card list">
-      <div class="row on">CT26-0001234 <span class="chip n">รอตรวจ</span><small>ภูเก็ต · ทีม A · ช่างเอก · 09:44 · ±8 ม.</small></div>
-      <div class="row">CT26-0001190 <span class="chip w">ถูกลาก 35 ม.</span><small>ภูเก็ต · ทีม A · ช่างเอก · 09:52 · ±62 ม.</small></div>
-      <div class="row">CT25-0008811 <span class="chip b">ซ้ำ 2 หมุด</span><small>ภูเก็ต · ทีม B · ช่างโอ๊ต · 10:10</small></div>
-      <div class="row">CT26-0001245 <span class="chip n">รอตรวจ</span><small>ขอนแก่น · ทีม A · ช่างนัท · 10:31 · ±5 ม.</small></div>
-      <div class="row">CT2?-00012?? <span class="chip w">AI อ่านไม่ครบ</span><small>ภูเก็ต · ทีม B · ช่างบี · 10:40 · ±12 ม.</small></div>
+    <div class="card list" id="rvlist">
+      <div class="bulk">
+        <label style="display:flex;gap:6px;align-items:center;cursor:pointer" title="เลือกทุกหมุดที่ไม่มีป้ายเตือน"><input type="checkbox" id="bulkall"> เลือกทั้งหมด</label>
+        <button class="btn ok" id="bulkbtn" disabled>✓ ถูกต้องทั้งหมดที่เลือก (<span id="bulkn">0</span>)</button>
+      </div>
+      <div style="padding:4px 14px;font-size:11.5px;color:var(--fg-muted);border-bottom:1px solid var(--border)">เลือกได้เฉพาะหมุดที่ไม่มีป้ายเตือน · สูงสุด 50 หมุดต่อครั้ง</div>
+      <div class="row on"><label class="ck"><input type="checkbox" class="bk"></label><div class="rbody">CT26-0001234 <span class="chip n">รอตรวจ</span><small>ภูเก็ต · ทีม A · ช่างเอก · 09:44 · ±8 ม.</small></div></div>
+      <div class="row"><label class="ck dis" title="หมุดที่มีป้ายเตือนต้องดูทีละหมุด"><input type="checkbox" disabled></label><div class="rbody">CT26-0001190 <span class="chip n">รอตรวจ</span><small>ภูเก็ต · ทีม A · ช่างเอก · 09:52 · ±62 ม.</small><div class="flags"><span class="chip w">GPS ไม่แม่น</span><span class="chip w">ถูกลาก 35 ม.</span></div></div></div>
+      <div class="row"><label class="ck dis" title="หมุดที่มีป้ายเตือนต้องดูทีละหมุด"><input type="checkbox" disabled></label><div class="rbody">CT25-0008811 <span class="chip n">รอตรวจ</span><small>ภูเก็ต · ทีม B · ช่างโอ๊ต · 10:10 · ±9 ม.</small><div class="flags"><span class="chip b">เลขสัญญาซ้ำ (2 หมุด)</span></div></div></div>
+      <div class="row"><label class="ck"><input type="checkbox" class="bk"></label><div class="rbody">CT26-0001245 <span class="chip n">รอตรวจ</span><small>ขอนแก่น · ทีม A · ช่างนัท · 10:31 · ±5 ม.</small></div></div>
+      <div class="row"><label class="ck dis" title="หมุดที่มีป้ายเตือนต้องดูทีละหมุด"><input type="checkbox" disabled></label><div class="rbody">CT26-0001301 <span class="chip n">รอตรวจ</span><small>ภูเก็ต · ทีม C · ช่างบี · 10:40 · ±12 ม.</small><div class="flags"><span class="chip b">ไม่อยู่ในรายการอ้างอิง</span><span class="chip w">ข้ามรูปหน้าบ้าน</span></div></div></div>
+      <div class="row"><label class="ck dis" title="หมุดที่มีป้ายเตือนต้องดูทีละหมุด"><input type="checkbox" disabled></label><div class="rbody">CT2?-00012?? <span class="chip n">รอตรวจ</span><small>ภูเก็ต · ทีม B · ช่างบี · 10:52 · ±11 ม.</small><div class="flags"><span class="chip w">AI อ่านไม่ครบ</span></div></div></div>
+      <div class="row"><label class="ck"><input type="checkbox" class="bk"></label><div class="rbody">CT26-0001310 <span class="chip n">รอตรวจ</span><small>ขอนแก่น · ทีม D · ช่างโอ๊ต · 11:05 · ±7 ม.</small></div></div>
     </div>
     <div class="det">
       <div class="card"><b>รูปการ์ด · รูปหน้าบ้าน</b><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px"><div class="cardimg" style="height:200px">[รูปการ์ด]</div><div class="cardimg" style="height:200px">[รูปหน้าบ้าน]</div></div>
@@ -395,12 +476,16 @@ select.in{appearance:auto}
           <div><span>ที่อยู่</span><span>88/1 ต.คอหงส์ อ.ภูเก็ต</span></div>
         </div></div>
       <div class="card"><b>หมุด</b>
-        <div class="map" style="height:260px;margin-top:8px">
-          <div class="road" style="left:0;right:0;top:110px;height:14px"></div><div class="road" style="left:150px;top:0;bottom:0;width:12px"></div>
-          <div class="blk" style="left:30px;top:30px;width:100px;height:60px"></div><div class="blk" style="left:180px;top:140px;width:90px;height:70px"></div>
+        <div class="map sat" style="height:260px;margin-top:8px">
+          <div class="road h" style="left:0;right:0;top:110px;height:14px"></div><div class="road v" style="left:150px;top:0;bottom:0;width:12px"></div>
+          <div class="roof" style="left:30px;top:30px;width:46px;height:34px"></div><div class="roof r3" style="left:84px;top:36px;width:40px;height:50px"></div>
+          <div class="roof r2" style="left:186px;top:146px;width:56px;height:36px"></div><div class="roof r3" style="left:250px;top:150px;width:34px;height:44px"></div>
+          <div class="roof" style="left:186px;top:30px;width:40px;height:40px"></div><div class="roof" style="left:40px;top:150px;width:60px;height:38px"></div>
+          <span class="rname" style="left:8px;top:94px">ซ.ตัวอย่าง 3</span>
           <div class="pin" style="left:215px;top:165px;cursor:default">📍</div>
-          <div class="pin" style="left:90px;top:200px;cursor:default;opacity:.5;font-size:26px">📌</div>
-          <div class="lbl">📍 หมุดช่าง · 📌 พิกัดเดิม (geocode ระดับตำบล) ห่าง 1.4 กม.</div>
+          <div class="pin" style="left:80px;top:200px;cursor:default;opacity:.85;font-size:26px">📌</div>
+          <div class="gbrand">Google · ภาพดาวเทียม (ตัวอย่าง)</div>
+          <div class="lbl">📍 หมุดช่าง (บนหลังคา) · 📌 พิกัดเดิม (ระดับตำบล) ห่าง 1.4 กม.</div>
         </div>
         <div class="sum" style="margin-top:10px">
           <div><span>ความแม่นยำ</span><span>±8 ม. · ไม่ได้ลาก</span></div>
@@ -425,27 +510,74 @@ function go(n){
   document.querySelectorAll('#steplist li').forEach(l=>l.classList.toggle('on',l.dataset.go==n));
   if(n==4){const t=document.getElementById('ctext');t.textContent='กำลังอ่านการ์ด…';setTimeout(()=>t.textContent='[รูปการ์ดที่ถ่าย]',1400);}
 }
-document.addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g)go(g.dataset.go);});
-// ตัวอย่าง GPS ดี / ไม่แม่น
-const acc=document.getElementById('acc'),box=document.getElementById('gpsbox'),hint=document.getElementById('pinhint'),sumacc=document.getElementById('sumacc');
-let dragged=false;
-document.querySelectorAll('[data-gps]').forEach(b=>b.onclick=()=>{
-  document.querySelectorAll('[data-gps]').forEach(x=>x.classList.toggle('on',x===b));
-  const bad=b.dataset.gps==='bad',far=b.dataset.gps==='far';
-  acc.style.width=acc.style.height=bad?'150px':'34px';
-  box.className='gps '+(bad||far?'bad':'good');
-  document.getElementById('waitline').innerHTML=bad?'จับสัญญาณครบ 20 วินาทีแล้ว ยังไม่ต่ำกว่า ±20 ม.':'จับสัญญาณ 6 วินาที: ±45 → ±18 → <b>±8 ม.</b> นิ่งแล้ว';
-  box.innerHTML=far?'⚠ <span>หมุดห่างจากที่อยู่ในทะเบียน (ต.คอหงส์) <b>4.2 กม.</b> · ตรวจว่าถ่ายการ์ดถูกใบไหม — ถ้าถูกแล้ว กดยืนยันได้</span>':bad?'⚠ <span>ตำแหน่งคลาดเคลื่อน ±62 เมตร (อยู่ในอาคาร?) · ลองออกไปที่โล่ง หรือ<b>ลากหมุดไปวางบนตัวอาคาร</b></span>':'✅ <span>ตำแหน่งแม่นยำ ±8 เมตร · ยืนหน้าประตูทางเข้าแล้วกดยืนยัน</span>';
-  sumacc.textContent=bad?'±62 ม. · ลากหมุดเอง':'±8 ม. (GPS)';
-});
-// ลากหมุด
+document.addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(!g)return;if(g.tagName==='A')e.preventDefault();go(g.dataset.go);});
+// ตัวอย่างสถานะ GPS: good = แม่น · bad = > 50 ม. · far = ห่างที่อยู่ในทะเบียน > 3 กม. · none = ไม่ได้รับตำแหน่งจากมือถือ
+const acc=document.getElementById('acc'),me=document.getElementById('me'),box=document.getElementById('gpsbox'),hint=document.getElementById('pinhint'),sumacc=document.getElementById('sumacc'),waitline=document.getElementById('waitline'),confirmBtn=document.getElementById('confirmbtn');
 const pin=document.getElementById('pin'),map=document.getElementById('map');
+const HINT_DEFAULT='หมุดอยู่ตรงตำแหน่งมือถือ · ถ้าไม่ตรง ลากไปวางบนหลังคาบ้านลูกค้า';
+const WAIT_GOOD='จับสัญญาณ 6 วินาที: ±45 → ±18 → <b>±8 ม.</b> นิ่งแล้ว';
+let gpsState='good',dragged=false;
+function setGps(state){
+  gpsState=state;dragged=false;
+  document.querySelectorAll('[data-gps]').forEach(x=>x.classList.toggle('on',x.dataset.gps===state));
+  const none=state==='none';
+  acc.hidden=me.hidden=none;
+  acc.style.width=acc.style.height=state==='bad'?'150px':'34px';
+  if(none){pin.style.left='50%';pin.style.top='50%';}else{pin.style.left='155px';pin.style.top='165px';}
+  hint.textContent=none?'ลากหมุดไปวางบนหลังคาบ้านลูกค้า แล้วกดยืนยัน':HINT_DEFAULT;
+  confirmBtn.disabled=none; // ไม่มี GPS → ต้องลากหมุดก่อนถึงกดยืนยันได้
+  switch(state){
+    case 'bad':
+      box.className='gps bad';
+      waitline.textContent='จับสัญญาณครบ 20 วินาทีแล้ว ดีที่สุด ±62 ม. (เกิน 50 ม.)';
+      box.innerHTML='⚠ <span>ลองออกไปที่โล่ง หรือลากหมุดไปวางบนตัวอาคาร</span>';
+      sumacc.textContent='±62 ม. · ลากหมุดเอง';
+      break;
+    case 'far':
+      box.className='gps bad';
+      waitline.innerHTML=WAIT_GOOD;
+      box.innerHTML='⚠ <span>หมุดห่างจากที่อยู่ในทะเบียน (ต.ตัวอย่าง) <b>4.2 กม.</b> · ตรวจว่าถ่ายการ์ดถูกใบไหม — ถ้าถูกแล้ว กดยืนยันได้</span>';
+      sumacc.textContent='±8 ม. (GPS)';
+      break;
+    case 'none':
+      box.className='gps bad';
+      waitline.textContent='รอ 20 วินาทีแล้ว ไม่ได้รับตำแหน่ง (ปิด GPS หรือไม่อนุญาตตำแหน่ง)';
+      box.innerHTML='⚠ <span>ไม่ได้รับตำแหน่งจากมือถือ — ลากหมุดไปวางบนบ้านลูกค้า</span>';
+      sumacc.textContent='ไม่มี GPS · ลากหมุดเอง';
+      break;
+    default:
+      box.className='gps good';
+      waitline.innerHTML=WAIT_GOOD;
+      box.innerHTML='✅ <span>ตำแหน่งแม่นยำ ±8 เมตร · ยืนหน้าประตูทางเข้าแล้วกดยืนยัน</span>';
+      sumacc.textContent='±8 ม. (GPS)';
+  }
+}
+document.querySelectorAll('[data-gps]').forEach(b=>b.onclick=()=>setGps(b.dataset.gps));
+// ลากหมุด (pointer events · ใช้ได้ทั้งเมาส์และนิ้ว)
 let drag=false;
-pin.addEventListener('pointerdown',e=>{drag=true;pin.setPointerCapture(e.pointerId);});
+pin.addEventListener('pointerdown',e=>{drag=true;pin.setPointerCapture(e.pointerId);e.preventDefault();});
 pin.addEventListener('pointermove',e=>{if(!drag)return;const r=map.getBoundingClientRect();
   pin.style.left=Math.max(10,Math.min(r.width-10,e.clientX-r.left))+'px';pin.style.top=Math.max(30,Math.min(r.height,e.clientY-r.top+16))+'px';
-  dragged=true;hint.innerHTML='<b style="color:var(--warn)">ย้ายหมุดเองแล้ว</b> — ระบบจะบันทึกว่าหมุดนี้ถูกลาก (ออฟฟิศตรวจได้)';});
-pin.addEventListener('pointerup',()=>drag=false);
+  dragged=true;confirmBtn.disabled=false;
+  if(gpsState==='good'||gpsState==='far')sumacc.textContent='±8 ม. (GPS) · ลากหมุดเอง';
+  hint.innerHTML='<b style="color:var(--warn)">ย้ายหมุดเองแล้ว</b> — วางบนหลังคาบ้านลูกค้า · ระบบบันทึกว่าหมุดนี้ถูกลาก (ออฟฟิศตรวจได้)';});
+const endDrag=()=>drag=false;
+pin.addEventListener('pointerup',endDrag);pin.addEventListener('pointercancel',endDrag);
+// หน้าตรวจ: ถูกต้องทีละหลายหมุด — เลือกได้เฉพาะหมุดที่ไม่มีป้ายเตือน · สูงสุด 50
+const BULK_MAX=50,bulkBoxes=[...document.querySelectorAll('#rvlist input.bk')],bulkAll=document.getElementById('bulkall'),bulkBtn=document.getElementById('bulkbtn'),bulkN=document.getElementById('bulkn');
+function refreshBulk(){
+  const n=bulkBoxes.filter(c=>c.checked).length;
+  bulkN.textContent=n;bulkBtn.disabled=n===0;
+  bulkAll.checked=n>0&&n===Math.min(bulkBoxes.length,BULK_MAX);bulkAll.indeterminate=n>0&&!bulkAll.checked;
+  bulkBoxes.forEach(c=>{if(!c.checked)c.disabled=n>=BULK_MAX;});
+}
+bulkBoxes.forEach(c=>c.addEventListener('change',refreshBulk));
+bulkAll.addEventListener('change',()=>{let left=BULK_MAX;bulkBoxes.forEach(c=>{c.checked=bulkAll.checked&&left-->0;});refreshBulk();});
+bulkBtn.addEventListener('click',()=>{
+  bulkBoxes.filter(c=>c.checked).forEach(c=>{const row=c.closest('.row');const chip=row.querySelector('.rbody > .chip');chip.className='chip ok';chip.textContent='ถูกต้อง';c.checked=false;c.disabled=true;c.classList.remove('bk');});
+  bulkBoxes.splice(0,bulkBoxes.length,...bulkBoxes.filter(c=>c.classList.contains('bk')));
+  refreshBulk();
+});
 </script>
 </body>
 </html>
