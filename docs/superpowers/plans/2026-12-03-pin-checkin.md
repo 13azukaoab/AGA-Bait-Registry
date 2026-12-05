@@ -43,23 +43,25 @@
 
 | Task | หมวด | โมเดล | วัน | ต้องรอ |
 |---|---|---|---|---|
-| 1 ตั้ง repo | 3 INFRA | Sonnet | 4 ธ.ค. หลัง 09:45 | เจ้าของสร้าง repo |
-| 2 ต่อ Supabase/Vercel/R2/Maps | 3 INFRA | Sonnet | 4 ธ.ค. | Task 1 + secret ที่เจ้าของวาง |
-| 3 schema + RLS | 2 BE | Opus | 4 ธ.ค. | Task 1 · คิว DB |
-| 4 domain + API schema | 2 BE | Opus | 4 ธ.ค. (ทำก่อน — FE รอ) | Task 1 |
-| 5 session รหัสพื้นที่ + rate limit | 2 BE | Opus | 4–5 ธ.ค. | 3, 4 |
-| 6 API ช่าง | 2 BE | Opus | 5 ธ.ค. | 3, 4, 5 |
-| 7 ตัวอ่านการ์ด | 2 BE | Opus | 5 ธ.ค. | 4 |
-| 8 ผู้ตรวจ + ตรวจหมุด + ส่งออก | 2 BE | Opus | 5 ธ.ค. | 3, 4 |
-| 9 ไลบรารีฝั่งมือถือ | 1 FE | Sonnet | 4–5 ธ.ค. | 4 |
-| 10 หน้าจอช่าง 7 ขั้น | 1 FE | Sonnet | 5 ธ.ค. | 4, 9 (API จำลอง) |
-| 11 หน้าตรวจ + หน้าเจ้าของ | 1 FE | Sonnet | 5–6 ธ.ค. | 4 |
-| 12 ส่งออกรายการอ้างอิงส่วนกลาง | 4 DATA | Opus | 4 ธ.ค. | — (repo Registry) |
-| 13 รายการอ้างอิง HUB | 4 DATA | Opus | 4 ธ.ค. | 12 (ใช้ `tier_rules.json`) |
-| 14 นำเข้ารายการอ้างอิง | 4 DATA | Opus | 5 ธ.ค. | 3, 12, 13 |
-| 15 golden set + เทียบผู้ให้บริการ | 4 DATA | Opus | 5–6 ธ.ค. | 7 + รูปเจ้าของ (≤ 5 ธ.ค. 12:00) |
-| 16 คู่มือช่าง + ผู้ตรวจ | 5 DOC | Sonnet | 5–6 ธ.ค. | mockup |
-| 17 ประตูปล่อย + ทดสอบหน้างาน | HQ | Opus | 6 ธ.ค. | ทุก task |
+| 1 ตั้ง repo | 3 INFRA | Sonnet | D1 (หลังตั้งระบบ) | เจ้าของสร้าง repo |
+| 2 ต่อ Supabase/Vercel/R2/Maps | 3 INFRA | Sonnet | D1 | Task 1 + secret ที่เจ้าของวาง |
+| 3 schema + RLS | 2 BE | Opus | D1 | Task 1 · คิว DB |
+| 4 domain + API schema | 2 BE | Opus | D1 (ทำก่อน — FE รอ) | Task 1 |
+| 5 session รหัสพื้นที่ + rate limit | 2 BE | Opus | D1–D2 | 3, 4 |
+| 6 API ช่าง | 2 BE | Opus | D2 | 3, 4, 5 |
+| 7 ตัวอ่านการ์ด | 2 BE | Opus | D2 | 4 |
+| 8 ผู้ตรวจ + ตรวจหมุด + ส่งออก | 2 BE | Opus | D2 | 3, 4 |
+| 9 ไลบรารีฝั่งมือถือ | 1 FE | Sonnet | D1–D2 | 4 |
+| 10 หน้าจอช่าง 7 ขั้น | 1 FE | Sonnet | D2 | 4, 9 (API จำลอง) |
+| 11 หน้าตรวจ + หน้าเจ้าของ | 1 FE | Sonnet | D2–D3 | 4 |
+| 12 ส่งออกรายการอ้างอิงส่วนกลาง | 4 DATA | Opus | D1 | — (repo Registry) |
+| 13 รายการอ้างอิง HUB | 4 DATA | Opus | D1 | 12 (ใช้ `tier_rules.json`) |
+| 14 นำเข้ารายการอ้างอิง | 4 DATA | Opus | D2 | 3, 12, 13 |
+| 15 golden set + เทียบผู้ให้บริการ | 4 DATA | Opus | D2–D3 | 7 + รูปเจ้าของ (≤ D2 12:00) |
+| 16 คู่มือช่าง + ผู้ตรวจ | 5 DOC | Sonnet | D2–D3 | mockup |
+| 17 ประตูปล่อย + ทดสอบหน้างาน | HQ | Opus | D3 | ทุก task |
+
+> **วัน (อัปเดต 5 ธ.ค.):** D1 = วันที่เจ้าของตั้งระบบ §15 เสร็จ (นัดเดิม 4 ธ.ค. ไม่ได้ตั้ง → 7 ธ.ค. ไม่ทัน) · D4 12:00 = ปล่อย ถ้าผ่านประตูปล่อย Task 17
 
 **เจ้าของพื้นที่ไฟล์ (repo ใหม่ · ห้ามข้าม):** INFRA = ไฟล์ตั้งค่าราก, `.github/**`, `public/**`, `app/layout.tsx`, `app/globals.css` · BE = `supabase/**`, `lib/domain/**`, `lib/server/**`, `app/api/**` · FE = `app/(tech)/**`, `app/review/**`, `app/owner/**`, `lib/client/**`, `components/**`, `e2e/**` · DATA = `scripts/**` · DOC = `docs/**` · ทุก task จบรายงานแบบ 6.1 ให้ HQ (repo ใหม่อยู่นอก 7 phase ของ Registry → ไม่ขยับ %)
 
@@ -117,7 +119,7 @@ e2e/          tech-flow.spec.ts review-flow.spec.ts
 - [ ] **Step 8:** Run `npm run typecheck && npm run lint && npm test && npm run build` → ผ่านทั้งหมด
 - [ ] **Step 9:** Commit `chore: scaffold pin check-in app`
 
-### Task 2: ต่อบริการจริง (หลังเจ้าของตั้งระบบ 4 ธ.ค. 09:00)
+### Task 2: ต่อบริการจริง (หลังเจ้าของตั้งระบบ = D1)
 
 **Files:**
 - Create: `supabase/config.toml` (พอร์ต 55421 api / 55422 db / 55423 studio / 55424 inbucket · `project_id = "aga-pin-checkin"`), `docs/setup.md` (เจ้าของ DOC แก้ทีหลังได้ — INFRA สร้างครั้งแรก)
@@ -466,7 +468,7 @@ e2e/          tech-flow.spec.ts review-flow.spec.ts
   - ราคาต่อ token อยู่ใน `scripts/golden/prices.json` (กรอกจากหน้าราคาจริงตอนรัน · ไม่เดา)
 - [ ] **Step 1: test ที่ต้องล้ม:** 10 คำตอบ ผลตรง 9 → `ctExact = 0.9` · ผล `' ct26-0001234'` นับว่าตรงกับ `CT26-0001234` · ผล null นับว่าผิด
 - [ ] **Step 2:** Run → FAIL · **Step 3:** implement · **Step 4:** Run → PASS
-- [ ] **Step 5:** รันจริงเมื่อได้รูป (≤ 5 ธ.ค. 12:00) — **ขอ HQ อนุมัติงบเรียก API ก่อน** · เริ่มแบบไม่มีรูปตัวอย่างในคำสั่ง
+- [ ] **Step 5:** รันจริงเมื่อได้รูป (≤ D2 12:00) — **ขอ HQ อนุมัติงบเรียก API ก่อน** · เริ่มแบบไม่มีรูปตัวอย่างในคำสั่ง
 - [ ] **Step 6:** ส่ง HQ: ตาราง ctExact / ค่าใช้จ่ายต่อใบ / ความเร็ว ของแต่ละตัว + แบบ cascade → HQ สรุปให้เจ้าของเลือก → ตั้ง `CARD_READER_PRIMARY` / `CARD_READER_FALLBACK`
 - [ ] **Step 7:** Commit `feat: golden set runner and scoring`
 
@@ -489,13 +491,13 @@ e2e/          tech-flow.spec.ts review-flow.spec.ts
 
 ## HQ
 
-### Task 17: ประตูปล่อย + ทดสอบหน้างาน (6 ธ.ค.)
+### Task 17: ประตูปล่อย + ทดสอบหน้างาน (D3)
 
 - [ ] **Step 1:** ทุก repo: `npm run typecheck && npm run lint && npm test && npm run e2e` + `supabase test db` → ผ่าน (รันเองจริง)
 - [ ] **Step 2:** ตรวจความปลอดภัยบน cloud: anon key `GET /rest/v1/pins` → 0 แถว/401 · `GET /rest/v1/reference_contracts` → 0 แถว/401 · URL รูป R2 ไม่ลงลายเซ็น → 403 · Maps key จากโดเมนอื่น → ถูกปฏิเสธ · โควตารายวัน + budget alert ตั้งแล้ว
 - [ ] **Step 3:** golden set: ตัวที่เจ้าของเลือก `ctExact ≥ 0.95` — **ไม่ถึง = ไม่ปล่อย** (เจ้าของตัดสิน 3 ธ.ค.) แจ้งเจ้าของทันที
 - [ ] **Step 4:** ทดสอบหน้างาน 1–2 ทีม: วัดเวลาต่องาน (เป้า ~45 วิ · เกิน 60 วิ = แก้ก่อนปล่อย) · ทดสอบออฟไลน์จริง 1 งาน · ผู้ตรวจ (เจ้าของ) ตรวจหมุดทดสอบครบวงจร + ส่งออก
-- [ ] **Step 5:** เจ้าของตั้งรหัสจริง 2 ชุดในหน้า `/owner` → ประกาศ LINE (Task 16) → 7 ธ.ค. 12:00
+- [ ] **Step 5:** เจ้าของตั้งรหัสจริง 2 ชุดในหน้า `/owner` → ประกาศ LINE (Task 16) → ปล่อย D4 12:00
 - [ ] **Step 6:** push / merge ทุก branch เมื่อเจ้าของยืนยันเท่านั้น · อัปเดต `task.md`
 
 **ถ้าไม่ทัน ตัดตามลำดับ (spec §16):** แถบความคืบหน้า (Task 6 progress + ขั้น 3) → เตือนระยะห่าง (`far_from_reference`) → ปุ่มส่งออก (ใช้สคริปต์แทน) · **ห้ามตัด:** รหัสพื้นที่/สิทธิ์ (Task 3, 5), คิวออฟไลน์ (Task 9), หน้าตรวจขั้นพื้นฐาน (Task 8, 11)
