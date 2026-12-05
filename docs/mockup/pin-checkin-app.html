@@ -75,6 +75,17 @@ label.f{display:block;font-size:13.5px;color:var(--fg-muted);margin:12px 0 5px}
 .hint.w{color:var(--warn)}.hint.e{color:var(--danger)}
 .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:12px 14px}
 .teamgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.empin{display:flex;align-items:stretch;border:1px solid var(--border-strong);border-radius:12px;background:var(--surface);overflow:hidden}
+.empin span{display:flex;align-items:center;padding:0 12px;font-size:20px;font-weight:700;color:var(--fg-muted);background:var(--surface-2,var(--bg));border-right:1px solid var(--border)}
+.empin input{flex:1;min-width:0;min-height:52px;border:0;padding:8px 12px;font-size:22px;letter-spacing:4px;background:transparent;color:var(--fg)}
+.empin:focus-within{outline:2px solid var(--accent);outline-offset:1px}
+.whocard{margin-top:12px;border:1.5px solid var(--ok);background:var(--ok-soft,var(--surface));border-radius:14px;padding:14px;text-align:center}
+.whocard .t{font-size:22px;font-weight:700}
+.whocard .q{color:var(--fg-muted);font-size:14px;margin-top:2px}
+.cmpbox{border:1.5px dashed var(--border-strong);border-radius:12px;padding:8px 10px;margin-bottom:14px}
+.cmpbox .seg{margin-top:6px;display:flex;gap:4px}
+.cmpbox .seg button{flex:1;min-height:44px;border:1px solid var(--border);border-radius:8px;background:var(--surface-2);cursor:pointer;font-size:13px;color:var(--fg)}
+.cmpbox .seg button.on{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
 .teamgrid button{min-height:46px;border-radius:10px;border:1px solid var(--border);background:var(--surface);font-weight:700;cursor:pointer;color:var(--fg-muted)}
 .brgrid{display:flex;flex-wrap:wrap;gap:6px}
 .brgl{font-size:12px;color:var(--fg-muted);margin:6px 0 4px}
@@ -88,6 +99,7 @@ label.f{display:block;font-size:13.5px;color:var(--fg-muted);margin:12px 0 5px}
 .banner{display:flex;gap:10px;align-items:center;border-radius:14px;padding:12px 14px;margin-bottom:12px;border:1.5px solid}
 .banner.ok{background:var(--ok-soft);color:var(--ok);border-color:var(--ok)}
 .banner.wq{background:var(--warn-soft);color:var(--warn);border-color:var(--warn)}
+.banner.bad{background:var(--danger-soft);color:var(--danger);border-color:var(--danger)}
 .banner .ic{font-size:28px;line-height:1}
 .banner b{font-size:16.5px;display:block}
 .banner small{color:var(--fg-muted);font-size:13px}
@@ -218,6 +230,8 @@ label.f{display:block;font-size:13.5px;color:var(--fg-muted);margin:12px 0 5px}
       <div style="font-size:21px;font-weight:700">ปักหมุด Check-in งาน</div>
       <div style="color:var(--fg-muted);font-size:13.5px" id="linksub"></div>
     </div>
+    <div class="cmpbox" id="cmpbox" hidden><div class="hint" style="margin:0">เทียบ 2 แบบ (ไม่มีในแอปจริง · <b>รอเจ้าของตัดสิน</b>)</div><div class="seg" id="cmpmode"><button data-val="emp">รหัสพนักงานอย่างเดียว</button><button data-val="both" class="on">รหัสพื้นที่ + รหัสพนักงาน</button></div></div>
+    <div class="banner bad" id="empgone" hidden><div class="ic">⛔</div><div><b>รหัสพนักงานนี้ใช้ไม่ได้แล้ว</b><small>ติดต่อหัวหน้างาน · งานที่รอส่งยังอยู่ในเครื่อง ไม่หาย</small></div></div>
     <div class="banner wq" id="codechanged" hidden><div class="ic">⚠</div><div><b>รหัสพื้นที่เปลี่ยนแล้ว</b><small>ใส่รหัสใหม่ งานที่รอส่งจะส่งต่อให้เอง ไม่หาย</small></div></div>
     <div id="codeblock">
       <label class="f" for="code">รหัสพื้นที่ (ได้จากหัวหน้างาน)</label>
@@ -225,11 +239,10 @@ label.f{display:block;font-size:13.5px;color:var(--fg-muted);margin:12px 0 5px}
       <div class="hint">รหัสทดลอง: อะไรก็ได้ 4 ตัวขึ้นไป</div>
     </div>
     <div id="profileblock">
-      <label class="f">ทีม</label>
-      <div class="teamgrid" id="teams"></div>
-      <label class="f" for="tname">ชื่อเล่น / ชื่อช่าง</label>
-      <input class="in" id="tname" autocomplete="off" placeholder="เช่น ช่างเอก">
-      <div class="hint">ทำครั้งเดียว เครื่องจำไว้ · เปลี่ยนได้ที่มุมขวาบนของหน้าหลัก</div>
+      <label class="f" for="emp">รหัสพนักงาน</label>
+      <div class="empin"><span>AG-</span><input id="emp" inputmode="numeric" autocomplete="off" maxlength="5" placeholder="00000" aria-describedby="emphint"></div>
+      <div class="hint" id="emphint">ระบบจะรู้เองว่าอยู่ทีมไหน ไม่ต้องเลือกทีม · ทำครั้งเดียว เครื่องจำไว้<br>รหัสทดลอง (สมมติ): 10001 · 10002 · 10003 · 10099 = พ้นสภาพ</div>
+      <div class="whocard" id="whocard" hidden><div class="t" id="whotxt"></div><div class="q">ใช่คุณไหม?</div><button class="lnk" id="notme" style="margin-top:6px">ไม่ใช่ ใส่รหัสใหม่</button></div>
     </div>
     <div class="hint e" id="starterr" hidden></div>
     <div style="text-align:center;margin-top:18px"><button class="lnk muted" data-nav="login">สำหรับออฟฟิศ: เข้าสู่ระบบผู้ตรวจ →</button></div>
@@ -370,7 +383,7 @@ label.f{display:block;font-size:13.5px;color:var(--fg-muted);margin:12px 0 5px}
   <b>GPS</b><div class="seg" data-k="gps"><button data-val="auto" class="on">จริง/อัตโนมัติ</button><button data-val="good">ดี</button><button data-val="weak">อ่อน</button><button data-val="none">ไม่มี</button></div>
   <b>ลิงก์</b><div class="seg" id="dm-link"><button data-val="hub" class="on">HUB (ไม่มีรหัส)</button><button data-val="central">ส่วนกลาง (มีรหัส)</button></div>
   <b>อินเทอร์เน็ต</b><div class="seg" data-k="net"><button data-val="on" class="on">มีเน็ต</button><button data-val="off">ไม่มีเน็ต</button></div>
-  <b>อื่นๆ</b><div class="seg"><button id="dm-code">จำลองรหัสเปลี่ยน</button><button id="dm-reset">ล้างข้อมูลทดลอง</button></div>
+  <b>อื่นๆ</b><div class="seg"><button id="dm-code">จำลองรหัสพื้นที่เปลี่ยน</button><button id="dm-gone">จำลองพนักงานพ้นสภาพ</button><button id="dm-reset">ล้างข้อมูลทดลอง</button></div>
   <div class="hint" style="margin-top:8px">GPS "จริง" ใช้ตำแหน่งเครื่องนี้ ถ้าเปิดผ่าน https หรือ localhost และอนุญาตตำแหน่ง · ไม่ได้ส่งตำแหน่งไปไหน</div>
 </div>
 <input type="file" id="camCard" accept="image/*" capture="environment" hidden>
@@ -382,7 +395,9 @@ label.f{display:block;font-size:13.5px;color:var(--fg-muted);margin:12px 0 5px}
 const $=id=>document.getElementById(id);
 const BRANCH_TOTAL={'นครปฐม':180,'หัวหิน':240,'ราชบุรี':130,'ภูเก็ต':310,'กระบี่':142,'พังงา':96,'ขอนแก่น':268,'โคราช':221,'อุดรธานี':154};
 const BRANCH_DONE={'นครปฐม':52,'หัวหิน':77,'ราชบุรี':18,'ภูเก็ต':120,'กระบี่':41,'พังงา':22,'ขอนแก่น':87,'โคราช':64,'อุดรธานี':30};
-const TEAMS='ABCDEFGHIJKLMNOZ'.split('');
+// ลิงก์ส่วนกลาง: ใส่รหัสพนักงาน ระบบหาทีม/ชื่อเล่นเอง (เจ้าของ 5 ธ.ค. "ให้ใส่รหัสพนักงาน ระบบจะรู้ว่าอยู่ทีมไหน จะได้ไม่ต้องเลือกทีม")
+// รหัสสมมติทั้งหมด ไม่ใช่พนักงานจริง · ของจริงอยู่ในตาราง technicians (หมวด 4 นำเข้าจากข้อมูลทีม 2027)
+const FAKE_TECH={'AG-10001':{team:'C',nick:'ช่างเอ (สมมติ)',active:true},'AG-10002':{team:'F',nick:'ช่างบี (สมมติ)',active:true},'AG-10003':{team:'Z',nick:'ช่างซี (สมมติ)',active:true},'AG-10099':{team:'B',nick:'ช่างดี (สมมติ)',active:false}};
 const FAKE_NAMES=['คุณตัวอย่าง ก.','บจก. ตัวอย่างสมมติ','คุณสมมติ ข.','หจก. ทดลองระบบ','คุณตัวอย่าง ค.'];
 // ลิงก์ HUB ไม่มีรหัส (เจ้าของตัดสิน 5 ธ.ค.) · ลิงก์ส่วนกลางยังมีรหัส — สลับดูได้ในเมนูเดโม
 const LINKS={hub:{sub:'AGA · ลิงก์ <b>HUB</b> (HUB.ภูเก็ต + HUB.ขอนแก่น) · ไม่ต้องใส่รหัส',code:false,groups:[['HUB.ขอนแก่น',['ขอนแก่น','โคราช','อุดรธานี']],['HUB.ภูเก็ต',['ภูเก็ต','พังงา','กระบี่']]]},
@@ -392,10 +407,11 @@ function isHub(){return S.link==='hub';}
 const HUB_OF={'ขอนแก่น':'HUB.ขอนแก่น','โคราช':'HUB.ขอนแก่น','อุดรธานี':'HUB.ขอนแก่น','ภูเก็ต':'HUB.ภูเก็ต','พังงา':'HUB.ภูเก็ต','กระบี่':'HUB.ภูเก็ต'};
 function teamLabel(branch,team){return HUB_OF[branch]?'ทีม '+HUB_OF[branch]:'ทีม '+team;}
 function enterHub(){S.profile={team:null,name:null};nav('home');}
-function linkNeedsCode(){return LINKS[S.link].code;}
+function linkNeedsCode(){return isHub()?false:S.centralMode==='both';}
 function renderLink(){$('linksub').innerHTML=LINKS[S.link].sub;}
 function linkBranches(){return LINKS[S.link].groups.flatMap(g=>g[1]);}
 const S={link:'hub',
+  centralMode:'both',    // ลิงก์ส่วนกลาง: 'both' = รหัสพื้นที่ + รหัสพนักงาน · 'emp' = รหัสพนักงานอย่างเดียว (รอเจ้าของตัดสิน)
   profile:null,          // {team, name} · สาขาไม่ผูกกับเครื่อง เลือกต่องาน (เจ้าของสั่ง 5 ธ.ค.)
   lastBranch:'',         // สาขาของงานก่อนหน้า = ค่าเริ่มต้นของงานถัดไป
   recentBranches:[],     // สาขาที่เครื่องนี้เคยส่ง (ล่าสุดก่อน · สูงสุด 4) ใช้โชว์ความคืบหน้าหน้าหลัก
@@ -434,35 +450,51 @@ function fakeCardImg(ct){return svgData(`<svg xmlns="http://www.w3.org/2000/svg"
 function fakeHouseImg(){return svgData(`<svg xmlns="http://www.w3.org/2000/svg" width="640" height="480"><rect width="640" height="300" fill="#cfe0f0"/><rect y="300" width="640" height="180" fill="#9bb38a"/><polygon points="150,170 320,70 490,170" fill="#b5544a"/><rect x="170" y="170" width="300" height="190" fill="#f4f1ea" stroke="#999"/><rect x="295" y="250" width="50" height="110" fill="#8a6b4a"/><rect x="410" y="185" width="50" height="26" fill="#1f5fa8"/><text x="418" y="204" font-family="sans-serif" font-size="16" fill="#fff">88/1</text><g stroke="#777" stroke-width="5">${Array.from({length:26},(_,i)=>`<line x1="${30+i*23}" y1="330" x2="${30+i*23}" y2="400"/>`).join('')}</g><text x="20" y="465" font-family="sans-serif" font-size="16" fill="#333">รูปตัวอย่าง (สมมติ)</text></svg>`);}
 
 /* ===================== เริ่มใช้งาน ===================== */
-let pickedTeam='';
-$('teams').innerHTML=TEAMS.map(t=>`<button data-team="${t}">${t}</button>`).join('');
-$('teams').addEventListener('click',e=>{const b=e.target.closest('[data-team]');if(!b)return;pickedTeam=b.dataset.team;document.querySelectorAll('#teams button').forEach(x=>x.classList.toggle('on',x===b));});
-let startMode='first'; // first | edit | code
+let pendingWho=null; // ผลตรวจรหัสพนักงานที่รอช่างกด "ใช่"
+let startMode='first'; // first | edit (เปลี่ยนคน) | code (รหัสพื้นที่เปลี่ยน) | gone (พนักงานพ้นสภาพ)
+function normEmp(v){const d=String(v).replace(/[๐-๙]/g,c=>'๐๑๒๓๔๕๖๗๘๙'.indexOf(c)).replace(/\D/g,'');return d.length===5?'AG-'+d:null;}
+function resetWho(){pendingWho=null;$('whocard').hidden=true;setStartBtn();}
+function setStartBtn(){$('startbtn').textContent=startMode==='code'?'เข้าใช้งาน + ส่งงานที่ค้าง':pendingWho?'ใช่ เริ่มงาน':'ตรวจรหัส';}
 function openStart(mode){
   if(isHub()&&mode!=='code'){enterHub();return;}
+  if(mode==='edit'&&S.queue.length){toast(`มีงานรอส่ง ${S.queue.length} งาน · ส่งให้เสร็จก่อนเปลี่ยนคน`,2600);return;}
   startMode=mode;
-  $('codechanged').hidden=mode!=='code';
-  renderLink();$('codeblock').hidden=mode==='edit'||!linkNeedsCode();
+  $('codechanged').hidden=mode!=='code';$('empgone').hidden=mode!=='gone';
+  $('cmpbox').hidden=mode!=='first';
+  renderLink();$('codeblock').hidden=mode==='edit'||mode==='gone'||!linkNeedsCode();
   $('profileblock').hidden=mode==='code';
-  $('code').value='';
-  $('startbtn').textContent=mode==='code'?'เข้าใช้งาน + ส่งงานที่ค้าง':mode==='edit'?'บันทึก':'เริ่มใช้งาน';
-  if(S.profile){$('tname').value=S.profile.name;pickedTeam=S.profile.team;document.querySelectorAll('#teams button').forEach(x=>x.classList.toggle('on',x.dataset.team===pickedTeam));}
+  $('code').value='';$('emp').value='';resetWho();
   $('starterr').hidden=true;nav('start');
 }
+$('cmpmode').addEventListener('click',e=>{const b=e.target.closest('[data-val]');if(!b)return;S.centralMode=b.dataset.val;
+  $('cmpmode').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));openStart('first');});
+$('emp').addEventListener('input',()=>{if(pendingWho)resetWho();$('starterr').hidden=true;});
+$('emp').addEventListener('keydown',e=>{if(e.key==='Enter')$('startbtn').click();});
+$('notme').onclick=()=>{$('emp').value='';resetWho();$('emp').focus();};
 $('startbtn').onclick=()=>{
-  const err=[];
-  if(startMode!=='edit'&&linkNeedsCode()&&$('code').value.trim().length<4)err.push('ใส่รหัสพื้นที่ (4 ตัวขึ้นไป)');
-  if(startMode!=='code'){if(!pickedTeam)err.push('เลือกทีม');if(!$('tname').value.trim())err.push('ใส่ชื่อ');}
-  if(err.length){$('starterr').textContent='ยังขาด: '+err.join(' · ');$('starterr').hidden=false;return;}
-  if(startMode!=='code')S.profile={team:pickedTeam,name:$('tname').value.trim()};
-  if(startMode==='code'){S.lastResult=null;flushQueue(true);}
+  const err=$('starterr');err.hidden=true;
+  if(startMode==='code'){if($('code').value.trim().length<4){err.textContent='ใส่รหัสพื้นที่ (4 ตัวขึ้นไป)';err.hidden=false;return;}
+    S.lastResult=null;flushQueue(true);nav('home');return;}
+  if(!pendingWho){ // ขั้น 1: ตรวจรหัส (ของจริง = POST /api/session/identify)
+    const miss=[];
+    if(!$('codeblock').hidden&&$('code').value.trim().length<4)miss.push('ใส่รหัสพื้นที่ (4 ตัวขึ้นไป)');
+    const code=normEmp($('emp').value);if(!code)miss.push('ใส่รหัสพนักงาน 5 หลัก');
+    if(miss.length){err.textContent='ยังขาด: '+miss.join(' · ');err.hidden=false;return;}
+    const t=FAKE_TECH[code];
+    if(!t||!t.active){err.innerHTML='ไม่พบรหัสนี้ หรือรหัสใช้ไม่ได้แล้ว — <b>ติดต่อหัวหน้างาน</b>';err.hidden=false;return;}
+    pendingWho={emp:code,team:t.team,name:t.nick};
+    $('whotxt').textContent=`ทีม ${t.team} · ${t.nick} ✓`;$('whocard').hidden=false;setStartBtn();return;
+  }
+  // ขั้น 2: ช่างกด "ใช่" (ของจริง = POST /api/session)
+  S.profile=pendingWho;pendingWho=null;
+  if(startMode==='gone'){S.lastResult=null;flushQueue(true);}
   nav('home');
 };
 $('whobtn').onclick=()=>openStart('edit');
 
 /* ===================== หน้าหลัก ===================== */
 function renderHome(){
-  const p=S.profile;$('whobtn').hidden=isHub();if(!isHub())$('whobtn').innerHTML=`ทีม ${p.team}<br>${p.name} ✎`;
+  const p=S.profile;$('whobtn').hidden=isHub();if(!isHub())$('whobtn').innerHTML=`ทีม ${p.team} · ${p.name}<br><small>${p.emp} · เปลี่ยนคน ⇄</small>`;
   const r=S.lastResult,hb=$('homebanner');hb.innerHTML='';
   if(r==='sent')hb.innerHTML=`<div class="banner ok"><div class="ic">✅</div><div><b>ส่งแล้ว ✓ ล็อกเครื่องได้</b><small>${S.sent[0].ct} · ข้อมูลถึงระบบแล้ว</small></div></div>`;
   if(r==='queued')hb.innerHTML=`<div class="banner wq"><div class="ic">💾</div><div><b>บันทึกในเครื่องแล้ว · ล็อกเครื่องได้</b><small>ยังไม่มีสัญญาณ จะส่งให้เองเมื่อมีเน็ต · ห้ามล้างข้อมูลเบราว์เซอร์</small></div></div>`;
@@ -712,7 +744,7 @@ function submitJob(){
   const j=S.job;if(!cardOk()){toast(cardWhy()||'ตรวจเลขสัญญาก่อน');return;}if(!houseOk()){toast('ถ่ายรูปหน้าบ้าน หรือเลือกเหตุผลข้ามก่อน');return;}if(!pinReady()){toast('ลากหมุดไปวางบนบ้านลูกค้าก่อน');return;}
   stopGps();
   const rec={ct:j.prefix+j.ct,name:j.name||'ลูกค้า (สมมติ)',at:new Date(),acc:j.gps.best?j.gps.best.acc:null,dragged:j.dragged,status:'รอตรวจ',card:j.card,house:j.house,houseSkip:j.houseSkip,matched:j.matched,replaces:!!j.replaces,
-    team:isHub()?null:S.profile.team,tech:isHub()?'':S.profile.name,branch:j.branch,branchRef:j.branchRef};
+    team:isHub()?null:S.profile.team,tech:isHub()?'':S.profile.name+' · '+S.profile.emp,branch:j.branch,branchRef:j.branchRef};
   S.lastBranch=j.branch;S.recentBranches=[j.branch,...S.recentBranches.filter(b=>b!==j.branch)].slice(0,4);
   if(S.demo.net==='off'){S.queue.unshift(rec);S.lastResult='queued';}
   else{S.sent.unshift(rec);addPinFromTech(rec);S.lastResult='sent';}
@@ -794,10 +826,11 @@ document.querySelectorAll('#demomenu .seg[data-k]').forEach(seg=>seg.addEventLis
   if(seg.dataset.k==='net'&&b.dataset.val==='on')flushQueue(false);
   if(seg.dataset.k==='gps'&&S.job){stopGps();S.job.gps={best:null,watch:null,timers:[],started:Date.now(),done:false};startGps();drawPin();setStepUI();}
 }));
-$('dm-code').onclick=()=>{$('demomenu').hidden=true;if(!S.profile){toast('ตั้งค่าเริ่มใช้งานก่อน');return;}if(!linkNeedsCode()){toast('ลิงก์ HUB ไม่มีรหัส · สลับเป็นลิงก์ส่วนกลางก่อน');return;}openStart('code');};
+$('dm-code').onclick=()=>{$('demomenu').hidden=true;if(!S.profile){toast('ตั้งค่าเริ่มใช้งานก่อน');return;}if(!linkNeedsCode()){toast(isHub()?'ลิงก์ HUB ไม่มีรหัส · สลับเป็นลิงก์ส่วนกลางก่อน':'แบบ "รหัสพนักงานอย่างเดียว" ไม่มีรหัสพื้นที่');return;}openStart('code');};
+$('dm-gone').onclick=()=>{$('demomenu').hidden=true;if(isHub()||!S.profile){toast('ใช้กับลิงก์ส่วนกลางหลังเริ่มใช้งาน');return;}openStart('gone');};
 $('dm-link').addEventListener('click',e=>{const b=e.target.closest('[data-val]');if(!b||b.dataset.val===S.link)return;S.link=b.dataset.val;
-  $('dm-link').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));$('demomenu').hidden=true;stopGps();S.job=null;S.profile=null;pickedTeam=null;S.lastBranch='';S.recentBranches=[];
-  document.querySelectorAll('#teams button').forEach(x=>x.classList.remove('on'));$('tname').value='';openStart('first');toast(isHub()?'ลิงก์ HUB: ไม่มีหน้าเริ่มใช้งาน เข้าหน้าหลักเลย':'ลิงก์ส่วนกลาง: ต้องใส่รหัส + ทีม + ชื่อ');});
+  $('dm-link').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));$('demomenu').hidden=true;stopGps();S.job=null;S.profile=null;S.lastBranch='';S.recentBranches=[];
+  openStart('first');toast(isHub()?'ลิงก์ HUB: ไม่มีหน้าเริ่มใช้งาน เข้าหน้าหลักเลย':'ลิงก์ส่วนกลาง: ใส่รหัสพนักงาน ระบบรู้ทีมเอง');});
 $('dm-reset').onclick=()=>{location.reload();};
 
 /* ===================== เริ่ม ===================== */

@@ -47,7 +47,7 @@
 | 2 ต่อ Supabase/Vercel/R2/Maps | 3 INFRA | Sonnet | D1 | Task 1 + secret ที่เจ้าของวาง |
 | 3 schema + RLS | 2 BE | Opus | D1 | Task 1 · คิว DB |
 | 4 domain + API schema | 2 BE | Opus | D1 (ทำก่อน — FE รอ) | Task 1 |
-| 5 session รหัสพื้นที่ + rate limit | 2 BE | Opus | D1–D2 | 3, 4 |
+| 5 session รหัสพื้นที่ + รหัสพนักงาน + rate limit | 2 BE | Opus | D1–D2 | 3, 4 |
 | 6 API ช่าง | 2 BE | Opus | D2 | 3, 4, 5 |
 | 7 ตัวอ่านการ์ด | 2 BE | Opus | D2 | 4 |
 | 8 ผู้ตรวจ + ตรวจหมุด + ส่งออก | 2 BE | Opus | D2 | 3, 4 |
@@ -56,7 +56,7 @@
 | 11 หน้าตรวจ (+ ปุ่มเปลี่ยนรหัสของเจ้าของ) | 1 FE | Sonnet | D2–D3 | 4 |
 | 12 ส่งออกรายการอ้างอิงส่วนกลาง | 4 DATA | Opus | D1 | — (repo Registry) |
 | 13 รายการอ้างอิง HUB | 4 DATA | Opus | D1 | 12 (ใช้ `tier_rules.json`) |
-| 14 นำเข้ารายการอ้างอิง | 4 DATA | Opus | D2 | 3, 12, 13 |
+| 14 นำเข้ารายการอ้างอิง + `technicians` | 4 DATA | Opus | D2 | 3, 12, 13 + ข้อมูลทีม 2027 |
 | 15 golden set + เทียบผู้ให้บริการ | 4 DATA | Opus | D2–D3 | 7 + รูปเจ้าของ (≤ D2 12:00) |
 | 16 คู่มือช่าง + ผู้ตรวจ | 5 DOC | Sonnet | D2–D3 | mockup |
 | 17 ประตูปล่อย + ทดสอบหน้างาน | HQ | Opus | D3 | ทุก task |
@@ -75,6 +75,7 @@ app/
   (tech)/pin/[group]/page.tsx              FE     แอปช่าง (group = central | hub)
   review/page.tsx, review/login/page.tsx   FE     หน้าตรวจ
   api/session/route.ts                     BE     ใส่รหัส → cookie
+  api/session/identify/route.ts            BE     รหัสพนักงาน → ทีม/ชื่อเล่น (ส่วนกลาง)
   api/contracts/lookup/route.ts            BE     ค้นเลขสัญญา
   api/progress/route.ts                    BE     ปักแล้ว N / M
   api/uploads/presign/route.ts             BE     presigned PUT
@@ -152,8 +153,9 @@ e2e/          tech-flow.spec.ts review-flow.spec.ts
   - `areas(code text pk check in ('central','hub_phuket','hub_khonkaen'), name text, link_group text)`
   - `link_groups(code text pk check in ('central','hub'), access_code_hash text null, code_rotated_at timestamptz)` · `access_code_hash is null` = ลิงก์นี้ไม่ต้องใส่รหัส · seed: `hub` = null (เจ้าของตัดสิน 5 ธ.ค.)
   - `branches(id uuid pk, area_code text fk, name text unique)`
+  - `technicians(employee_code text pk check (employee_code ~ '^AG-\d{5}$'), team text not null check (team ~ '^[A-OZ]$'), nickname text not null, active boolean not null default true, imported_at timestamptz)` — **ลิงก์ส่วนกลางเท่านั้น** (เจ้าของ 5 ธ.ค. "ส่วนกลางทุกอย่างเหมือน HUB ต่างกันแค่หน้าแรก · ให้ใส่รหัสพนักงาน ระบบจะรู้ว่าอยู่ทีมไหน") · นำเข้าโดย Task 14 จากข้อมูลทีม 2027 · RLS เปิด ไม่มี policy ให้ anon/authenticated (อ่าน/เขียนผ่าน service role ฝั่ง server เท่านั้น) · ไม่มีเบอร์โทร/ชื่อจริงเต็ม
   - `reference_contracts(contract_no text pk, pc_no text, area_code, branch_id fk, customer_name text, service_address text, tier text check in ('S','M','L','XL','XXL'), term_months smallint, sale_type text, start_date date, end_date date, status text check in ('active','ended','cancelled'), renewed_to_contract_no text, ref_lat float8, ref_lng float8, ref_precision text, source text check in ('registry','excel'), imported_at timestamptz)` — **ไม่มีคอลัมน์ราคา/โทร**
-  - `pins(...)` ฟิลด์ตาม spec §13 (ตัด `card_expired_stamp` แล้ว) · `team_code`/`tech_name` **nullable** + check: area ของ central → ต้องมีทั้งคู่ · area ของ hub → ต้องเป็น null ทั้งคู่ (ทีมของหมุด HUB = `area_code` · เจ้าของ 5 ธ.ค.) + `flags text[] not null default '{}'` + `card_photo_key`/`house_photo_key` nullable
+  - `pins(...)` ฟิลด์ตาม spec §13 (ตัด `card_expired_stamp` แล้ว) · `employee_code`/`team_code`/`tech_name` **nullable** + check: area ของ central → ต้องมีทั้ง 3 · area ของ hub → ต้องเป็น null ทั้ง 3 (ทีมของหมุด HUB = `area_code` · เจ้าของ 5 ธ.ค.) · หมุดส่วนกลาง: `team_code`/`tech_name` = ค่าจาก `technicians` ณ ตอนส่ง (server เติม · เก็บค่าตอนนั้นไว้ ถึงย้ายทีมทีหลังหมุดเก่าก็ไม่เปลี่ยน) · `employee_code` ไม่ทำ fk (พนักงานถูกลบออกจากตารางได้ หมุดเก่ายังอยู่) + `flags text[] not null default '{}'` + `card_photo_key`/`house_photo_key` nullable
   - `pin_reviews(id, pin_id fk, action text check in ('approve','edit','reject'), old_data jsonb, new_data jsonb, by uuid, at timestamptz)`
   - `reviewers(user_id uuid pk fk auth.users, display_name, role text check in ('reviewer','owner'), areas text[], branches uuid[])`
   - `rate_limits(key text, window_start timestamptz, count int, pk(key, window_start))`
@@ -163,7 +165,8 @@ e2e/          tech-flow.spec.ts review-flow.spec.ts
   - unique partial index: `pins(contract_no) where status = 'approved'`
 
 - [ ] **Step 1: เขียน pgTAP ที่ต้องล้มก่อน** (`rls.test.sql`):
-  - `anon` select จาก `pins`, `reference_contracts`, `branches`, `link_groups`, `reviewers` = 0 แถว / permission denied
+  - `anon` select จาก `pins`, `reference_contracts`, `branches`, `link_groups`, `reviewers`, `technicians` = 0 แถว / permission denied · `authenticated` (แม้เป็น reviewer) select `technicians` = 0 แถว
+  - insert `pins` area central ที่ไม่มี `employee_code` → check ล้ม · area hub ที่มี `employee_code` → check ล้ม
   - `anon` insert `pins` → error
   - reviewer ขอบเขต branch A อ่าน pin ของ branch B ไม่ได้ (0 แถว) · ขอบเขตว่าง (`branches = '{}'`) + area ตรง = อ่านได้ทั้งพื้นที่
   - `columns_are('public','reference_contracts', ...)` = รายชื่อข้างบนตรงตัว (กันคอลัมน์ราคาเล็ดลอด)
@@ -189,10 +192,11 @@ e2e/          tech-flow.spec.ts review-flow.spec.ts
   - `computeFlags(input: FlagInput): PinFlag[]`
   - `type PinFlag = 'not_in_reference' | 'ai_mismatch' | 'gps_weak' | 'gps_none' | 'dragged' | 'far_from_reference' | 'clock_skew' | 'duplicate_contract' | 'house_skipped' | 'ref_ended' | 'renewed' | 'photo_missing' | 'invalid_contract_no' | 'tier_mismatch' | 'branch_mismatch'` · `branch_mismatch` = พบในทะเบียนแต่ `branch_id` ของงาน ≠ `reference_contracts.branch_id` (ช่างแก้สาขาเอง · 5 ธ.ค.) · ป้ายไทย "สาขาไม่ตรงทะเบียน"
   - `tiersEquivalent(card: string | null, ref: string | null): boolean` — XXL เทียบเท่า XL (การ์ดพิมพ์ได้แค่ S/M/L/XL)
+  - `normalizeEmployeeCode(raw: string): { value: string; valid: boolean }` — trim · ตัวใหญ่ · เลขไทย→อารบิก · ขีดทุกแบบ → `-` · ไม่มีขีด (`AG12345`) → เติมขีด · พิมพ์แค่ 5 หลัก → เติม `AG-` · `valid` = ตรง `^AG-\d{5}$` (รูปแบบรหัสตามข้อมูลทีม 2027 · ถ้าหมวด 4 พบว่าหลักไม่ใช่ 5 ให้แจ้ง HQ ก่อนแก้)
   - `teamLabel(p: { areaCode: string; teamCode: string | null }): string` — central → `'ทีม ' + teamCode` · hub_khonkaen → `'HUB.ขอนแก่น'` · hub_phuket → `'HUB.ภูเก็ต'` (HUB ละทีมเดียว · ทีมได้จากสาขาของงาน · เจ้าของ 5 ธ.ค.)
   - `toExportRows(pins: ApprovedPin[]): ExportRow[]` และ `toCsv(rows: ExportRow[]): string` — คอลัมน์ `contract_no,lat,lng,accuracy_m,precision,source,tech_name,team_code,pinned_at` (หมุด HUB: `tech_name` ว่าง · `team_code` = `HUB.ขอนแก่น`/`HUB.ภูเก็ต` จาก `teamLabel()`) · `precision='exact'` · `source='field_pin'` · BOM UTF-8 นำหน้า (Excel อ่านไทยได้)
   - `api.ts`: zod schema + type ของทุก request/response ใน Task 5–8 (`SessionReq`, `LookupRes`, `ProgressRes`, `PresignReq/Res`, `CardReadRes`, `PinSubmit`, `PinSubmitRes`, `ExportQuery`) — **นี่คือสัญญาระหว่าง FE กับ BE**
-  - `PinSubmit` ฟิลด์: `client_uuid` (uuid) · `branch_id` (**สาขาของงานนี้** ช่างเลือกต่องานในหน้า "งานนี้" · ไม่ได้มาจาก session/โปรไฟล์ · 5 ธ.ค.) · `team_code?` (`^[A-OZ]$`) · `tech_name?` (1–40 ตัว) — **ลิงก์ central ต้องมีทั้งคู่ · ลิงก์ hub ต้องไม่มี** (server ตรวจกับ group ของ session · hub ส่งมา → 400) · `contract_no` · `pc_no?` · `ai_raw?` · `ai_fields_low_conf: string[]` · `fields_edited: string[]` · `customer_name?` · `tier?` · `area_sqm?` · `building_type?` · `sale_type?` · `term?` · `start_date?` · `end_date?` · `lat`/`lng` (nullable คู่กัน) · `accuracy_m?` · `gps_wait_s` · `dragged` · `drag_distance_m?` · `house_lat?`/`house_lng?` · `card_photo_key` · `house_photo_key?` · `house_skip_reason?` (ต้องมีถ้าไม่มี house_photo_key) · `card_photo_at` · `house_photo_at?` · `pinned_at` · `client_sent_at` (ใส่ตอนส่งจริงใน sender) · `replaces_pin_id?`
+  - `PinSubmit` ฟิลด์: `client_uuid` (uuid) · `branch_id` (**สาขาของงานนี้** ช่างเลือกต่องานในหน้า "งานนี้" · ไม่ได้มาจาก session/โปรไฟล์ · 5 ธ.ค.) · **ไม่มี `team_code`/`tech_name`/`employee_code` ใน payload** — server เติมเองจาก session (central: `technicians` ของ `employeeCode` ใน cookie · hub: null ทั้งหมด) (เจ้าของ 5 ธ.ค. "ส่วนกลางทุกอย่างเหมือน HUB ต่างกันแค่หน้าแรก · ให้ใส่รหัสพนักงาน ระบบจะรู้ว่าอยู่ทีมไหน") · payload ที่มี key เหล่านี้ → 400 (zod `.strict()`) · `contract_no` · `pc_no?` · `ai_raw?` · `ai_fields_low_conf: string[]` · `fields_edited: string[]` · `customer_name?` · `tier?` · `area_sqm?` · `building_type?` · `sale_type?` · `term?` · `start_date?` · `end_date?` · `lat`/`lng` (nullable คู่กัน) · `accuracy_m?` · `gps_wait_s` · `dragged` · `drag_distance_m?` · `house_lat?`/`house_lng?` · `card_photo_key` · `house_photo_key?` · `house_skip_reason?` (ต้องมีถ้าไม่มี house_photo_key) · `card_photo_at` · `house_photo_at?` · `pinned_at` · `client_sent_at` (ใส่ตอนส่งจริงใน sender) · `replaces_pin_id?`
 
 - [ ] **Step 1: เขียน test ที่ต้องล้ม**
   - `normalizeContractNo(' ct26-0001234 ')` → `{value:'CT26-0001234', valid:true}`
@@ -204,36 +208,38 @@ e2e/          tech-flow.spec.ts review-flow.spec.ts
   - `gpsQuality(20)='good'`, `gpsQuality(20.1)='fair'`, `gpsQuality(50.1)='weak'`, `gpsQuality(null)='none'`
   - `computeFlags`: ไม่พบในรายการ → `not_in_reference` · AI CT ≠ CT ที่ส่ง → `ai_mismatch` · accuracy 80 → `gps_weak` · ห่างพิกัดอ้างอิง 3,001 ม. → `far_from_reference` · 2,999 ม. → ไม่มี · `|received_at − client_sent_at| = 601 s` → `clock_skew` · 600 → ไม่มี · `pinned_at` เมื่อวาน (ค้างออฟไลน์) แต่ `client_sent_at` ตรงเวลา server → **ไม่มี** `clock_skew` · ref status ended → `ref_ended` · ref มี `renewed_to_contract_no` → `renewed` · ไม่มีรูปหน้าบ้าน → `house_skipped` · card tier `XL` ref `XXL` → ไม่มี `tier_mismatch` · card `M` ref `L` → `tier_mismatch`
   - `toCsv` แถวชื่อไทย → เริ่มด้วย `﻿` และ header ตรงตามลำดับ
-  - `PinSubmit.parse` ไม่มีทั้ง `house_photo_key` และ `house_skip_reason` → throw · `team_code:'P'` → throw · `teamLabel({areaCode:'hub_khonkaen', teamCode:null})` = `'HUB.ขอนแก่น'` · central ได้ `'ทีม C'` · `lat` มีแต่ `lng` null → throw
+  - `PinSubmit.parse` ไม่มีทั้ง `house_photo_key` และ `house_skip_reason` → throw · payload มี `team_code` → throw (strict) · `normalizeEmployeeCode(' ag12345 ')` → `{value:'AG-12345', valid:true}` · `'12345'` → `AG-12345` valid · `'AG-๑๒๓๔๕'` → `AG-12345` valid · `'AG-1234'` → valid:false · `teamLabel({areaCode:'hub_khonkaen', teamCode:null})` = `'HUB.ขอนแก่น'` · central ได้ `'ทีม C'` · `lat` มีแต่ `lng` null → throw
 - [ ] **Step 2:** Run `npx vitest run lib/domain` → FAIL
 - [ ] **Step 3:** implement ตาม signature ข้างบน
 - [ ] **Step 4:** Run `npx vitest run lib/domain` → PASS · `npm run typecheck` → PASS
 - [ ] **Step 5:** Commit `feat: pin domain rules and api schema` · **แจ้ง HQ ทันที** ว่า `lib/domain/api.ts` พร้อม (FE เริ่ม Task 10–11 ได้)
 
-### Task 5: Session รหัสพื้นที่ + rate limit
+### Task 5: Session รหัสพื้นที่ + รหัสพนักงาน + rate limit
 
 **Files:**
-- Create: `lib/server/env.ts`, `lib/server/supabaseAdmin.ts`, `lib/server/session.ts`, `lib/server/rateLimit.ts`, `app/api/session/route.ts`
-- Test: `lib/server/session.test.ts`, `lib/server/rateLimit.test.ts`, `app/api/session/route.test.ts`
+- Create: `lib/server/env.ts`, `lib/server/supabaseAdmin.ts`, `lib/server/session.ts`, `lib/server/rateLimit.ts`, `lib/server/technicians.ts`, `app/api/session/route.ts`, `app/api/session/identify/route.ts`
+- Test: `lib/server/session.test.ts`, `lib/server/rateLimit.test.ts`, `app/api/session/route.test.ts`, `app/api/session/identify/route.test.ts`
 
 **Interfaces:**
-- Consumes: `link_groups`, `rate_limits` (Task 3) · `SessionReq` (Task 4)
+- Consumes: `link_groups`, `rate_limits`, `technicians` (Task 3) · `SessionReq`, `normalizeEmployeeCode` (Task 4)
 - Produces:
   - `hashAccessCode(code: string): Promise<string>` / `verifyAccessCode(code: string, hash: string): Promise<boolean>` — `node:crypto` scrypt + salt สุ่ม · เทียบด้วย `timingSafeEqual`
-  - session ผูกกับกลุ่มลิงก์เท่านั้น **ไม่ผูกสาขา/ทีม/ชื่อ** · ลิงก์ hub: FE เรียก `POST /api/session {group:'hub'}` เองตอนเปิดหน้าครั้งแรก ไม่มีหน้าให้กรอกอะไร (สาขาเลือกต่องาน · ส่งมากับ `PinSubmit.branch_id` · 5 ธ.ค.)
-  - `signSession(s: TechSession): string` / `readSession(cookie: string | undefined): TechSession | null` — HMAC-SHA256 ด้วย `SESSION_SECRET` · `TechSession = { group: 'central'|'hub'; sid: string; rotatedAt: string; exp: number }` · อายุ **90 วัน**
-  - `requireTechSession(req: Request): Promise<TechSession>` — cookie ไม่มี/ปลอม/หมดอายุ/`rotatedAt` ไม่ตรง `link_groups.code_rotated_at` → throw `HttpError(401, 'code_changed' | 'no_session')`
+  - session ผูกกับกลุ่มลิงก์ + **(central) รหัสพนักงาน** · **ไม่ผูกสาขา** · ทีม/ชื่อไม่เก็บใน cookie (อ่านจาก `technicians` ทุกครั้งที่ต้องใช้ · ย้ายทีมแล้วหมุดถัดไปได้ทีมใหม่) (เจ้าของ 5 ธ.ค. "ส่วนกลางทุกอย่างเหมือน HUB ต่างกันแค่หน้าแรก · ให้ใส่รหัสพนักงาน ระบบจะรู้ว่าอยู่ทีมไหน") · ลิงก์ hub: FE เรียก `POST /api/session {group:'hub'}` เองตอนเปิดหน้าครั้งแรก ไม่มีหน้าให้กรอกอะไร (สาขาเลือกต่องาน · ส่งมากับ `PinSubmit.branch_id` · 5 ธ.ค.)
+  - `signSession(s: TechSession): string` / `readSession(cookie: string | undefined): TechSession | null` — HMAC-SHA256 ด้วย `SESSION_SECRET` · `TechSession = { group: 'central'|'hub'; sid: string; rotatedAt: string; employeeCode: string | null; exp: number }` (central ต้องมี `employeeCode` · hub = null) · อายุ **90 วัน**
+  - `requireTechSession(req: Request): Promise<TechSession>` — cookie ไม่มี/ปลอม/หมดอายุ/`rotatedAt` ไม่ตรง `link_groups.code_rotated_at` → throw `HttpError(401, 'code_changed' | 'no_session')` · central: `employeeCode` ไม่อยู่ใน `technicians` หรือ `active=false` → `HttpError(401, 'employee_inactive')` (FE พาไปหน้าแรกพร้อมข้อความ "ติดต่อหัวหน้างาน" · งานในคิวไม่ลบ)
+  - `findTechnician(code: string): Promise<{ team: string; nickname: string } | null>` ใน `lib/server/technicians.ts` — คืน null ทั้งกรณีไม่พบและ `active=false` (ไม่บอกว่าเป็นกรณีไหน กันไล่ดูว่ารหัสไหนมีจริง)
   - `checkRate(key: string, limit: number, windowSec: number): Promise<void>` — นับในตาราง `rate_limits` · เกิน → `HttpError(429)`
   - `recordLookup(s: TechSession, ip: string, found: boolean): Promise<void>` — upsert +1 ใน `lookup_stats` (`ip_hash` = HMAC-SHA256(ip, `SESSION_SECRET`)) · **ห้ามรับ/เก็บเลขสัญญาหรือชื่อ** · เขียนไม่สำเร็จต้องไม่ทำให้ lookup ล้ม (log error แล้วไปต่อ) · เหตุผล: เจ้าของรับความเสี่ยง 5 ธ.ค. ว่าลิงก์ HUB ไม่มีรหัสแต่ lookup ส่งชื่อลูกค้า → ต้องตรวจการไล่ค้นได้ (spec §13)
-  - ค่าคงที่: ใส่รหัสผิด **5 ครั้ง / 15 นาที / IP** · ค้นเลขสัญญา **60 ครั้ง / ชม. / sid** · อ่านการ์ด **120 / วัน / sid** · ส่งหมุด **200 / วัน / sid** · presign **400 / วัน / sid**
+  - ค่าคงที่: ใส่รหัสผิด **5 ครั้ง / 15 นาที / IP** · ยืนยันรหัสพนักงาน (`identify`) **10 ครั้ง / 15 นาที / IP** · ค้นเลขสัญญา **60 ครั้ง / ชม. / sid** · อ่านการ์ด **120 / วัน / sid** · ส่งหมุด **200 / วัน / sid** · presign **400 / วัน / sid**
   - **ลิงก์ที่ไม่มีรหัส (`hub` · `access_code_hash is null` · เจ้าของตัดสิน 5 ธ.ค.)** ใช้ด่านแทนรหัส: เปิด session ใหม่ **10 ครั้ง / วัน / IP** · ทุกตัวนับข้างบนนับซ้ำอีกชุดต่อ IP (key `ip:<ip>:…`) ด้วยเพดาน ×3 ของค่าต่อ sid (หลายเครื่องในสาขาเดียวอาจใช้ IP เดียวกัน) · เกินอันใดอันหนึ่ง → 429 · `requireTechSession` ไม่เช็ก `code_rotated_at` ของลิงก์ที่ไม่มีรหัส
-  - `POST /api/session` body `{group, code?}` (ลิงก์ไม่มีรหัส: ไม่ต้องส่ง `code`) → 200 + `Set-Cookie: pin_session=…; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=7776000`
+  - `POST /api/session/identify` body `{employeeCode}` (central เท่านั้น · ไม่ต้องมี cookie) → 200 `{ employee_code, team, nickname }` · ไม่พบ/พ้นสภาพ → 404 `{error:'employee_unknown'}` เหมือนกันทั้งคู่ · รูปแบบผิด → 400 · ไม่ตั้ง cookie (แค่ให้ช่างยืนยัน "ใช่คุณไหม")
+  - `POST /api/session` body `{group, code?, employeeCode?}` (central: ต้องมี `employeeCode` ที่ `findTechnician` เจอ ไม่งั้น 404 `employee_unknown` · ส่วน `code` (รหัสพื้นที่) ยังต้องส่งจนกว่าเจ้าของตัดสิน spec §14 ข้อ 9 — ทำเป็นค่า `link_groups.access_code_hash` เดิม ถ้าเจ้าของเลือก "รหัสพนักงานอย่างเดียว" ก็แค่ตั้ง hash ของ central เป็น null ไม่ต้องแก้โค้ด · hub: ห้ามส่ง `employeeCode` → 400 · ลิงก์ไม่มีรหัส: ไม่ต้องส่ง `code`) → 200 + `Set-Cookie: pin_session=…; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=7776000`
 
-- [ ] **Step 1: test ที่ต้องล้ม:** รหัสถูก → cookie อ่านกลับได้ group ตรง · รหัสผิด → 401 · ผิดครั้งที่ 6 ใน 15 นาที → 429 · cookie ที่แก้ 1 ตัวอักษร → `readSession` = null · เปลี่ยน `code_rotated_at` แล้วเรียก `requireTechSession` → 401 `code_changed` · `exp` ผ่านไปแล้ว → null · `hub` ไม่ส่ง `code` → 200 · `hub` เปิด session ครั้งที่ 11 ใน 1 วันจาก IP เดียว → 429 · `central` ไม่ส่ง `code` → 401 · ค้นเลขสัญญาจาก `hub` หลาย sid แต่ IP เดียวเกินเพดานต่อ IP → 429 · `recordLookup` 3 ครั้ง (พบ 1 ไม่พบ 2) → แถวเดียว total 3 / found 1 / not_found 2 · แถวไม่มีเลขสัญญา และ `ip_hash` ≠ IP ตรง
+- [ ] **Step 1: test ที่ต้องล้ม:** รหัสถูก → cookie อ่านกลับได้ group ตรง · รหัสผิด → 401 · ผิดครั้งที่ 6 ใน 15 นาที → 429 · cookie ที่แก้ 1 ตัวอักษร → `readSession` = null · เปลี่ยน `code_rotated_at` แล้วเรียก `requireTechSession` → 401 `code_changed` · `exp` ผ่านไปแล้ว → null · `hub` ไม่ส่ง `code` → 200 · `hub` เปิด session ครั้งที่ 11 ใน 1 วันจาก IP เดียว → 429 · `central` ไม่ส่ง `code` → 401 · ค้นเลขสัญญาจาก `hub` หลาย sid แต่ IP เดียวเกินเพดานต่อ IP → 429 · `recordLookup` 3 ครั้ง (พบ 1 ไม่พบ 2) → แถวเดียว total 3 / found 1 / not_found 2 · แถวไม่มีเลขสัญญา และ `ip_hash` ≠ IP ตรง · `identify` รหัสที่มี → 200 ทีม/ชื่อ ตรง · รหัสที่ `active=false` และรหัสที่ไม่มี → 404 body เหมือนกันทุกตัวอักษร · `identify` ครั้งที่ 11 ใน 15 นาทีจาก IP เดียว → 429 · `POST /api/session` central ไม่ส่ง `employeeCode` → 400 · cookie central แล้วตั้ง `active=false` → `requireTechSession` 401 `employee_inactive` · hub ส่ง `employeeCode` → 400
 - [ ] **Step 2:** Run → FAIL
 - [ ] **Step 3:** implement · `supabaseAdmin()` ใช้ service role เฉพาะฝั่ง server (`import 'server-only'`)
 - [ ] **Step 4:** Run → PASS
-- [ ] **Step 5:** Commit `feat: area access code session and rate limits`
+- [ ] **Step 5:** Commit `feat: access code and employee code session with rate limits`
 
 ### Task 6: API ฝั่งช่าง (ค้นเลข · ความคืบหน้า · presign · ส่งหมุด)
 
@@ -248,7 +254,7 @@ e2e/          tech-flow.spec.ts review-flow.spec.ts
   - `GET /api/progress` → `{ link: { pinned; total }; branches: { branch_id; name; pinned; total }[] }` ทุกสาขาในกลุ่มลิงก์ของ session (ไม่รับ `branch_id` เพราะสาขาเลือกต่องาน · 5 ธ.ค.) · total = reference `status='active'` · pinned = contract_no ที่มีหมุด `pending|approved` (นับไม่ซ้ำ) · FE เลือกเองว่าจะโชว์สาขาไหน
   - `POST /api/uploads/presign` `{client_uuid, kind:'card'|'house'}` → `{ key, url }` · key = `pins/{area_code}/{yyyy-mm}/{client_uuid}-{kind}.jpg` · `ContentType: image/jpeg` · อายุ URL 15 นาที · `ContentLength` ≤ 1,000,000 bytes
   - `presignPut(key: string, maxBytes: number): Promise<string>` · `presignGet(key: string, ttlSec = 300): Promise<string>` · `objectExists(key: string): Promise<boolean>` ใน `lib/server/r2.ts`
-  - `POST /api/pins` (`PinSubmit`) → `{ id, status: 'pending', flags, duplicate: boolean }` · `client_uuid` ซ้ำ → คืนหมุดเดิม 200 ไม่สร้างใหม่ · `branch_id` นอกกลุ่มลิงก์ → 403 · คำนวณ `area_code` จาก branch · `received_at = now()` · `objectExists` ทั้ง 2 key ไม่มี → ธง `photo_missing` · มีหมุด pending/approved ของเลขเดียวกันอยู่แล้ว → ธง `duplicate_contract` · พบในทะเบียนแต่ `branch_id` ≠ สาขาในทะเบียน → ธง `branch_mismatch` (ไม่บล็อก)
+  - `POST /api/pins` (`PinSubmit`) → `{ id, status: 'pending', flags, duplicate: boolean }` · `client_uuid` ซ้ำ → คืนหมุดเดิม 200 ไม่สร้างใหม่ · `branch_id` นอกกลุ่มลิงก์ → 403 · คำนวณ `area_code` จาก branch · central: เติม `employee_code` จาก session + `team_code`/`tech_name` จาก `findTechnician` ณ ตอนนี้ (ไม่พบ/พ้นสภาพ → 401 `employee_inactive` · คิวในเครื่องคงไว้) · hub: 3 ช่องนี้ = null · `received_at = now()` · `objectExists` ทั้ง 2 key ไม่มี → ธง `photo_missing` · มีหมุด pending/approved ของเลขเดียวกันอยู่แล้ว → ธง `duplicate_contract` · พบในทะเบียนแต่ `branch_id` ≠ สาขาในทะเบียน → ธง `branch_mismatch` (ไม่บล็อก)
 
 - [ ] **Step 1: test ที่ต้องล้ม:**
   - lookup เลขของสาขา HUB จาก session `central` → `{found:false}`
@@ -261,6 +267,7 @@ e2e/          tech-flow.spec.ts review-flow.spec.ts
   - `objectExists` คืน false → ธง `photo_missing` และ status 200
   - cookie ไม่มี → 401 ทุก route
   - presign `kind:'card'` → key ขึ้นต้น `pins/central/2026-12/`
+  - ส่งหมุดจาก session central ของ `AG-00001` (ทีม C) → แถวมี `employee_code:'AG-00001'`, `team_code:'C'`, `tech_name` = ชื่อเล่นในตาราง · ย้าย `AG-00001` ไปทีม D แล้วส่งอีก → หมุดใหม่ D หมุดเก่ายัง C · หมุดจาก hub → 3 ช่องเป็น null
 - [ ] **Step 2:** Run → FAIL
 - [ ] **Step 3:** implement
 - [ ] **Step 4:** Run → PASS
@@ -356,13 +363,13 @@ e2e/          tech-flow.spec.ts review-flow.spec.ts
 ### Task 10: หน้าจอช่าง 3 หน้า (`/pin/central`, `/pin/hub`)
 
 **Files:**
-- Create: `app/(tech)/pin/[group]/page.tsx`, `components/tech/{StartScreen,HomeScreen,JobScreen}.tsx` + ส่วนย่อยของ JobScreen `components/tech/job/{CardSection,HouseSection,PinSection}.tsx`, `components/tech/job/BranchPicker.tsx` (ปุ่มสาขาเรียงแถวในหน้า "งานนี้"), `components/tech/useTechProfile.ts` (localStorage: team/name + lastBranchId + recentBranchIds · ไม่มีสาขาประจำ), `e2e/tech-flow.spec.ts`, `e2e/mockApi.ts`
+- Create: `app/(tech)/pin/[group]/page.tsx`, `components/tech/{StartScreen,HomeScreen,JobScreen}.tsx` + ส่วนย่อยของ JobScreen `components/tech/job/{CardSection,HouseSection,PinSection}.tsx`, `components/tech/job/BranchPicker.tsx` (ปุ่มสาขาเรียงแถวในหน้า "งานนี้"), `components/tech/useTechProfile.ts` (localStorage: (central) employeeCode + team/nickname ที่ยืนยันแล้วไว้โชว์ + lastBranchId + recentBranchIds · ไม่มีสาขาประจำ), `e2e/tech-flow.spec.ts`, `e2e/mockApi.ts`
 - Test: `e2e/tech-flow.spec.ts` (Playwright + API จำลอง + geolocation จำลอง)
 
 **Interfaces:**
 - Consumes: Task 9 ทั้งหมด · endpoint ตาม `api.ts`
 - Produces: หน้าจอตาม mockup แท็บ 2 (`docs/mockup/pin-checkin.html` · `data-s` start, home, job) — **เจ้าของสั่ง 5 ธ.ค.: หน้าน้อยที่สุด** · ต่องานใช้ 2 หน้า (home → job → home)
-  - **StartScreen — เฉพาะ `/pin/central`** (ครั้งแรก): รหัสพื้นที่ + ทีม A–O, Z + ชื่อ ในหน้าเดียว · **`/pin/hub` ไม่มี StartScreen** (เจ้าของ 5 ธ.ค. "งานต่างจังหวัด ไม่ต้องใส่ชื่อ ไม่ต้องให้เลือกทีม"): เปิดลิงก์ → ขอ session เงียบๆ → HomeScreen ทันที · ไม่มีปุ่มแก้โปรไฟล์มุมขวาบน · `PinSubmit` ของ hub ไม่ส่ง team/name · **ไม่มีช่องสาขา** (เลือกต่องาน · เจ้าของสั่ง 5 ธ.ค.) · แก้ทีม/ชื่อได้มุมขวาบนของ home (เปิด StartScreen แบบไม่ถามรหัส)
+  - **StartScreen — เฉพาะ `/pin/central`** (ครั้งแรกครั้งเดียว · เครื่องจำ) (เจ้าของ 5 ธ.ค. "ส่วนกลางทุกอย่างเหมือน HUB ต่างกันแค่หน้าแรก · ให้ใส่รหัสพนักงาน ระบบจะรู้ว่าอยู่ทีมไหน จะได้ไม่ต้องเลือกทีม"): ช่องรหัสพื้นที่ (**ยังรอเจ้าของตัดสิน** ว่าคงไว้ไหม · spec §14 ข้อ 9 · ซ่อนช่องเมื่อ `link_groups` ของ central ไม่มีรหัส — ส่งค่า `needsAccessCode` มากับ page props จาก server) + **ช่องรหัสพนักงานช่องเดียว** (`AG-` นำหน้าให้แล้ว · `inputmode="numeric"` 5 หลัก) → กด "ตรวจรหัส" → `POST /api/session/identify` → การ์ดยืนยัน **"ทีม X · ชื่อเล่น ✓ ใช่คุณไหม"** ปุ่ม "ใช่ เริ่มงาน" (→ `POST /api/session`) / "ไม่ใช่ ใส่ใหม่" · 404 → ข้อความแดง "ไม่พบรหัสนี้ หรือรหัสใช้ไม่ได้แล้ว — ติดต่อหัวหน้างาน" · **ไม่มีตารางเลือกทีม ไม่มีช่องชื่อ** · **`/pin/hub` ไม่มี StartScreen** (เจ้าของ 5 ธ.ค. "งานต่างจังหวัด ไม่ต้องใส่ชื่อ ไม่ต้องให้เลือกทีม"): เปิดลิงก์ → ขอ session เงียบๆ → HomeScreen ทันที · ไม่มีปุ่มแก้โปรไฟล์มุมขวาบน · `PinSubmit` ของ hub ไม่ส่ง team/name · **ไม่มีช่องสาขา** (เลือกต่องาน · เจ้าของสั่ง 5 ธ.ค.) · `/pin/central`: มุมขวาบนของ home แสดง "ทีม X · ชื่อเล่น" แตะ = เปลี่ยนคนใช้เครื่อง (StartScreen ไม่ถามรหัสพื้นที่ ถามรหัสพนักงานใหม่) · ถ้ายังมีงานรอส่ง → ล็อกการเปลี่ยนคน แสดง "มีงานรอส่ง N งาน · ส่งให้เสร็จก่อนเปลี่ยนคน" (งานต้องส่งในชื่อคนที่ทำ · `runSender` ใช้ cookie ตอนส่ง)
   - **GPS:** `startGpsSession()` ตอนเปิด JobScreen (= ตอนกดถ่ายการ์ด) · ป้าย GPS มุมขวาบนของ JobScreen แสดงค่าดีที่สุดตลอด · `house_lat/lng` = `best()` ตอนถ่ายรูปหน้าบ้าน · PinSection ใช้ `waitForGood()` · `stop()` ตอนยืนยันหมุด/ปิดงาน (✕)/unmount
   - **HomeScreen:** ปุ่มใหญ่ถ่ายการ์ด (`<input type="file" accept="image/*" capture="environment">`) · ความคืบหน้าจาก `/api/progress`: แถบรวม "ลิงก์ … ปักแล้ว N / M" + แถวย่อยเฉพาะสาขาที่เครื่องนี้เคยส่ง (สูงสุด 4 · ล่าสุดก่อน · เก็บรายการสาขาที่ใช้ใน localStorage) · รายการรอส่ง N + ส่งแล้วจาก `listSent()`
   - **JobScreen แบบ B-เล็ก** (เจ้าของเลือกแบบ B 5 ธ.ค. + ขอแผนที่เล็กลง · mockup ปุ่ม "แบบ B-เล็ก"): แผนที่ดาวเทียมด้านบน ~35% ของจอ (ไม่อยู่ในส่วนเลื่อน · แถบสถานะ GPS ซ้อนบนแผนที่ 1 บรรทัด) · ใต้แผนที่เป็นแผ่นข้อมูลเลื่อนได้ ①การ์ด ②หน้าบ้าน · ปุ่มล่างจอ "📍 ไปปักหมุด (แผนที่เต็มจอ)" และปุ่ม ⤢ บนแผนที่ → **โหมดแผนที่เต็มจอ** (map DOM เดิมจาก `getMap` ไม่สร้างใหม่) มีปุ่ม "← กลับ" + **"ยืนยันหมุดนี้ + ส่ง"** · ยืนยันได้เมื่อมีเลขสัญญา + (รูปหน้าบ้าน หรือเหตุผลข้าม) + หมุด · ข้อที่ขาด → ออกจากเต็มจอ เลื่อนแผ่นไปส่วนนั้นพร้อมกรอบเหลือง · ไม่มี GPS → ปุ่มยืนยันล็อกจนลากหมุด · ปุ่ม back ของ Android ในเต็มจอ = กลับแผ่นข้อมูล (ไม่ออกจากงาน)
@@ -371,11 +378,13 @@ e2e/          tech-flow.spec.ts review-flow.spec.ts
   - ②หน้าบ้าน: ช่องแตะเพื่อเปิดกล้อง (`capture="environment"`) · ข้าม = ต้องเลือกเหตุผล (`ลูกค้าไม่อนุญาต` · `ไม่มีหน้าบ้าน/อยู่ในอาคาร` · `อื่นๆ`)
   - ③หมุด (ในโหมดเต็มจอ): แผนที่ (getMap) + วงความคลาดเคลื่อน · > 50 ม. หรือไม่มี GPS → แถบเหลือง "ลองออกไปที่โล่ง หรือลากหมุดไปวางบนตัวอาคาร" · ไม่มี GPS → ศูนย์กลางแผนที่ = พิกัดอ้างอิง (ถ้ามี) ไม่งั้นสาขา · ห่างพิกัดอ้างอิง > 3 กม. → ยืนยันอีกครั้ง
   - กดยืนยัน → enqueue แล้ว `runSender()` ทันที → **กลับ HomeScreen** (ไม่มีหน้า "บันทึกแล้ว" แยก) · server รับครบ → แถบเขียวบนสุด **"ส่งแล้ว ✓ ล็อกเครื่องได้"** · ยังไม่ครบ → แถบเหลือง "บันทึกในเครื่องแล้ว · ล็อกเครื่องได้ — จะส่งให้เองเมื่อเปิดแอปครั้งหน้า"
-  - `needCode` (เกิดได้เฉพาะ `/pin/central` · `/pin/hub` ได้ 401 `no_session` → ขอ session ใหม่เองเงียบๆ แล้วส่งคิวต่อ) → StartScreen แบบซ่อนทีม/ชื่อ (เครื่องจำแล้ว) พร้อมข้อความ "รหัสพื้นที่เปลี่ยนแล้ว — มีงานรอส่ง N งาน ใส่รหัสใหม่เพื่อส่งต่อ"
+  - `needCode` (เกิดได้เฉพาะ `/pin/central` · `/pin/hub` ได้ 401 `no_session` → ขอ session ใหม่เองเงียบๆ แล้วส่งคิวต่อ) → StartScreen แบบซ่อนรหัสพนักงาน (เครื่องจำแล้ว) พร้อมข้อความ "รหัสพื้นที่เปลี่ยนแล้ว — มีงานรอส่ง N งาน ใส่รหัสใหม่เพื่อส่งต่อ" · 401 `employee_inactive` → StartScreen ช่องรหัสพนักงาน + ข้อความ "รหัสพนักงานนี้ใช้ไม่ได้แล้ว — ติดต่อหัวหน้างาน · งานรอส่ง N งานยังอยู่ในเครื่อง"
 
 - [ ] **Step 1: เขียน e2e ที่ต้องล้ม:**
   - `/pin/hub` เปิดครั้งแรก → เห็น HomeScreen ทันที (ไม่มีช่องชื่อ/ทีม) → งาน → ปุ่มสาขา 6 ปุ่ม 2 กลุ่ม เรียง ขอนแก่น โคราช อุดรธานี | ภูเก็ต พังงา กระบี่ → ส่ง → mock ได้ POST ที่ไม่มี `team_code`/`tech_name`
-  - ไหลครบ (`/pin/central`) start → home → job → home ด้วย API จำลอง (เห็นแถบ "ส่งแล้ว ✓ ล็อกเครื่องได้") → mock ได้ POST pin 1 ครั้ง ข้อมูล `contract_no:'CT26-0001234'`, `team_code:'C'`
+  - ไหลครบ (`/pin/central`) start (พิมพ์ `12345` → เห็น "ทีม C · ชื่อเล่น ✓ ใช่คุณไหม" → ใช่) → home (มุมขวาบน "ทีม C · …") → job → home ด้วย API จำลอง (เห็นแถบ "ส่งแล้ว ✓ ล็อกเครื่องได้") → mock ได้ POST pin 1 ครั้ง ข้อมูล `contract_no:'CT26-0001234'` และ **ไม่มี** `team_code`/`tech_name`/`employee_code` ใน payload (server เติม)
+  - `/pin/central` ใส่รหัสที่ mock ตอบ 404 → เห็น "ติดต่อหัวหน้างาน" และปุ่มเริ่มงานไม่โผล่ · ไม่มีปุ่มเลือกทีม A–O และไม่มีช่องชื่อในหน้า
+  - API ตอบ 401 `employee_inactive` ตอนส่ง → กลับหน้าแรกพร้อม "ติดต่อหัวหน้างาน" + "งานรอส่ง 1 งาน"
   - geolocation ถูกปฏิเสธ → ยังกดยืนยันได้หลังลากหมุด · payload `lat` ไม่ null และ `dragged:true`
   - ออฟไลน์ (`context.setOffline(true)`) → home แสดงแถบ "บันทึกในเครื่องแล้ว" + "รอส่ง 1" · กลับออนไลน์ → ส่งเอง รอส่ง 0
   - API ตอบ 401 `code_changed` → เห็นข้อความรหัสเปลี่ยน + "งานรอส่ง 1 งาน"
@@ -459,9 +468,10 @@ e2e/          tech-flow.spec.ts review-flow.spec.ts
 - Test: `scripts/import-reference.test.ts` (Supabase local)
 
 **Interfaces:**
-- Consumes: `central.json`, `hub.json`, `branches.json` (path เป็น argument) · ตาราง Task 3
-- Produces: `npx tsx scripts/import-reference.ts --central <file> --hub <file> --branches <file>` — upsert `branches` (เฉพาะสาขาของ 3 พื้นที่ · ชื่อตรง Registry) แล้ว upsert `reference_contracts` ตาม `contract_no` · **ไม่ลบแถวที่ไม่มาในรอบนี้** · พิมพ์สรุป เพิ่ม/แก้/คงเดิม ต่อพื้นที่ · zod `.strict()` → key แปลก (เช่น `value_total`) = หยุดทั้งไฟล์
-- [ ] **Step 1: test ที่ต้องล้ม:** นำเข้า 2 รอบไฟล์เดิม → จำนวนแถวเท่าเดิม · รอบ 2 แก้ชื่อ 1 แถว → แก้ 1 · แถวมี `value_total` → throw และ DB ไม่เปลี่ยน (transaction) · สาขานอก 3 พื้นที่ → ข้ามพร้อม log
+- Consumes: `central.json`, `hub.json`, `branches.json`, `technicians.json` (path เป็น argument) · ตาราง Task 3
+- `technicians.json` (หมวด 4 ทำจาก**ข้อมูลทีม 2027** · เก็บใน `fixtures/pin-reference/` ห้าม commit) แถวละ `{employee_code, team, nickname, active}` เท่านั้น — ไม่มีชื่อจริงเต็ม/เบอร์โทร/เลขบัตร (เจ้าของ 5 ธ.ค. "ส่วนกลางทุกอย่างเหมือน HUB ต่างกันแค่หน้าแรก · ให้ใส่รหัสพนักงาน ระบบจะรู้ว่าอยู่ทีมไหน จะได้ไม่ต้องเลือกทีม")
+- Produces: `npx tsx scripts/import-reference.ts --central <file> --hub <file> --branches <file> [--technicians <file>]` — (`--technicians`: upsert ตาม `employee_code` · คนที่หายจากไฟล์รอบนี้ → `active=false` (ไม่ลบ · คนลาออกส่งต่อไม่ได้) · รหัสไม่ตรง `^AG-\d{5}$` หรือทีมไม่ใช่ A–O, Z → หยุดทั้งไฟล์ · รหัสซ้ำในไฟล์ → หยุด) · upsert `branches` (เฉพาะสาขาของ 3 พื้นที่ · ชื่อตรง Registry) แล้ว upsert `reference_contracts` ตาม `contract_no` · **ไม่ลบแถวที่ไม่มาในรอบนี้** · พิมพ์สรุป เพิ่ม/แก้/คงเดิม ต่อพื้นที่ · zod `.strict()` → key แปลก (เช่น `value_total`) = หยุดทั้งไฟล์
+- [ ] **Step 1: test ที่ต้องล้ม:** นำเข้า 2 รอบไฟล์เดิม → จำนวนแถวเท่าเดิม · รอบ 2 แก้ชื่อ 1 แถว → แก้ 1 · แถวมี `value_total` → throw และ DB ไม่เปลี่ยน (transaction) · สาขานอก 3 พื้นที่ → ข้ามพร้อม log · `technicians` รอบ 2 ไม่มี `AG-00002` → แถวนั้น `active=false` · มี key `phone` → throw · รหัส `AG-1234` → throw
 - [ ] **Step 2:** Run → FAIL
 - [ ] **Step 3:** implement
 - [ ] **Step 4:** Run → PASS · รันกับ cloud ใหม่ (HQ ยืนยันกับเจ้าของก่อน — นำเข้าข้อมูลลูกค้าจริงขึ้น cloud)
