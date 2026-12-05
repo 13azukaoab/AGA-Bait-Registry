@@ -167,6 +167,16 @@ label.f{display:block;font-size:13px;color:var(--fg-muted);margin:10px 0 4px}
 .mapx{position:absolute;right:6px;bottom:6px;z-index:4;min-width:44px;min-height:44px;border-radius:10px;border:0;background:var(--sat-label-bg);color:var(--sat-label);font:inherit;font-size:13px;padding:0 10px;cursor:pointer}
 .camfab{display:flex;align-items:center;justify-content:center;gap:10px;min-height:64px;font-size:18px}
 .sentok small,.sent small{font-size:12.5px!important}
+.abtog{display:flex;gap:6px;margin-bottom:10px;width:330px}
+.abtog button{flex:1;min-height:40px;font:inherit;font-size:13px;border-radius:10px;border:1px solid var(--border);background:var(--surface);color:var(--fg);cursor:pointer;line-height:1.25}
+.abtog button.on{background:var(--accent);color:var(--accent-fg);border-color:var(--accent);font-weight:600}
+#maptop{display:none;position:relative;flex:none}
+.vB #maptop{display:block}
+.vB #maptop .map{height:250px!important;border-radius:0;border:0}
+.vB #maptop .gps{position:absolute;left:8px;right:8px;top:8px;z-index:5;margin:0;box-shadow:0 2px 6px var(--sat-shadow)}
+.vB .ph-b.sheet{margin-top:-14px;border-radius:16px 16px 0 0;background:var(--bg);position:relative;z-index:6;box-shadow:0 -4px 12px var(--sat-shadow);padding-top:8px}
+.vB .ph-b.sheet::before{content:"";display:block;width:40px;height:4px;border-radius:4px;background:var(--border-strong);margin:0 auto 10px}
+.vB #pinsec{display:none}
 .kbd{display:inline-block;border:1px solid var(--border-strong);border-bottom-width:2px;border-radius:5px;padding:0 6px;font-size:12px;background:var(--surface);color:var(--fg)}
 .sec-h .okmark[hidden]{display:none}
 .housetile{border:2px dashed var(--accent);border-radius:12px;background:var(--accent-soft);color:var(--accent);padding:14px;display:flex;gap:10px;align-items:center;font-size:22px;cursor:pointer}
@@ -302,6 +312,8 @@ select.in{appearance:auto}
   <h2>หน้าจอช่าง — 3 หน้า (ใช้จริงต่องานแค่ 2 หน้า)</h2>
   <p class="lead">กดปุ่มในมือถือ หรือกดรายการด้านขวา · ข้อมูลในฟอร์มเป็นตัวอย่างสมมติ</p>
   <div class="phones">
+    <div>
+    <div class="abtog" id="abtog"><button class="on" data-v="A">แบบ A<br><small>เลื่อนลงหน้าเดียว</small></button><button data-v="B">แบบ B<br><small>แผนที่บน + แผ่นข้อมูลล่าง</small></button></div>
     <div class="phone" id="ph">
       <!-- หน้า 1: เริ่มใช้งาน = รหัสพื้นที่ + สาขา/ทีม/ชื่อ ในหน้าเดียว (ครั้งแรกครั้งเดียว) -->
       <div class="scr on" data-s="start">
@@ -343,7 +355,8 @@ select.in{appearance:auto}
       <div class="scr" data-s="job">
         <div class="sb"><span>09:43</span><span>4G ▮▮▯</span></div>
         <div class="ph-h"><button class="xbtn" id="closejob" aria-label="ปิดงานนี้">✕</button><b>งานนี้</b><div class="who gpschip" id="gpschip">📍 GPS ±45 ม.<br><small>กำลังจับ…</small></div></div>
-        <div class="ph-b">
+        <div id="maptop"></div>
+        <div class="ph-b" id="jobbody">
           <!-- ① การ์ด -->
           <div class="sec-h"><span class="no">1</span> การ์ดบริการ <span class="okmark">✓</span></div>
           <div class="cardimg" id="cimg" style="height:110px"><div class="scan"></div><span id="ctext">กำลังอ่านการ์ด…</span></div>
@@ -360,7 +373,8 @@ select.in{appearance:auto}
           <div class="house" id="housepic" hidden style="height:120px"><div class="roof"></div><div class="wall"><div class="door"></div><div class="no">88/1</div></div><div class="gate"></div></div>
           <div class="minor"><button id="houseskip">ถ่ายไม่ได้ → เลือกเหตุผล</button></div>
           <!-- ③ หมุด -->
-          <div class="sec-h"><span class="no">3</span> ปักหมุด</div>
+          <div id="pinsec"><div class="sec-h"><span class="no">3</span> ปักหมุด</div></div>
+          <div id="pinmove">
           <div class="toggle"><button class="on" data-gps="good">GPS ดี</button><button data-gps="bad">ไม่แม่น</button><button data-gps="far">ห่างที่อยู่</button><button data-gps="none">ไม่มี GPS</button></div>
           <div class="wait" id="waitline">จับตั้งแต่ถ่ายการ์ด: ±45 (ในบ้าน) → ±18 → <b>±8 ม.</b> (หน้าบ้าน) ใช้ค่าดีที่สุด</div>
           <div class="gps good" id="gpsbox">✅ <span>ตำแหน่งแม่นยำ ±8 เมตร · หมุดพร้อม กดยืนยันได้เลย</span></div>
@@ -386,11 +400,13 @@ select.in{appearance:auto}
           </div>
           <div class="hint" id="pinhint">หมุดอยู่ตรงตำแหน่งที่แม่นที่สุด · ถ้าไม่ตรง ลากไปวางบนหลังคาบ้านลูกค้า</div>
           <div class="hint">นิ้วเดียวบนแผนที่ = ลากหมุด · เลื่อนหน้าให้ปัดนอกแผนที่ · อยากเห็นชัด กด ⤢ ขยาย</div>
+          </div>
         </div>
         <div class="ph-f"><button class="btn ok" id="confirmbtn" data-go="home" data-sent="ok">ยืนยันปักหมุด + ส่ง</button>
           <div class="hint" id="confirmwhy" hidden style="text-align:center;color:var(--warn)">ยังกดไม่ได้: ลากหมุดไปวางบนบ้านลูกค้าก่อน</div>
           <div class="hint" style="text-align:center;margin-top:6px"><a href="#" data-go="home" data-sent="queued" style="color:var(--fg-muted)">ตัวอย่าง: กดส่งตอนไม่มีสัญญาณ</a></div></div>
       </div>
+    </div>
     </div>
     <div class="steps card">
       <b>หน้าจอทั้งหมด (กดเพื่อดู)</b>
@@ -404,6 +420,7 @@ select.in{appearance:auto}
       <div class="note"><b>ช่างทำต่อ 1 งาน (2 หน้า):</b> หน้าหลัก กดถ่ายการ์ด → กล้องเปิด → หน้า "งานนี้" ตรวจเลขสัญญา · แตะถ่ายหน้าบ้าน · เลื่อนลงกดยืนยัน → กลับหน้าหลัก แล้วล็อกเครื่อง</div>
       <div class="note" style="background:var(--ok-soft);border-color:var(--ok)"><b>GPS (เจ้าของตัดสิน 5 ธ.ค.):</b> เริ่มจับตั้งแต่เปิดหน้า "งานนี้" (ตอนถ่ายการ์ด) จับต่อเนื่อง เก็บค่าที่แม่นที่สุด (ค่าในบ้าน ±45 ถูกแทนด้วยค่าหน้าบ้าน ±8) → ถึงหมุดแทบไม่ต้องรอ · หยุดทันทีที่กดยืนยัน (เพดาน 5 นาที) · <b>ล็อกจอ = GPS หยุด</b> ไม่ติดตามตำแหน่งเบื้องหลัง</div>
       <div class="note" style="background:var(--accent-soft);border-color:var(--accent)"><b>ถ้าเลขสัญญานี้เคยปักแล้ว</b> (1 สัญญา = 1 หมุด): แถบผลค้นใต้เลขสัญญาเปลี่ยนเป็น "เคยปักแล้ว เมื่อ …" ให้เลือก <i>ปักใหม่แทนที่</i> หรือ <i>ยกเลิก</i> — หมุดเดิมไม่หาย</div>
+      <div class="note" style="background:var(--accent-soft);border-color:var(--accent)"><b>เทียบหน้า "งานนี้" (สลับปุ่มเหนือมือถือ):</b><br><b>A เลื่อนลง</b> — ทำตามลำดับ 1→2→3 ชัด · ข้อมูลการ์ดมีที่กว้าง · แต่ต้องเลื่อนลงไปถึงแผนที่<br><b>B แผนที่บน</b> (แนวแอปคนขับ DoorDash Dasher) — เห็นแผนที่+หมุดทันทีตั้งแต่เปิดงาน ลากแก้ได้เลย · ข้อมูลการ์ด/หน้าบ้านอยู่ในแผ่นล่างที่เลื่อนได้ · แต่ที่สำหรับตรวจเลขสัญญาเหลือน้อยลง</div>
       <div class="note" style="background:var(--surface-2);border-color:var(--border-strong)"><b>ตัดออกจากแบบเดิม 8 หน้า:</b> รวมรหัส+ตั้งค่า เป็นหน้าเดียว · รวมการ์ด+หน้าบ้าน+หมุด เป็นหน้าเดียว · ยุบหน้า "บันทึกแล้ว" เป็นแถบเขียวบนหน้าหลัก · หน้า "รหัสเปลี่ยน" ใช้หน้าเริ่มใช้งานแทน</div>
     </div>
   </div>
@@ -497,6 +514,15 @@ document.addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(!
   if(g.id==='confirmbtn'&&g.disabled)return;go(g.dataset.go,{code:g.dataset.code,sent:g.dataset.sent});});
 // รูปหน้าบ้าน: แตะ = ถ่ายแล้ว (จำพิกัดที่ดีที่สุดตอนนั้นไว้ด้วย)
 document.getElementById('housetile').onclick=()=>{document.getElementById('housetile').hidden=true;document.getElementById('housepic').hidden=false;document.getElementById('houseok').hidden=false;};
+function setVariant(v){
+  document.querySelectorAll('#abtog button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
+  const job=document.querySelector('#ph .scr[data-s="job"]'),top=document.getElementById('maptop'),body=document.getElementById('jobbody'),move=document.getElementById('pinmove');
+  job.classList.toggle('vB',v==='B');body.classList.toggle('sheet',v==='B');
+  const m=document.getElementById('map'),g=document.getElementById('gpsbox');
+  if(v==='B'){top.append(m,g);}else{move.insertBefore(g,move.querySelector('#map')||move.children[2]);move.insertBefore(m,document.getElementById('pinhint'));}
+  go('job');
+}
+document.querySelectorAll('#abtog button').forEach(b=>b.onclick=()=>setVariant(b.dataset.v));
 document.getElementById('closejob').onclick=()=>{if(confirm('ทิ้งงานนี้? รูปการ์ดและหมุดที่ยังไม่ส่งจะหายไป'))go('home');};
 document.getElementById('mapx').onclick=()=>alert('ตัวอย่าง: แผนที่ขยายเต็มจอ ลากหมุดได้ละเอียดขึ้น · กด "เสร็จ" กลับมาหน้านี้');
 document.getElementById('houseskip').onclick=e=>{e.preventDefault();alert('ตัวอย่าง: เลือกเหตุผล — ลูกค้าไม่อนุญาต / ไม่มีหน้าบ้าน-อยู่ในอาคาร / อื่นๆ');};
