@@ -97,6 +97,12 @@ git revert <commit-hash>   # ย้อน commit นั้น (ปลอดภ�
 - **runbook go-live (ผู้ดูแลฐานข้อมูล):** ปรับ `app_settings.allow_unlinked_renew_until` = วัน go-live จริง + 3 เดือน (M28 · ค่าเริ่มต้น 2027-04-01) · ตรวจ `go_live_month` · เช็กด่าน AS001 บน cloud ด้วยมือ (pgTAP ทดสอบไม่ได้)
 - **migration ถึงก่อนโค้ด:** ส่ง migration ขึ้น cloud ให้สำเร็จก่อน git push เสมอ (Vercel deploy ทันทีหลัง push · โค้ดใหม่ที่ต้องใช้ schema ใหม่จะพังถ้าฐานข้อมูลยังไม่อัปเดต)
 
+## กฎตั้งชื่อของที่สร้างใหม่ (เจ้าของอนุมัติ 5 ธ.ค. 2026)
+- ใช้กับทุกอย่างที่สร้างใหม่: repo GitHub · โปรเจกต์ Vercel · โปรเจกต์ Supabase · bucket R2 · key/token · scheduled task ฯลฯ
+- รูปแบบ **`AGA-แผนก-งาน-งานย่อย`** (ตัดส่วนที่ไม่มีออกได้ เช่น `AGA-Bait-Registry` · `AGA-Bait-Pin-Checkin`)
+- **ชื่อ repo GitHub ขึ้นต้นทุกคำด้วยตัวใหญ่** (`AGA-Bait-Pin-Checkin`) · **ที่อื่นใช้ตัวเล็กทั้งหมด** (`aga-bait-pin-checkin` · `aga-bait-pin-checkin-photos`)
+- **เสนอชื่อให้เจ้าของเลือกก่อนตั้งทุกครั้ง** ห้ามตั้งเอง · ชื่อที่ผูกกับ key/referrer (เช่น โดเมน Vercel ที่ Maps key ล็อกไว้) ห้ามเปลี่ยนภายหลังโดยไม่แก้ key ด้วย
+
 ## Debugging
 - เจอ error → วิเคราะห์ **root cause เป็นข้อๆ ก่อน** อย่าเพิ่งพ่นโค้ดใหม่มาลอง ให้เจ้าของเข้าใจตรงกันก่อนแล้วค่อยเสนอทางแก้
 - แก้เสร็จ → สรุปสั้นๆ ว่าแก้อะไร ไฟล์ไหน (ไว้เจ้าของเอาไปเขียน commit message / อัปเดต task.md)
