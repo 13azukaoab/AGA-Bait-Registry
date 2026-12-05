@@ -239,6 +239,8 @@
 
 ---
 
+**แนวคิดอนาคต (เจ้าของ 5 ธ.ค. · ยังไม่ตัดสิน):** ให้ทีมขายปักหมุดในงานสัญญาใหม่ (new) และต่อสัญญา (renew) ได้ด้วย · ตาราง `pins` อ้างด้วย `contract_no` อยู่แล้ว จึงรองรับได้ · เมื่อถึงรอบนั้นให้สร้าง API key ใหม่แยกตามระบบ ไม่ใช้ key ของงานนี้ร่วม
+
 ## 13. แบบข้อมูล (ร่าง · builder ปรับชื่อได้)
 
 | ตาราง | ฟิลด์หลัก |
@@ -290,7 +292,7 @@
 - [x] Supabase `aga-bait-pin-checkin` · องค์กร `13azukaoab` · Singapore · Data API เปิด · ไม่ให้สิทธิ์ API กับตารางใหม่อัตโนมัติ (migration ต้อง grant เอง) · เปิด RLS ตารางใหม่อัตโนมัติ · ไม่เชื่อม GitHub
 - [ ] **TODO เจ้าของ:** R2 bucket (ชื่อเสนอ `aga-bait-pin-checkin-photos`) + API token เฉพาะ bucket — พักไว้ก่อน
 - [ ] **TODO เจ้าของ:** ถ่ายรูป golden set ~40 รูปตาม §7 → `fixtures/golden-cards/` — ยังไม่ได้ถ่าย · ไม่มีรูป = ปล่อยไม่ได้ (§16)
-- [ ] Anthropic API key + เครดิต + spend limit
+- [x] Anthropic API key `aga-bait-pin-checkin-reader` · workspace Default · ผูกบัญชีเจ้าของ · **หมดอายุ 5 ธ.ค. 2027 12:00** (ต้องสร้างใหม่ก่อนวันนั้น) · เครดิต $4.95 ตอนสร้าง (เทียบ Sonnet/Opus ต้องเติม) · ยังไม่ตั้งวงเงินระดับองค์กร
 - [ ] Google Cloud: Maps key ใหม่ (+ Vertex AI / Vision ถ้าเทียบ)
 - [ ] Vercel โปรเจกต์ใหม่ — **ทำหลัง INFRA วางโครงลง repo** (repo ว่าง = ขึ้นเว็บไม่ได้)
 - [ ] วาง secret ทั้งหมดใน Vercel env · ตั้ง CORS ของ R2 ให้โดเมน Vercel
