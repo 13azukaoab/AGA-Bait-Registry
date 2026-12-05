@@ -210,7 +210,9 @@ label.f{display:block;font-size:13.5px;color:var(--fg-muted);margin:12px 0 5px}
       <div style="font-size:44px;line-height:1.1">📍</div>
       <div style="font-size:21px;font-weight:700">ปักหมุด Check-in งาน</div>
       <div style="color:var(--fg-muted);font-size:13.5px">AGA · ลิงก์ <b>HUB</b> (HUB.ภูเก็ต + HUB.ขอนแก่น)</div>
+      <div style="display:flex;justify-content:center;align-items:center;gap:8px;margin-top:10px"><span style="font-size:12.5px;color:var(--fg-muted)">เทียบแบบ:</span><div class="vsw" id="hubsw" title="สลับแบบหน้าเริ่มใช้งาน HUB (สำหรับเทียบ)"><button data-hc="1" class="on">มีรหัส</button><button data-hc="0">ไม่มีรหัส</button></div></div>
     </div>
+    <div class="banner" id="nocodenote" hidden style="background:var(--accent-soft);border:1px solid var(--accent)"><div class="ic">ℹ</div><div><b>ลิงก์ HUB ไม่ต้องใส่รหัส</b><small>ใครมีลิงก์ก็ส่งหมุดได้ · ออฟฟิศตรวจทุกหมุดก่อนใช้ (แบบเทียบ · รอยืนยันเรื่องความปลอดภัย)</small></div></div>
     <div class="banner wq" id="codechanged" hidden><div class="ic">⚠</div><div><b>รหัสพื้นที่เปลี่ยนแล้ว</b><small>ใส่รหัสใหม่ งานที่รอส่งจะส่งต่อให้เอง ไม่หาย</small></div></div>
     <div id="codeblock">
       <label class="f" for="code">รหัสพื้นที่ (ได้จากหัวหน้างาน)</label>
@@ -377,7 +379,7 @@ const BRANCH_TOTAL={'ภูเก็ต':310,'กระบี่':142,'พัง
 const BRANCH_DONE={'ภูเก็ต':120,'กระบี่':41,'พังงา':22,'ขอนแก่น':87,'โคราช':64,'อุดรธานี':30};
 const TEAMS='ABCDEFGHIJKLMNOZ'.split('');
 const FAKE_NAMES=['คุณตัวอย่าง ก.','บจก. ตัวอย่างสมมติ','คุณสมมติ ข.','หจก. ทดลองระบบ','คุณตัวอย่าง ค.'];
-const S={
+const S={hubCode:true,
   profile:null,          // {branch, team, name}
   variant:'A',           // A | B (B-เล็ก)
   demo:{gps:'auto',net:'on'},
@@ -421,7 +423,7 @@ let startMode='first'; // first | edit | code
 function openStart(mode){
   startMode=mode;
   $('codechanged').hidden=mode!=='code';
-  $('codeblock').hidden=mode==='edit';
+  $('codeblock').hidden=mode==='edit'||!S.hubCode;$('nocodenote').hidden=S.hubCode||mode==='edit';
   $('profileblock').hidden=mode==='code';
   $('code').value='';
   $('startbtn').textContent=mode==='code'?'เข้าใช้งาน + ส่งงานที่ค้าง':mode==='edit'?'บันทึก':'เริ่มใช้งาน';
@@ -430,7 +432,7 @@ function openStart(mode){
 }
 $('startbtn').onclick=()=>{
   const err=[];
-  if(startMode!=='edit'&&$('code').value.trim().length<4)err.push('ใส่รหัสพื้นที่ (4 ตัวขึ้นไป)');
+  if(startMode!=='edit'&&S.hubCode&&$('code').value.trim().length<4)err.push('ใส่รหัสพื้นที่ (4 ตัวขึ้นไป)');
   if(startMode!=='code'){if(!$('branch').value)err.push('เลือกสาขา');if(!pickedTeam)err.push('เลือกทีม');if(!$('tname').value.trim())err.push('ใส่ชื่อ');}
   if(err.length){$('starterr').textContent='ยังขาด: '+err.join(' · ');$('starterr').hidden=false;return;}
   if(startMode!=='code')S.profile={branch:$('branch').value,team:pickedTeam,name:$('tname').value.trim()};
@@ -438,6 +440,8 @@ $('startbtn').onclick=()=>{
   nav('home');
 };
 $('whobtn').onclick=()=>openStart('edit');
+$('hubsw').addEventListener('click',e=>{const b=e.target.closest('[data-hc]');if(!b)return;S.hubCode=b.dataset.hc==='1';
+  document.querySelectorAll('#hubsw button').forEach(x=>x.classList.toggle('on',x===b));openStart(startMode==='code'&&!S.hubCode?'first':startMode);});
 
 /* ===================== หน้าหลัก ===================== */
 function renderHome(){
@@ -752,7 +756,7 @@ document.querySelectorAll('#demomenu .seg[data-k]').forEach(seg=>seg.addEventLis
   if(seg.dataset.k==='net'&&b.dataset.val==='on')flushQueue(false);
   if(seg.dataset.k==='gps'&&S.job){stopGps();S.job.gps={best:null,watch:null,timers:[],started:Date.now(),done:false};startGps();drawPin();setStepUI();}
 }));
-$('dm-code').onclick=()=>{$('demomenu').hidden=true;if(!S.profile){toast('ตั้งค่าเริ่มใช้งานก่อน');return;}openStart('code');};
+$('dm-code').onclick=()=>{$('demomenu').hidden=true;if(!S.profile){toast('ตั้งค่าเริ่มใช้งานก่อน');return;}if(!S.hubCode){toast('แบบ "ไม่มีรหัส" ไม่มีรหัสให้เปลี่ยน');return;}openStart('code');};
 $('dm-reset').onclick=()=>{location.reload();};
 
 /* ===================== เริ่ม ===================== */
