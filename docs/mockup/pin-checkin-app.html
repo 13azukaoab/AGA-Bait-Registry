@@ -230,7 +230,7 @@ label.f{display:block;font-size:13.5px;color:var(--fg-muted);margin:12px 0 5px}
     <div id="profileblock">
       <label class="f" for="emp">รหัสพนักงาน</label>
       <div class="empin"><span>AG-</span><input id="emp" inputmode="numeric" autocomplete="off" maxlength="5" placeholder="00000" aria-describedby="emphint"></div>
-      <div class="hint" id="emphint">ระบบจะรู้เองว่าอยู่ทีมไหน ไม่ต้องเลือกทีม · ทำครั้งเดียว เครื่องจำไว้<br>รหัสทดลอง (สมมติ): 10001 · 10002 · 10003 · 10099 = พ้นสภาพ</div>
+      <div class="hint" id="emphint">ระบบจะรู้เองว่าอยู่ทีมไหน ไม่ต้องเลือกทีม · ทำครั้งเดียว เครื่องจำไว้<br>รหัสทดลอง (สมมติ): ช่าง 10001 · 10002 · 10003 · OM 10021 · PM 10022 · หัวหน้างาน 10023 · 10099 = พ้นสภาพ</div>
       <div class="whocard" id="whocard" hidden><div class="t" id="whotxt"></div><div class="q">ใช่คุณไหม?</div><button class="lnk" id="notme" style="margin-top:6px">ไม่ใช่ ใส่รหัสใหม่</button></div>
     </div>
     <div class="hint e" id="starterr" hidden></div>
@@ -385,7 +385,11 @@ const BRANCH_TOTAL={'นครปฐม':180,'หัวหิน':240,'ราช
 const BRANCH_DONE={'นครปฐม':52,'หัวหิน':77,'ราชบุรี':18,'ภูเก็ต':120,'กระบี่':41,'พังงา':22,'ขอนแก่น':87,'โคราช':64,'อุดรธานี':30};
 // ลิงก์ส่วนกลาง: ใส่รหัสพนักงาน ระบบหาทีม/ชื่อเล่นเอง (เจ้าของ 5 ธ.ค. "ให้ใส่รหัสพนักงาน ระบบจะรู้ว่าอยู่ทีมไหน จะได้ไม่ต้องเลือกทีม")
 // รหัสสมมติทั้งหมด ไม่ใช่พนักงานจริง · ของจริงอยู่ในตาราง technicians (หมวด 4 นำเข้าจากข้อมูลทีม 2027)
-const FAKE_TECH={'AG-10001':{team:'C',nick:'ช่างเอ (สมมติ)',active:true},'AG-10002':{team:'F',nick:'ช่างบี (สมมติ)',active:true},'AG-10003':{team:'Z',nick:'ช่างซี (สมมติ)',active:true},'AG-10099':{team:'B',nick:'ช่างดี (สมมติ)',active:false}};
+const FAKE_TECH={'AG-10001':{team:'C',nick:'ช่างเอ (สมมติ)',active:true},'AG-10002':{team:'F',nick:'ช่างบี (สมมติ)',active:true},'AG-10003':{team:'Z',nick:'ช่างซี (สมมติ)',active:true},'AG-10099':{team:'B',nick:'ช่างดี (สมมติ)',active:false},
+  // ตำแหน่งแทนทีม (เจ้าของ 5 ธ.ค. "ใช้ชื่อตำแหน่งแทนทีม หมุดที่ปักจะขึ้นทีมเป็น OM / PM / หัวหน้างาน")
+  'AG-10021':{team:'OM',nick:'คุณโอ (สมมติ)',active:true},'AG-10022':{team:'PM',nick:'คุณพี (สมมติ)',active:true},'AG-10023':{team:'SUP',nick:'คุณเอส (สมมติ)',active:true}};
+const TEAM_NAME={SUP:'หัวหน้างาน'}; // OM/PM แสดงตามรหัส
+function teamName(t){return TEAM_NAME[t]||t;}
 const FAKE_NAMES=['คุณตัวอย่าง ก.','บจก. ตัวอย่างสมมติ','คุณสมมติ ข.','หจก. ทดลองระบบ','คุณตัวอย่าง ค.'];
 // ไม่มีรหัสพื้นที่ทั้ง 2 ลิงก์ (เจ้าของตัดสิน 5 ธ.ค.) · ส่วนกลางใช้รหัสพนักงานอย่างเดียว — สลับลิงก์ดูได้ในเมนูเดโม
 const LINKS={hub:{sub:'AGA · ลิงก์ <b>HUB</b> (HUB.ภูเก็ต + HUB.ขอนแก่น) · ไม่ต้องใส่รหัส',groups:[['HUB.ขอนแก่น',['ขอนแก่น','โคราช','อุดรธานี']],['HUB.ภูเก็ต',['ภูเก็ต','พังงา','กระบี่']]]},
@@ -393,7 +397,7 @@ const LINKS={hub:{sub:'AGA · ลิงก์ <b>HUB</b> (HUB.ภูเก็ต
 // ลิงก์ HUB: ไม่มีหน้าเริ่มใช้งาน ไม่มีชื่อ/ทีม (เจ้าของ 5 ธ.ค. "งานต่างจังหวัด ไม่ต้องใส่ชื่อ ไม่ต้องให้เลือกทีม") · ทีม = HUB ของสาขางาน
 function isHub(){return S.link==='hub';}
 const HUB_OF={'ขอนแก่น':'HUB.ขอนแก่น','โคราช':'HUB.ขอนแก่น','อุดรธานี':'HUB.ขอนแก่น','ภูเก็ต':'HUB.ภูเก็ต','พังงา':'HUB.ภูเก็ต','กระบี่':'HUB.ภูเก็ต'};
-function teamLabel(branch,team){return HUB_OF[branch]?'ทีม '+HUB_OF[branch]:'ทีม '+team;}
+function teamLabel(branch,team){return HUB_OF[branch]?'ทีม '+HUB_OF[branch]:'ทีม '+teamName(team);}
 function enterHub(){S.profile={team:null,name:null};nav('home');}
 function renderLink(){$('linksub').innerHTML=LINKS[S.link].sub;}
 function linkBranches(){return LINKS[S.link].groups.flatMap(g=>g[1]);}
@@ -466,7 +470,7 @@ $('startbtn').onclick=()=>{
       empFails++;if(empFails>=EMP_MAX_FAIL){empFails=0;empLockUntil=Date.now()+EMP_LOCK_MS;showLock();setStartBtn();return;}
       err.innerHTML=`ไม่พบรหัสนี้ หรือรหัสใช้ไม่ได้แล้ว — <b>ติดต่อหัวหน้างาน</b> <small>(ลองได้อีก ${EMP_MAX_FAIL-empFails} ครั้ง)</small>`;err.hidden=false;return;}
     empFails=0;pendingWho={emp:code,team:t.team,name:t.nick};
-    $('whotxt').textContent=`ทีม ${t.team} · ${t.nick} ✓`;$('whocard').hidden=false;setStartBtn();return;
+    $('whotxt').textContent=`ทีม ${teamName(t.team)} · ${t.nick} ✓`;$('whocard').hidden=false;setStartBtn();return;
   }
   // ขั้น 2: ช่างกด "ใช่" (ของจริง = POST /api/session)
   S.profile=pendingWho;pendingWho=null;
@@ -477,7 +481,7 @@ $('whobtn').onclick=()=>openStart('edit');
 
 /* ===================== หน้าหลัก ===================== */
 function renderHome(){
-  const p=S.profile;$('whobtn').hidden=isHub();if(!isHub())$('whobtn').innerHTML=`ทีม ${p.team} · ${p.name}<br><small>${p.emp} · เปลี่ยนคน ⇄</small>`;
+  const p=S.profile;$('whobtn').hidden=isHub();if(!isHub())$('whobtn').innerHTML=`ทีม ${teamName(p.team)} · ${p.name}<br><small>${p.emp} · เปลี่ยนคน ⇄</small>`;
   const r=S.lastResult,hb=$('homebanner');hb.innerHTML='';
   if(r==='sent')hb.innerHTML=`<div class="banner ok"><div class="ic">✅</div><div><b>ส่งแล้ว ✓ ล็อกเครื่องได้</b><small>${S.sent[0].ct} · ข้อมูลถึงระบบแล้ว</small></div></div>`;
   if(r==='queued')hb.innerHTML=`<div class="banner wq"><div class="ic">💾</div><div><b>บันทึกในเครื่องแล้ว · ล็อกเครื่องได้</b><small>ยังไม่มีสัญญาณ จะส่งให้เองเมื่อมีเน็ต · ห้ามล้างข้อมูลเบราว์เซอร์</small></div></div>`;
