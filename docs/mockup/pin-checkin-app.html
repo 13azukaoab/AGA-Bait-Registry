@@ -82,10 +82,6 @@ label.f{display:block;font-size:13.5px;color:var(--fg-muted);margin:12px 0 5px}
 .whocard{margin-top:12px;border:1.5px solid var(--ok);background:var(--ok-soft,var(--surface));border-radius:14px;padding:14px;text-align:center}
 .whocard .t{font-size:22px;font-weight:700}
 .whocard .q{color:var(--fg-muted);font-size:14px;margin-top:2px}
-.cmpbox{border:1.5px dashed var(--border-strong);border-radius:12px;padding:8px 10px;margin-bottom:14px}
-.cmpbox .seg{margin-top:6px;display:flex;gap:4px}
-.cmpbox .seg button{flex:1;min-height:44px;border:1px solid var(--border);border-radius:8px;background:var(--surface-2);cursor:pointer;font-size:13px;color:var(--fg)}
-.cmpbox .seg button.on{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
 .teamgrid button{min-height:46px;border-radius:10px;border:1px solid var(--border);background:var(--surface);font-weight:700;cursor:pointer;color:var(--fg-muted)}
 .brgrid{display:flex;flex-wrap:wrap;gap:6px}
 .brgl{font-size:12px;color:var(--fg-muted);margin:6px 0 4px}
@@ -230,14 +226,7 @@ label.f{display:block;font-size:13.5px;color:var(--fg-muted);margin:12px 0 5px}
       <div style="font-size:21px;font-weight:700">ปักหมุด Check-in งาน</div>
       <div style="color:var(--fg-muted);font-size:13.5px" id="linksub"></div>
     </div>
-    <div class="cmpbox" id="cmpbox" hidden><div class="hint" style="margin:0">เทียบ 2 แบบ (ไม่มีในแอปจริง · <b>รอเจ้าของตัดสิน</b>)</div><div class="seg" id="cmpmode"><button data-val="emp">รหัสพนักงานอย่างเดียว</button><button data-val="both" class="on">รหัสพื้นที่ + รหัสพนักงาน</button></div></div>
     <div class="banner bad" id="empgone" hidden><div class="ic">⛔</div><div><b>รหัสพนักงานนี้ใช้ไม่ได้แล้ว</b><small>ติดต่อหัวหน้างาน · งานที่รอส่งยังอยู่ในเครื่อง ไม่หาย</small></div></div>
-    <div class="banner wq" id="codechanged" hidden><div class="ic">⚠</div><div><b>รหัสพื้นที่เปลี่ยนแล้ว</b><small>ใส่รหัสใหม่ งานที่รอส่งจะส่งต่อให้เอง ไม่หาย</small></div></div>
-    <div id="codeblock">
-      <label class="f" for="code">รหัสพื้นที่ (ได้จากหัวหน้างาน)</label>
-      <input class="in" id="code" inputmode="numeric" autocomplete="off" placeholder="ใส่รหัส" style="text-align:center;letter-spacing:6px;font-size:20px">
-      <div class="hint">รหัสทดลอง: อะไรก็ได้ 4 ตัวขึ้นไป</div>
-    </div>
     <div id="profileblock">
       <label class="f" for="emp">รหัสพนักงาน</label>
       <div class="empin"><span>AG-</span><input id="emp" inputmode="numeric" autocomplete="off" maxlength="5" placeholder="00000" aria-describedby="emphint"></div>
@@ -346,7 +335,7 @@ label.f{display:block;font-size:13.5px;color:var(--fg-muted);margin:12px 0 5px}
     <div style="text-align:center;margin-bottom:18px"><div style="font-size:40px">🗂️</div><div style="font-size:20px;font-weight:700">หน้าตรวจหมุด · AGA</div><div style="color:var(--fg-muted);font-size:13.5px">สำหรับ PM / OM / เจ้าของ</div></div>
     <label class="f" for="lemail">อีเมล</label><input class="in" id="lemail" value="reviewer@example.com (สมมติ)" readonly>
     <label class="f" for="lrole">เข้าแบบ (ทดลอง)</label>
-    <select class="in" id="lrole"><option value="reviewer">ผู้ตรวจ (PM / OM)</option><option value="owner">เจ้าของ (เห็นปุ่มเปลี่ยนรหัสพื้นที่)</option></select>
+    <select class="in" id="lrole"><option value="reviewer">ผู้ตรวจ (PM / OM)</option><option value="owner">เจ้าของ</option></select>
     <div class="hint">mockup ไม่มีรหัสผ่าน · ระบบจริงใช้บัญชี Supabase ของผู้ตรวจ</div>
     <div style="height:16px"></div>
     <button class="btn" id="loginbtn">เข้าสู่ระบบ (ทดลอง)</button>
@@ -361,7 +350,6 @@ label.f{display:block;font-size:13.5px;color:var(--fg-muted);margin:12px 0 5px}
     <span style="color:var(--fg-muted);font-size:13.5px">พื้นที่ <b>HUB</b> · สาขา: ทั้งหมด</span>
     <span style="margin-left:auto;display:flex;gap:4px;align-items:center;flex-wrap:wrap">
       <button class="lnk" id="exportbtn">⬇ ส่งออก CSV</button>
-      <button class="lnk" id="rotatebtn" hidden>🔑 เปลี่ยนรหัสพื้นที่</button>
       <button class="lnk muted" data-nav="techback">ฝั่งช่าง →</button>
       <button class="lnk muted" id="logoutbtn">ออกจากระบบ</button>
     </span>
@@ -381,9 +369,9 @@ label.f{display:block;font-size:13.5px;color:var(--fg-muted);margin:12px 0 5px}
 <div id="demomenu" hidden>
   <div style="font-weight:700">เมนูเดโม (ไม่มีในแอปจริง)</div>
   <b>GPS</b><div class="seg" data-k="gps"><button data-val="auto" class="on">จริง/อัตโนมัติ</button><button data-val="good">ดี</button><button data-val="weak">อ่อน</button><button data-val="none">ไม่มี</button></div>
-  <b>ลิงก์</b><div class="seg" id="dm-link"><button data-val="hub" class="on">HUB (ไม่มีรหัส)</button><button data-val="central">ส่วนกลาง (มีรหัส)</button></div>
+  <b>ลิงก์</b><div class="seg" id="dm-link"><button data-val="hub" class="on">HUB (ไม่มีรหัส)</button><button data-val="central">ส่วนกลาง (รหัสพนักงาน)</button></div>
   <b>อินเทอร์เน็ต</b><div class="seg" data-k="net"><button data-val="on" class="on">มีเน็ต</button><button data-val="off">ไม่มีเน็ต</button></div>
-  <b>อื่นๆ</b><div class="seg"><button id="dm-code">จำลองรหัสพื้นที่เปลี่ยน</button><button id="dm-gone">จำลองพนักงานพ้นสภาพ</button><button id="dm-reset">ล้างข้อมูลทดลอง</button></div>
+  <b>อื่นๆ</b><div class="seg"><button id="dm-gone">จำลองพนักงานพ้นสภาพ</button><button id="dm-unlock">ปลดพักรหัส (เดโม)</button><button id="dm-reset">ล้างข้อมูลทดลอง</button></div>
   <div class="hint" style="margin-top:8px">GPS "จริง" ใช้ตำแหน่งเครื่องนี้ ถ้าเปิดผ่าน https หรือ localhost และอนุญาตตำแหน่ง · ไม่ได้ส่งตำแหน่งไปไหน</div>
 </div>
 <input type="file" id="camCard" accept="image/*" capture="environment" hidden>
@@ -399,19 +387,17 @@ const BRANCH_DONE={'นครปฐม':52,'หัวหิน':77,'ราชบ
 // รหัสสมมติทั้งหมด ไม่ใช่พนักงานจริง · ของจริงอยู่ในตาราง technicians (หมวด 4 นำเข้าจากข้อมูลทีม 2027)
 const FAKE_TECH={'AG-10001':{team:'C',nick:'ช่างเอ (สมมติ)',active:true},'AG-10002':{team:'F',nick:'ช่างบี (สมมติ)',active:true},'AG-10003':{team:'Z',nick:'ช่างซี (สมมติ)',active:true},'AG-10099':{team:'B',nick:'ช่างดี (สมมติ)',active:false}};
 const FAKE_NAMES=['คุณตัวอย่าง ก.','บจก. ตัวอย่างสมมติ','คุณสมมติ ข.','หจก. ทดลองระบบ','คุณตัวอย่าง ค.'];
-// ลิงก์ HUB ไม่มีรหัส (เจ้าของตัดสิน 5 ธ.ค.) · ลิงก์ส่วนกลางยังมีรหัส — สลับดูได้ในเมนูเดโม
-const LINKS={hub:{sub:'AGA · ลิงก์ <b>HUB</b> (HUB.ภูเก็ต + HUB.ขอนแก่น) · ไม่ต้องใส่รหัส',code:false,groups:[['HUB.ขอนแก่น',['ขอนแก่น','โคราช','อุดรธานี']],['HUB.ภูเก็ต',['ภูเก็ต','พังงา','กระบี่']]]},
-  central:{sub:'AGA · ลิงก์ <b>ส่วนกลาง</b> (ตัวอย่าง 3 สาขา · สมมติ)',code:true,groups:[['ส่วนกลาง',['นครปฐม','หัวหิน','ราชบุรี']]]}};
+// ไม่มีรหัสพื้นที่ทั้ง 2 ลิงก์ (เจ้าของตัดสิน 5 ธ.ค.) · ส่วนกลางใช้รหัสพนักงานอย่างเดียว — สลับลิงก์ดูได้ในเมนูเดโม
+const LINKS={hub:{sub:'AGA · ลิงก์ <b>HUB</b> (HUB.ภูเก็ต + HUB.ขอนแก่น) · ไม่ต้องใส่รหัส',groups:[['HUB.ขอนแก่น',['ขอนแก่น','โคราช','อุดรธานี']],['HUB.ภูเก็ต',['ภูเก็ต','พังงา','กระบี่']]]},
+  central:{sub:'AGA · ลิงก์ <b>ส่วนกลาง</b> (ตัวอย่าง 3 สาขา · สมมติ)',groups:[['ส่วนกลาง',['นครปฐม','หัวหิน','ราชบุรี']]]}};
 // ลิงก์ HUB: ไม่มีหน้าเริ่มใช้งาน ไม่มีชื่อ/ทีม (เจ้าของ 5 ธ.ค. "งานต่างจังหวัด ไม่ต้องใส่ชื่อ ไม่ต้องให้เลือกทีม") · ทีม = HUB ของสาขางาน
 function isHub(){return S.link==='hub';}
 const HUB_OF={'ขอนแก่น':'HUB.ขอนแก่น','โคราช':'HUB.ขอนแก่น','อุดรธานี':'HUB.ขอนแก่น','ภูเก็ต':'HUB.ภูเก็ต','พังงา':'HUB.ภูเก็ต','กระบี่':'HUB.ภูเก็ต'};
 function teamLabel(branch,team){return HUB_OF[branch]?'ทีม '+HUB_OF[branch]:'ทีม '+team;}
 function enterHub(){S.profile={team:null,name:null};nav('home');}
-function linkNeedsCode(){return isHub()?false:S.centralMode==='both';}
 function renderLink(){$('linksub').innerHTML=LINKS[S.link].sub;}
 function linkBranches(){return LINKS[S.link].groups.flatMap(g=>g[1]);}
 const S={link:'hub',
-  centralMode:'both',    // ลิงก์ส่วนกลาง: 'both' = รหัสพื้นที่ + รหัสพนักงาน · 'emp' = รหัสพนักงานอย่างเดียว (รอเจ้าของตัดสิน)
   profile:null,          // {team, name} · สาขาไม่ผูกกับเครื่อง เลือกต่องาน (เจ้าของสั่ง 5 ธ.ค.)
   lastBranch:'',         // สาขาของงานก่อนหน้า = ค่าเริ่มต้นของงานถัดไป
   recentBranches:[],     // สาขาที่เครื่องนี้เคยส่ง (ล่าสุดก่อน · สูงสุด 4) ใช้โชว์ความคืบหน้าหน้าหลัก
@@ -451,38 +437,35 @@ function fakeHouseImg(){return svgData(`<svg xmlns="http://www.w3.org/2000/svg" 
 
 /* ===================== เริ่มใช้งาน ===================== */
 let pendingWho=null; // ผลตรวจรหัสพนักงานที่รอช่างกด "ใช่"
-let startMode='first'; // first | edit (เปลี่ยนคน) | code (รหัสพื้นที่เปลี่ยน) | gone (พนักงานพ้นสภาพ)
+let startMode='first'; // first | edit (เปลี่ยนคน) | gone (พนักงานพ้นสภาพ)
+// ด่านกันเดารหัส (ทำฝั่งระบบ ช่างไม่ต้องทำอะไรเพิ่ม): ผิด 5 ครั้ง พัก 15 นาที · ของจริงนับต่อเครื่อง + ต่อ IP ที่ server
+const EMP_MAX_FAIL=5,EMP_LOCK_MS=15*60000;let empFails=0,empLockUntil=0;
 function normEmp(v){const d=String(v).replace(/[๐-๙]/g,c=>'๐๑๒๓๔๕๖๗๘๙'.indexOf(c)).replace(/\D/g,'');return d.length===5?'AG-'+d:null;}
+function empLocked(){return Date.now()<empLockUntil;}
 function resetWho(){pendingWho=null;$('whocard').hidden=true;setStartBtn();}
-function setStartBtn(){$('startbtn').textContent=startMode==='code'?'เข้าใช้งาน + ส่งงานที่ค้าง':pendingWho?'ใช่ เริ่มงาน':'ตรวจรหัส';}
+function setStartBtn(){const b=$('startbtn');b.textContent=pendingWho?'ใช่ เริ่มงาน':empLocked()?'พักก่อน 15 นาที':'ตรวจรหัส';b.disabled=!pendingWho&&empLocked();}
+function showLock(){const m=Math.ceil((empLockUntil-Date.now())/60000);$('starterr').innerHTML=`ลองผิดหลายครั้ง — <b>พัก ${m} นาที</b> แล้วลองใหม่ หรือติดต่อหัวหน้างาน`;$('starterr').hidden=false;}
 function openStart(mode){
-  if(isHub()&&mode!=='code'){enterHub();return;}
+  if(isHub()){enterHub();return;}
   if(mode==='edit'&&S.queue.length){toast(`มีงานรอส่ง ${S.queue.length} งาน · ส่งให้เสร็จก่อนเปลี่ยนคน`,2600);return;}
-  startMode=mode;
-  $('codechanged').hidden=mode!=='code';$('empgone').hidden=mode!=='gone';
-  $('cmpbox').hidden=mode!=='first';
-  renderLink();$('codeblock').hidden=mode==='edit'||mode==='gone'||!linkNeedsCode();
-  $('profileblock').hidden=mode==='code';
-  $('code').value='';$('emp').value='';resetWho();
-  $('starterr').hidden=true;nav('start');
+  startMode=mode;$('empgone').hidden=mode!=='gone';
+  renderLink();$('emp').value='';resetWho();
+  $('starterr').hidden=true;if(empLocked())showLock();nav('start');
 }
-$('cmpmode').addEventListener('click',e=>{const b=e.target.closest('[data-val]');if(!b)return;S.centralMode=b.dataset.val;
-  $('cmpmode').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));openStart('first');});
-$('emp').addEventListener('input',()=>{if(pendingWho)resetWho();$('starterr').hidden=true;});
+$('emp').addEventListener('input',()=>{if(pendingWho)resetWho();if(!empLocked())$('starterr').hidden=true;});
 $('emp').addEventListener('keydown',e=>{if(e.key==='Enter')$('startbtn').click();});
 $('notme').onclick=()=>{$('emp').value='';resetWho();$('emp').focus();};
 $('startbtn').onclick=()=>{
   const err=$('starterr');err.hidden=true;
-  if(startMode==='code'){if($('code').value.trim().length<4){err.textContent='ใส่รหัสพื้นที่ (4 ตัวขึ้นไป)';err.hidden=false;return;}
-    S.lastResult=null;flushQueue(true);nav('home');return;}
-  if(!pendingWho){ // ขั้น 1: ตรวจรหัส (ของจริง = POST /api/session/identify)
-    const miss=[];
-    if(!$('codeblock').hidden&&$('code').value.trim().length<4)miss.push('ใส่รหัสพื้นที่ (4 ตัวขึ้นไป)');
-    const code=normEmp($('emp').value);if(!code)miss.push('ใส่รหัสพนักงาน 5 หลัก');
-    if(miss.length){err.textContent='ยังขาด: '+miss.join(' · ');err.hidden=false;return;}
+  if(!pendingWho){ // ขั้น 1: ตรวจรหัส (ของจริง = POST /api/session/identify · นับใน lookup_stats)
+    if(empLocked()){showLock();setStartBtn();return;}
+    const code=normEmp($('emp').value);
+    if(!code){err.textContent='ใส่รหัสพนักงาน 5 หลัก';err.hidden=false;return;}
     const t=FAKE_TECH[code];
-    if(!t||!t.active){err.innerHTML='ไม่พบรหัสนี้ หรือรหัสใช้ไม่ได้แล้ว — <b>ติดต่อหัวหน้างาน</b>';err.hidden=false;return;}
-    pendingWho={emp:code,team:t.team,name:t.nick};
+    if(!t||!t.active){ // ไม่พบ กับ พ้นสภาพ ตอบเหมือนกัน (เดาไม่ได้ว่ารหัสไหนมีจริง)
+      empFails++;if(empFails>=EMP_MAX_FAIL){empFails=0;empLockUntil=Date.now()+EMP_LOCK_MS;showLock();setStartBtn();return;}
+      err.innerHTML=`ไม่พบรหัสนี้ หรือรหัสใช้ไม่ได้แล้ว — <b>ติดต่อหัวหน้างาน</b> <small>(ลองได้อีก ${EMP_MAX_FAIL-empFails} ครั้ง)</small>`;err.hidden=false;return;}
+    empFails=0;pendingWho={emp:code,team:t.team,name:t.nick};
     $('whotxt').textContent=`ทีม ${t.team} · ${t.nick} ✓`;$('whocard').hidden=false;setStartBtn();return;
   }
   // ขั้น 2: ช่างกด "ใช่" (ของจริง = POST /api/session)
@@ -769,7 +752,6 @@ const FILTERS=[['pending','รอตรวจ',p=>p.status==='pending'],['flag',
 let bulkSel=new Set();
 function visPins(){const f=FILTERS.find(x=>x[0]===S.office.filter);return pins.filter(f[2]);}
 function renderReview(){
-  $('rotatebtn').hidden=S.office.role!=='owner';
   $('filters').innerHTML=FILTERS.map(([k,t,fn])=>`<button data-flt="${k}" class="${S.office.filter===k?'on':''}">${t} ${pins.filter(fn).length}</button>`).join('');
   const list=visPins();if(S.office.sel>=list.length)S.office.sel=Math.max(0,list.length-1);
   const canBulk=S.office.filter==='pending';
@@ -814,7 +796,6 @@ document.addEventListener('keydown',e=>{
 $('loginbtn').onclick=()=>{S.office.role=$('lrole').value;nav('review');};
 $('logoutbtn').onclick=()=>nav('login');
 $('exportbtn').onclick=()=>{const ok=pins.filter(p=>p.status==='approved').length;toast(`ตัวอย่าง: ส่งออกหมุดที่ "ถูกต้อง" ${ok} หมุด เป็น CSV`);};
-$('rotatebtn').onclick=async()=>{const r=await dialog('เปลี่ยนรหัสลิงก์ส่วนกลาง? (ลิงก์ HUB ไม่มีรหัส)',[{label:'ตั้งรหัสใหม่ของลิงก์ส่วนกลาง',value:'y'}]);if(r)toast('ตัวอย่าง: ตั้งรหัสใหม่ของลิงก์ส่วนกลางแล้ว · ช่างส่วนกลางต้องใส่รหัสใหม่ งานที่รอส่งไม่หาย',3000);};
 document.addEventListener('click',e=>{const n=e.target.closest('[data-nav]');if(!n)return;
   if(n.dataset.nav==='login')nav('login');
   if(n.dataset.nav==='techback'){if(S.profile)nav('home');else openStart('first');}});
@@ -826,12 +807,12 @@ document.querySelectorAll('#demomenu .seg[data-k]').forEach(seg=>seg.addEventLis
   if(seg.dataset.k==='net'&&b.dataset.val==='on')flushQueue(false);
   if(seg.dataset.k==='gps'&&S.job){stopGps();S.job.gps={best:null,watch:null,timers:[],started:Date.now(),done:false};startGps();drawPin();setStepUI();}
 }));
-$('dm-code').onclick=()=>{$('demomenu').hidden=true;if(!S.profile){toast('ตั้งค่าเริ่มใช้งานก่อน');return;}if(!linkNeedsCode()){toast(isHub()?'ลิงก์ HUB ไม่มีรหัส · สลับเป็นลิงก์ส่วนกลางก่อน':'แบบ "รหัสพนักงานอย่างเดียว" ไม่มีรหัสพื้นที่');return;}openStart('code');};
 $('dm-gone').onclick=()=>{$('demomenu').hidden=true;if(isHub()||!S.profile){toast('ใช้กับลิงก์ส่วนกลางหลังเริ่มใช้งาน');return;}openStart('gone');};
 $('dm-link').addEventListener('click',e=>{const b=e.target.closest('[data-val]');if(!b||b.dataset.val===S.link)return;S.link=b.dataset.val;
   $('dm-link').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));$('demomenu').hidden=true;stopGps();S.job=null;S.profile=null;S.lastBranch='';S.recentBranches=[];
   openStart('first');toast(isHub()?'ลิงก์ HUB: ไม่มีหน้าเริ่มใช้งาน เข้าหน้าหลักเลย':'ลิงก์ส่วนกลาง: ใส่รหัสพนักงาน ระบบรู้ทีมเอง');});
 $('dm-reset').onclick=()=>{location.reload();};
+$('dm-unlock').onclick=()=>{empFails=0;empLockUntil=0;$('demomenu').hidden=true;if(document.querySelector('#s-start').classList.contains('on'))openStart(startMode);toast('ปลดพักรหัสพนักงานแล้ว (เดโม)');};
 
 /* ===================== เริ่ม ===================== */
 seedPins();openStart('first');
