@@ -73,7 +73,7 @@
 
 | ส่วน | เลือกใช้ | หมายเหตุ |
 |---|---|---|
-| Repo | **repo ใหม่** (ชื่อเสนอ `13azukaoab/AGA-Pin-Checkin`) | ไม่อยู่ใน repo Registry |
+| Repo | **repo ใหม่** (`13azukaoab/AGA-Bait-Pin-Checkin` · เจ้าของตั้งชื่อ 5 ธ.ค.) | ไม่อยู่ใน repo Registry |
 | เว็บ | Next.js (App Router) + TypeScript strict · **PWA** ติดตั้งลงจอมือถือได้ | stack เดียวกับ Registry ทีมดูแลต่อได้ · ฟอนต์ Noto Sans Thai · ชุดสี/CSS variable คัดจาก `app/globals.css` ของ Registry (ไม่ hardcode hex) |
 | Hosting | **Vercel โปรเจกต์ใหม่** | deploy แยกจาก Registry |
 | ฐานข้อมูล + login ผู้ตรวจ | **Supabase โปรเจกต์ใหม่** (Free) · RLS ทุกตาราง | free จะหยุดเมื่อไม่มีใช้ 7 วัน — ช่วงเก็บพิกัดใช้ทุกวัน · ถ้าใช้ยาวพิจารณา Pro |

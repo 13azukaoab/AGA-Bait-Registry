@@ -4,7 +4,7 @@
 
 **Goal:** เว็บแอปมือถือ (PWA) ให้ช่างถ่ายการ์ดบริการ + หน้าบ้าน แล้วปักหมุด GPS ต่อสัญญา และหน้าตรวจหมุดสำหรับออฟฟิศ แยกขาดจาก Bait Registry
 
-**Architecture:** repo ใหม่ `13azukaoab/AGA-Pin-Checkin` · Next.js App Router บน Vercel โปรเจกต์ใหม่ · Supabase โปรเจกต์ใหม่ (Postgres + RLS + Auth ผู้ตรวจ) · รูปอยู่ Cloudflare R2 (bucket ส่วนตัว, presigned PUT / signed GET) · ช่างไม่มีบัญชี เข้าด้วยรหัสพื้นที่ → cookie ลงลายเซ็น → API route เขียนฐานข้อมูลด้วย service role เฉพาะสิ่งที่อนุญาต · AI อ่านการ์ดผ่านตัวกลาง `readCard()` เปลี่ยนผู้ให้บริการได้ (Claude / Gemini บน Vertex / Cloud Vision OCR) · ข้อมูลอ้างอิงสัญญาสร้างจาก Registry (อ่านอย่างเดียว) + Excel HUB แล้วนำเข้าด้วยสคริปต์
+**Architecture:** repo ใหม่ `13azukaoab/AGA-Bait-Pin-Checkin` · Next.js App Router บน Vercel โปรเจกต์ใหม่ · Supabase โปรเจกต์ใหม่ (Postgres + RLS + Auth ผู้ตรวจ) · รูปอยู่ Cloudflare R2 (bucket ส่วนตัว, presigned PUT / signed GET) · ช่างไม่มีบัญชี เข้าด้วยรหัสพื้นที่ → cookie ลงลายเซ็น → API route เขียนฐานข้อมูลด้วย service role เฉพาะสิ่งที่อนุญาต · AI อ่านการ์ดผ่านตัวกลาง `readCard()` เปลี่ยนผู้ให้บริการได้ (Claude / Gemini บน Vertex / Cloud Vision OCR) · ข้อมูลอ้างอิงสัญญาสร้างจาก Registry (อ่านอย่างเดียว) + Excel HUB แล้วนำเข้าด้วยสคริปต์
 
 **Tech Stack:** Next.js (App Router) + TypeScript strict · Tailwind · zod · @supabase/supabase-js + @supabase/ssr · @aws-sdk/client-s3 + @aws-sdk/s3-request-presigner (R2) · @anthropic-ai/sdk · @google/genai (Vertex) · @google-cloud/vision · idb · @googlemaps/js-api-loader · Vitest + fake-indexeddb · Playwright · pgTAP (supabase test db) · Python pandas (อ่าน Excel HUB)
 
@@ -122,7 +122,7 @@ e2e/          tech-flow.spec.ts review-flow.spec.ts
 ### Task 2: ต่อบริการจริง (หลังเจ้าของตั้งระบบ = D1)
 
 **Files:**
-- Create: `supabase/config.toml` (พอร์ต 55421 api / 55422 db / 55423 studio / 55424 inbucket · `project_id = "aga-pin-checkin"`), `docs/setup.md` (เจ้าของ DOC แก้ทีหลังได้ — INFRA สร้างครั้งแรก)
+- Create: `supabase/config.toml` (พอร์ต 55421 api / 55422 db / 55423 studio / 55424 inbucket · `project_id = "aga-bait-pin-checkin"`), `docs/setup.md` (เจ้าของ DOC แก้ทีหลังได้ — INFRA สร้างครั้งแรก)
 - Test: `scripts/check-env.ts` (เป็นของ INFRA ไฟล์เดียวในโฟลเดอร์ scripts)
 
 **Interfaces:**
