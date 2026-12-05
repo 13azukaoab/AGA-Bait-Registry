@@ -12,7 +12,7 @@
   v3 (เจ้าของ 5 ธ.ค.): ช่างเหลือ 2 หน้า + popup · แทน v2 3 หน้า และการเทียบ A-ปรับ / B-เล็ก เดิม
     1 เข้าระบบ: ส่วนกลาง = รหัสพนักงาน · HUB = เลือก "วันนี้ไปสาขาไหน" (ไม่มีรหัส/ชื่อ/ทีม)
     2 งานนี้ หน้าเดียว: แผนที่เล็กบน (หมุดอัตโนมัติจาก GPS) + รูปการ์ด/รูปหน้าบ้านคู่กัน + กล่องตรวจข้อมูลที่ AI กรอก แก้ได้ทุกช่อง
-    ส่งสำเร็จ → popup "บันทึกเสร็จแล้ว ✓" + ยอดสะสม (ทีม…ราย · สาขา…ราย) → ปิดเอง 3 วิ แล้วหน้า 2 ล้างเป็นงานใหม่
+    ส่งสำเร็จ → popup "บันทึกเสร็จแล้ว ✓" + ยอดสะสม (ทีม…ราย · สาขา…ราย) → ปิดเอง 30 วิ (หรือกด "ตกลง") แล้วหน้า 2 ล้างเป็นงานใหม่
     ออฟไลน์ "ทางกลาง" (เจ้าของ 5 ธ.ค.): เปิดแอป/เริ่มงานต้องมีเน็ต (ไม่มี = หน้า "ต้องมีสัญญาณเน็ตก่อนเริ่มงาน")
     กดส่งแล้วเน็ตสะดุด → popup เหลือง "บันทึกในเครื่องแล้ว รอส่ง" + ป้าย "รอส่ง N งาน" บนหน้า 2 · ส่งได้แล้วลบออกจากเครื่องทันที
     เปิดลิงก์ใหม่ = เครื่องจำการเข้าระบบ เข้าหน้า 2 งานใหม่ทันที (HUB วันใหม่ใช้สาขาเดิมต่อ ไม่ถามซ้ำ · เจ้าของ 5 ธ.ค.)
@@ -202,7 +202,7 @@ label.f{display:block;font-size:13.5px;color:var(--fg-muted);margin:12px 0 5px}
 .pop .dn{margin-bottom:12px}
 .pop .cnt{margin-top:10px;font-size:15px;line-height:1.5}.pop .cnt b{font-size:18px}
 .popbar{height:4px;border-radius:99px;background:var(--surface-3);margin-top:10px;overflow:hidden}
-.popbar i{display:block;height:100%;width:100%;background:var(--accent);transform-origin:left;animation:popshrink 3s linear forwards}
+.popbar i{display:block;height:100%;width:100%;background:var(--accent);transform-origin:left;animation:popshrink 30s linear forwards}
 @keyframes popshrink{to{transform:scaleX(0)}}
 @media (prefers-reduced-motion:reduce){.popbar i{animation:none}}
 /* ป้ายสาขา (HUB) */
@@ -718,8 +718,8 @@ function showPop(r,q){
   const c=q?null:popCounts(r);
   $('popbox').innerHTML=`<div class="dn ${q?'wq':'ok'}"><div class="ic">${q?'💾':'✓'}</div><div class="h">${q?'บันทึกในเครื่องแล้ว รอส่ง':'บันทึกเสร็จแล้ว'}</div><div class="ct">${esc(r.ct)}</div><div>${esc(r.name)} · สาขา${r.branch}</div>
     ${q?'<small>เน็ตสะดุดตอนส่ง · ระบบจะส่งให้เองเมื่อสัญญาณกลับ (เปิดแอปค้างไว้ หรือเปิดใหม่ตอนมีเน็ต) · ส่งได้แล้วลบออกจากเครื่องทันที</small>':`<div class="cnt">${c.teamLbl} เก็บข้อมูลได้แล้ว <b>${c.team.toLocaleString('th-TH')}</b> ราย<br>สาขา${r.branch} <b>${c.branch.toLocaleString('th-TH')}</b> ราย</div><small>นับตั้งแต่เริ่มโครงการ · สัญญาเดิมปักซ้ำไม่นับเพิ่ม (ตัวเลขสมมติ)</small>`}</div>
-    <button class="btn ${q?'':'ok'}" id="popok">ตกลง · เริ่มงานใหม่</button><div class="popbar"><i></i></div><div class="hint" style="text-align:center">ปิดเองใน 3 วินาที แล้วหน้างานล้างเป็นงานใหม่</div>`;
-  $('pop').hidden=false;$('demo').hidden=true;$('popok').focus();clearTimeout(popTimer);popTimer=setTimeout(closePop,3000);
+    <button class="btn ${q?'':'ok'}" id="popok">ตกลง · เริ่มงานใหม่</button><div class="popbar"><i></i></div><div class="hint" style="text-align:center">ปิดเองใน 30 วินาที แล้วหน้างานล้างเป็นงานใหม่</div>`;
+  $('pop').hidden=false;$('demo').hidden=true;$('popok').focus();clearTimeout(popTimer);popTimer=setTimeout(closePop,30000); // 30 วิ (เจ้าของ 5 ธ.ค. "เมื่อกี้ไวมาก อ่านไม่ทัน") · ใช้ทั้ง popup เขียวและเหลือง
 }
 function closePop(next=true){if($('pop').hidden)return;clearTimeout(popTimer);$('pop').hidden=true;$('demo').hidden=false;if(next)startJob();}
 $('pop').addEventListener('click',e=>{if(e.target.id==='popok'||e.target.id==='pop')closePop();});
