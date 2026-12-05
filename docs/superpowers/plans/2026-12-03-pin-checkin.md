@@ -52,8 +52,8 @@
 | 7 ตัวอ่านการ์ด | 2 BE | Opus | D2 | 4 |
 | 8 ผู้ตรวจ + ตรวจหมุด + ส่งออก | 2 BE | Opus | D2 | 3, 4 |
 | 9 ไลบรารีฝั่งมือถือ | 1 FE | Sonnet | D1–D2 | 4 |
-| 10 หน้าจอช่าง 7 ขั้น | 1 FE | Sonnet | D2 | 4, 9 (API จำลอง) |
-| 11 หน้าตรวจ + หน้าเจ้าของ | 1 FE | Sonnet | D2–D3 | 4 |
+| 10 หน้าจอช่าง 3 หน้า | 1 FE | Sonnet | D2 | 4, 9 (API จำลอง) |
+| 11 หน้าตรวจ (+ ปุ่มเปลี่ยนรหัสของเจ้าของ) | 1 FE | Sonnet | D2–D3 | 4 |
 | 12 ส่งออกรายการอ้างอิงส่วนกลาง | 4 DATA | Opus | D1 | — (repo Registry) |
 | 13 รายการอ้างอิง HUB | 4 DATA | Opus | D1 | 12 (ใช้ `tier_rules.json`) |
 | 14 นำเข้ารายการอ้างอิง | 4 DATA | Opus | D2 | 3, 12, 13 |
@@ -63,7 +63,7 @@
 
 > **วัน (อัปเดต 5 ธ.ค.):** D1 = วันที่เจ้าของตั้งระบบ §15 เสร็จ (นัดเดิม 4 ธ.ค. ไม่ได้ตั้ง → 7 ธ.ค. ไม่ทัน) · D4 12:00 = ปล่อย ถ้าผ่านประตูปล่อย Task 17
 
-**เจ้าของพื้นที่ไฟล์ (repo ใหม่ · ห้ามข้าม):** INFRA = ไฟล์ตั้งค่าราก, `.github/**`, `public/**`, `app/layout.tsx`, `app/globals.css` · BE = `supabase/**`, `lib/domain/**`, `lib/server/**`, `app/api/**` · FE = `app/(tech)/**`, `app/review/**`, `app/owner/**`, `lib/client/**`, `components/**`, `e2e/**` · DATA = `scripts/**` · DOC = `docs/**` · ทุก task จบรายงานแบบ 6.1 ให้ HQ (repo ใหม่อยู่นอก 7 phase ของ Registry → ไม่ขยับ %)
+**เจ้าของพื้นที่ไฟล์ (repo ใหม่ · ห้ามข้าม):** INFRA = ไฟล์ตั้งค่าราก, `.github/**`, `public/**`, `app/layout.tsx`, `app/globals.css` · BE = `supabase/**`, `lib/domain/**`, `lib/server/**`, `app/api/**` · FE = `app/(tech)/**`, `app/review/**`, `lib/client/**`, `components/**`, `e2e/**` · DATA = `scripts/**` · DOC = `docs/**` · ทุก task จบรายงานแบบ 6.1 ให้ HQ (repo ใหม่อยู่นอก 7 phase ของ Registry → ไม่ขยับ %)
 
 ---
 
@@ -74,7 +74,6 @@ app/
   layout.tsx, globals.css                  INFRA  ฟอนต์ + CSS variable
   (tech)/pin/[group]/page.tsx              FE     แอปช่าง (group = central | hub)
   review/page.tsx, review/login/page.tsx   FE     หน้าตรวจ
-  owner/page.tsx                           FE     เปลี่ยนรหัสพื้นที่
   api/session/route.ts                     BE     ใส่รหัส → cookie
   api/contracts/lookup/route.ts            BE     ค้นเลขสัญญา
   api/progress/route.ts                    BE     ปักแล้ว N / M
@@ -347,28 +346,29 @@ e2e/          tech-flow.spec.ts review-flow.spec.ts
 - [ ] **Step 4:** Run → PASS
 - [ ] **Step 5:** Commit `feat: client image, offline queue, gps and single map`
 
-### Task 10: หน้าจอช่าง 7 ขั้น (`/pin/central`, `/pin/hub`)
+### Task 10: หน้าจอช่าง 3 หน้า (`/pin/central`, `/pin/hub`)
 
 **Files:**
-- Create: `app/(tech)/pin/[group]/page.tsx`, `components/tech/{CodeStep,SetupStep,HomeStep,CardStep,HouseStep,PinStep,DoneStep}.tsx`, `components/tech/useTechProfile.ts` (localStorage: branch/team/name), `e2e/tech-flow.spec.ts`, `e2e/mockApi.ts`
+- Create: `app/(tech)/pin/[group]/page.tsx`, `components/tech/{StartScreen,HomeScreen,JobScreen}.tsx` + ส่วนย่อยของ JobScreen `components/tech/job/{CardSection,HouseSection,PinSection}.tsx`, `components/tech/useTechProfile.ts` (localStorage: branch/team/name), `e2e/tech-flow.spec.ts`, `e2e/mockApi.ts`
 - Test: `e2e/tech-flow.spec.ts` (Playwright + API จำลอง + geolocation จำลอง)
 
 **Interfaces:**
 - Consumes: Task 9 ทั้งหมด · endpoint ตาม `api.ts`
-- Produces: หน้าจอตาม mockup แท็บ 2 (`docs/mockup/pin-checkin.html` · `data-s` 1, 2, 3, 4, 45, 5, 6)
-  - ขั้น 2 เลือกสาขาเฉพาะสาขาของกลุ่มลิงก์ · ทีม A–O, Z · ชื่อ · แก้ได้มุมขวาบน
-  - **GPS:** `startGpsSession()` ตอนเข้าขั้น 3/4 (หน้าถ่ายการ์ด) · ส่ง session เดียวต่อไปถึงขั้น 5 · `house_lat/lng` = `best()` ตอนถ่ายรูปหน้าบ้าน · ขั้น 5 ใช้ `waitForGood()` · `stop()` ตอนยืนยันหมุด/ยกเลิก/unmount
-  - ขั้น 3 ปุ่มใหญ่ถ่ายการ์ด (`<input type="file" accept="image/*" capture="environment">`) · แถบ "สาขา … ปักแล้ว N / M" · รายการรอส่ง N + ส่งแล้วจาก `listSent()`
-  - ขั้น 4 ช่อง `CTyy-` (เลือก) + 7 หลัก · ช่อง confidence < 0.8 พื้นเหลือง · ผลค้น "พบในทะเบียน / ไม่อยู่ในรายการ / สิ้นสุดแล้วตามทะเบียน / ต่อสัญญาเป็น … แล้ว / เคยปักแล้วเมื่อ …" · เคยปักแล้ว → ให้เลือก "ปักใหม่แทนที่" (ส่ง `replaces_pin_id`) หรือ "ยกเลิก" · **ไม่มีเน็ต** → ข้าม AI ให้พิมพ์เอง
-  - ขั้น 4.5 รูปหน้าบ้าน · ข้าม = ต้องเลือกเหตุผล (`ลูกค้าไม่อนุญาต` · `ไม่มีหน้าบ้าน/อยู่ในอาคาร` · `อื่นๆ`)
-  - ขั้น 5 แผนที่ (getMap) + วงความคลาดเคลื่อน · > 50 ม. หรือไม่มี GPS → แถบเหลือง "ลองออกไปที่โล่ง หรือลากหมุดไปวางบนตัวอาคาร" · ไม่มี GPS → ศูนย์กลางแผนที่ = พิกัดอ้างอิง (ถ้ามี) ไม่งั้นสาขา · ห่างพิกัดอ้างอิง > 3 กม. → ยืนยันอีกครั้ง
-  - ขั้น 6 enqueue แล้ว `runSender()` ทันที · server รับครบ → **"ส่งแล้ว ✓ ล็อกเครื่องได้"** ตัวใหญ่ · ยังไม่ครบ → "บันทึกในเครื่องแล้ว จะส่งให้เองเมื่อเปิดแอปครั้งหน้า" · "ปักหมุดงานถัดไป"
-  - `needCode` → กลับขั้น 1 พร้อมข้อความ "รหัสพื้นที่เปลี่ยนแล้ว — มีงานรอส่ง N งาน ใส่รหัสใหม่เพื่อส่งต่อ"
+- Produces: หน้าจอตาม mockup แท็บ 2 (`docs/mockup/pin-checkin.html` · `data-s` start, home, job) — **เจ้าของสั่ง 5 ธ.ค.: หน้าน้อยที่สุด** · ต่องานใช้ 2 หน้า (home → job → home)
+  - **StartScreen** (ครั้งแรก): รหัสพื้นที่ + สาขา (เฉพาะสาขาของกลุ่มลิงก์) + ทีม A–O, Z + ชื่อ ในหน้าเดียว · แก้สาขา/ทีม/ชื่อได้มุมขวาบนของ home (เปิด StartScreen แบบไม่ถามรหัส)
+  - **GPS:** `startGpsSession()` ตอนเปิด JobScreen (= ตอนกดถ่ายการ์ด) · ป้าย GPS มุมขวาบนของ JobScreen แสดงค่าดีที่สุดตลอด · `house_lat/lng` = `best()` ตอนถ่ายรูปหน้าบ้าน · PinSection ใช้ `waitForGood()` · `stop()` ตอนยืนยันหมุด/ปิดงาน (✕)/unmount
+  - **HomeScreen:** ปุ่มใหญ่ถ่ายการ์ด (`<input type="file" accept="image/*" capture="environment">`) · แถบ "สาขา … ปักแล้ว N / M" · รายการรอส่ง N + ส่งแล้วจาก `listSent()`
+  - **JobScreen** หน้าเดียวเลื่อนลง 3 ส่วน (①การ์ด ②หน้าบ้าน ③หมุด) · ปุ่ม "ยืนยันปักหมุด + ส่ง" ติดล่างจอตลอด · กดได้เมื่อมีเลขสัญญา + (รูปหน้าบ้าน หรือเหตุผลข้าม) + หมุด · ข้อที่ขาดเลื่อนจอไปส่วนนั้นพร้อมกรอบเหลือง
+  - ①การ์ด: รูปการ์ดเล็ก + ช่อง `CTyy-` (เลือก) + 7 หลัก · ช่อง confidence < 0.8 พื้นเหลือง · ผลค้น "พบในทะเบียน / ไม่อยู่ในรายการ / สิ้นสุดแล้วตามทะเบียน / ต่อสัญญาเป็น … แล้ว / เคยปักแล้วเมื่อ …" · เคยปักแล้ว → ให้เลือก "ปักใหม่แทนที่" (ส่ง `replaces_pin_id`) หรือ "ยกเลิก" · **ไม่มีเน็ต** → ข้าม AI ให้พิมพ์เอง
+  - ②หน้าบ้าน: ช่องแตะเพื่อเปิดกล้อง (`capture="environment"`) · ข้าม = ต้องเลือกเหตุผล (`ลูกค้าไม่อนุญาต` · `ไม่มีหน้าบ้าน/อยู่ในอาคาร` · `อื่นๆ`)
+  - ③หมุด: แผนที่ (getMap) สูง ~230 px + วงความคลาดเคลื่อน · > 50 ม. หรือไม่มี GPS → แถบเหลือง "ลองออกไปที่โล่ง หรือลากหมุดไปวางบนตัวอาคาร" · ไม่มี GPS → ศูนย์กลางแผนที่ = พิกัดอ้างอิง (ถ้ามี) ไม่งั้นสาขา · ห่างพิกัดอ้างอิง > 3 กม. → ยืนยันอีกครั้ง
+  - กดยืนยัน → enqueue แล้ว `runSender()` ทันที → **กลับ HomeScreen** (ไม่มีหน้า "บันทึกแล้ว" แยก) · server รับครบ → แถบเขียวบนสุด **"ส่งแล้ว ✓ ล็อกเครื่องได้"** · ยังไม่ครบ → แถบเหลือง "บันทึกในเครื่องแล้ว · ล็อกเครื่องได้ — จะส่งให้เองเมื่อเปิดแอปครั้งหน้า"
+  - `needCode` → StartScreen แบบซ่อนสาขา/ทีม/ชื่อ (เครื่องจำแล้ว) พร้อมข้อความ "รหัสพื้นที่เปลี่ยนแล้ว — มีงานรอส่ง N งาน ใส่รหัสใหม่เพื่อส่งต่อ"
 
 - [ ] **Step 1: เขียน e2e ที่ต้องล้ม:**
-  - ไหลครบ 7 ขั้นด้วย API จำลอง → mock ได้ POST pin 1 ครั้ง ข้อมูล `contract_no:'CT26-0001234'`, `team_code:'C'`
+  - ไหลครบ start → home → job → home ด้วย API จำลอง (เห็นแถบ "ส่งแล้ว ✓ ล็อกเครื่องได้") → mock ได้ POST pin 1 ครั้ง ข้อมูล `contract_no:'CT26-0001234'`, `team_code:'C'`
   - geolocation ถูกปฏิเสธ → ยังกดยืนยันได้หลังลากหมุด · payload `lat` ไม่ null และ `dragged:true`
-  - ออฟไลน์ (`context.setOffline(true)`) → ขั้น 6 แสดง "รอส่ง 1" · กลับออนไลน์ → ส่งเอง รอส่ง 0
+  - ออฟไลน์ (`context.setOffline(true)`) → home แสดงแถบ "บันทึกในเครื่องแล้ว" + "รอส่ง 1" · กลับออนไลน์ → ส่งเอง รอส่ง 0
   - API ตอบ 401 `code_changed` → เห็นข้อความรหัสเปลี่ยน + "งานรอส่ง 1 งาน"
   - ลิงก์ `/pin/hub` → ตัวเลือกสาขามีแค่ 6 สาขา HUB
 - [ ] **Step 2:** Run `npm run e2e -- tech-flow` → FAIL
@@ -376,10 +376,10 @@ e2e/          tech-flow.spec.ts review-flow.spec.ts
 - [ ] **Step 4:** Run → PASS · ตรวจด้วยตาในจอมือถือ 375×812 (browser ของแอป Claude)
 - [ ] **Step 5:** Commit `feat: tech pin flow screens`
 
-### Task 11: หน้าตรวจ + หน้าเจ้าของ
+### Task 11: หน้าตรวจ (+ ปุ่มเปลี่ยนรหัสของเจ้าของ)
 
 **Files:**
-- Create: `app/review/login/page.tsx`, `app/review/page.tsx`, `components/review/{PinList,PinDetail,Filters,BulkApprove}.tsx`, `app/owner/page.tsx`, `e2e/review-flow.spec.ts`
+- Create: `app/review/login/page.tsx`, `app/review/page.tsx`, `components/review/{PinList,PinDetail,Filters,BulkApprove}.tsx`, `components/review/RotateCodeDialog.tsx`, `e2e/review-flow.spec.ts`
 
 **Interfaces:**
 - Consumes: `review_pin` RPC (Task 3) · `/api/review/photo`, `/api/review/export`, `/api/owner/rotate-code` (Task 8) · `getMap` (Task 9) · `PinFlag` (Task 4)
@@ -389,7 +389,7 @@ e2e/          tech-flow.spec.ts review-flow.spec.ts
   - ปุ่ม ถูกต้อง · แก้เลขสัญญา/ย้ายหมุด · ปฏิเสธ (ต้องใส่เหตุผล)
   - **ถูกต้องทีละหลายหมุด:** เลือกได้เฉพาะหมุดที่ `flags` ว่าง · สูงสุด 50
   - ปุ่มส่งออก CSV/JSON
-  - `/owner`: เปลี่ยนรหัส central / hub (เฉพาะ owner)
+  - ปุ่ม "🔑 เปลี่ยนรหัสพื้นที่" ในแถบตัวกรองของหน้าตรวจ (เห็นเฉพาะ owner) → dialog เปลี่ยนรหัส central / hub · ไม่มีหน้า `/owner` แยก (เจ้าของสั่ง 5 ธ.ค.: หน้าน้อยที่สุด) · ออฟฟิศมี 2 หน้า: login + review
 
 - [ ] **Step 1: e2e ที่ต้องล้ม:** login (ผู้ใช้ทดสอบใน Supabase local) → เห็นหมุด pending · กดถูกต้อง → หายจากตัวกรอง "รอตรวจ" · ปฏิเสธไม่ใส่เหตุผล → ปุ่มกดไม่ได้ · bulk เลือกหมุดที่มีธงไม่ได้ · export ได้ไฟล์ขึ้นต้น BOM
 - [ ] **Step 2:** Run → FAIL
@@ -500,7 +500,7 @@ e2e/          tech-flow.spec.ts review-flow.spec.ts
 - [ ] **Step 2:** ตรวจความปลอดภัยบน cloud: anon key `GET /rest/v1/pins` → 0 แถว/401 · `GET /rest/v1/reference_contracts` → 0 แถว/401 · URL รูป R2 ไม่ลงลายเซ็น → 403 · Maps key จากโดเมนอื่น → ถูกปฏิเสธ · โควตารายวัน + budget alert ตั้งแล้ว
 - [ ] **Step 3:** golden set: ตัวที่เจ้าของเลือก `ctExact ≥ 0.95` — **ไม่ถึง = ไม่ปล่อย** (เจ้าของตัดสิน 3 ธ.ค.) แจ้งเจ้าของทันที
 - [ ] **Step 4:** ทดสอบหน้างาน 1–2 ทีม: วัดเวลาต่องาน (เป้า ~45 วิ · เกิน 60 วิ = แก้ก่อนปล่อย) · ทดสอบออฟไลน์จริง 1 งาน · ผู้ตรวจ (เจ้าของ) ตรวจหมุดทดสอบครบวงจร + ส่งออก
-- [ ] **Step 5:** เจ้าของตั้งรหัสจริง 2 ชุดในหน้า `/owner` → ประกาศ LINE (Task 16) → ปล่อย D4 12:00
+- [ ] **Step 5:** เจ้าของตั้งรหัสจริง 2 ชุดด้วยปุ่ม "🔑 เปลี่ยนรหัสพื้นที่" ในหน้าตรวจ → ประกาศ LINE (Task 16) → ปล่อย D4 12:00
 - [ ] **Step 6:** push / merge ทุก branch เมื่อเจ้าของยืนยันเท่านั้น · อัปเดต `task.md`
 
 **ถ้าไม่ทัน ตัดตามลำดับ (spec §16):** แถบความคืบหน้า (Task 6 progress + ขั้น 3) → เตือนระยะห่าง (`far_from_reference`) → ปุ่มส่งออก (ใช้สคริปต์แทน) · **ห้ามตัด:** รหัสพื้นที่/สิทธิ์ (Task 3, 5), คิวออฟไลน์ (Task 9), หน้าตรวจขั้นพื้นฐาน (Task 8, 11)
