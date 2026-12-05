@@ -35,6 +35,7 @@
 2. **รหัสพนักงาน (ลิงก์ส่วนกลาง) ถูกปิด (`active=false`) ตอนช่างมีงานค้างในคิวออฟไลน์** — คิวต้องไม่หาย แอปบอก "ติดต่อหัวหน้างาน" แล้วส่งต่อได้เมื่อใส่รหัสที่ใช้ได้ (Task 5, 9)
 3. **ปิด GPS / ไม่อนุญาตตำแหน่ง / ในอาคารไม่มีสัญญาณ** — ช่างยังลากหมุดบนแผนที่ได้ หมุดติดธง ไม่ค้างหน้าจอ (Task 9, 10)
 4. **เลข CT พิมพ์/อ่านเพี้ยน** — ช่องว่าง ตัวเล็ก เลขไทย ตัว O แทนเลข 0 ขีดยาว ต้องปรับเป็นรูปแบบเดียวก่อนค้น · รูปแบบผิดแบบ `CT25-0001234-1` ต้องติดธงไม่ใช่ถูกตัดทิ้ง (Task 4)
+6. **ผู้ตรวจ login ด้วยบัญชี Registry (เจ้าของ 5 ธ.ค. · spec §13.1)** — viewer ต้องเข้าไม่ได้แม้มีแถว `reviewers` · บัญชีที่ปิด (`profiles.is_active=false`) ใน Registry ต้องถูกปฏิเสธภายใน ≤ 60 วิ แม้ token ยังไม่หมดอายุ · เรียก Registry ไม่ได้ = ปฏิเสธ (fail closed) · token Registry ไม่อยู่ใน localStorage (Task 3, 8, 11 · หมวด 2 + `security-review`)
 5. **อัปรูปสำเร็จแต่ส่งหมุดไม่สำเร็จ (หรือกลับกัน)** — คิวส่งรูปก่อนแล้วค่อยส่งหมุด · server ตรวจว่ารูปมีจริง ไม่มี = ติดธง `photo_missing` ไม่ปฏิเสธหมุด (Task 6, 9)
 
 ---
@@ -45,15 +46,15 @@
 |---|---|---|---|---|
 | 1 ตั้ง repo | 3 INFRA | Sonnet | D1 (หลังตั้งระบบ) | เจ้าของสร้าง repo |
 | 2 ต่อ Supabase/Vercel/R2/Maps | 3 INFRA | Sonnet | D1 | Task 1 + secret ที่เจ้าของวาง |
-| 3 schema + RLS | 2 BE | Opus | D1 | Task 1 · คิว DB |
+| 3 schema + RLS | 2 BE | Opus | D1 | Task 1 · คิว DB · policy ผู้ตรวจรอวิธีเชื่อม (spec §13.1) |
 | 4 domain + API schema | 2 BE | Opus | D1 (ทำก่อน — FE รอ) | Task 1 |
 | 5 session รหัสพนักงาน + rate limit | 2 BE | Opus | D1–D2 | 3, 4 |
 | 6 API ช่าง | 2 BE | Opus | D2 | 3, 4, 5 |
 | 7 ตัวอ่านการ์ด | 2 BE | Opus | D2 | 4 |
-| 8 ผู้ตรวจ + ตรวจหมุด + ส่งออก | 2 BE | Opus | D2 | 3, 4 |
+| 8 ผู้ตรวจ + ตรวจหมุด + ส่งออก | 2 BE (Opus + `security-review`) | Opus | D2 | 3, 4 · **เจ้าของยืนยันวิธีเชื่อมบัญชี Registry (spec §13.1)** |
 | 9 ไลบรารีฝั่งมือถือ | 1 FE | Sonnet | D1–D2 | 4 |
-| 10 หน้าจอช่าง 3 หน้า | 1 FE | Sonnet | D2 | 4, 9 (API จำลอง) |
-| 11 หน้าตรวจ | 1 FE | Sonnet | D2–D3 | 4 |
+| 10 หน้าจอช่าง 2 หน้า + popup | 1 FE | Sonnet | D2 | 4, 9 (API จำลอง) |
+| 11 หน้าตรวจ | 1 FE | Sonnet | D2–D3 | 4 · หน้า login รอ Task 8 ส่วน auth |
 | 12 ส่งออกรายการอ้างอิงส่วนกลาง | 4 DATA | Opus | D1 | — (repo Registry) |
 | 13 รายการอ้างอิง HUB | 4 DATA | Opus | D1 | 12 (ใช้ `tier_rules.json`) |
 | 14 นำเข้ารายการอ้างอิง + `technicians` | 4 DATA | Opus | D2 | 3, 12, 13 + ข้อมูลทีม 2027 |
@@ -111,7 +112,7 @@ e2e/          tech-flow.spec.ts review-flow.spec.ts
 
 - [ ] **Step 1:** สร้าง Next.js App Router + TS strict + Tailwind ด้วย `create-next-app` (ไม่ใช้ src/ · alias `@/*`)
 - [ ] **Step 2:** `.gitignore` ต้องมี `/fixtures/`, `/golden/`, `.env*` และ `!.env.example`
-- [ ] **Step 3:** `.env.example` (ชื่ออย่างเดียว ไม่มีค่า): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `SESSION_SECRET`, `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`, `ANTHROPIC_API_KEY`, `GOOGLE_CLOUD_PROJECT`, `GOOGLE_CLOUD_LOCATION`, `GOOGLE_SERVICE_ACCOUNT_JSON`, `NEXT_PUBLIC_GOOGLE_MAPS_KEY`, `CARD_READER_PRIMARY`, `CARD_READER_FALLBACK`
+- [ ] **Step 3:** `.env.example` (ชื่ออย่างเดียว ไม่มีค่า): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `SESSION_SECRET`, `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`, `ANTHROPIC_API_KEY`, `GOOGLE_CLOUD_PROJECT`, `GOOGLE_CLOUD_LOCATION`, `GOOGLE_SERVICE_ACCOUNT_JSON`, `NEXT_PUBLIC_GOOGLE_MAPS_KEY`, `NEXT_PUBLIC_REGISTRY_SUPABASE_URL`, `NEXT_PUBLIC_REGISTRY_SUPABASE_ANON_KEY` (login ผู้ตรวจด้วยบัญชี Registry · spec §13.1 · ห้ามใส่ service key ของ Registry), `CARD_READER_PRIMARY`, `CARD_READER_FALLBACK`
 - [ ] **Step 4:** `app/layout.tsx` โหลด Noto Sans Thai (`next/font/google`, subsets `thai`,`latin`) · `lang="th"` · `app/globals.css` คัด CSS variable จาก Registry (ไม่ hex ในไฟล์อื่น)
 - [ ] **Step 5:** PWA: `manifest.webmanifest` (name "ปักหมุด AGA", `display: standalone`, `start_url: "/pin/central"` ปรับได้) · **ออฟไลน์ "ทางกลาง" (เจ้าของ 5 ธ.ค. · spec §9): ห้ามแคช app shell / JS / `/api/**` ให้เปิดแอปตอนออฟไลน์** · เลือก 1 ทาง (builder ตัดสิน): **ก (แนะนำ)** `sw.js` ตัวเล็กที่แคช `offline.html` ไฟล์เดียว แล้วตอบหน้านั้นเฉพาะเมื่อ navigation ล้ม (ข้อความ "ต้องมีสัญญาณเน็ตก่อนเริ่มงาน" + ปุ่ม "ลองใหม่" = reload · อ่านจำนวนงานรอส่งจาก IndexedDB ได้ถ้าทำง่าย) · **ข** ไม่มี service worker เลย (เบราว์เซอร์โชว์หน้าออฟไลน์ของมันเอง · ข้อความไทยขึ้นเฉพาะกรณี Task 10 `NoNetScreen`)
 - [ ] **Step 6:** เขียน smoke test `smoke.test.ts`: import `metadata` จาก `app/layout.tsx` แล้ว `expect(metadata.title).toBeTruthy()`
@@ -158,7 +159,7 @@ e2e/          tech-flow.spec.ts review-flow.spec.ts
   - `reference_contracts(contract_no text pk, pc_no text, area_code, branch_id fk, customer_name text, service_address text, tier text check in ('S','M','L','XL','XXL'), term_months smallint, sale_type text, start_date date, end_date date, status text check in ('active','ended','cancelled'), renewed_to_contract_no text, ref_lat float8, ref_lng float8, ref_precision text, source text check in ('registry','excel'), imported_at timestamptz)` — **ไม่มีคอลัมน์ราคา/โทร**
   - `pins(...)` ฟิลด์ตาม spec §13 (ตัด `card_expired_stamp` แล้ว) · `employee_code`/`team_code`/`tech_name` **nullable** + check: area ของ central → ต้องมีทั้ง 3 · area ของ hub → ต้องเป็น null ทั้ง 3 (ทีมของหมุด HUB = `area_code` · เจ้าของ 5 ธ.ค.) · หมุดส่วนกลาง: `team_code`/`tech_name` = ค่าจาก `technicians` ณ ตอนส่ง (server เติม · เก็บค่าตอนนั้นไว้ ถึงย้ายทีมทีหลังหมุดเก่าก็ไม่เปลี่ยน) · `employee_code` ไม่ทำ fk (พนักงานถูกลบออกจากตารางได้ หมุดเก่ายังอยู่) + `flags text[] not null default '{}'` + `card_photo_key`/`house_photo_key` nullable
   - `pin_reviews(id, pin_id fk, action text check in ('approve','edit','reject'), old_data jsonb, new_data jsonb, by uuid, at timestamptz)`
-  - `reviewers(user_id uuid pk fk auth.users, display_name, role text check in ('reviewer','owner'), areas text[], branches uuid[])`
+  - `reviewers(user_id uuid pk` (**= user id ของบัญชี Registry · ไม่มี FK ไป `auth.users` ของโปรเจกต์นี้** · spec §13.1)`, display_name, role text check in ('reviewer','owner'), areas text[], branches uuid[])`
   - `rate_limits(key text, window_start timestamptz, count int, pk(key, window_start))`
   - `lookup_stats(day date, link_group text, kind text check in ('contract','employee'), ip_hash text, sid text, total int default 0, found int default 0, not_found int default 0, pk(day, link_group, kind, ip_hash, sid))` — นับรายวัน: `contract` = ค้นเลขสัญญา · `employee` = ลองรหัสพนักงาน (`sid` = รหัสเครื่องจาก cookie `pin_device` เพราะยังไม่มี session) · ไม่มีคอลัมน์เลขสัญญา/ชื่อ/รหัสพนักงาน · RLS: anon/authenticated อ่านไม่ได้ (เขียนผ่าน service role · ดูผ่าน SQL ของผู้ดูแล) · ลบแถวเก่ากว่า 90 วัน (job เดียวกับล้าง `rate_limits`)
   - SQL `is_reviewer_for(p_branch uuid) returns boolean` (SECURITY DEFINER, `search_path` ตายตัว)
@@ -174,7 +175,7 @@ e2e/          tech-flow.spec.ts review-flow.spec.ts
   - authenticated ที่ไม่อยู่ใน `reviewers` อ่านอะไรไม่ได้
 - [ ] **Step 2:** `review_fn.test.sql`: approve P1 (CT26-0000001) → approved · approve P2 เลขเดียวกัน → P2 approved, P1 superseded · reject ไม่มี note → error · approve P3 pending ไม่ทำให้ P2 เปลี่ยนก่อนถูก approve · ทุก action มีแถวใน `pin_reviews`
 - [ ] **Step 3:** Run `supabase test db` (ขอคิว HQ) → FAIL
-- [ ] **Step 4:** เขียน migration 3 ไฟล์ · RLS เปิดทุกตาราง · revoke ทุกสิทธิ์จาก anon · authenticated: select `pins`/`reference_contracts`/`branches`/`pin_reviews` ผ่าน `is_reviewer_for(branch_id)` · ไม่มี update/insert ตรง (ผ่าน `review_pin` เท่านั้น)
+- [ ] **Step 4:** เขียน migration 3 ไฟล์ · (ผู้ตรวจ login ด้วยบัญชี Registry · spec §13.1) policy ของ `authenticated` ด้านล่าง**ใช้เฉพาะถ้าเลือกทาง ข** (token Registry เข้าฐานนี้ตรง · `is_reviewer_for` อ่าน `auth.jwt()->>'sub'` + ตรวจ `iss` = Registry) · ทาง ก = ผู้ตรวจไม่มีสิทธิ์ `authenticated` เลย ทุกอย่างผ่าน server + service role และ `review_pin` รับ `p_reviewer uuid` จาก server (revoke execute จาก authenticated) · RLS เปิดทุกตาราง · revoke ทุกสิทธิ์จาก anon · authenticated: select `pins`/`reference_contracts`/`branches`/`pin_reviews` ผ่าน `is_reviewer_for(branch_id)` · ไม่มี update/insert ตรง (ผ่าน `review_pin` เท่านั้น)
 - [ ] **Step 5:** `supabase db reset && supabase test db` → PASS
 - [ ] **Step 6:** Commit `feat: pin schema with rls and review function`
 
@@ -312,14 +313,16 @@ e2e/          tech-flow.spec.ts review-flow.spec.ts
 ### Task 8: ผู้ตรวจ — login · ตรวจหมุด · รูป · ส่งออก
 
 **Files:**
-- Create: `app/api/review/photo/route.ts`, `app/api/review/export/route.ts`, `lib/server/reviewerAuth.ts`
+- Create: `app/api/review/photo/route.ts`, `app/api/review/export/route.ts`, `lib/server/reviewerAuth.ts`, `lib/server/registryAuth.ts`
+- **ผู้ทำ: หมวด 2 BE (Opus · skills `security-review` + `code-review-and-quality`)** · **ประตู: เจ้าของยืนยันวิธีเชื่อม ก/ข/ค (spec §13.1 · §14 ข้อ 15) ก่อนเริ่มส่วน auth ผู้ตรวจ** · ห้ามแตะโค้ด/ฐานข้อมูลของ Registry — ค่าที่ต้องเปลี่ยนในโปรเจกต์ Registry (signing key / Redirect URLs) ทำโดยผู้ดูแลฐานข้อมูลตาม runbook หลังเจ้าของยืนยัน
 - Test: route tests + `supabase/tests/review_fn.test.sql` (เพิ่มกรณี)
 
 **Interfaces:**
 - Consumes: `review_pin` (Task 3) · `presignGet` (Task 6) · `toExportRows`, `toCsv` (Task 4)
 - Produces:
-  - login ผู้ตรวจ = Supabase Auth อีเมล + รหัสผ่าน · ปิด sign-up สาธารณะ (เจ้าของเชิญ/สร้างบัญชีเอง) · หน้า FE เรียก `review_pin` ผ่าน supabase-js ด้วย session ผู้ตรวจ (RLS บังคับ)
-  - `requireReviewer(req): Promise<{ userId; role: 'reviewer'|'owner' }>` — อ่าน session Supabase จาก cookie (`@supabase/ssr`) แล้วเช็กแถว `reviewers`
+  - **login ผู้ตรวจ = บัญชี Bait Registry** (เจ้าของ 5 ธ.ค. "ใช้บัญชี Registry" · spec §13.1) · หน้า FE ใช้ supabase-js ชี้ Supabase ของ **Registry** (`NEXT_PUBLIC_REGISTRY_SUPABASE_URL` + `NEXT_PUBLIC_REGISTRY_SUPABASE_ANON_KEY` · anon key เปิดเผยได้) อีเมล + รหัสผ่านเดิมของ Registry · ส่ง token ให้ server แล้วเก็บ session เป็น cookie httpOnly ฝั่ง server (ไม่เก็บใน localStorage) · โปรเจกต์ปักหมุดปิด sign-up · วิธีตรวจ token ตามทางที่เจ้าของเลือก: **ก** ตรวจลายเซ็นด้วย JWKS ของ Registry (`/auth/v1/.well-known/jwks.json` · ต้องเป็น asymmetric key) หรือเรียก `auth.getUser` ของ Registry · **ข** token เข้า PostgREST ปักหมุดตรงผ่าน third-party auth (ต้องพิสูจน์ก่อนว่า Supabase รับ Registry เป็น Custom OIDC ได้)
+  - `checkRegistryReviewer(token): Promise<{ registryUserId; registryRole }>` — อ่าน `profiles` แถวของตัวเองจาก PostgREST ของ Registry ด้วย token ผู้ตรวจ (`select role,is_active` · policy `profiles_select_own` มีอยู่แล้ว) · `is_active=false` / ไม่มีแถว / role ไม่อยู่ใน `['host','admin','recorder']` (**`viewer` ห้ามเด็ดขาด**) → 403 · เรียก Registry ไม่ได้/timeout → 503 ปฏิเสธ (fail closed) · cache ผลต่อ user ≤ 60 วิ
+  - `requireReviewer(req): Promise<{ userId; role: 'reviewer'|'owner' }>` — อ่าน session จาก cookie → ตรวจ token (ก/ข) → `checkRegistryReviewer` → เช็กแถว `reviewers` (`user_id` = Registry user id) · ใช้กับ**ทุก** `/api/review/**` · `userId` นี้ส่งเป็น `p_reviewer` ให้ `review_pin` (ทาง ก)
   - `GET /api/review/photo?key=` → 302 ไป signed GET อายุ 300 วิ · ตรวจว่า key เป็นของหมุดที่ผู้ตรวจคนนี้มีสิทธิ์ (ผ่าน RLS query `pins`)
   - `GET /api/review/export?format=csv|json&area=` → เฉพาะ `status='approved'` ในขอบเขตผู้ตรวจ
   - ~~`POST /api/owner/rotate-code`~~ **ตัดออก 5 ธ.ค.** — ไม่มีรหัสพื้นที่แล้ว (เจ้าของตัดสิน 5 ธ.ค.: "มีรหัสพนักงานของบริษัท ประจำคนอยู่แล้ว แค่เขากรอก ระบบจะรู้ว่า ใครคือใครง่ายดีด้วย") · ปิดสิทธิ์ช่าง = `technicians.active=false` (Task 14 / ผู้ดูแลฐานข้อมูล) · ทางถอยตั้งรหัสด้วย SQL ตาม runbook
@@ -327,7 +330,7 @@ e2e/          tech-flow.spec.ts review-flow.spec.ts
   - **เก็บรูป 3 เดือนหลังตรวจ (เจ้าของ 5 ธ.ค. · spec §10):** `review_pin` approve/reject ตั้ง `photos_purge_after = now() + interval '3 months'` (ตรวจใหม่ = นับใหม่) · `GET /api/cron/purge-photos` (Vercel Cron `0 20 * * *` UTC = 03:00 ไทย · เช็ก `CRON_SECRET`) → ลบ object R2 ของหมุดที่ `photos_purge_after < now()` และ `photos_purged_at is null` ทีละไม่เกิน 500 · ลบสำเร็จ → ตั้ง `photos_purged_at` + ล้าง key · ลบไม่สำเร็จ → ข้ามไว้รอบหน้า (ไม่ตั้ง purged) · หมุด pending ไม่ถูกลบ · พิกัด/ข้อมูลหมุดไม่ลบ · `/api/review/photo` ของหมุดที่ลบแล้ว → 410 `photo_purged`
   - ปุ่ม "ถูกต้องทั้งหมดที่เลือก" = เรียก `review_pin` ทีละหมุด (FE วนเรียก · สูงสุด 50 ต่อครั้ง) — ไม่ทำ RPC แบบกลุ่มในรอบนี้
 
-- [ ] **Step 1: test ที่ต้องล้ม:** (v3) approve → `photos_purge_after` ≈ now+3 เดือน · pending → null · cron ลบเฉพาะที่เลยกำหนด ตั้ง `photos_purged_at` · cron ไม่มี `CRON_SECRET` → 401 · coverage นับเฉพาะ approved ไม่ซ้ำ + ผู้ตรวจเห็นเฉพาะขอบเขตตัวเอง · คนที่ไม่อยู่ใน `reviewers` เรียก export → 403  photo key ของหมุดนอกขอบเขต → 404 · export csv มีเฉพาะ approved และ header ตาม Task 4
+- [ ] **Step 1: test ที่ต้องล้ม:** (auth · spec §13.1) token ปลอม/หมดอายุ → 401 · token Registry ที่ถูกแต่ `profiles.role='viewer'` และมีแถว `reviewers` → 403 · `is_active=false` → 403 ภายใน 60 วิ (mock เวลา) · Registry ตอบ 5xx/timeout → 503 · host ที่ไม่มีแถว `reviewers` → 403 · host ที่มีแถว → 200 · (v3) approve → `photos_purge_after` ≈ now+3 เดือน · pending → null · cron ลบเฉพาะที่เลยกำหนด ตั้ง `photos_purged_at` · cron ไม่มี `CRON_SECRET` → 401 · coverage นับเฉพาะ approved ไม่ซ้ำ + ผู้ตรวจเห็นเฉพาะขอบเขตตัวเอง · คนที่ไม่อยู่ใน `reviewers` เรียก export → 403  photo key ของหมุดนอกขอบเขต → 404 · export csv มีเฉพาะ approved และ header ตาม Task 4
 - [ ] **Step 2:** Run → FAIL
 - [ ] **Step 3:** implement
 - [ ] **Step 4:** Run → PASS · `supabase test db` → PASS
@@ -412,7 +415,7 @@ e2e/          tech-flow.spec.ts review-flow.spec.ts
 ### Task 11: หน้าตรวจ
 
 **Files:**
-- Create: `app/review/login/page.tsx`, `app/review/page.tsx`, `components/review/{PinList,PinDetail,Filters,BulkApprove,CoverageTab}.tsx`, `e2e/review-flow.spec.ts`
+- Create: `app/review/login/page.tsx` (หัวข้อ **"เข้าด้วยบัญชี Bait Registry"** · อีเมล/รหัสผ่านของ Registry · ไม่มีปุ่มสมัคร · ข้อความผิด: "บัญชีนี้ไม่มีสิทธิ์ตรวจหมุด — ติดต่อเจ้าของระบบ" ไม่บอกว่าผิดเพราะ role/ปิดบัญชี/ไม่อยู่ใน reviewers), `app/review/page.tsx`, `components/review/{PinList,PinDetail,Filters,BulkApprove,CoverageTab}.tsx`, `e2e/review-flow.spec.ts`
 
 **Interfaces:**
 - Consumes: `review_pin` RPC (Task 3) · `/api/review/photo`, `/api/review/export`, `/api/review/coverage` (Task 8) · `getMap` (Task 9) · `PinFlag` (Task 4)
