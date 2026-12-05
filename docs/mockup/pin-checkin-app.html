@@ -722,7 +722,8 @@ function showPop(r,q){
   $('pop').hidden=false;$('demo').hidden=true;$('popok').focus();clearTimeout(popTimer);popTimer=setTimeout(closePop,30000); // 30 วิ (เจ้าของ 5 ธ.ค. "เมื่อกี้ไวมาก อ่านไม่ทัน") · ใช้ทั้ง popup เขียวและเหลือง
 }
 function closePop(next=true){if($('pop').hidden)return;clearTimeout(popTimer);$('pop').hidden=true;$('demo').hidden=false;if(next)startJob();}
-$('pop').addEventListener('click',e=>{if(e.target.id==='popok'||e.target.id==='pop')closePop();});
+// ปิดได้เฉพาะปุ่ม "ตกลง" หรือครบ 30 วิ · แตะพื้นหลัง / Esc / ปุ่มย้อนกลับ ไม่ปิด (กันปิดก่อนอ่านจบ · HQ อนุมัติ 5 ธ.ค.)
+$('pop').addEventListener('click',e=>{if(e.target.id==='popok')closePop();});
 function flushQueue(silent){
   if(S.demo.net==='off'||!S.queue.length)return;
   const n=S.queue.length;S.queue.forEach(r=>{S.sent.unshift(r);addPinFromTech(r);});S.queue=[];renderQ();
