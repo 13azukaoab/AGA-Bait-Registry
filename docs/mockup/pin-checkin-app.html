@@ -15,7 +15,7 @@
     ส่งสำเร็จ → popup "บันทึกเสร็จแล้ว ✓" + ยอดสะสม (ทีม…ราย · สาขา…ราย) → ปิดเอง 3 วิ แล้วหน้า 2 ล้างเป็นงานใหม่
     ออฟไลน์ "ทางกลาง" (เจ้าของ 5 ธ.ค.): เปิดแอป/เริ่มงานต้องมีเน็ต (ไม่มี = หน้า "ต้องมีสัญญาณเน็ตก่อนเริ่มงาน")
     กดส่งแล้วเน็ตสะดุด → popup เหลือง "บันทึกในเครื่องแล้ว รอส่ง" + ป้าย "รอส่ง N งาน" บนหน้า 2 · ส่งได้แล้วลบออกจากเครื่องทันที
-    เปิดลิงก์ใหม่ = เครื่องจำการเข้าระบบ เข้าหน้า 2 งานใหม่ทันที (HUB วันใหม่ถามสาขาอีกครั้ง · รอเจ้าของยืนยัน)
+    เปิดลิงก์ใหม่ = เครื่องจำการเข้าระบบ เข้าหน้า 2 งานใหม่ทันที (HUB วันใหม่ใช้สาขาเดิมต่อ ไม่ถามซ้ำ · เจ้าของ 5 ธ.ค.)
   ออฟฟิศ: แท็บ "ตรวจหมุด" + "ความครบ" (เจ้าของยืนยัน 5 ธ.ค.)
   กรณีพิเศษ (เลขซ้ำ / ไม่มีเน็ต / ข้ามรูปบ้าน / GPS อ่อน / รหัสไม่พบ / ล็อก) เป็นสถานะในหน้าเดิม ไม่แยกหน้า · ออฟฟิศ login → หน้าตรวจ
   GPS: ใช้ navigator.geolocation จริงถ้าได้ (ต้องเปิดผ่าน https/localhost) ไม่ได้ = จำลอง · แผนที่: ภาพจำลองลากหมุดได้
@@ -265,7 +265,7 @@ label.f{display:block;font-size:13.5px;color:var(--fg-muted);margin:12px 0 5px}
     <div id="hubblock" hidden>
       <label class="f">วันนี้ไปสาขาไหน</label>
       <div id="hubgrid"></div>
-      <div class="hint">ไม่ต้องใส่รหัสพนักงาน · เลือกครั้งเดียว ใช้กับทุกงานวันนี้ · งานไหนอยู่สาขาอื่น กด "เปลี่ยน" ในหน้างาน</div>
+      <div class="hint">ไม่ต้องใส่รหัสพนักงาน · เลือกครั้งเดียว เครื่องจำไว้ (วันต่อไปไม่ถามซ้ำ) · งานไหนอยู่สาขาอื่น กด "เปลี่ยน" ในหน้างาน</div>
     </div>
     <div class="hint e" id="starterr" hidden></div>
     <div style="text-align:center;margin-top:18px"><button class="lnk muted" data-nav="login">สำหรับออฟฟิศ: เข้าสู่ระบบผู้ตรวจ →</button></div>
@@ -380,7 +380,7 @@ label.f{display:block;font-size:13.5px;color:var(--fg-muted);margin:12px 0 5px}
   <b>GPS</b><div class="seg" data-k="gps"><button data-val="auto" class="on">จริง/อัตโนมัติ</button><button data-val="good">ดี</button><button data-val="weak">อ่อน</button><button data-val="none">ไม่มี</button></div>
   <b>ลิงก์</b><div class="seg" id="dm-link"><button data-val="hub" class="on">HUB (เลือกสาขา)</button><button data-val="central">ส่วนกลาง (รหัสพนักงาน)</button></div>
   <b>อินเทอร์เน็ต</b><div class="seg" data-k="net"><button data-val="on" class="on">มีเน็ต</button><button data-val="off">ไม่มีเน็ต</button></div>
-  <b>อื่นๆ</b><div class="seg"><button id="dm-reopen">เปิดลิงก์ใหม่</button><button id="dm-newday">จำลองวันใหม่</button><button id="dm-dup">เลขซ้ำ (ใบถัดไป)</button><button id="dm-gone">จำลองพนักงานพ้นสภาพ</button><button id="dm-unlock">ปลดพักรหัส (เดโม)</button><button id="dm-reset">ล้างข้อมูลทดลอง</button></div>
+  <b>อื่นๆ</b><div class="seg"><button id="dm-reopen">เปิดลิงก์ใหม่</button><button id="dm-dup">เลขซ้ำ (ใบถัดไป)</button><button id="dm-gone">จำลองพนักงานพ้นสภาพ</button><button id="dm-unlock">ปลดพักรหัส (เดโม)</button><button id="dm-reset">ล้างข้อมูลทดลอง</button></div>
   <div class="hint" style="margin-top:8px">GPS "จริง" ใช้ตำแหน่งเครื่องนี้ ถ้าเปิดผ่าน https หรือ localhost และอนุญาตตำแหน่ง · ไม่ได้ส่งตำแหน่งไปไหน</div>
 </div>
 <input type="file" id="camCard" accept="image/*" capture="environment" hidden>
@@ -405,13 +405,12 @@ const LINKS={hub:{sub:'AGA · ลิงก์ <b>HUB</b> (HUB.ภูเก็ต
   central:{sub:'AGA · ลิงก์ <b>ส่วนกลาง</b> (ตัวอย่าง 3 สาขา · สมมติ)',groups:[['ส่วนกลาง',['นครปฐม','หัวหิน','ราชบุรี']]]}};
 // ลิงก์ HUB: ไม่มีรหัส/ชื่อ/ทีม (เจ้าของ 5 ธ.ค. "งานต่างจังหวัด ไม่ต้องใส่ชื่อ ไม่ต้องให้เลือกทีม") · ทีม = HUB ของสาขางาน
 // หน้า 1 ของ HUB = เลือกสาขาที่ไป (เจ้าของ 5 ธ.ค. "HUB ให้เข้าเลือก สาขาที่เขาไป เพราะจะได้รู้ว่า ข้อมูลมาจาสาขาไหน แต่ไม่ต้องกรอก รหัสพนักงาน")
-// เครื่องจำสาขาไว้ทั้งวัน · วันใหม่ (เวลาไทย) ถามสาขาอีกครั้งโดยเลือกสาขาเมื่อวานไว้ให้ → แตะครั้งเดียว (ข้อเสนอ · รอเจ้าของยืนยัน)
+// เครื่องจำสาขาไว้ข้ามวัน ไม่ถามซ้ำ (เจ้าของ 5 ธ.ค. "คนทำงานโซนเดิม แยกสาขาชัดเจน") · ไปสาขาอื่นกด "เปลี่ยน"
 function isHub(){return S.link==='hub';}
 const HUB_OF={'ขอนแก่น':'HUB.ขอนแก่น','โคราช':'HUB.ขอนแก่น','อุดรธานี':'HUB.ขอนแก่น','ภูเก็ต':'HUB.ภูเก็ต','พังงา':'HUB.ภูเก็ต','กระบี่':'HUB.ภูเก็ต'};
 function teamLabel(branch,team){return HUB_OF[branch]?'ทีม '+HUB_OF[branch]:'ทีม '+teamName(team);}
-function dayKey(){const d=new Date(Date.now()+S.dayOffset*864e5);return d.toLocaleDateString('sv-SE',{timeZone:'Asia/Bangkok'});}
-// เปิดลิงก์ใหม่: จำการเข้าระบบไว้ในเครื่อง (ส่วนกลาง = รหัสพนักงาน · HUB = สาขาของวันนี้) → เข้าหน้า 2 ทันที
-function isLoggedIn(){return isHub()?!!(S.hubBranch&&S.hubDay===dayKey()):!!S.profile;}
+// เปิดลิงก์ใหม่: จำการเข้าระบบไว้ในเครื่อง (ส่วนกลาง = รหัสพนักงาน · HUB = สาขาที่เลือกไว้) → เข้าหน้า 2 ทันที
+function isLoggedIn(){return isHub()?!!S.hubBranch:!!S.profile;}
 // ยอดสะสม (ของจริงมาจาก server ในคำตอบของการส่ง · นับเลขสัญญาไม่ซ้ำ · ไม่นับที่ถูกปฏิเสธ · ตั้งแต่เริ่มโครงการ) — ฐานสมมติ
 const TEAM_BASE={C:128,F:96,Z:40,OM:12,PM:8,SUP:15,'HUB.ขอนแก่น':181,'HUB.ภูเก็ต':183};
 function renderLink(){$('linksub').innerHTML=LINKS[S.link].sub;}
@@ -419,8 +418,7 @@ function linkBranches(){return LINKS[S.link].groups.flatMap(g=>g[1]);}
 const S={link:'hub',
   profile:null,          // ส่วนกลาง {emp, team, name} · สาขาเลือกต่องาน (เจ้าของสั่ง 5 ธ.ค.)
   lastBranch:'',         // สาขาของงานก่อนหน้า = ค่าเริ่มต้นของงานถัดไป (ส่วนกลาง)
-  hubBranch:'',hubDay:'',// HUB: สาขาที่เลือกตอนเข้า + วันที่เลือก (เวลาไทย)
-  dayOffset:0,           // เดโม: จำลองวันใหม่
+  hubBranch:'',          // HUB: สาขาที่เลือกตอนเข้า (จำข้ามวัน)
   demo:{gps:'auto',net:'on'},
   sent:[],               // {ct, name, at, acc, status}
   queue:[],
@@ -469,7 +467,7 @@ function renderHubGrid(){$('hubgrid').innerHTML=LINKS.hub.groups.map(([g,bs])=>`
 function openStart(mode){
   startMode=mode;renderLink();$('starterr').hidden=true;
   const hub=isHub();$('hubblock').hidden=!hub;$('profileblock').hidden=hub;$('empgone').hidden=hub||mode!=='gone';
-  if(hub){pendingHub=S.hubBranch;renderHubGrid();nav('start');return;} // วันใหม่ = เลือกสาขาเมื่อวานไว้ให้
+  if(hub){pendingHub=S.hubBranch;renderHubGrid();nav('start');return;} // เลือกครั้งแรก / แตะป้ายมุมขวาบนเพื่อเปลี่ยน
   if(mode==='edit'&&S.queue.length){toast(`มีงานรอส่ง ${S.queue.length} งาน · ส่งให้เสร็จก่อนเปลี่ยนคน`,2600);return;}
   $('emp').value='';resetWho();
   if(empLocked())showLock();nav('start');
@@ -479,8 +477,8 @@ $('emp').addEventListener('input',()=>{if(pendingWho)resetWho();if(!empLocked())
 $('emp').addEventListener('keydown',e=>{if(e.key==='Enter')$('startbtn').click();});
 $('notme').onclick=()=>{$('emp').value='';resetWho();$('emp').focus();};
 $('startbtn').onclick=()=>{
-  if(isHub()){if(!pendingHub)return; // HUB: จำสาขาไว้ทั้งวัน · งานที่เปิดค้างไว้ (ยังไม่ได้แตะสาขาเอง) เปลี่ยนตาม
-    const old=S.hubBranch;S.hubBranch=pendingHub;S.hubDay=dayKey();
+  if(isHub()){if(!pendingHub)return; // HUB: จำสาขาไว้ข้ามวัน · งานที่เปิดค้างไว้ (ยังไม่ได้แตะสาขาเอง) เปลี่ยนตาม
+    const old=S.hubBranch;S.hubBranch=pendingHub;
     if(S.job&&S.job.branch===old){S.job.branch=S.job.branchBase=pendingHub;lookup();}
     goJob();if(S.job)renderJob();return;}
   const err=$('starterr');err.hidden=true;
@@ -508,7 +506,7 @@ document.addEventListener('click',e=>{if(e.target.closest('.whob'))openStart('ed
 // · ช่องที่ AI อ่าน (เลขสัญญา ชื่อ ที่อยู่) เก็บทั้งค่า AI และค่าที่ช่างแก้ → ออฟฟิศเห็นป้าย "ช่างแก้ข้อมูลจาก AI"
 const AI_FIELDS=['ct','name','place'],FLD_TH={ct:'เลขสัญญา',name:'ชื่อลูกค้า',place:'ที่อยู่'};
 function esc(v){return String(v==null?'':v).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
-function renderWho(){document.querySelectorAll('.whob').forEach(b=>{b.innerHTML=isHub()?`${HUB_OF[S.hubBranch]||'HUB'}<br><small>สาขาวันนี้ ${S.hubBranch} · ⇄</small>`:`ทีม ${teamName(S.profile.team)} · ${S.profile.name}<br><small>${S.profile.emp} · เปลี่ยนคน ⇄</small>`;});}
+function renderWho(){document.querySelectorAll('.whob').forEach(b=>{b.innerHTML=isHub()?`${HUB_OF[S.hubBranch]||'HUB'}<br><small>สาขา${S.hubBranch} · ⇄</small>`:`ทีม ${teamName(S.profile.team)} · ${S.profile.name}<br><small>${S.profile.emp} · เปลี่ยนคน ⇄</small>`;});}
 // ป้าย "รอส่ง N งาน" บนหน้า 2 (งานที่บันทึกในเครื่องตอนไม่มีเน็ต ยังไม่หาย)
 function renderQ(){const q=$('qbadge');q.hidden=!S.queue.length;q.textContent=`💾 รอส่ง ${S.queue.length} งาน`;}
 function goJob(){if(!S.job){startJob();return;}nav('job');placeMap();}
@@ -826,7 +824,7 @@ document.querySelectorAll('#demomenu .seg[data-k]').forEach(seg=>seg.addEventLis
 }));
 $('dm-gone').onclick=()=>{$('demomenu').hidden=true;if(isHub()||!S.profile){toast('ใช้กับลิงก์ส่วนกลางหลังเริ่มใช้งาน');return;}openStart('gone');};
 $('dm-link').addEventListener('click',e=>{const b=e.target.closest('[data-val]');if(!b||b.dataset.val===S.link)return;S.link=b.dataset.val;
-  $('dm-link').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));$('demomenu').hidden=true;closePop(false);stopGps();S.job=null;S.profile=null;S.lastBranch='';S.hubBranch='';S.hubDay='';
+  $('dm-link').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));$('demomenu').hidden=true;closePop(false);stopGps();S.job=null;S.profile=null;S.lastBranch='';S.hubBranch='';
   openStart('first');toast(isHub()?'ลิงก์ HUB: เลือกสาขาที่ไป ไม่ต้องใส่รหัส':'ลิงก์ส่วนกลาง: ใส่รหัสพนักงาน ระบบรู้ทีมเอง');});
 // เปิดลิงก์ใหม่ = จำการเข้าระบบ → หน้า 2 งานใหม่ (ไม่กลับไป popup เดิม · งานที่ยังไม่กดส่งไม่เก็บ)
 function reopenLink(){$('demomenu').hidden=true;closePop(false);closeFs();stopGps();S.job=null;
@@ -834,7 +832,6 @@ function reopenLink(){$('demomenu').hidden=true;closePop(false);closeFs();stopGp
   if(isLoggedIn()){startJob();toast('เปิดลิงก์ใหม่: เครื่องจำการเข้าระบบ → งานใหม่');}else openStart('first');}
 $('dm-reopen').onclick=reopenLink;
 $('nonetretry').onclick=()=>{if(S.demo.net==='off'){toast('ยังไม่มีสัญญาณ · ลองใหม่อีกครั้งเมื่อมีเน็ต');return;}flushQueue(false);reopenLink();};
-$('dm-newday').onclick=()=>{S.dayOffset++;reopenLink();if(isHub())toast('วันใหม่: เลือกสาขาอีกครั้ง (เลือกสาขาเมื่อวานไว้ให้)',2800);};
 $('dm-dup').onclick=()=>{$('demomenu').hidden=true;if(!S.sent.length&&!S.queue.length){toast('ส่งงานก่อน 1 งาน แล้วค่อยลอง');return;}S.demo.dupNext=true;toast('การ์ดใบถัดไปจะอ่านได้เลขเดียวกับงานล่าสุด');};
 $('dm-reset').onclick=()=>{location.reload();};
 $('dm-unlock').onclick=()=>{empFails=0;empLockUntil=0;$('demomenu').hidden=true;if(document.querySelector('#s-start').classList.contains('on')&&!isHub())openStart(startMode);toast('ปลดพักรหัสพนักงานแล้ว (เดโม)');};
