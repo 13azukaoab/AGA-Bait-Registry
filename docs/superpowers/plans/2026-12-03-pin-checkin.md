@@ -187,11 +187,11 @@ e2e/          tech-flow.spec.ts review-flow.spec.ts
   - `distanceMeters(a: LatLng, b: LatLng): number` (haversine, R = 6371008.8)
   - `gpsQuality(accuracyM: number | null): 'good' | 'fair' | 'weak' | 'none'` — ≤20 good · ≤50 fair · >50 weak · null none
   - `computeFlags(input: FlagInput): PinFlag[]`
-  - `type PinFlag = 'not_in_reference' | 'ai_mismatch' | 'gps_weak' | 'gps_none' | 'dragged' | 'far_from_reference' | 'clock_skew' | 'duplicate_contract' | 'house_skipped' | 'ref_ended' | 'renewed' | 'photo_missing' | 'invalid_contract_no' | 'tier_mismatch'`
+  - `type PinFlag = 'not_in_reference' | 'ai_mismatch' | 'gps_weak' | 'gps_none' | 'dragged' | 'far_from_reference' | 'clock_skew' | 'duplicate_contract' | 'house_skipped' | 'ref_ended' | 'renewed' | 'photo_missing' | 'invalid_contract_no' | 'tier_mismatch' | 'branch_mismatch'` · `branch_mismatch` = พบในทะเบียนแต่ `branch_id` ของงาน ≠ `reference_contracts.branch_id` (ช่างแก้สาขาเอง · 5 ธ.ค.) · ป้ายไทย "สาขาไม่ตรงทะเบียน"
   - `tiersEquivalent(card: string | null, ref: string | null): boolean` — XXL เทียบเท่า XL (การ์ดพิมพ์ได้แค่ S/M/L/XL)
   - `toExportRows(pins: ApprovedPin[]): ExportRow[]` และ `toCsv(rows: ExportRow[]): string` — คอลัมน์ `contract_no,lat,lng,accuracy_m,precision,source,tech_name,team_code,pinned_at` · `precision='exact'` · `source='field_pin'` · BOM UTF-8 นำหน้า (Excel อ่านไทยได้)
   - `api.ts`: zod schema + type ของทุก request/response ใน Task 5–8 (`SessionReq`, `LookupRes`, `ProgressRes`, `PresignReq/Res`, `CardReadRes`, `PinSubmit`, `PinSubmitRes`, `ExportQuery`) — **นี่คือสัญญาระหว่าง FE กับ BE**
-  - `PinSubmit` ฟิลด์: `client_uuid` (uuid) · `branch_id` · `team_code` (`^[A-OZ]$`) · `tech_name` (1–40 ตัว) · `contract_no` · `pc_no?` · `ai_raw?` · `ai_fields_low_conf: string[]` · `fields_edited: string[]` · `customer_name?` · `tier?` · `area_sqm?` · `building_type?` · `sale_type?` · `term?` · `start_date?` · `end_date?` · `lat`/`lng` (nullable คู่กัน) · `accuracy_m?` · `gps_wait_s` · `dragged` · `drag_distance_m?` · `house_lat?`/`house_lng?` · `card_photo_key` · `house_photo_key?` · `house_skip_reason?` (ต้องมีถ้าไม่มี house_photo_key) · `card_photo_at` · `house_photo_at?` · `pinned_at` · `client_sent_at` (ใส่ตอนส่งจริงใน sender) · `replaces_pin_id?`
+  - `PinSubmit` ฟิลด์: `client_uuid` (uuid) · `branch_id` (**สาขาของงานนี้** ช่างเลือกต่องานในหน้า "งานนี้" · ไม่ได้มาจาก session/โปรไฟล์ · 5 ธ.ค.) · `team_code` (`^[A-OZ]$`) · `tech_name` (1–40 ตัว) · `contract_no` · `pc_no?` · `ai_raw?` · `ai_fields_low_conf: string[]` · `fields_edited: string[]` · `customer_name?` · `tier?` · `area_sqm?` · `building_type?` · `sale_type?` · `term?` · `start_date?` · `end_date?` · `lat`/`lng` (nullable คู่กัน) · `accuracy_m?` · `gps_wait_s` · `dragged` · `drag_distance_m?` · `house_lat?`/`house_lng?` · `card_photo_key` · `house_photo_key?` · `house_skip_reason?` (ต้องมีถ้าไม่มี house_photo_key) · `card_photo_at` · `house_photo_at?` · `pinned_at` · `client_sent_at` (ใส่ตอนส่งจริงใน sender) · `replaces_pin_id?`
 
 - [ ] **Step 1: เขียน test ที่ต้องล้ม**
   - `normalizeContractNo(' ct26-0001234 ')` → `{value:'CT26-0001234', valid:true}`
@@ -219,6 +219,7 @@ e2e/          tech-flow.spec.ts review-flow.spec.ts
 - Consumes: `link_groups`, `rate_limits` (Task 3) · `SessionReq` (Task 4)
 - Produces:
   - `hashAccessCode(code: string): Promise<string>` / `verifyAccessCode(code: string, hash: string): Promise<boolean>` — `node:crypto` scrypt + salt สุ่ม · เทียบด้วย `timingSafeEqual`
+  - session ผูกกับกลุ่มลิงก์เท่านั้น **ไม่ผูกสาขา** (สาขาเลือกต่องาน · ส่งมากับ `PinSubmit.branch_id` · 5 ธ.ค.)
   - `signSession(s: TechSession): string` / `readSession(cookie: string | undefined): TechSession | null` — HMAC-SHA256 ด้วย `SESSION_SECRET` · `TechSession = { group: 'central'|'hub'; sid: string; rotatedAt: string; exp: number }` · อายุ **90 วัน**
   - `requireTechSession(req: Request): Promise<TechSession>` — cookie ไม่มี/ปลอม/หมดอายุ/`rotatedAt` ไม่ตรง `link_groups.code_rotated_at` → throw `HttpError(401, 'code_changed' | 'no_session')`
   - `checkRate(key: string, limit: number, windowSec: number): Promise<void>` — นับในตาราง `rate_limits` · เกิน → `HttpError(429)`
@@ -242,14 +243,15 @@ e2e/          tech-flow.spec.ts review-flow.spec.ts
 **Interfaces:**
 - Consumes: `requireTechSession`, `checkRate` (Task 5) · `normalizeContractNo`, `computeFlags`, schema ใน `api.ts` (Task 4)
 - Produces:
-  - `GET /api/contracts/lookup?no=` → `LookupRes = { found: false } | { found: true; contract_no; branch_name; customer_name; service_address; status; renewed_to_contract_no; pinned_at: string | null }` — ค้นเฉพาะสาขาในกลุ่มลิงก์ของ session · เลขไม่ valid → 400 ไม่ค้น
-  - `GET /api/progress?branch_id=` → `{ pinned: number; total: number }` · total = reference `status='active'` ของสาขา · pinned = contract_no ที่มีหมุด `pending|approved` (นับไม่ซ้ำ)
+  - `GET /api/contracts/lookup?no=` → `LookupRes = { found: false } | { found: true; contract_no; branch_id; branch_name; customer_name; service_address; status; renewed_to_contract_no; pinned_at: string | null }` — ค้นเฉพาะสาขาในกลุ่มลิงก์ของ session · เลขไม่ valid → 400 ไม่ค้น
+  - `GET /api/progress` → `{ link: { pinned; total }; branches: { branch_id; name; pinned; total }[] }` ทุกสาขาในกลุ่มลิงก์ของ session (ไม่รับ `branch_id` เพราะสาขาเลือกต่องาน · 5 ธ.ค.) · total = reference `status='active'` · pinned = contract_no ที่มีหมุด `pending|approved` (นับไม่ซ้ำ) · FE เลือกเองว่าจะโชว์สาขาไหน
   - `POST /api/uploads/presign` `{client_uuid, kind:'card'|'house'}` → `{ key, url }` · key = `pins/{area_code}/{yyyy-mm}/{client_uuid}-{kind}.jpg` · `ContentType: image/jpeg` · อายุ URL 15 นาที · `ContentLength` ≤ 1,000,000 bytes
   - `presignPut(key: string, maxBytes: number): Promise<string>` · `presignGet(key: string, ttlSec = 300): Promise<string>` · `objectExists(key: string): Promise<boolean>` ใน `lib/server/r2.ts`
-  - `POST /api/pins` (`PinSubmit`) → `{ id, status: 'pending', flags, duplicate: boolean }` · `client_uuid` ซ้ำ → คืนหมุดเดิม 200 ไม่สร้างใหม่ · `branch_id` นอกกลุ่มลิงก์ → 403 · คำนวณ `area_code` จาก branch · `received_at = now()` · `objectExists` ทั้ง 2 key ไม่มี → ธง `photo_missing` · มีหมุด pending/approved ของเลขเดียวกันอยู่แล้ว → ธง `duplicate_contract`
+  - `POST /api/pins` (`PinSubmit`) → `{ id, status: 'pending', flags, duplicate: boolean }` · `client_uuid` ซ้ำ → คืนหมุดเดิม 200 ไม่สร้างใหม่ · `branch_id` นอกกลุ่มลิงก์ → 403 · คำนวณ `area_code` จาก branch · `received_at = now()` · `objectExists` ทั้ง 2 key ไม่มี → ธง `photo_missing` · มีหมุด pending/approved ของเลขเดียวกันอยู่แล้ว → ธง `duplicate_contract` · พบในทะเบียนแต่ `branch_id` ≠ สาขาในทะเบียน → ธง `branch_mismatch` (ไม่บล็อก)
 
 - [ ] **Step 1: test ที่ต้องล้ม:**
   - lookup เลขของสาขา HUB จาก session `central` → `{found:false}`
+  - lookup พบ → มี `branch_id` ตรงกับทะเบียน · ส่งหมุดที่ `branch_id` ต่างจากทะเบียน → flags มี `branch_mismatch` · ส่ง `branch_id` นอกกลุ่มลิงก์ → 403
   - lookup พบ → response **ไม่มี key ชื่อ** `value`, `value_total`, `price`, `phone` (ตรวจ `Object.keys`)
   - lookup ครั้งที่ 61 ใน 1 ชม. → 429
   - lookup ทุกครั้ง (ทั้งพบ/ไม่พบ) เรียก `recordLookup` (Task 5) · ถูก 429 ไม่นับ
@@ -353,28 +355,30 @@ e2e/          tech-flow.spec.ts review-flow.spec.ts
 ### Task 10: หน้าจอช่าง 3 หน้า (`/pin/central`, `/pin/hub`)
 
 **Files:**
-- Create: `app/(tech)/pin/[group]/page.tsx`, `components/tech/{StartScreen,HomeScreen,JobScreen}.tsx` + ส่วนย่อยของ JobScreen `components/tech/job/{CardSection,HouseSection,PinSection}.tsx`, `components/tech/useTechProfile.ts` (localStorage: branch/team/name), `e2e/tech-flow.spec.ts`, `e2e/mockApi.ts`
+- Create: `app/(tech)/pin/[group]/page.tsx`, `components/tech/{StartScreen,HomeScreen,JobScreen}.tsx` + ส่วนย่อยของ JobScreen `components/tech/job/{CardSection,HouseSection,PinSection}.tsx`, `components/tech/job/BranchPicker.tsx` (ปุ่มสาขาเรียงแถวในหน้า "งานนี้"), `components/tech/useTechProfile.ts` (localStorage: team/name + lastBranchId + recentBranchIds · ไม่มีสาขาประจำ), `e2e/tech-flow.spec.ts`, `e2e/mockApi.ts`
 - Test: `e2e/tech-flow.spec.ts` (Playwright + API จำลอง + geolocation จำลอง)
 
 **Interfaces:**
 - Consumes: Task 9 ทั้งหมด · endpoint ตาม `api.ts`
 - Produces: หน้าจอตาม mockup แท็บ 2 (`docs/mockup/pin-checkin.html` · `data-s` start, home, job) — **เจ้าของสั่ง 5 ธ.ค.: หน้าน้อยที่สุด** · ต่องานใช้ 2 หน้า (home → job → home)
-  - **StartScreen** (ครั้งแรก): รหัสพื้นที่ (**เฉพาะ `/pin/central`** · `/pin/hub` ไม่มีช่องรหัส เรียก `POST /api/session {group:'hub'}` ตอนกดเริ่มใช้งาน) + สาขา (เฉพาะสาขาของกลุ่มลิงก์) + ทีม A–O, Z + ชื่อ ในหน้าเดียว · แก้สาขา/ทีม/ชื่อได้มุมขวาบนของ home (เปิด StartScreen แบบไม่ถามรหัส)
+  - **StartScreen** (ครั้งแรก): รหัสพื้นที่ (**เฉพาะ `/pin/central`** · `/pin/hub` ไม่มีช่องรหัส เรียก `POST /api/session {group:'hub'}` ตอนกดเริ่มใช้งาน) + ทีม A–O, Z + ชื่อ ในหน้าเดียว · **ไม่มีช่องสาขา** (เลือกต่องาน · เจ้าของสั่ง 5 ธ.ค.) · แก้ทีม/ชื่อได้มุมขวาบนของ home (เปิด StartScreen แบบไม่ถามรหัส)
   - **GPS:** `startGpsSession()` ตอนเปิด JobScreen (= ตอนกดถ่ายการ์ด) · ป้าย GPS มุมขวาบนของ JobScreen แสดงค่าดีที่สุดตลอด · `house_lat/lng` = `best()` ตอนถ่ายรูปหน้าบ้าน · PinSection ใช้ `waitForGood()` · `stop()` ตอนยืนยันหมุด/ปิดงาน (✕)/unmount
-  - **HomeScreen:** ปุ่มใหญ่ถ่ายการ์ด (`<input type="file" accept="image/*" capture="environment">`) · แถบ "สาขา … ปักแล้ว N / M" · รายการรอส่ง N + ส่งแล้วจาก `listSent()`
+  - **HomeScreen:** ปุ่มใหญ่ถ่ายการ์ด (`<input type="file" accept="image/*" capture="environment">`) · ความคืบหน้าจาก `/api/progress`: แถบรวม "ลิงก์ … ปักแล้ว N / M" + แถวย่อยเฉพาะสาขาที่เครื่องนี้เคยส่ง (สูงสุด 4 · ล่าสุดก่อน · เก็บรายการสาขาที่ใช้ใน localStorage) · รายการรอส่ง N + ส่งแล้วจาก `listSent()`
   - **JobScreen แบบ B-เล็ก** (เจ้าของเลือกแบบ B 5 ธ.ค. + ขอแผนที่เล็กลง · mockup ปุ่ม "แบบ B-เล็ก"): แผนที่ดาวเทียมด้านบน ~35% ของจอ (ไม่อยู่ในส่วนเลื่อน · แถบสถานะ GPS ซ้อนบนแผนที่ 1 บรรทัด) · ใต้แผนที่เป็นแผ่นข้อมูลเลื่อนได้ ①การ์ด ②หน้าบ้าน · ปุ่มล่างจอ "📍 ไปปักหมุด (แผนที่เต็มจอ)" และปุ่ม ⤢ บนแผนที่ → **โหมดแผนที่เต็มจอ** (map DOM เดิมจาก `getMap` ไม่สร้างใหม่) มีปุ่ม "← กลับ" + **"ยืนยันหมุดนี้ + ส่ง"** · ยืนยันได้เมื่อมีเลขสัญญา + (รูปหน้าบ้าน หรือเหตุผลข้าม) + หมุด · ข้อที่ขาด → ออกจากเต็มจอ เลื่อนแผ่นไปส่วนนั้นพร้อมกรอบเหลือง · ไม่มี GPS → ปุ่มยืนยันล็อกจนลากหมุด · ปุ่ม back ของ Android ในเต็มจอ = กลับแผ่นข้อมูล (ไม่ออกจากงาน)
   - ①การ์ด: รูปการ์ดเล็ก + ช่อง `CTyy-` (เลือก) + 7 หลัก · ช่อง confidence < 0.8 พื้นเหลือง · ผลค้น "พบในทะเบียน / ไม่อยู่ในรายการ / สิ้นสุดแล้วตามทะเบียน / ต่อสัญญาเป็น … แล้ว / เคยปักแล้วเมื่อ …" · เคยปักแล้ว → ให้เลือก "ปักใหม่แทนที่" (ส่ง `replaces_pin_id`) หรือ "ยกเลิก" · **ไม่มีเน็ต** → ข้าม AI ให้พิมพ์เอง
+  - ①ข สาขาของงาน (`BranchPicker` · อยู่ใต้ผลค้นในส่วนการ์ด ทั้ง B-เล็ก และแบบ A): ปุ่มสาขาเรียงแถว (wrap) เฉพาะสาขาในลิงก์ · ค่าเริ่มต้น `lastBranchId` · lookup พบ → ตั้ง `branch_id` ตามทะเบียน (ข้อความ "ตั้งตามทะเบียน") · ช่างกดสาขาอื่น → ข้อความเหลือง "ไม่ตรงทะเบียน · ออฟฟิศจะเห็นป้าย" · ไม่พบ + ยังไม่เลือก → ปุ่มส่งล็อก "เลือกสาขาของงานนี้ก่อน" · ส่งสำเร็จ → `lastBranchId` = สาขานี้ + ดันเข้า `recentBranchIds`
   - ②หน้าบ้าน: ช่องแตะเพื่อเปิดกล้อง (`capture="environment"`) · ข้าม = ต้องเลือกเหตุผล (`ลูกค้าไม่อนุญาต` · `ไม่มีหน้าบ้าน/อยู่ในอาคาร` · `อื่นๆ`)
   - ③หมุด (ในโหมดเต็มจอ): แผนที่ (getMap) + วงความคลาดเคลื่อน · > 50 ม. หรือไม่มี GPS → แถบเหลือง "ลองออกไปที่โล่ง หรือลากหมุดไปวางบนตัวอาคาร" · ไม่มี GPS → ศูนย์กลางแผนที่ = พิกัดอ้างอิง (ถ้ามี) ไม่งั้นสาขา · ห่างพิกัดอ้างอิง > 3 กม. → ยืนยันอีกครั้ง
   - กดยืนยัน → enqueue แล้ว `runSender()` ทันที → **กลับ HomeScreen** (ไม่มีหน้า "บันทึกแล้ว" แยก) · server รับครบ → แถบเขียวบนสุด **"ส่งแล้ว ✓ ล็อกเครื่องได้"** · ยังไม่ครบ → แถบเหลือง "บันทึกในเครื่องแล้ว · ล็อกเครื่องได้ — จะส่งให้เองเมื่อเปิดแอปครั้งหน้า"
-  - `needCode` (เกิดได้เฉพาะ `/pin/central` · `/pin/hub` ได้ 401 `no_session` → ขอ session ใหม่เองเงียบๆ แล้วส่งคิวต่อ) → StartScreen แบบซ่อนสาขา/ทีม/ชื่อ (เครื่องจำแล้ว) พร้อมข้อความ "รหัสพื้นที่เปลี่ยนแล้ว — มีงานรอส่ง N งาน ใส่รหัสใหม่เพื่อส่งต่อ"
+  - `needCode` (เกิดได้เฉพาะ `/pin/central` · `/pin/hub` ได้ 401 `no_session` → ขอ session ใหม่เองเงียบๆ แล้วส่งคิวต่อ) → StartScreen แบบซ่อนทีม/ชื่อ (เครื่องจำแล้ว) พร้อมข้อความ "รหัสพื้นที่เปลี่ยนแล้ว — มีงานรอส่ง N งาน ใส่รหัสใหม่เพื่อส่งต่อ"
 
 - [ ] **Step 1: เขียน e2e ที่ต้องล้ม:**
   - ไหลครบ start → home → job → home ด้วย API จำลอง (เห็นแถบ "ส่งแล้ว ✓ ล็อกเครื่องได้") → mock ได้ POST pin 1 ครั้ง ข้อมูล `contract_no:'CT26-0001234'`, `team_code:'C'`
   - geolocation ถูกปฏิเสธ → ยังกดยืนยันได้หลังลากหมุด · payload `lat` ไม่ null และ `dragged:true`
   - ออฟไลน์ (`context.setOffline(true)`) → home แสดงแถบ "บันทึกในเครื่องแล้ว" + "รอส่ง 1" · กลับออนไลน์ → ส่งเอง รอส่ง 0
   - API ตอบ 401 `code_changed` → เห็นข้อความรหัสเปลี่ยน + "งานรอส่ง 1 งาน"
-  - ลิงก์ `/pin/hub` → ตัวเลือกสาขามีแค่ 6 สาขา HUB
+  - ลิงก์ `/pin/hub` → ปุ่มสาขาในหน้า "งานนี้" มีแค่ 6 สาขา HUB
+  - งานแรกของเครื่อง + เลขไม่พบในทะเบียน → ปุ่มส่งล็อก บอก "เลือกสาขาของงานนี้ก่อน" · เลือกแล้วส่งได้ · งานถัดไปปุ่มสาขาเลือกค่าเดิมไว้ให้ · เลขพบในทะเบียนสาขาอื่น → ปุ่มสาขาเปลี่ยนตามทะเบียนเอง · ช่างกดเปลี่ยน → เห็นข้อความ "ไม่ตรงทะเบียน · ออฟฟิศจะเห็นป้าย"
 - [ ] **Step 2:** Run `npm run e2e -- tech-flow` → FAIL
 - [ ] **Step 3:** implement ตาม mockup · Tailwind + CSS variable · ไม่ใช้ไลบรารี UI สำเร็จรูป
 - [ ] **Step 4:** Run → PASS · ตรวจด้วยตาในจอมือถือ 375×812 (browser ของแอป Claude)
