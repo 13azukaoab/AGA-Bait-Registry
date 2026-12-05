@@ -32,7 +32,7 @@
 ## Review Focus
 
 1. **ส่งซ้ำ / สองเครื่องปักสัญญาเดียวกัน** — เน็ตหลุดแล้วส่งซ้ำต้องได้หมุดเดียว (client_uuid) · สองเครื่องปักเลขเดียวกัน = 2 หมุด pending ผู้ตรวจเห็นทั้งคู่ อนุมัติตัวหนึ่งแล้วอีกตัวไม่หายเงียบ (Task 4, 6, 8)
-2. **รหัสพื้นที่ถูกเปลี่ยนตอนช่างมีงานค้างในคิวออฟไลน์** — คิวต้องไม่หาย แอปขอรหัสใหม่แล้วส่งต่อ (Task 5, 9)
+2. **รหัสพื้นที่ (ลิงก์ส่วนกลาง) ถูกเปลี่ยนตอนช่างมีงานค้างในคิวออฟไลน์** — คิวต้องไม่หาย แอปขอรหัสใหม่แล้วส่งต่อ (Task 5, 9)
 3. **ปิด GPS / ไม่อนุญาตตำแหน่ง / ในอาคารไม่มีสัญญาณ** — ช่างยังลากหมุดบนแผนที่ได้ หมุดติดธง ไม่ค้างหน้าจอ (Task 9, 10)
 4. **เลข CT พิมพ์/อ่านเพี้ยน** — ช่องว่าง ตัวเล็ก เลขไทย ตัว O แทนเลข 0 ขีดยาว ต้องปรับเป็นรูปแบบเดียวก่อนค้น · รูปแบบผิดแบบ `CT25-0001234-1` ต้องติดธงไม่ใช่ถูกตัดทิ้ง (Task 4)
 5. **อัปรูปสำเร็จแต่ส่งหมุดไม่สำเร็จ (หรือกลับกัน)** — คิวส่งรูปก่อนแล้วค่อยส่งหมุด · server ตรวจว่ารูปมีจริง ไม่มี = ติดธง `photo_missing` ไม่ปฏิเสธหมุด (Task 6, 9)
@@ -150,7 +150,7 @@ e2e/          tech-flow.spec.ts review-flow.spec.ts
 **Interfaces:**
 - Produces ตาราง (ตาม spec §13 + การตัดสินของแผนนี้):
   - `areas(code text pk check in ('central','hub_phuket','hub_khonkaen'), name text, link_group text)`
-  - `link_groups(code text pk check in ('central','hub'), access_code_hash text, code_rotated_at timestamptz)`
+  - `link_groups(code text pk check in ('central','hub'), access_code_hash text null, code_rotated_at timestamptz)` · `access_code_hash is null` = ลิงก์นี้ไม่ต้องใส่รหัส · seed: `hub` = null (เจ้าของตัดสิน 5 ธ.ค.)
   - `branches(id uuid pk, area_code text fk, name text unique)`
   - `reference_contracts(contract_no text pk, pc_no text, area_code, branch_id fk, customer_name text, service_address text, tier text check in ('S','M','L','XL','XXL'), term_months smallint, sale_type text, start_date date, end_date date, status text check in ('active','ended','cancelled'), renewed_to_contract_no text, ref_lat float8, ref_lng float8, ref_precision text, source text check in ('registry','excel'), imported_at timestamptz)` — **ไม่มีคอลัมน์ราคา/โทร**
   - `pins(...)` ฟิลด์ตาม spec §13 (ตัด `card_expired_stamp` แล้ว) + `flags text[] not null default '{}'` + `card_photo_key`/`house_photo_key` nullable
@@ -222,9 +222,10 @@ e2e/          tech-flow.spec.ts review-flow.spec.ts
   - `requireTechSession(req: Request): Promise<TechSession>` — cookie ไม่มี/ปลอม/หมดอายุ/`rotatedAt` ไม่ตรง `link_groups.code_rotated_at` → throw `HttpError(401, 'code_changed' | 'no_session')`
   - `checkRate(key: string, limit: number, windowSec: number): Promise<void>` — นับในตาราง `rate_limits` · เกิน → `HttpError(429)`
   - ค่าคงที่: ใส่รหัสผิด **5 ครั้ง / 15 นาที / IP** · ค้นเลขสัญญา **60 ครั้ง / ชม. / sid** · อ่านการ์ด **120 / วัน / sid** · ส่งหมุด **200 / วัน / sid** · presign **400 / วัน / sid**
-  - `POST /api/session` body `{group, code}` → 200 + `Set-Cookie: pin_session=…; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=7776000`
+  - **ลิงก์ที่ไม่มีรหัส (`hub` · `access_code_hash is null` · เจ้าของตัดสิน 5 ธ.ค.)** ใช้ด่านแทนรหัส: เปิด session ใหม่ **10 ครั้ง / วัน / IP** · ทุกตัวนับข้างบนนับซ้ำอีกชุดต่อ IP (key `ip:<ip>:…`) ด้วยเพดาน ×3 ของค่าต่อ sid (หลายเครื่องในสาขาเดียวอาจใช้ IP เดียวกัน) · เกินอันใดอันหนึ่ง → 429 · `requireTechSession` ไม่เช็ก `code_rotated_at` ของลิงก์ที่ไม่มีรหัส
+  - `POST /api/session` body `{group, code?}` (ลิงก์ไม่มีรหัส: ไม่ต้องส่ง `code`) → 200 + `Set-Cookie: pin_session=…; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=7776000`
 
-- [ ] **Step 1: test ที่ต้องล้ม:** รหัสถูก → cookie อ่านกลับได้ group ตรง · รหัสผิด → 401 · ผิดครั้งที่ 6 ใน 15 นาที → 429 · cookie ที่แก้ 1 ตัวอักษร → `readSession` = null · เปลี่ยน `code_rotated_at` แล้วเรียก `requireTechSession` → 401 `code_changed` · `exp` ผ่านไปแล้ว → null
+- [ ] **Step 1: test ที่ต้องล้ม:** รหัสถูก → cookie อ่านกลับได้ group ตรง · รหัสผิด → 401 · ผิดครั้งที่ 6 ใน 15 นาที → 429 · cookie ที่แก้ 1 ตัวอักษร → `readSession` = null · เปลี่ยน `code_rotated_at` แล้วเรียก `requireTechSession` → 401 `code_changed` · `exp` ผ่านไปแล้ว → null · `hub` ไม่ส่ง `code` → 200 · `hub` เปิด session ครั้งที่ 11 ใน 1 วันจาก IP เดียว → 429 · `central` ไม่ส่ง `code` → 401 · ค้นเลขสัญญาจาก `hub` หลาย sid แต่ IP เดียวเกินเพดานต่อ IP → 429
 - [ ] **Step 2:** Run → FAIL
 - [ ] **Step 3:** implement · `supabaseAdmin()` ใช้ service role เฉพาะฝั่ง server (`import 'server-only'`)
 - [ ] **Step 4:** Run → PASS
@@ -304,10 +305,10 @@ e2e/          tech-flow.spec.ts review-flow.spec.ts
   - `requireReviewer(req): Promise<{ userId; role: 'reviewer'|'owner' }>` — อ่าน session Supabase จาก cookie (`@supabase/ssr`) แล้วเช็กแถว `reviewers`
   - `GET /api/review/photo?key=` → 302 ไป signed GET อายุ 300 วิ · ตรวจว่า key เป็นของหมุดที่ผู้ตรวจคนนี้มีสิทธิ์ (ผ่าน RLS query `pins`)
   - `GET /api/review/export?format=csv|json&area=` → เฉพาะ `status='approved'` ในขอบเขตผู้ตรวจ
-  - `POST /api/owner/rotate-code` `{group, newCode}` (เฉพาะ `role='owner'` · รหัส ≥ 6 ตัว) → อัปเดต hash + `code_rotated_at = now()` → session ช่างเดิมทุกเครื่องได้ 401 `code_changed`
+  - `POST /api/owner/rotate-code` `{group, newCode}` (เฉพาะ `role='owner'` · รหัส ≥ 6 ตัว · **รับเฉพาะ `group='central'`** · `hub` → 400 `no_code_link` เพราะลิงก์ HUB ไม่มีรหัส 5 ธ.ค.) → อัปเดต hash + `code_rotated_at = now()` → session ช่างเดิมทุกเครื่องได้ 401 `code_changed`
   - ปุ่ม "ถูกต้องทั้งหมดที่เลือก" = เรียก `review_pin` ทีละหมุด (FE วนเรียก · สูงสุด 50 ต่อครั้ง) — ไม่ทำ RPC แบบกลุ่มในรอบนี้
 
-- [ ] **Step 1: test ที่ต้องล้ม:** คนที่ไม่อยู่ใน `reviewers` เรียก export → 403 · reviewer (ไม่ใช่ owner) เรียก rotate-code → 403 · owner rotate แล้ว `requireTechSession` cookie เก่า → 401 `code_changed` · photo key ของหมุดนอกขอบเขต → 404 · export csv มีเฉพาะ approved และ header ตาม Task 4
+- [ ] **Step 1: test ที่ต้องล้ม:** คนที่ไม่อยู่ใน `reviewers` เรียก export → 403 · reviewer (ไม่ใช่ owner) เรียก rotate-code → 403 · owner rotate แล้ว `requireTechSession` cookie เก่า → 401 `code_changed` · rotate `group='hub'` → 400 · photo key ของหมุดนอกขอบเขต → 404 · export csv มีเฉพาะ approved และ header ตาม Task 4
 - [ ] **Step 2:** Run → FAIL
 - [ ] **Step 3:** implement
 - [ ] **Step 4:** Run → PASS · `supabase test db` → PASS
@@ -355,7 +356,7 @@ e2e/          tech-flow.spec.ts review-flow.spec.ts
 **Interfaces:**
 - Consumes: Task 9 ทั้งหมด · endpoint ตาม `api.ts`
 - Produces: หน้าจอตาม mockup แท็บ 2 (`docs/mockup/pin-checkin.html` · `data-s` start, home, job) — **เจ้าของสั่ง 5 ธ.ค.: หน้าน้อยที่สุด** · ต่องานใช้ 2 หน้า (home → job → home)
-  - **StartScreen** (ครั้งแรก): รหัสพื้นที่ + สาขา (เฉพาะสาขาของกลุ่มลิงก์) + ทีม A–O, Z + ชื่อ ในหน้าเดียว · แก้สาขา/ทีม/ชื่อได้มุมขวาบนของ home (เปิด StartScreen แบบไม่ถามรหัส)
+  - **StartScreen** (ครั้งแรก): รหัสพื้นที่ (**เฉพาะ `/pin/central`** · `/pin/hub` ไม่มีช่องรหัส เรียก `POST /api/session {group:'hub'}` ตอนกดเริ่มใช้งาน) + สาขา (เฉพาะสาขาของกลุ่มลิงก์) + ทีม A–O, Z + ชื่อ ในหน้าเดียว · แก้สาขา/ทีม/ชื่อได้มุมขวาบนของ home (เปิด StartScreen แบบไม่ถามรหัส)
   - **GPS:** `startGpsSession()` ตอนเปิด JobScreen (= ตอนกดถ่ายการ์ด) · ป้าย GPS มุมขวาบนของ JobScreen แสดงค่าดีที่สุดตลอด · `house_lat/lng` = `best()` ตอนถ่ายรูปหน้าบ้าน · PinSection ใช้ `waitForGood()` · `stop()` ตอนยืนยันหมุด/ปิดงาน (✕)/unmount
   - **HomeScreen:** ปุ่มใหญ่ถ่ายการ์ด (`<input type="file" accept="image/*" capture="environment">`) · แถบ "สาขา … ปักแล้ว N / M" · รายการรอส่ง N + ส่งแล้วจาก `listSent()`
   - **JobScreen แบบ B-เล็ก** (เจ้าของเลือกแบบ B 5 ธ.ค. + ขอแผนที่เล็กลง · mockup ปุ่ม "แบบ B-เล็ก"): แผนที่ดาวเทียมด้านบน ~35% ของจอ (ไม่อยู่ในส่วนเลื่อน · แถบสถานะ GPS ซ้อนบนแผนที่ 1 บรรทัด) · ใต้แผนที่เป็นแผ่นข้อมูลเลื่อนได้ ①การ์ด ②หน้าบ้าน · ปุ่มล่างจอ "📍 ไปปักหมุด (แผนที่เต็มจอ)" และปุ่ม ⤢ บนแผนที่ → **โหมดแผนที่เต็มจอ** (map DOM เดิมจาก `getMap` ไม่สร้างใหม่) มีปุ่ม "← กลับ" + **"ยืนยันหมุดนี้ + ส่ง"** · ยืนยันได้เมื่อมีเลขสัญญา + (รูปหน้าบ้าน หรือเหตุผลข้าม) + หมุด · ข้อที่ขาด → ออกจากเต็มจอ เลื่อนแผ่นไปส่วนนั้นพร้อมกรอบเหลือง · ไม่มี GPS → ปุ่มยืนยันล็อกจนลากหมุด · ปุ่ม back ของ Android ในเต็มจอ = กลับแผ่นข้อมูล (ไม่ออกจากงาน)
@@ -363,7 +364,7 @@ e2e/          tech-flow.spec.ts review-flow.spec.ts
   - ②หน้าบ้าน: ช่องแตะเพื่อเปิดกล้อง (`capture="environment"`) · ข้าม = ต้องเลือกเหตุผล (`ลูกค้าไม่อนุญาต` · `ไม่มีหน้าบ้าน/อยู่ในอาคาร` · `อื่นๆ`)
   - ③หมุด (ในโหมดเต็มจอ): แผนที่ (getMap) + วงความคลาดเคลื่อน · > 50 ม. หรือไม่มี GPS → แถบเหลือง "ลองออกไปที่โล่ง หรือลากหมุดไปวางบนตัวอาคาร" · ไม่มี GPS → ศูนย์กลางแผนที่ = พิกัดอ้างอิง (ถ้ามี) ไม่งั้นสาขา · ห่างพิกัดอ้างอิง > 3 กม. → ยืนยันอีกครั้ง
   - กดยืนยัน → enqueue แล้ว `runSender()` ทันที → **กลับ HomeScreen** (ไม่มีหน้า "บันทึกแล้ว" แยก) · server รับครบ → แถบเขียวบนสุด **"ส่งแล้ว ✓ ล็อกเครื่องได้"** · ยังไม่ครบ → แถบเหลือง "บันทึกในเครื่องแล้ว · ล็อกเครื่องได้ — จะส่งให้เองเมื่อเปิดแอปครั้งหน้า"
-  - `needCode` → StartScreen แบบซ่อนสาขา/ทีม/ชื่อ (เครื่องจำแล้ว) พร้อมข้อความ "รหัสพื้นที่เปลี่ยนแล้ว — มีงานรอส่ง N งาน ใส่รหัสใหม่เพื่อส่งต่อ"
+  - `needCode` (เกิดได้เฉพาะ `/pin/central` · `/pin/hub` ได้ 401 `no_session` → ขอ session ใหม่เองเงียบๆ แล้วส่งคิวต่อ) → StartScreen แบบซ่อนสาขา/ทีม/ชื่อ (เครื่องจำแล้ว) พร้อมข้อความ "รหัสพื้นที่เปลี่ยนแล้ว — มีงานรอส่ง N งาน ใส่รหัสใหม่เพื่อส่งต่อ"
 
 - [ ] **Step 1: เขียน e2e ที่ต้องล้ม:**
   - ไหลครบ start → home → job → home ด้วย API จำลอง (เห็นแถบ "ส่งแล้ว ✓ ล็อกเครื่องได้") → mock ได้ POST pin 1 ครั้ง ข้อมูล `contract_no:'CT26-0001234'`, `team_code:'C'`
@@ -389,7 +390,7 @@ e2e/          tech-flow.spec.ts review-flow.spec.ts
   - ปุ่ม ถูกต้อง · แก้เลขสัญญา/ย้ายหมุด · ปฏิเสธ (ต้องใส่เหตุผล)
   - **ถูกต้องทีละหลายหมุด:** เลือกได้เฉพาะหมุดที่ `flags` ว่าง · สูงสุด 50
   - ปุ่มส่งออก CSV/JSON
-  - ปุ่ม "🔑 เปลี่ยนรหัสพื้นที่" ในแถบตัวกรองของหน้าตรวจ (เห็นเฉพาะ owner) → dialog เปลี่ยนรหัส central / hub · ไม่มีหน้า `/owner` แยก (เจ้าของสั่ง 5 ธ.ค.: หน้าน้อยที่สุด) · ออฟฟิศมี 2 หน้า: login + review
+  - ปุ่ม "🔑 เปลี่ยนรหัสพื้นที่" ในแถบตัวกรองของหน้าตรวจ (เห็นเฉพาะ owner) → dialog เปลี่ยนรหัส**ลิงก์ส่วนกลางเท่านั้น** (ลิงก์ HUB ไม่มีรหัส 5 ธ.ค.) · ไม่มีหน้า `/owner` แยก (เจ้าของสั่ง 5 ธ.ค.: หน้าน้อยที่สุด) · ออฟฟิศมี 2 หน้า: login + review
 
 - [ ] **Step 1: e2e ที่ต้องล้ม:** login (ผู้ใช้ทดสอบใน Supabase local) → เห็นหมุด pending · กดถูกต้อง → หายจากตัวกรอง "รอตรวจ" · ปฏิเสธไม่ใส่เหตุผล → ปุ่มกดไม่ได้ · bulk เลือกหมุดที่มีธงไม่ได้ · export ได้ไฟล์ขึ้นต้น BOM
 - [ ] **Step 2:** Run → FAIL
@@ -485,9 +486,9 @@ e2e/          tech-flow.spec.ts review-flow.spec.ts
 - Create: `docs/tech-guide.md` (1 หน้า · พิมพ์/ส่งรูปได้), `docs/reviewer-guide.md`, `docs/line-announcement.md`
 - Modify: `docs/setup.md` (ต่อจาก INFRA)
 
-- [ ] **Step 1:** คู่มือช่าง: เปิดลิงก์ + ติดตั้งลงจอ (Android Chrome "เพิ่มไปยังหน้าจอหลัก") · ใส่รหัส · **ปักตอนมาถึง ก่อนเริ่มงาน** · ถ่ายการ์ดยังไง (วางราบ แสงพอ เห็นหัวการ์ดครบ) · ยืนตรงไหนตอนปัก (หน้าประตูทางเข้า) · GPS ไม่ดีทำยังไง · ไม่มีเน็ตทำยังไง · **ห้ามล้างข้อมูลเบราว์เซอร์ก่อน "รอส่ง 0"** · รหัสเปลี่ยนทำยังไง
+- [ ] **Step 1:** คู่มือช่าง: เปิดลิงก์ + ติดตั้งลงจอ (Android Chrome "เพิ่มไปยังหน้าจอหลัก") · ใส่รหัส (ลิงก์ส่วนกลาง · ลิงก์ HUB ไม่มี) · **ปักตอนมาถึง ก่อนเริ่มงาน** · ถ่ายการ์ดยังไง (วางราบ แสงพอ เห็นหัวการ์ดครบ) · ยืนตรงไหนตอนปัก (หน้าประตูทางเข้า) · GPS ไม่ดีทำยังไง · ไม่มีเน็ตทำยังไง · **ห้ามล้างข้อมูลเบราว์เซอร์ก่อน "รอส่ง 0"** · รหัสเปลี่ยนทำยังไง (ลิงก์ส่วนกลาง)
 - [ ] **Step 2:** คู่มือผู้ตรวจ: ความหมายป้ายธงทุกตัว (`PinFlag`) · เมื่อไหร่กดถูกต้อง/แก้/ปฏิเสธ · ถูกต้องทีละหลายหมุด · ส่งออก · เปลี่ยนรหัส
-- [ ] **Step 3:** ข้อความประกาศ LINE: ลิงก์ + `<รหัส>` เป็นที่ว่างให้เจ้าของเติมเอง · ย้ำ "ห้ามส่งต่อนอกกลุ่ม"
+- [ ] **Step 3:** ข้อความประกาศ LINE: ลิงก์ส่วนกลาง + `<รหัส>` เป็นที่ว่างให้เจ้าของเติมเอง · ลิงก์ HUB ส่งแค่ลิงก์ · ย้ำ "ห้ามส่งต่อนอกกลุ่ม"
 - [ ] **Step 4:** ให้ HQ ตรวจภาษา · Commit `docs: tech and reviewer guides`
 
 ---
@@ -500,7 +501,7 @@ e2e/          tech-flow.spec.ts review-flow.spec.ts
 - [ ] **Step 2:** ตรวจความปลอดภัยบน cloud: anon key `GET /rest/v1/pins` → 0 แถว/401 · `GET /rest/v1/reference_contracts` → 0 แถว/401 · URL รูป R2 ไม่ลงลายเซ็น → 403 · Maps key จากโดเมนอื่น → ถูกปฏิเสธ · โควตารายวัน + budget alert ตั้งแล้ว
 - [ ] **Step 3:** golden set: ตัวที่เจ้าของเลือก `ctExact ≥ 0.95` — **ไม่ถึง = ไม่ปล่อย** (เจ้าของตัดสิน 3 ธ.ค.) แจ้งเจ้าของทันที
 - [ ] **Step 4:** ทดสอบหน้างาน 1–2 ทีม: วัดเวลาต่องาน (เป้า ~45 วิ · เกิน 60 วิ = แก้ก่อนปล่อย) · ทดสอบออฟไลน์จริง 1 งาน · ผู้ตรวจ (เจ้าของ) ตรวจหมุดทดสอบครบวงจร + ส่งออก
-- [ ] **Step 5:** เจ้าของตั้งรหัสจริง 2 ชุดด้วยปุ่ม "🔑 เปลี่ยนรหัสพื้นที่" ในหน้าตรวจ → ประกาศ LINE (Task 16) → ปล่อย D4 12:00
+- [ ] **Step 5:** เจ้าของตั้งรหัสจริงของลิงก์ส่วนกลาง (1 ชุด · HUB ไม่มีรหัส) ด้วยปุ่ม "🔑 เปลี่ยนรหัสพื้นที่" ในหน้าตรวจ → ประกาศ LINE (Task 16) → ปล่อย D4 12:00
 - [ ] **Step 6:** push / merge ทุก branch เมื่อเจ้าของยืนยันเท่านั้น · อัปเดต `task.md`
 
 **ถ้าไม่ทัน ตัดตามลำดับ (spec §16):** แถบความคืบหน้า (Task 6 progress + ขั้น 3) → เตือนระยะห่าง (`far_from_reference`) → ปุ่มส่งออก (ใช้สคริปต์แทน) · **ห้ามตัด:** รหัสพื้นที่/สิทธิ์ (Task 3, 5), คิวออฟไลน์ (Task 9), หน้าตรวจขั้นพื้นฐาน (Task 8, 11)
