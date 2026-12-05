@@ -146,6 +146,8 @@ e2e/          tech-flow.spec.ts review-flow.spec.ts
 - Create: `supabase/migrations/20261204000100_core.sql`, `supabase/migrations/20261204000200_rls.sql`, `supabase/migrations/20261204000300_review_fn.sql`, `supabase/seed.sql` (areas + link_groups แบบไม่มีรหัสจริง)
 - Test: `supabase/tests/rls.test.sql`, `supabase/tests/review_fn.test.sql`
 
+> **ค่าโปรเจกต์ cloud (เจ้าของสร้าง 5 ธ.ค.):** ปิด "Grant API access to new tables automatically" · เปิด "Enable RLS on new tables automatically" → migration ต้องเขียน `grant` ให้ `anon`/`authenticated`/`service_role` เองทุกตารางและทุก function ที่ API ใช้ (ไม่เขียน = API มองไม่เห็นตาราง) · ใน pgTAP ทดสอบด้วยว่า `anon` อ่านตารางข้อมูลลูกค้าไม่ได้
+
 **Interfaces:**
 - Produces ตาราง (ตาม spec §13 + การตัดสินของแผนนี้):
   - `areas(code text pk check in ('central','hub_phuket','hub_khonkaen'), name text, link_group text)`
