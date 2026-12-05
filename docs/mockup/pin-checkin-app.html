@@ -335,14 +335,13 @@ label.f{display:block;font-size:13.5px;color:var(--fg-muted);margin:12px 0 5px}
 <!-- ============ ออฟฟิศ 1: login ============ -->
 <section class="scr" id="s-login">
   <div class="bd" style="max-width:420px;margin:0 auto;width:100%;padding-top:48px">
-    <div style="text-align:center;margin-bottom:18px"><div style="font-size:40px">🗂️</div><div style="font-size:20px;font-weight:700">หน้าตรวจหมุด · AGA</div><div style="color:var(--fg-muted);font-size:13.5px">สำหรับเจ้าของ (ต่อไป PM / OM)</div></div>
-    <div class="banner ok" style="margin-bottom:14px"><span class="ic">🔑</span><div><b>เข้าด้วยบัญชี Bait Registry</b><small>ใช้อีเมล + รหัสผ่านเดียวกับระบบทะเบียน ไม่ต้องสมัครใหม่</small></div></div>
-    <label class="f" for="lemail">อีเมลบัญชี Bait Registry</label><input class="in" id="lemail" value="reviewer@example.com (สมมติ)" readonly>
+    <div style="text-align:center;margin-bottom:18px"><div style="font-size:40px">🗂️</div><div style="font-size:20px;font-weight:700">หน้าตรวจหมุด · AGA</div><div style="color:var(--fg-muted);font-size:13.5px">เข้าสู่ระบบผู้ตรวจ · รอบแรกเจ้าของคนเดียว</div></div>
+    <label class="f" for="lemail">อีเมล</label><input class="in" id="lemail" value="reviewer@example.com (สมมติ)" readonly>
     <label class="f" for="lrole">เข้าแบบ (ทดลอง)</label>
     <select class="in" id="lrole"><option value="reviewer">ผู้ตรวจ (PM / OM)</option><option value="owner">เจ้าของ</option></select>
-    <div class="hint">mockup ไม่มีรหัสผ่าน · ระบบจริงใช้บัญชี Bait Registry (เจ้าของ 5 ธ.ค.) · เข้าได้เฉพาะบัญชีที่ยังใช้งาน + ได้สิทธิ์ตรวจหมุด · บัญชี viewer เข้าไม่ได้</div>
+    <div class="hint">mockup ไม่มีรหัสผ่าน · ระบบจริงใช้บัญชีของระบบปักหมุด (อีเมลเดียวกับ Registry · ยังไม่เชื่อมบัญชี Registry)</div>
     <div style="height:16px"></div>
-    <button class="btn" id="loginbtn">เข้าด้วยบัญชี Bait Registry (ทดลอง)</button>
+    <button class="btn" id="loginbtn">เข้าสู่ระบบผู้ตรวจ (ทดลอง)</button>
     <div style="text-align:center;margin-top:12px"><button class="lnk muted" data-nav="techback">← กลับฝั่งช่าง</button></div>
   </div>
 </section>
