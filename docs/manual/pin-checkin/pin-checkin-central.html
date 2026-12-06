@@ -2,15 +2,15 @@
 <html lang="th">
 <head>
 <meta charset="utf-8">
-<title>คู่มือช่าง · ปักหมุด Check-in · ลิงก์ส่วนกลาง</title>
+<title>คู่มือทีมบริการ · ปักหมุด Check-in · ลิงก์ส่วนกลาง</title>
 <!--
-  คู่มือช่างแบบภาพ (สไตล์ IKEA) — ลิงก์ส่วนกลาง /pin/central
+  คู่มือทีมบริการแบบภาพ (สไตล์ IKEA) — ลิงก์ส่วนกลาง /pin/central
   - ต้นฉบับของ pin-checkin-central-1..3.png · เรนเดอร์ใหม่ด้วย render.mjs (ดู README.md)
   - 1 หน้า = <section class="page"> กว้าง 1080 px · ข้อความใต้ขั้นตอน (.cap) ต้องอยู่ใน 1 บรรทัด (render.mjs ตรวจให้)
   - ข้อมูลในภาพทั้งหมดเป็นข้อมูลสมมติ (รหัส AG-12345 · CT26-1234567 · คุณสมชาย ตัวอย่าง · 123 ถนนตัวอย่าง)
   - สีประกาศที่ :root ที่เดียว (ค่าจาก app/globals.css ของ Registry) · ที่อื่นอ้าง var(--…) เท่านั้น
   - ไอคอนทุกตัววาดด้วย SVG (ไม่ใช้ emoji/สัญลักษณ์พิเศษ กันฟอนต์แตกตอนเรนเดอร์)
-  - ขั้นที่ใช้ร่วมกับชุด HUB (ถ่ายการ์ด → ส่ง → ข้อห้าม) ต้องหน้าตาเหมือน pin-checkin-hub.html ต่างกันแค่เลขขั้น
+  - ขั้นที่ใช้ร่วมกับชุด HUB (ถ่ายการ์ดงาน → ส่ง → ข้อห้าม) ต้องหน้าตาเหมือน pin-checkin-hub.html ต่างกันแค่เลขขั้น
 -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -36,7 +36,7 @@
   --warn-soft: #fbf0db;
   --danger: #c23b2e;
   --danger-soft: #fbe8e5;
-  /* เฉพาะคู่มือ: กระดาษการ์ด (การ์ดจริงสีเหลือง) · พื้นแผนที่ · ฉากหลังมืดของ popup */
+  /* เฉพาะคู่มือ: กระดาษการ์ดงาน (การ์ดงานจริงสีเหลือง) · พื้นแผนที่ · ฉากหลังมืดของ popup */
   --paper: #fbeaa6;
   --map: #b9c9b4;
   --scrim: #17212e;
@@ -161,7 +161,7 @@ svg text { font-family: "Noto Sans Thai", sans-serif; }
       <rect x="18" y="-30" width="11" height="50" rx="2" class="f-bd"/>
       <g transform="translate(22,22) scale(.55)"><use href="#x-badge"/></g>
     </g>
-    <!-- การ์ดสัญญา (ข้อมูลตัวอย่าง) วางเต็มจอ -->
+    <!-- การ์ดงานระบบเหยื่อ (ข้อมูลตัวอย่าง) วางเต็มจอ -->
     <g id="card-screen">
       <rect x="16" y="44" width="208" height="352" class="f-mut"/>
       <rect x="26" y="66" width="188" height="300" rx="3" class="f-paper s-fg" stroke-width="2"/>
@@ -187,7 +187,7 @@ svg text { font-family: "Noto Sans Thai", sans-serif; }
       <text x="184" y="164" text-anchor="middle" font-size="10" font-weight="700" class="t-fg">แก้ตำแหน่ง</text>
       <rect x="26" y="184" width="90" height="74" rx="9" class="f-accs s-acc dash" stroke-width="2"/>
       <use href="#cam-ico" transform="translate(71,210)"/>
-      <text x="71" y="248" text-anchor="middle" font-size="11" font-weight="700" class="t-acc">รูปการ์ด</text>
+      <text x="71" y="248" text-anchor="middle" font-size="11" font-weight="700" class="t-acc">รูปการ์ดงาน</text>
       <rect x="124" y="184" width="90" height="74" rx="9" class="f-accs s-acc dash" stroke-width="2"/>
       <use href="#house-ico" transform="translate(169,210)"/>
       <text x="169" y="248" text-anchor="middle" font-size="11" font-weight="700" class="t-acc">รูปหน้าบ้าน</text>
@@ -211,7 +211,7 @@ svg text { font-family: "Noto Sans Thai", sans-serif; }
     <!-- LINE: ลิงก์ของชุดนี้ -->
     <g id="line-screen">
       <rect x="16" y="44" width="208" height="38" class="f-ok"/>
-      <text x="30" y="69" font-size="15" font-weight="700" class="t-w">กลุ่มช่าง AGA</text>
+      <text x="30" y="69" font-size="15" font-weight="700" class="t-w">กลุ่มทีมบริการ AGA</text>
       <rect x="28" y="100" width="140" height="40" rx="14" class="f-s s-bd" stroke-width="2"/>
       <text x="40" y="125" font-size="13" class="t-mut">ลิงก์งานครับ</text>
       <rect x="28" y="152" width="184" height="76" rx="14" class="f-s s-acc" stroke-width="3"/>
@@ -227,7 +227,7 @@ svg text { font-family: "Noto Sans Thai", sans-serif; }
   <header class="hdr">
     <img src="../../mockup/Logo%20Advance%20Group%20Asia.png" alt="Advance Group Asia (AGA)">
     <div class="ttl">
-      <h1>คู่มือช่าง · ปักหมุด Check-in</h1>
+      <h1>คู่มือทีมบริการ · ปักหมุด Check-in</h1>
       <div class="sub">ลิงก์ <span class="chip">ส่วนกลาง</span> /pin/central</div>
     </div>
     <div class="pg">หน้า 1/3</div>
@@ -377,7 +377,7 @@ svg text { font-family: "Noto Sans Thai", sans-serif; }
     <div class="step wide">
       <div class="num">5</div>
       <svg class="ill" viewBox="0 0 944 360">
-        <!-- ถูก: มือถือขนานกับการ์ด ถ่ายตรงจากด้านบน -->
+        <!-- ถูก: มือถือขนานกับการ์ดงาน ถ่ายตรงจากด้านบน -->
         <g>
           <path class="ln s-acc dash" stroke-width="3" d="M196 128 L136 300 M300 128 L360 300"/>
           <rect x="150" y="104" width="196" height="24" rx="9" class="f-s s-fg" stroke-width="4"/>
@@ -385,7 +385,7 @@ svg text { font-family: "Noto Sans Thai", sans-serif; }
           <rect x="120" y="296" width="256" height="9" rx="2" class="f-paper s-fg" stroke-width="3"/>
           <line x1="70" y1="306" x2="426" y2="306" class="s-fg ln" stroke-width="6"/>
           <use href="#ok-badge" transform="translate(410,110) scale(1.2)"/>
-          <text x="248" y="342" text-anchor="middle" font-size="24" font-weight="700" class="t-ok">ขนานกับการ์ด</text>
+          <text x="248" y="342" text-anchor="middle" font-size="24" font-weight="700" class="t-ok">ขนานกับการ์ดงาน</text>
         </g>
         <!-- ผิด: ถ่ายเอียง -->
         <g>
@@ -404,7 +404,7 @@ svg text { font-family: "Noto Sans Thai", sans-serif; }
         </g>
         <text x="831" y="0" text-anchor="middle" font-size="22" font-weight="800" class="t-acc"><tspan x="831" dy="350">เลขสัญญาต้องชัด</tspan></text>
       </svg>
-      <p class="cap">วางการ์ดราบ ถ่ายตรงจากด้านบน</p>
+      <p class="cap">ถ่ายรูปการ์ดงาน วางราบ ถ่ายตรงจากด้านบน</p>
     </div>
 
     <div class="step">
@@ -447,24 +447,26 @@ svg text { font-family: "Noto Sans Thai", sans-serif; }
           <rect x="94" y="108" width="120" height="38" rx="8" class="f-oks s-ok" stroke-width="2.5"/>
           <text x="154" y="133" text-anchor="middle" font-size="16" font-weight="800" letter-spacing="1.5" class="t-fg">1234567</text>
           <text x="28" y="172" font-size="12" class="t-mut">ชื่อลูกค้า</text>
-          <rect x="26" y="180" width="188" height="38" rx="8" class="f-oks s-ok" stroke-width="2.5"/>
+          <rect x="26" y="180" width="188" height="38" rx="8" class="f-warns s-warn" stroke-width="3"/>
           <text x="38" y="205" font-size="14" font-weight="700" class="t-fg">คุณสมชาย ตัวอย่าง</text>
-          <text x="28" y="244" font-size="12" class="t-mut">ที่อยู่ / สถานที่ทำบริการ</text>
-          <rect x="26" y="252" width="188" height="38" rx="8" class="f-warns s-warn" stroke-width="3"/>
-          <text x="38" y="277" font-size="14" font-weight="700" class="t-fg">123 ถนนตัวอย่าง</text>
-          <rect x="18" y="244" width="204" height="54" rx="12" class="hl"/>
-          <use href="#hand" transform="translate(168,280) scale(.62)"/>
+          <rect x="20" y="176" width="200" height="46" rx="11" class="hl"/>
+          <text x="28" y="250" font-size="11" class="t-mut">สถานที่ทำบริการ (แสดงอย่างเดียว)</text>
+          <rect x="26" y="258" width="188" height="38" rx="8" class="f-s3 s-bd" stroke-width="2"/>
+          <text x="38" y="283" font-size="14" font-weight="700" class="t-mut">123 ถนนตัวอย่าง</text>
+          <use href="#lock-ico" transform="translate(198,276)"/>
         </g>
         <g font-weight="800">
-          <rect x="296" y="92" width="36" height="28" rx="7" class="f-oks s-ok" stroke-width="3"/>
-          <text x="340" y="115" font-size="25" class="t-ok">AI อ่าน</text>
-          <rect x="296" y="168" width="36" height="28" rx="7" class="f-warns s-warn" stroke-width="3"/>
-          <text x="340" y="191" font-size="25" class="t-warn">ดูให้ดี</text>
-          <text x="296" y="226" font-size="17" font-weight="600" class="t-mut">AI ไม่มั่นใจ</text>
-          <text x="296" y="250" font-size="17" font-weight="600" class="t-mut">หรือแก้แล้ว</text>
+          <rect x="296" y="72" width="36" height="28" rx="7" class="f-oks s-ok" stroke-width="3"/>
+          <text x="340" y="95" font-size="25" class="t-ok">AI อ่าน</text>
+          <rect x="296" y="132" width="36" height="28" rx="7" class="f-warns s-warn" stroke-width="3"/>
+          <text x="340" y="155" font-size="25" class="t-warn">ดูให้ดี</text>
+          <text x="296" y="186" font-size="16" font-weight="600" class="t-mut">AI ไม่มั่นใจ/แก้แล้ว</text>
+          <rect x="296" y="222" width="36" height="28" rx="7" class="f-s3 s-bd" stroke-width="3"/>
+          <use href="#lock-ico" transform="translate(314,236) scale(.9)"/>
+          <text x="340" y="245" font-size="25" class="t-mut">แก้ไม่ได้</text>
         </g>
       </svg>
-      <p class="cap">ตรวจ 3 ช่อง ผิดแตะแก้ได้</p>
+      <p class="cap">แก้ได้: เลขสัญญา + ชื่อลูกค้า</p>
     </div>
 
     <div class="step if">
@@ -474,7 +476,7 @@ svg text { font-family: "Noto Sans Thai", sans-serif; }
           <use href="#phone"/>
           <rect x="26" y="56" width="90" height="74" rx="9" class="f-paper s-fg" stroke-width="1.5"/>
           <rect x="26" y="56" width="90" height="74" rx="9" class="f-scrim"/>
-          <text x="71" y="98" text-anchor="middle" font-size="10" font-weight="800" class="t-w">กำลังอ่านการ์ด…</text>
+          <text x="71" y="98" text-anchor="middle" font-size="10" font-weight="800" class="t-w">กำลังอ่านการ์ดงาน…</text>
           <rect x="124" y="56" width="90" height="74" rx="9" class="f-accs s-acc dash" stroke-width="2"/>
           <use href="#house-ico" transform="translate(169,90)"/>
           <rect x="26" y="140" width="188" height="200" rx="9" class="f-s s-bd" stroke-width="1.5"/>
@@ -675,7 +677,7 @@ svg text { font-family: "Noto Sans Thai", sans-serif; }
           <g transform="translate(150,6) scale(.5)">
             <use href="#phone"/>
             <rect x="16" y="44" width="208" height="38" class="f-ok"/>
-            <text x="30" y="69" font-size="15" font-weight="700" class="t-w">กลุ่มช่าง AGA</text>
+            <text x="30" y="69" font-size="15" font-weight="700" class="t-w">กลุ่มทีมบริการ AGA</text>
             <rect x="60" y="110" width="150" height="190" rx="14" class="f-s s-bd" stroke-width="2"/>
             <rect x="74" y="124" width="122" height="162" rx="4" class="f-paper s-fg" stroke-width="2"/>
             <rect x="84" y="140" width="100" height="18" class="f-s s-fg" stroke-width="1.5"/>
@@ -683,7 +685,7 @@ svg text { font-family: "Noto Sans Thai", sans-serif; }
           </g>
           <use href="#x-badge" transform="translate(300,150) scale(1.7)"/>
         </svg>
-        <p class="cap">ห้ามส่งรูปการ์ดใน LINE</p>
+        <p class="cap">ห้ามส่งรูปการ์ดงานใน LINE</p>
       </div>
       <div class="item">
         <svg class="ill" viewBox="0 0 440 230">

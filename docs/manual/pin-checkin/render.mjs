@@ -1,4 +1,4 @@
-// เรนเดอร์คู่มือช่าง (HTML → PNG) ด้วย Playwright (headless Chrome)
+// เรนเดอร์คู่มือทีมบริการ (HTML → PNG) ด้วย Playwright (headless Chrome)
 //
 // วิธีใช้ (รันจากโฟลเดอร์ไหนก็ได้):
 //   node render.mjs <playwright-core-path> [chrome-path]
