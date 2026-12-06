@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ปุ่ม "คู่มือ" แอปทีมบริการ · เทียบ 3 แบบ (mockup)</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
+<!--
+  Mockup: ปุ่ม "คู่มือ" ในแอปทีมบริการ (ระบบปักหมุด Check-in) — เทียบ 3 แบบ A / B / C
+  ข้อมูลทั้งหมดเป็นข้อมูลสมมติ · ไม่มี backend · ไม่ใช่โค้ดจริงของแอป
+  Logic สรุป (ไว้ส่งต่อทีม):
+    - หน้า "เข้าระบบ" กดคู่มือ → เห็นทุกขั้น (6 ภาพ)
+    - หน้า "งานนี้" กดคู่มือ → เห็นเฉพาะขั้นของหน้านี้ (ขั้น 2–5 = 4 ภาพ)
+    - popup เต็มจอ เลื่อนซ้าย-ขวาทีละภาพ: ปัดนิ้ว (scroll-snap) · ปุ่มลูกศร · กดจุด · คีย์ ← → · Esc ปิด
+    - ภาพจริงหมวด 5 ทำ (แบบ IKEA) ขนาด 1080×1350 (4:5) · เก็บใน public/manual/ และโหลดเก็บในเครื่องล่วงหน้า (ใช้ได้ไม่มีเน็ต)
+    - ชั้นซ้อน (z-index): ปุ่มลอยแบบ C 30 < popup คู่มือ 70 < popup "บันทึกเสร็จแล้ว" 85 → popup บันทึกเสร็จอยู่บนสุดเสมอ
+  สี/ฟอนต์: ชุด CSS variable เดียวกับ docs/mockup/pin-checkin-app.html (ธีมสว่าง/มืดตามเครื่อง) · ฟอนต์ Noto Sans Thai
+-->
+<style>
+[hidden]{display:none!important}
+:root{
+  --bg:#eef2f7;--surface:#fff;--surface-2:#f4f7fb;--surface-3:#e9eff6;
+  --fg:#17212e;--fg-muted:#5a6b7e;--fg-faint:#8a98a8;
+  --border:#d8e0ea;--border-strong:#c3cedb;
+  --accent:#1f5fa8;--accent-strong:#164a85;--accent-fg:#fff;--accent-soft:#e6f0fb;
+  --ok:#1a8a5c;--ok-fg:#fff;--ok-soft:#e3f4ec;--warn:#b4740a;--warn-soft:#fbf0db;--danger:#c23b2e;--danger-soft:#fbe8e5;
+  --page:#d9e1ea;--shade:rgba(20,40,70,.18);
+  --sat-ground:#3b4a3a;--sat-ground-2:#4a5745;--sat-tree:#24361f;--sat-road:#8d8f88;--sat-road-line:rgba(255,236,160,.55);
+  --sat-roof:#9a8f82;--sat-roof-2:#b5544a;--sat-roof-3:#c9c7c0;
+  --sat-label:rgba(255,255,255,.92);--sat-label-bg:rgba(0,0,0,.55);--sat-shadow:rgba(0,0,0,.35);
+  --radius:12px;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#0e1621;--surface:#16202c;--surface-2:#1b2733;--surface-3:#222f3d;
+  --fg:#e7eef5;--fg-muted:#9fb0c1;--fg-faint:#718394;--border:#2a3744;--border-strong:#36485a;
+  --accent:#4a90d9;--accent-strong:#6aa6e3;--accent-fg:#0b1420;--accent-soft:#16304a;
+  --ok:#3bb183;--ok-fg:#0b1420;--ok-soft:#133227;--warn:#d99b3e;--warn-soft:#332713;--danger:#e2675b;--danger-soft:#3a1d1a;
+  --page:#070c12;--shade:rgba(0,0,0,.5);
+}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0}
+body{font-family:"Noto Sans Thai",system-ui,sans-serif;background:var(--page);color:var(--fg);line-height:1.5;font-size:15px}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+
+/* ===== โครงหน้า mockup (นอกแอป) ===== */
+.wrap{max-width:1180px;margin:0 auto;padding:16px;display:grid;grid-template-columns:400px 1fr;gap:20px;align-items:start}
+.wrap>*{min-width:0}
+@media (max-width:900px){.wrap{grid-template-columns:minmax(0,1fr);padding:10px}}
+@media (max-width:480px){.wrap{padding:0;gap:0}}
+.pgt{grid-column:1/-1;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.pgt h1{font-size:19px;margin:0}
+.pgt small{color:var(--fg-muted);font-size:13px}
+@media (max-width:480px){.pgt{padding:12px 12px 4px}}
+.ctrl{border:1.5px dashed var(--warn);border-radius:12px;padding:8px 10px;background:var(--warn-soft);margin-bottom:10px}
+@media (max-width:480px){.ctrl{border-radius:0;border-left:0;border-right:0;margin-bottom:0}}
+.ctrl .r1{display:flex;align-items:center;gap:8px;margin-top:6px}
+.ctrl .r1:first-child{margin-top:0}
+.ctrl .r1 b{font-size:13px;color:var(--warn);white-space:nowrap;width:44px;flex:none}
+.seg{display:flex;gap:6px;flex:1}
+.seg button{flex:1;min-height:44px;border:1px solid var(--border);border-radius:10px;background:var(--surface);color:var(--fg);font-weight:700;font-size:14px;cursor:pointer;padding:0 6px}
+.seg button.on{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
+.ctrl small{display:block;color:var(--fg-muted);font-size:12px;margin-top:6px}
+.ctrl .lnk2{min-height:44px;border:1px solid var(--warn);border-radius:10px;background:var(--surface);color:var(--warn);font-weight:600;font-size:13.5px;cursor:pointer;width:100%;margin-top:6px}
+
+/* ===== เฟรมมือถือ ===== */
+.phone{position:relative;width:100%;max-width:400px;height:740px;margin:0 auto;background:var(--bg);border:1px solid var(--border-strong);border-radius:22px;overflow:hidden;box-shadow:0 10px 40px var(--shade);display:flex;flex-direction:column}
+@media (max-width:480px){.phone{max-width:none;border-radius:0;border-left:0;border-right:0;height:100dvh;min-height:600px}}
+.scr{display:none;flex:1;flex-direction:column;min-height:0}
+.scr.on{display:flex}
+.scrl{flex:1;overflow:auto;min-height:0}
+.hd{position:relative;z-index:20;background:var(--surface);border-bottom:1px solid var(--border);padding:8px 8px 8px 12px;display:flex;align-items:center;gap:6px;min-height:56px;flex:none}
+.hd .t{font-weight:700;font-size:16.5px;white-space:nowrap}
+.whob{margin-left:auto;text-align:right;font-size:12.5px;color:var(--accent);line-height:1.3;background:none;border:0;min-height:44px;padding:0 4px;cursor:pointer}
+.whob small{color:var(--fg-muted)}
+.iconbtn{width:44px;height:44px;border:0;background:none;border-radius:10px;font-size:20px;cursor:pointer;color:var(--fg-muted);display:inline-flex;align-items:center;justify-content:center;flex:none}
+.bd{padding:14px 14px 18px}
+.ft{background:var(--surface);border-top:1px solid var(--border);padding:10px 14px 12px;flex:none;position:relative;z-index:20}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:52px;border:0;border-radius:14px;font-size:16.5px;font-weight:700;cursor:pointer;background:var(--accent);color:var(--accent-fg);padding:0 14px}
+.btn.ok{background:var(--ok);color:var(--ok-fg)}
+.btn.sec{background:var(--surface-2);color:var(--fg);border:1px solid var(--border-strong);font-weight:600}
+.btn.big{min-height:62px;font-size:18px}
+label.f{display:block;font-size:13.5px;color:var(--fg-muted);margin:12px 0 5px}
+.hint{font-size:13px;color:var(--fg-muted);margin-top:4px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:12px 14px}
+.in{width:100%;min-height:48px;padding:10px 12px;border:1px solid var(--border-strong);border-radius:12px;font-size:16px;background:var(--surface)}
+.in.ai{border-color:var(--ok);background:var(--ok-soft)}
+.in.low{border-color:var(--warn);background:var(--warn-soft)}
+.empin{display:flex;align-items:stretch;border:1px solid var(--border-strong);border-radius:12px;background:var(--surface);overflow:hidden}
+.empin span{display:flex;align-items:center;padding:0 12px;font-size:20px;font-weight:700;color:var(--fg-muted);background:var(--surface-2);border-right:1px solid var(--border)}
+.empin input{flex:1;min-width:0;min-height:52px;border:0;padding:8px 12px;font-size:22px;letter-spacing:4px;background:transparent;color:var(--fg)}
+.brgl{font-size:12px;color:var(--fg-muted);margin:6px 0 4px}
+.brgrid{display:flex;flex-wrap:wrap;gap:6px}
+.brgrid button{flex:1 1 30%;min-height:52px;padding:0 10px;border-radius:10px;border:1px solid var(--border);background:var(--surface);font-weight:600;cursor:pointer;color:var(--fg-muted);font-size:15px}
+.brgrid button.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+.brbadge{display:flex;align-items:center;gap:8px;border:1px solid var(--border);background:var(--surface-2);border-radius:12px;padding:6px 6px 6px 12px;font-size:15px}
+.brbadge small{color:var(--fg-muted);font-size:12.5px}
+.brbadge .chg{margin-left:auto;min-height:44px;padding:0 12px;border:1px solid var(--border-strong);border-radius:10px;background:var(--surface);font-weight:600;color:var(--accent);cursor:pointer}
+.tg{display:inline-block;font-size:11.5px;font-weight:600;padding:1px 8px;border-radius:99px;margin-left:6px;vertical-align:1px}
+.tg.ai{background:var(--ok-soft);color:var(--ok)}.tg.ed{background:var(--warn-soft);color:var(--warn)}
+.ph2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pbox{width:100%;aspect-ratio:1/1;border:2px dashed var(--accent);border-radius:14px;background:var(--accent-soft);color:var(--accent);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;cursor:pointer;padding:8px;text-align:center;font-size:14.5px;font-weight:600}
+.pbox .ic{font-size:30px;line-height:1.1}
+.pbox small{font-size:12.5px;font-weight:400}
+.gpsb{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700;padding:5px 10px;border-radius:99px;white-space:nowrap;background:var(--ok-soft);color:var(--ok)}
+.gpsb i{width:9px;height:9px;border-radius:50%;background:currentColor;display:inline-block}
+/* แผนที่จำลอง (ย่อจาก pin-checkin-app.html) */
+.map{position:relative;height:170px;overflow:hidden;flex:none;border-bottom:1px solid var(--border-strong);
+  background:radial-gradient(circle at 18% 22%,var(--sat-tree) 0 22px,transparent 23px),radial-gradient(circle at 82% 70%,var(--sat-tree) 0 28px,transparent 29px),repeating-linear-gradient(35deg,var(--sat-ground) 0 9px,var(--sat-ground-2) 9px 13px)}
+.map .road{position:absolute;background:var(--sat-road);box-shadow:0 0 0 1px var(--sat-shadow)}
+.map .roof{position:absolute;background:var(--sat-roof);box-shadow:2px 2px 0 var(--sat-shadow)}
+.map .roof.r2{background-color:var(--sat-roof-2)}.map .roof.r3{background-color:var(--sat-roof-3)}
+.map .pin{position:absolute;left:46%;top:58%;transform:translate(-50%,-100%);font-size:34px;line-height:1}
+.map .gpsb{position:absolute;left:8px;top:8px}
+.map .exp{position:absolute;right:6px;bottom:6px;min-height:44px;border:0;border-radius:10px;background:var(--sat-label-bg);color:var(--sat-label);font-size:13.5px;padding:0 10px;cursor:pointer}
+.map .brand{position:absolute;right:6px;top:6px;font-size:10.5px;background:var(--sat-label-bg);color:var(--sat-label);padding:1px 6px;border-radius:5px}
+
+/* ===== ปุ่มคู่มือ 3 แบบ ===== */
+.hA,.hB,.hC{display:none}
+.phone[data-v="a"] .hA{display:inline-flex}
+.phone[data-v="b"] .hB{display:flex}
+.phone[data-v="c"] .hC{display:flex}
+/* A: ปุ่ม ? กลม มุมขวาบน */
+.hA{width:44px;height:44px;border-radius:50%;border:1.5px solid var(--accent);background:var(--accent-soft);color:var(--accent);font-size:21px;font-weight:700;align-items:center;justify-content:center;cursor:pointer;flex:none;padding:0}
+.hA.corner{position:absolute;top:10px;right:10px;z-index:21}
+/* B: แถบเล็กใต้หัว */
+.hB{width:100%;min-height:44px;align-items:center;gap:8px;border:0;border-bottom:1px solid var(--border);background:var(--accent-soft);color:var(--accent);font-weight:600;font-size:14px;padding:0 12px;cursor:pointer;text-align:left;flex:none}
+.hB .bk{font-size:18px}
+.hB .n{margin-left:auto;font-weight:500;font-size:12.5px;color:var(--fg-muted)}
+.hB .n::after{content:" ›";font-size:16px;color:var(--accent)}
+.hB.inline{border:1px solid var(--accent);border-radius:12px;margin:0 0 12px}
+/* C: ปุ่มลอย ชิดขวา เหนือแถบปุ่มส่ง */
+.hC{position:absolute;right:12px;bottom:96px;z-index:30;min-height:48px;padding:0 16px 0 12px;border-radius:99px;border:1.5px solid var(--accent);background:var(--surface);color:var(--accent);font-weight:700;font-size:15px;align-items:center;gap:6px;cursor:pointer;box-shadow:0 4px 14px var(--shade)}
+
+/* ===== popup คู่มือ (เต็มจอของแอป) ===== */
+.help{position:absolute;inset:0;z-index:70;background:var(--surface);display:flex;flex-direction:column;animation:helpin .18s ease-out}
+@keyframes helpin{from{opacity:0;transform:translateY(12px)}}
+@media (prefers-reduced-motion:reduce){.help{animation:none}}
+.help .hh{display:flex;align-items:center;gap:10px;padding:10px 10px 8px 16px;border-bottom:1px solid var(--border);flex:none}
+.help .hh h2{margin:0;font-size:17px;line-height:1.3}
+.help .hh small{display:block;font-size:12.5px;color:var(--fg-muted);font-weight:500}
+.help .x{margin-left:auto;min-width:76px;min-height:48px;border:1px solid var(--border-strong);border-radius:12px;background:var(--surface-2);font-weight:700;font-size:15px;cursor:pointer;flex:none}
+.help .off{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--ok);background:var(--ok-soft);padding:3px 10px;margin:8px 16px 0;border-radius:99px;align-self:flex-start;font-weight:600}
+.trk{flex:1;min-height:0;display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain}
+.trk::-webkit-scrollbar{display:none}
+.sl{flex:0 0 100%;scroll-snap-align:center;display:flex;flex-direction:column;padding:10px 16px 4px;min-height:0}
+.sl .imgw{flex:1;min-height:0;display:flex;align-items:center;justify-content:center}
+/* ภาพ 4:5 · ย่อตามพื้นที่ แต่คงสัดส่วนเสมอ */
+.ph{position:relative;height:100%;max-height:100%;max-width:100%;aspect-ratio:4/5;border-radius:14px;background:var(--surface-2);border:1px solid var(--border-strong);overflow:hidden;color:var(--fg-muted)}
+.ph .safe{position:absolute;inset:5.93%;border:1.5px dashed var(--warn);border-radius:6px}
+.ph .safe span{position:absolute;top:-1px;right:6px;transform:translateY(-100%);font-size:10px;color:var(--warn);font-weight:600;white-space:nowrap}
+.ph .num{position:absolute;left:9%;top:8%;width:15%;aspect-ratio:1;border-radius:50%;border:2.5px solid var(--fg);color:var(--fg);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:clamp(16px,6cqw,26px)}
+.ph{container-type:inline-size}
+.ph .art{position:absolute;left:12%;right:12%;top:22%;bottom:30%;display:flex;align-items:center;justify-content:center}
+.ph .art svg{width:100%;height:100%}
+.ph .art svg *{vector-effect:non-scaling-stroke}
+.ph .cap{position:absolute;left:9%;right:9%;bottom:9%;font-size:clamp(13px,5cqw,20px);font-weight:700;color:var(--fg);line-height:1.3}
+.ph .tag{position:absolute;left:0;right:0;bottom:0;background:var(--accent);color:var(--accent-fg);font-size:11px;padding:3px 8px;display:flex;justify-content:space-between;gap:6px}
+.ph .tag2{position:absolute;right:8%;top:8.5%;font-size:10.5px;background:var(--warn-soft);color:var(--warn);border:1px solid var(--warn);border-radius:6px;padding:0 6px;font-weight:600}
+.sl .txt{flex:none;padding-top:8px}
+.sl .txt .k{font-size:12.5px;color:var(--accent);font-weight:700}
+.sl .txt b{display:block;font-size:17px;line-height:1.35}
+.sl .txt p{margin:2px 0 0;font-size:14px;color:var(--fg-muted);line-height:1.45}
+.help .nv{flex:none;display:flex;align-items:center;gap:6px;padding:6px 12px 12px;border-top:1px solid var(--border)}
+.nv .ar{width:52px;height:52px;border-radius:14px;border:1px solid var(--border-strong);background:var(--surface-2);font-size:24px;font-weight:700;cursor:pointer;flex:none;color:var(--accent)}
+.nv .ar:disabled{opacity:.35;cursor:default}
+.nv .ar.done{width:auto;padding:0 14px;font-size:15px;background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
+.nv .mid{flex:1;display:flex;flex-direction:column;align-items:center}
+.dots{display:flex;justify-content:center}
+.dots button{width:30px;height:44px;border:0;background:none;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0}
+.dots button i{width:10px;height:10px;border-radius:99px;background:var(--border-strong);transition:width .2s}
+.dots button.on i{width:22px;background:var(--accent)}
+.cnt{font-size:13px;color:var(--fg-muted);font-weight:600;margin-top:-6px}
+
+/* popup บันทึกเสร็จแล้ว (เหมือนแอปจริง) */
+.pop{position:absolute;inset:0;z-index:85;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:20px}
+.pop .pbx{background:var(--surface);width:100%;border-radius:18px;padding:16px;box-shadow:0 10px 30px var(--shade)}
+.dn{text-align:center;border-radius:16px;padding:18px 14px;margin-bottom:12px;border:1.5px solid var(--ok);background:var(--ok-soft)}
+.dn .ic{width:68px;height:68px;border-radius:50%;margin:0 auto 6px;display:flex;align-items:center;justify-content:center;font-size:36px;font-weight:700;background:var(--ok);color:var(--ok-fg)}
+.dn .h{font-size:21px;font-weight:700;color:var(--ok)}
+.dn small{display:block;color:var(--fg-muted);font-size:13px;margin-top:4px}
+
+/* ===== แผงอธิบาย ===== */
+.notes{display:grid;gap:12px}
+@media (max-width:480px){.notes{padding:12px}}
+.nc{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:12px 14px}
+.nc h3{margin:0 0 6px;font-size:15.5px;display:flex;align-items:center;gap:8px}
+.nc h3 .vb{display:inline-flex;width:28px;height:28px;border-radius:8px;background:var(--accent-soft);color:var(--accent);align-items:center;justify-content:center;font-size:14px}
+.nc.sel{border:2px solid var(--accent)}
+.nc ul{margin:4px 0 0;padding-left:20px;font-size:14px}
+.nc li{margin:2px 0}
+.pro{color:var(--ok);font-weight:700}.con{color:var(--danger);font-weight:700}
+.rec{border:2px solid var(--ok);background:var(--ok-soft)}
+.rec h3{color:var(--ok)}
+.spec table{width:100%;border-collapse:collapse;font-size:13.5px}
+.spec th,.spec td{text-align:left;padding:6px 4px;border-bottom:1px solid var(--border);vertical-align:top}
+.spec th{color:var(--fg-muted);font-weight:600;width:34%}
+.spec code{font-size:12.5px;background:var(--surface-3);padding:0 4px;border-radius:4px;word-break:break-all}
+.ofl{border:1.5px dashed var(--ok);background:var(--ok-soft)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="pgt"><h1>ปุ่ม "คู่มือ" แอปทีมบริการ — เทียบ 3 แบบ</h1><small>mockup · ข้อมูลสมมติทั้งหมด · ภาพคู่มือเป็นภาพตัวอย่าง (หมวด 5 ทำภาพจริง)</small></div>
+
+  <div>
+    <div class="ctrl" role="group" aria-label="ตัวสลับของเดโม">
+      <div class="r1"><b>แบบ</b><div class="seg" id="segV"><button data-val="a">A · ปุ่ม ?</button><button data-val="b">B · แถบ</button><button data-val="c">C · ปุ่มลอย</button></div></div>
+      <div class="r1"><b>หน้า</b><div class="seg" id="segP"><button data-val="login">เข้าระบบ</button><button data-val="job">งานนี้</button></div></div>
+      <div class="r1"><b>ลิงก์</b><div class="seg" id="segL"><button data-val="central">ส่วนกลาง</button><button data-val="hub">HUB</button></div></div>
+      <button class="lnk2" id="demoPop">จำลอง popup "บันทึกเสร็จแล้ว" (เช็กว่าไม่ชนกัน)</button>
+      <small>แถบสีเหลืองนี้มีเฉพาะเดโม · แอปจริงไม่มี</small>
+    </div>
+
+    <div class="phone" id="phone" data-v="a">
+      <!-- ===== หน้า 1: เข้าระบบ ===== -->
+      <section class="scr" id="s-login">
+        <button class="hA corner help-open" aria-label="เปิดคู่มือ (ทุกขั้นตอน)">?</button>
+        <div class="scrl">
+          <div class="bd" style="padding-top:24px">
+            <div style="text-align:center;margin-bottom:14px">
+              <div style="font-size:44px;line-height:1.1" aria-hidden="true">📍</div>
+              <div style="font-size:21px;font-weight:700">ปักหมุด Check-in งาน</div>
+              <div style="color:var(--fg-muted);font-size:13.5px" id="linksub"></div>
+            </div>
+            <button class="hB inline help-open"><span class="bk" aria-hidden="true">📖</span>คู่มือ · ดูวิธีใช้ทุกขั้นตอน<span class="n">6 ภาพ</span></button>
+            <div id="blkCentral">
+              <label class="f" for="emp">รหัสพนักงาน</label>
+              <div class="empin"><span>AG-</span><input id="emp" inputmode="numeric" maxlength="5" placeholder="00000" autocomplete="off"></div>
+              <div class="hint">พิมพ์เฉพาะตัวเลข · ทำครั้งเดียว เครื่องจำไว้</div>
+            </div>
+            <div id="blkHub">
+              <label class="f">วันนี้ไปสาขาไหน</label>
+              <div class="brgl">HUB.ภูเก็ต</div>
+              <div class="brgrid"><button class="on">ภูเก็ต</button><button>พังงา</button><button>กระบี่</button></div>
+              <div class="brgl">HUB.ขอนแก่น</div>
+              <div class="brgrid"><button>ขอนแก่น</button><button>โคราช</button><button>อุดรธานี</button></div>
+              <div class="hint">ไม่ต้องใส่รหัสพนักงาน · เลือกครั้งเดียว เครื่องจำไว้</div>
+            </div>
+          </div>
+        </div>
+        <div class="ft"><button class="btn big" id="startbtn">เริ่มใช้งาน</button></div>
+      </section>
+
+      <!-- ===== หน้า 2: งานนี้ ===== -->
+      <section class="scr" id="s-job">
+        <div class="hd">
+          <span class="t">📍 งานนี้</span>
+          <button class="whob" id="whob"></button>
+          <button class="iconbtn" aria-label="ล้างงานนี้ เริ่มใหม่">↺</button>
+          <button class="hA help-open" aria-label="เปิดคู่มือ (ขั้นของหน้านี้)">?</button>
+        </div>
+        <button class="hB help-open"><span class="bk" aria-hidden="true">📖</span>คู่มือ · ดูวิธีใช้หน้านี้<span class="n">4 ภาพ</span></button>
+        <div class="scrl">
+          <div class="map" aria-label="แผนที่จำลอง">
+            <div class="road" style="left:0;right:0;top:96px;height:14px"></div>
+            <div class="road" style="left:58%;top:0;bottom:0;width:12px"></div>
+            <div class="roof" style="left:8%;top:30px;width:52px;height:34px"></div>
+            <div class="roof r3" style="left:30%;top:36px;width:44px;height:50px"></div>
+            <div class="roof r2" style="left:66%;top:26px;width:40px;height:44px"></div>
+            <div class="roof" style="left:34%;top:122px;width:46px;height:36px"></div>
+            <div class="roof r3" style="left:68%;top:124px;width:62px;height:34px"></div>
+            <span class="gpsb"><i></i>GPS ดี ±6 ม.</span>
+            <div class="pin" aria-hidden="true">📍</div>
+            <div class="brand">ภาพดาวเทียม (จำลอง)</div>
+            <button class="exp">✎ แก้ตำแหน่ง</button>
+          </div>
+          <div class="bd">
+            <div class="ph2">
+              <button class="pbox"><span class="ic">🪪</span>ถ่ายการ์ดงาน<small>การ์ดงานระบบเหยื่อ</small></button>
+              <button class="pbox"><span class="ic">🏠</span>ถ่ายรูปหน้าบ้าน<small>หน้าประตูทางเข้าบ้าน</small></button>
+            </div>
+            <div class="card" style="margin-top:8px">
+              <div style="font-weight:700;font-size:16px">ตรวจข้อมูล</div>
+              <label class="f">เลขที่สัญญา <span class="tg ai">อ่านจากการ์ดงาน</span></label>
+              <input class="in ai" value="NP-6701234 (สมมติ)" readonly>
+              <label class="f">ชื่อลูกค้า <span class="tg ed">ควรตรวจ</span></label>
+              <input class="in low" value="คุณตัวอย่าง ก. (สมมติ)" readonly>
+              <div id="jobBranch"></div>
+              <label class="f">สถานที่ทำบริการ</label>
+              <input class="in" value="88/1 หมู่บ้านตัวอย่าง (สมมติ)" readonly>
+            </div>
+          </div>
+        </div>
+        <div class="ft"><button class="btn big ok" id="sendbtn">✓ ตรวจแล้ว ส่ง</button></div>
+      </section>
+
+      <!-- C: ปุ่มลอย (ใช้ร่วม 2 หน้า) -->
+      <button class="hC help-open" id="fab"><span aria-hidden="true">📖</span>คู่มือ</button>
+
+      <!-- popup คู่มือ -->
+      <div class="help" id="help" role="dialog" aria-modal="true" aria-labelledby="helpTitle" hidden>
+        <div class="hh">
+          <div><h2 id="helpTitle">คู่มือ</h2><small id="helpSub"></small></div>
+          <button class="x" id="helpClose" aria-label="ปิดคู่มือ">✕ ปิด</button>
+        </div>
+        <div class="off"><span aria-hidden="true">✓</span>เปิดได้แม้ไม่มีเน็ต · ภาพเก็บในเครื่องแล้ว</div>
+        <div class="trk" id="trk" tabindex="0" aria-label="ภาพคู่มือ ปัดซ้าย-ขวา"></div>
+        <div class="nv">
+          <button class="ar" id="prev" aria-label="ภาพก่อนหน้า">‹</button>
+          <div class="mid"><div class="dots" id="dots"></div><div class="cnt" id="cnt" aria-live="polite"></div></div>
+          <button class="ar" id="next" aria-label="ภาพถัดไป">›</button>
+        </div>
+      </div>
+
+      <!-- popup บันทึกเสร็จแล้ว (จากแอปจริง · ใช้ตรวจการซ้อน) -->
+      <div class="pop" id="pop" role="dialog" aria-modal="true" hidden>
+        <div class="pbx">
+          <div class="dn"><div class="ic">✓</div><div class="h">บันทึกเสร็จแล้ว</div><small>NP-6701234 (สมมติ) · ปิดเองใน 30 วินาที</small></div>
+          <div style="font-size:15px;margin-bottom:12px">ยอดสะสม (สมมติ): ทีม <b>129</b> ราย · สาขา <b>53</b> ราย</div>
+          <button class="btn" id="popOk">ตกลง</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== แผงอธิบาย ===== -->
+  <div class="notes">
+    <div class="nc" data-card="a">
+      <h3><span class="vb">A</span>ปุ่ม "?" กลม มุมขวาบน</h3>
+      <ul>
+        <li><span class="pro">ข้อดี</span> เล็ก ไม่กินพื้นที่ · ตำแหน่งคุ้นตา (มุมบน) · ไกลจากปุ่มส่งด้านล่าง ไม่มีทางกดพลาด</li>
+        <li><span class="con">ข้อเสีย</span> ไม่มีคำว่า "คู่มือ" คนไม่คุ้นแอปอาจไม่รู้ว่ากดได้ · หัวหน้า "งานนี้" แน่นขึ้น (ชื่อทีม + ↺ + ?) ชื่อยาวอาจโดนตัด</li>
+      </ul>
+    </div>
+    <div class="nc" data-card="b">
+      <h3><span class="vb">B</span>แถบ "คู่มือ" เล็ก ใต้หัว</h3>
+      <ul>
+        <li><span class="pro">ข้อดี</span> มีคำว่า "คู่มือ" + บอกจำนวนภาพ เห็นชัดที่สุด · อยู่ในเนื้อหน้า ไม่ลอยทับอะไร · ไม่ชนปุ่มส่ง/ถ่ายรูป/แผนที่/ป้ายสาขา · popup บันทึกเสร็จบังได้ตามปกติ</li>
+        <li><span class="con">ข้อเสีย</span> กินความสูง 44px ทุกหน้า (แผนที่กับรูปถูกดันลงนิดหน่อย) · ถ้าภายหลังทีมคล่องแล้ว แถบจะกลายเป็นของเกิน (ซ่อนได้ทีหลัง)</li>
+      </ul>
+    </div>
+    <div class="nc" data-card="c">
+      <h3><span class="vb">C</span>ปุ่มลอย "คู่มือ" ชิดขวา เหนือปุ่มส่ง</h3>
+      <ul>
+        <li><span class="pro">ข้อดี</span> มีคำว่า "คู่มือ" · อยู่ใกล้นิ้วโป้ง กดง่ายมือเดียว · ไม่กินความสูงของหน้า</li>
+        <li><span class="con">ข้อเสีย</span> ลอยทับเนื้อหาตอนเลื่อน — เจอจริงในเดโม: หน้า "งานนี้" ลิงก์ HUB ปุ่มลอยทับปุ่ม "เปลี่ยน" สาขาพอดี (ต้องเลื่อนหลบ) · อยู่ใกล้ปุ่ม "✓ ตรวจแล้ว ส่ง" เสี่ยงกดพลาดตอนรีบ · ต้องดูแลชั้นซ้อนกับ popup/แป้นพิมพ์มือถือ</li>
+      </ul>
+    </div>
+    <div class="nc rec">
+      <h3>คำแนะนำ: แบบ B</h3>
+      <div style="font-size:14px">ทีมบริการใช้งานกลางแดด รีบ และหลายคนไม่คุ้นแอป — ปุ่มที่ <b>มีคำว่า "คู่มือ"</b> เห็นแล้วรู้เลยว่ากดได้ และ B เป็นแบบเดียวที่ <b>ไม่ลอยทับอะไรเลย</b> ไกลจากปุ่มส่ง จึงไม่มีโอกาสกดพลาด แลกกับพื้นที่ 44px ที่รับได้ · ถ้าอยากประหยัดพื้นที่ ทางเลือกรองคือ A แต่ใส่คำ "คู่มือ" ใต้เครื่องหมาย ? · <i>เจ้าของเป็นคนเลือก</i></div>
+    </div>
+    <div class="nc spec">
+      <h3>ข้อกำหนดภาพคู่มือ (ส่งหมวด 5)</h3>
+      <table>
+        <tr><th>ขนาด</th><td><b>1080 × 1350 px (สัดส่วน 4:5)</b> ทุกภาพเท่ากัน · แนวตั้ง เต็มจอมือถือพอดีโดยยังเหลือที่ให้ปุ่มเลื่อน/ปิด</td></tr>
+        <tr><th>รูปแบบไฟล์</th><td><b>WebP</b> (คุณภาพ ~80) ใช้ในแอป · เก็บต้นฉบับ <b>PNG</b> ไว้แก้ไข (ไม่ใส่ในแอป)</td></tr>
+        <tr><th>น้ำหนัก</th><td>ไม่เกิน <b>150 KB ต่อภาพ</b> · รวมทั้งชุดไม่เกิน ~1 MB (โหลดเก็บในเครื่องได้เร็วแม้เน็ตช้า)</td></tr>
+        <tr><th>ระยะขอบปลอดภัย</th><td><b>64 px รอบด้าน</b> (≈6% · เส้นประเหลืองในภาพตัวอย่าง) ตัวอักษร/ลูกศร/ตัวเลขขั้นต้องอยู่ด้านใน</td></tr>
+        <tr><th>ตัวอักษรในภาพ</th><td>สูงอย่างน้อย <b>48 px</b> (บนจอจริงเหลือ ~15px) · ฟอนต์ Noto Sans Thai · คำสั้นไม่เกิน 2 บรรทัด · ใช้คำ "ทีมบริการ" "การ์ดงานระบบเหยื่อ" "หน้าประตูทางเข้าบ้าน"</td></tr>
+        <tr><th>สไตล์</th><td>แบบ IKEA: ลายเส้น + เลขขั้นในวงกลมมุมซ้ายบน · พื้นหลังขาว · ไม่ใช้ภาพลูกค้าจริง/เลขสัญญาจริง</td></tr>
+        <tr><th>ชื่อไฟล์</th><td><code>step-1-login-central.webp</code> · <code>step-1-login-hub.webp</code> · <code>step-2-card.webp</code> · <code>step-3-check.webp</code> · <code>step-4-house-pin.webp</code> · <code>step-5-send.webp</code> · <code>step-6-done.webp</code><br><small style="color:var(--fg-muted)">ขั้น 1 มี 2 แบบ เพราะส่วนกลางใส่รหัสพนักงาน / HUB เลือกสาขา</small></td></tr>
+      </table>
+    </div>
+    <div class="nc ofl">
+      <h3>ใช้ได้ไม่มีเน็ต</h3>
+      <div style="font-size:14px">ภาพเก็บใน <code>public/manual/</code> และให้แอปโหลดเก็บในเครื่องล่วงหน้าตอนเปิดแอปครั้งแรก (ตอนนั้นมีเน็ตอยู่แล้ว ตามกติกา "เปิดแอปต้องมีเน็ต") → หน้างานเน็ตหลุดก็เปิดคู่มือได้ · เปลี่ยนภาพเมื่อไรให้เปลี่ยนชื่อรุ่นไฟล์ เพื่อให้เครื่องโหลดภาพใหม่</div>
+    </div>
+    <div class="nc">
+      <h3>ใครเห็นกี่ภาพ</h3>
+      <ul>
+        <li>หน้า <b>เข้าระบบ</b> → ทุกขั้น 6 ภาพ (ขั้น 1 เปลี่ยนตามลิงก์ ส่วนกลาง/HUB)</li>
+        <li>หน้า <b>งานนี้</b> → เฉพาะขั้น 2–5 (4 ภาพ) · ขั้น 6 popup บันทึกเสร็จ ดูได้จากหน้าเข้าระบบ</li>
+        <li>ปิดได้ 3 ทาง: ปุ่ม "✕ ปิด" · ปุ่ม "เข้าใจแล้ว" ที่ภาพสุดท้าย · คีย์ Esc</li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ข้อมูลขั้นตอน (ข้อความสมมติ · ภาพจริงหมวด 5 ทำ) */
+const STEPS={
+  1:{file:{central:'step-1-login-central.webp',hub:'step-1-login-hub.webp'},
+     title:{central:'เข้าระบบด้วยรหัสพนักงาน',hub:'เลือกสาขาที่ไปวันนี้'},
+     desc:{central:'พิมพ์เฉพาะตัวเลขต่อจาก "AG-" แล้วกด "เริ่มใช้งาน" · ทำครั้งเดียว เครื่องจำไว้',hub:'แตะชื่อสาขาที่ไปทำงานวันนี้ แล้วกด "เริ่มใช้งาน" · ไม่ต้องใส่รหัส'},
+     cap:{central:'พิมพ์เลขรหัส ต่อจาก AG-',hub:'แตะสาขาที่ไปวันนี้'}},
+  2:{file:'step-2-card.webp',title:'ถ่ายรูปการ์ดงานระบบเหยื่อ',desc:'กดช่อง "ถ่ายการ์ดงาน" ถ่ายให้เห็นเลขที่สัญญาชัด ไม่มีเงาบัง',cap:'ถ่ายการ์ดงานให้เห็นเลขสัญญา'},
+  3:{file:'step-3-check.webp',title:'ตรวจและแก้ข้อมูล',desc:'ระบบอ่านจากการ์ดงานให้ · ช่องสีเหลือง = ควรตรวจ · แก้ได้ทุกช่อง',cap:'ช่องเหลือง ตรวจให้ถูก'},
+  4:{file:'step-4-house-pin.webp',title:'ถ่ายรูปหน้าบ้าน + ปักหมุด',desc:'ยืนหน้าประตูทางเข้าบ้าน ถ่ายรูป · หมุดขึ้นเองจาก GPS ถ้าไม่ตรงกด "แก้ตำแหน่ง"',cap:'ยืนหน้าประตูทางเข้าบ้าน'},
+  5:{file:'step-5-send.webp',title:'กด "✓ ตรวจแล้ว ส่ง"',desc:'ตรวจครบแล้วกดปุ่มเขียวล่างจอ · เน็ตหลุด ระบบเก็บงานไว้ในเครื่องแล้วส่งให้เอง',cap:'กดปุ่มเขียว ตรวจแล้ว ส่ง'},
+  6:{file:'step-6-done.webp',title:'บันทึกเสร็จแล้ว',desc:'กด "ตกลง" หรือรอปิดเอง 30 วินาที แล้วเริ่มงานถัดไปได้เลย',cap:'ขึ้น "บันทึกเสร็จแล้ว" = เรียบร้อย'}
+};
+/* ลายเส้นตัวอย่างแบบ IKEA (สมมติ) */
+const ART={
+  1:'<rect x="70" y="10" width="60" height="110" rx="8"/><rect x="80" y="45" width="40" height="14" rx="3"/><path d="M84 52h4M92 52h4M100 52h4"/><path d="M150 95c-8-10-20-12-24-4l-10 18"/>',
+  2:'<rect x="40" y="35" width="120" height="70" rx="6"/><path d="M40 52h120M52 70h60M52 84h40"/><rect x="62" y="0" width="76" height="20" rx="4"/><circle cx="100" cy="10" r="5"/>',
+  3:'<rect x="50" y="10" width="100" height="110" rx="8"/><rect x="62" y="30" width="76" height="14" rx="3"/><rect x="62" y="56" width="76" height="14" rx="3" stroke-dasharray="4 3"/><rect x="62" y="82" width="76" height="14" rx="3"/><path d="M150 60l-10 6"/>',
+  4:'<path d="M30 70l70-50 70 50"/><rect x="45" y="70" width="110" height="55"/><rect x="88" y="88" width="24" height="37"/><path d="M100 0c-9 0-15 6-15 14 0 11 15 24 15 24s15-13 15-24c0-8-6-14-15-14z"/>',
+  5:'<rect x="60" y="5" width="80" height="120" rx="10"/><rect x="70" y="92" width="60" height="18" rx="5"/><path d="M88 101l6 5 10-10"/><path d="M160 125c-6-14-18-18-24-10l-6 10"/>',
+  6:'<circle cx="100" cy="62" r="44"/><path d="M80 63l14 13 26-28"/>'
+};
+const $=id=>document.getElementById(id);
+const S={v:'a',page:'login',link:'central',idx:0,steps:[],opener:null};
+
+function seg(id,key){
+  const el=$(id);
+  el.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S[key]=b.dataset.val;render();});
+}
+seg('segV','v');seg('segP','page');seg('segL','link');
+
+function render(){
+  for(const [id,k] of [['segV','v'],['segP','page'],['segL','link']])
+    $(id).querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.val===S[k]));
+  $('phone').dataset.v=S.v;
+  $('s-login').classList.toggle('on',S.page==='login');
+  $('s-job').classList.toggle('on',S.page==='job');
+  const hub=S.link==='hub';
+  $('blkCentral').hidden=hub;$('blkHub').hidden=!hub;
+  $('linksub').innerHTML=hub?'AGA · ลิงก์ <b>HUB</b> · ไม่ต้องใส่รหัส':'AGA · ลิงก์ <b>ส่วนกลาง</b> (สมมติ)';
+  $('whob').innerHTML=hub?'HUB.ภูเก็ต<br><small>สาขาภูเก็ต · ⇄</small>':'ทีม C · ทีมบริการเอ<br><small>AG-10001 (สมมติ) · ⇄</small>';
+  $('jobBranch').innerHTML=hub?'<label class="f">สาขาของงานนี้</label><div class="brbadge">📍 <span>สาขา<b>ภูเก็ต</b> <small>HUB.ภูเก็ต</small></span><button class="chg">เปลี่ยน</button></div>':'';
+  document.querySelectorAll('.nc[data-card]').forEach(c=>c.classList.toggle('sel',c.dataset.card===S.v));
+}
+
+/* ===== popup คู่มือ ===== */
+function pick(v){return typeof v==='object'?v[S.link]:v;}
+function openHelp(opener){
+  S.opener=opener;
+  const all=S.page==='login';
+  S.steps=all?[1,2,3,4,5,6]:[2,3,4,5];
+  $('helpTitle').textContent=all?'คู่มือ · ทุกขั้นตอน':'คู่มือ · หน้างานนี้';
+  $('helpSub').textContent=all?'ตั้งแต่เข้าระบบจนส่งงาน ('+S.steps.length+' ขั้น)':'เฉพาะขั้นของหน้านี้ (ขั้น 2–5)';
+  $('trk').innerHTML=S.steps.map((n,i)=>{const s=STEPS[n];return `
+    <div class="sl" role="group" aria-roledescription="ภาพ" aria-label="${i+1} จาก ${S.steps.length}">
+      <div class="imgw"><div class="ph">
+        <div class="safe"><span>ขอบปลอดภัย 64px</span></div>
+        <div class="num">${n}</div>
+        <div class="tag2">ภาพตัวอย่าง (สมมติ)</div>
+        <div class="art"><svg viewBox="0 0 200 130" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ART[n]}</svg></div>
+        <div class="cap">${pick(s.cap)}</div>
+        <div class="tag"><span>1080×1350 (4:5) · หมวด 5 ทำ</span><span>${pick(s.file)}</span></div>
+      </div></div>
+      <div class="txt"><span class="k">ขั้นที่ ${n} จาก 6</span><b>${pick(s.title)}</b><p>${pick(s.desc)}</p></div>
+    </div>`;}).join('');
+  $('dots').innerHTML=S.steps.map((n,i)=>`<button aria-label="ไปภาพที่ ${i+1} (ขั้น ${n})"><i></i></button>`).join('');
+  $('help').hidden=false;
+  $('trk').scrollLeft=0;S.idx=0;sync();
+  $('helpClose').focus();
+}
+function closeHelp(){$('help').hidden=true;if(S.opener&&S.opener.offsetParent)S.opener.focus();}
+function go(i){
+  i=Math.max(0,Math.min(S.steps.length-1,i));
+  const t=$('trk');
+  t.scrollTo({left:i*t.clientWidth,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});
+  S.idx=i;sync();
+}
+function sync(){
+  const n=S.steps.length,i=S.idx;
+  $('cnt').textContent=(i+1)+' / '+n;
+  $('dots').querySelectorAll('button').forEach((b,k)=>{b.classList.toggle('on',k===i);b.setAttribute('aria-current',k===i?'true':'false');});
+  $('prev').disabled=i===0;
+  const last=i===n-1,nx=$('next');
+  nx.classList.toggle('done',last);nx.textContent=last?'เข้าใจแล้ว':'›';
+  nx.setAttribute('aria-label',last?'เข้าใจแล้ว ปิดคู่มือ':'ภาพถัดไป');
+}
+let st;
+$('trk').addEventListener('scroll',()=>{clearTimeout(st);st=setTimeout(()=>{const t=$('trk');const i=Math.round(t.scrollLeft/t.clientWidth);if(i!==S.idx){S.idx=i;sync();}},60);});
+$('prev').onclick=()=>go(S.idx-1);
+$('next').onclick=()=>S.idx===S.steps.length-1?closeHelp():go(S.idx+1);
+$('dots').addEventListener('click',e=>{const b=e.target.closest('button');if(b)go([...b.parentNode.children].indexOf(b));});
+$('helpClose').onclick=closeHelp;
+document.addEventListener('click',e=>{const b=e.target.closest('.help-open');if(b)openHelp(b);});
+document.addEventListener('keydown',e=>{
+  if($('help').hidden)return;
+  if(e.key==='ArrowRight'){e.preventDefault();go(S.idx+1);}
+  else if(e.key==='ArrowLeft'){e.preventDefault();go(S.idx-1);}
+  else if(e.key==='Escape'){closeHelp();}
+  else if(e.key==='Tab'){ /* กันโฟกัสหลุดออกนอก popup */
+    const f=[...$('help').querySelectorAll('button:not(:disabled),[tabindex="0"]')];
+    const a=f[0],z=f[f.length-1];
+    if(e.shiftKey&&document.activeElement===a){e.preventDefault();z.focus();}
+    else if(!e.shiftKey&&document.activeElement===z){e.preventDefault();a.focus();}
+  }
+});
+window.addEventListener('resize',()=>{if(!$('help').hidden)$('trk').scrollLeft=S.idx*$('trk').clientWidth;});
+
+/* popup บันทึกเสร็จ (เดโม) */
+$('demoPop').onclick=()=>{$('pop').hidden=false;$('popOk').focus();};
+$('popOk').onclick=()=>{$('pop').hidden=true;};
+$('sendbtn').onclick=()=>{$('pop').hidden=false;$('popOk').focus();};
+$('startbtn').onclick=()=>{S.page='job';render();};
+
+render();
+</script>
+</body>
+</html>
