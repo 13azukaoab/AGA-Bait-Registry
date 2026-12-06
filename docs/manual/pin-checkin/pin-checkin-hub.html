@@ -5,8 +5,8 @@
 <title>คู่มือทีมบริการ · ปักหมุด Check-in · ลิงก์ HUB</title>
 <!--
   คู่มือทีมบริการแบบภาพ (สไตล์ IKEA) — ลิงก์ HUB /pin/hub
-  - ต้นฉบับของ pin-checkin-hub-1..3.png · เรนเดอร์ใหม่ด้วย render.mjs (ดู README.md)
-  - 1 หน้า = <section class="page"> กว้าง 1080 px · ข้อความใต้ขั้นตอน (.cap) ต้องอยู่ใน 1 บรรทัด (render.mjs ตรวจให้)
+  - ต้นฉบับของ pin-checkin-hub-1..4.png · เรนเดอร์ใหม่ด้วย render.mjs (ดู README.md)
+  - 1 หน้า = <section class="page"> ขนาดตายตัว 1080×1920 px (9:16 · ทุกหน้าเท่ากัน) · ข้อความใต้ขั้นตอน (.cap) ต้องอยู่ใน 1 บรรทัด (render.mjs ตรวจให้)
   - ข้อมูลในภาพทั้งหมดเป็นข้อมูลสมมติ (CT26-1234567 · คุณสมชาย ตัวอย่าง · 123 ถนนตัวอย่าง)
   - สีประกาศที่ :root ที่เดียว (ค่าจาก app/globals.css ของ Registry) · ที่อื่นอ้าง var(--…) เท่านั้น
   - ไอคอนทุกตัววาดด้วย SVG (ไม่ใช้ emoji/สัญลักษณ์พิเศษ กันฟอนต์แตกตอนเรนเดอร์)
@@ -43,7 +43,8 @@
 }
 * { box-sizing: border-box; margin: 0; padding: 0; }
 body { background: var(--border-strong); font-family: "Noto Sans Thai", sans-serif; color: var(--fg); }
-.page { width: 1080px; background: var(--bg); margin: 0 auto 40px; position: relative; padding-bottom: 34px; overflow: hidden; }
+/* ทุกหน้าขนาดตายตัว 1080×1920 (9:16) · เนื้อหายืดเต็มหน้าด้วย flex/grid */
+.page { width: 1080px; height: 1920px; background: var(--bg); margin: 0 auto 40px; position: relative; padding-bottom: 34px; overflow: hidden; display: flex; flex-direction: column; }
 
 /* หัวกระดาษ */
 .hdr { background: var(--surface); display: flex; align-items: center; gap: 30px; padding: 34px 44px 28px; border-bottom: 8px solid var(--accent); }
@@ -64,24 +65,24 @@ body { background: var(--border-strong); font-family: "Noto Sans Thai", sans-ser
 .chap small { font-size: 28px; color: var(--fg-muted); font-weight: 600; }
 
 /* ขั้นตอน */
-.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; padding: 0 44px; }
-.step { background: var(--surface); border: 3px solid var(--border); border-radius: 26px; padding: 20px 22px 24px; position: relative; }
+.grid { display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: 1fr; gap: 28px; padding: 0 44px; flex: 1 1 auto; min-height: 0; }
+.step { background: var(--surface); border: 3px solid var(--border); border-radius: 26px; padding: 20px 22px 24px; position: relative; display: flex; flex-direction: column; min-height: 0; }
 .step.wide { grid-column: 1 / -1; }
 .num { position: absolute; top: 12px; left: 24px; font-size: 112px; font-weight: 800; line-height: 1; color: var(--fg); }
 .step.if { background: var(--warn-soft); border-color: var(--warn); }
 .iftag { position: absolute; top: 20px; left: 22px; background: var(--warn); color: var(--accent-fg); font-size: 34px; font-weight: 800; border-radius: 14px; padding: 0 18px 4px; }
-.ill { display: block; width: 100%; height: auto; }
+.ill { display: block; width: 100%; flex: 1 1 auto; min-height: 0; height: auto; }
 .cap { font-size: 36px; font-weight: 700; line-height: 1.4; text-align: center; margin-top: 10px; }
 
 /* กล่องข้อห้าม */
-.ban { margin: 30px 44px 0; border: 6px solid var(--danger); background: var(--danger-soft); border-radius: 26px; padding: 20px 26px 26px; }
+.ban { margin: 28px 44px 0; flex: 0 0 auto; border: 6px solid var(--danger); background: var(--danger-soft); border-radius: 26px; padding: 20px 26px 26px; }
 .ban h2 { display: flex; align-items: center; gap: 16px; font-size: 44px; font-weight: 800; color: var(--danger); }
 .ban .items { display: grid; grid-template-columns: 1fr; gap: 18px; margin-top: 14px; }
 .ban .item { background: var(--surface); border-radius: 20px; padding: 10px 24px 10px 10px; display: flex; align-items: center; gap: 20px; }
 .ban .item .ill { width: 330px; flex: none; }
 .ban .cap { color: var(--danger); font-size: 38px; text-align: left; margin: 0; }
 
-.foot { margin: 26px 44px 0; font-size: 22px; color: var(--fg-muted); display: flex; justify-content: space-between; }
+.foot { margin: auto 44px 0; padding-top: 26px; font-size: 22px; color: var(--fg-muted); display: flex; justify-content: space-between; }
 
 /* สี SVG (อ้างตัวแปรเท่านั้น) */
 svg text { font-family: "Noto Sans Thai", sans-serif; }
@@ -230,12 +231,12 @@ svg text { font-family: "Noto Sans Thai", sans-serif; }
       <h1>คู่มือทีมบริการ · ปักหมุด Check-in</h1>
       <div class="sub">ลิงก์ <span class="chip">HUB</span> /pin/hub</div>
     </div>
-    <div class="pg">หน้า 1/3</div>
+    <div class="pg">หน้า 1/4</div>
   </header>
 
   <div class="chap"><b>A</b>เข้าระบบ <small>ทำครั้งแรกครั้งเดียว</small></div>
   <div class="grid">
-    <div class="step">
+    <div class="step wide">
       <div class="num">1</div>
       <svg class="ill" viewBox="0 0 434 360">
         <g transform="translate(140,4) scale(.74)">
@@ -247,7 +248,7 @@ svg text { font-family: "Noto Sans Thai", sans-serif; }
       <p class="cap">แตะลิงก์ในกลุ่ม LINE</p>
     </div>
 
-    <div class="step">
+    <div class="step wide">
       <div class="num">2</div>
       <svg class="ill" viewBox="0 0 434 360">
         <g transform="translate(140,4) scale(.74)">
@@ -326,7 +327,7 @@ svg text { font-family: "Noto Sans Thai", sans-serif; }
   <header class="hdr small">
     <img src="../../mockup/Logo%20Advance%20Group%20Asia.png" alt="Advance Group Asia (AGA)">
     <div class="ttl"><h1>ปักหมุด Check-in · <span class="chip">HUB</span></h1></div>
-    <div class="pg">หน้า 2/3</div>
+    <div class="pg">หน้า 2/4</div>
   </header>
 
   <div class="chap"><b>B</b>ที่บ้านลูกค้า <small>ทำทีละงาน</small></div>
@@ -505,12 +506,12 @@ svg text { font-family: "Noto Sans Thai", sans-serif; }
   <header class="hdr small">
     <img src="../../mockup/Logo%20Advance%20Group%20Asia.png" alt="Advance Group Asia (AGA)">
     <div class="ttl"><h1>ปักหมุด Check-in · <span class="chip">HUB</span></h1></div>
-    <div class="pg">หน้า 3/3</div>
+    <div class="pg">หน้า 3/4</div>
   </header>
 
-  <div class="chap"><b>C</b>ปักหมุด แล้วส่ง</div>
+  <div class="chap"><b>C</b>วางหมุด <small>ที่หน้าประตูทางเข้าบ้าน</small></div>
   <div class="grid">
-    <div class="step">
+    <div class="step wide">
       <div class="num">8</div>
       <svg class="ill" viewBox="0 0 434 360">
         <!-- มือถือ: หมุดขึ้นเองจาก GPS -->
@@ -544,7 +545,7 @@ svg text { font-family: "Noto Sans Thai", sans-serif; }
       <p class="cap">หมุดวางหน้าประตูทางเข้าบ้าน</p>
     </div>
 
-    <div class="step if">
+    <div class="step if wide">
       <div class="iftag">ถ้า…</div>
       <svg class="ill" viewBox="0 0 434 360">
         <g transform="translate(40,62) scale(.6)">
@@ -563,8 +564,12 @@ svg text { font-family: "Noto Sans Thai", sans-serif; }
           <use href="#phone"/>
           <rect x="16" y="44" width="208" height="296" class="f-map"/>
           <path class="ln s-s" stroke-width="12" d="M16 250 L224 196 M90 44 L140 340"/>
-          <path class="ln s-acc dash" stroke-width="4" d="M70 290 Q110 200 150 180"/>
-          <use href="#pin" transform="translate(156,178) scale(1.6)"/>
+          <!-- บ้านบนแผนที่ + หมุดที่หน้าประตู -->
+          <path class="f-s s-fg" stroke-width="3.5" stroke-linejoin="round" d="M112 214 L150 182 L188 214"/>
+          <rect x="120" y="212" width="60" height="44" class="f-s s-fg" stroke-width="3.5"/>
+          <rect x="141" y="228" width="18" height="28" rx="2" class="f-accs s-fg" stroke-width="3"/>
+          <path class="ln s-acc dash" stroke-width="4" d="M72 296 Q104 292 146 266"/>
+          <use href="#pin" transform="translate(150,262) scale(1.5)"/>
           <use href="#hand" transform="translate(64,298) scale(.62)"/>
           <rect x="16" y="340" width="208" height="56" class="f-s"/>
           <rect x="24" y="348" width="56" height="40" rx="8" class="f-s s-bd" stroke-width="2"/>
@@ -574,11 +579,26 @@ svg text { font-family: "Noto Sans Thai", sans-serif; }
           <rect x="80" y="342" width="142" height="52" rx="11" class="hl"/>
         </g>
         <text x="112" y="352" text-anchor="middle" font-size="22" font-weight="800" class="t-warn">ปุ่มส่งล็อก</text>
-        <text x="316" y="352" text-anchor="middle" font-size="22" font-weight="800" class="t-warn">ลากหมุดเอง</text>
+        <text x="316" y="352" text-anchor="middle" font-size="21" font-weight="800" class="t-warn">ลากไปหน้าประตู</text>
       </svg>
       <p class="cap">ไม่มี GPS → กด แก้ตำแหน่ง</p>
     </div>
 
+  </div>
+  <div class="foot"><span>Advance Group Asia (AGA) · ภาพอ้างอิงหน้าจอ ณ 6 ธ.ค. 2026</span><span>ชื่อ/เลขในภาพเป็นข้อมูลตัวอย่าง</span></div>
+</section>
+
+<!-- ============================== หน้า 4 ============================== -->
+<section class="page">
+  <div class="sample">ข้อมูลตัวอย่าง</div>
+  <header class="hdr small">
+    <img src="../../mockup/Logo%20Advance%20Group%20Asia.png" alt="Advance Group Asia (AGA)">
+    <div class="ttl"><h1>ปักหมุด Check-in · <span class="chip">HUB</span></h1></div>
+    <div class="pg">หน้า 4/4</div>
+  </header>
+
+  <div class="chap"><b>D</b>ส่งงาน <small>และข้อห้าม</small></div>
+  <div class="grid">
     <div class="step wide">
       <div class="num">9</div>
       <svg class="ill" viewBox="0 0 944 360">

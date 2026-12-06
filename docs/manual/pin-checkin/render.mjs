@@ -8,7 +8,7 @@
 // - [chrome-path] ไม่ใส่ = C:/Program Files/Google/Chrome/Application/chrome.exe
 //
 // สิ่งที่สคริปต์ทำ: เปิด pin-checkin-central.html / pin-checkin-hub.html → รอฟอนต์ Noto Sans Thai โหลดจริง
-// → ตรวจ (หน้ากว้าง 1080 · ข้อความใต้ขั้นตอนไม่เกิน 1 บรรทัด · ไม่เกิน 3 หน้า) → ถ่าย .page แต่ละหน้าเป็น <ชื่อ>-1.png, -2.png, ...
+// → ตรวจ (ทุกหน้าขนาด 1080×1920 เท่ากัน · เนื้อหาไม่ล้นหน้า · ข้อความใต้ขั้นตอนไม่เกิน 1 บรรทัด · ไม่เกิน 6 หน้าต่อชุด) → ถ่าย .page แต่ละหน้าเป็น <ชื่อ>-1.png, -2.png, ...
 // ตรวจไม่ผ่าน = หยุดและแจ้ง error (ไม่เขียนรูปที่ผิด)
 
 import { createRequire } from "node:module";
@@ -28,8 +28,8 @@ const { chromium } = createRequire(import.meta.url)(libPath);
 
 const SETS = ["pin-checkin-central", "pin-checkin-hub"];
 const WIDTH = 1080;
-const MAX_PAGES = 3;
-const MAX_HEIGHT = 2600;
+const HEIGHT = 1920; // ทุกหน้าขนาดเดียวกัน 1080×1920 (9:16 แนวตั้งเต็มจอมือถือ)
+const MAX_PAGES = 6;
 
 /** อ่านขนาดจริงจากหัวไฟล์ PNG (IHDR) */
 function pngSize(file) {
@@ -63,7 +63,8 @@ try {
       ({ WIDTH }) => {
         const pages = [...document.querySelectorAll(".page")].map((el) => {
           const r = el.getBoundingClientRect();
-          return { w: Math.round(r.width), h: Math.round(r.height) };
+          // เนื้อหาล้นหน้า (scrollHeight > clientHeight) = วางไม่พอดี ต้องจัดใหม่/เพิ่มหน้า
+          return { w: Math.round(r.width), h: Math.round(r.height), overflow: el.scrollHeight - el.clientHeight };
         });
         const wraps = [...document.querySelectorAll(".cap")]
           .map((el) => {
@@ -79,11 +80,13 @@ try {
       { WIDTH },
     );
     if (report.pages.length === 0 || report.pages.length > MAX_PAGES) throw new Error(`${name}: จำนวนหน้า ${report.pages.length} (ต้อง 1–${MAX_PAGES})`);
+    const badSize = report.pages.filter((p) => p.w !== WIDTH || p.h !== HEIGHT);
+    if (badSize.length) throw new Error(`${name}: ขนาดหน้าไม่ใช่ ${WIDTH}×${HEIGHT}: ${JSON.stringify(badSize)}`);
+    const overflow = report.pages.map((p, i) => ({ page: i + 1, over: p.overflow })).filter((p) => p.over > 0);
+    if (overflow.length) throw new Error(`${name}: เนื้อหาล้นหน้า: ${JSON.stringify(overflow)}`);
     if (report.badWidth.length) throw new Error(`${name}: หน้ากว้างไม่ใช่ ${WIDTH}: ${JSON.stringify(report.badWidth)}`);
     if (report.wraps.length) throw new Error(`${name}: ข้อความเกิน 1 บรรทัด: ${JSON.stringify(report.wraps)}`);
     if (report.imgs.length) throw new Error(`${name}: รูปโหลดไม่ได้: ${report.imgs.join(", ")}`);
-    const tall = report.pages.filter((p) => p.h > MAX_HEIGHT);
-    if (tall.length) console.warn(`! ${name}: บางหน้าสูงเกิน ${MAX_HEIGHT}px (${JSON.stringify(tall)}) — ดูใน LINE อาจเล็ก`);
 
     const els = await page.$$(".page");
     for (let i = 0; i < els.length; i++) {
@@ -91,7 +94,7 @@ try {
       await els[i].screenshot({ path: out, type: "png" });
       const s = pngSize(out);
       console.log(`${name}-${i + 1}.png  ${s.w}×${s.h}  ${s.kb} KB  (font faces loaded: ${font.loaded}/${font.total})`);
-      if (s.w !== WIDTH) throw new Error(`${name}-${i + 1}.png กว้าง ${s.w} ไม่ใช่ ${WIDTH}`);
+      if (s.w !== WIDTH || s.h !== HEIGHT) throw new Error(`${name}-${i + 1}.png ขนาด ${s.w}×${s.h} ไม่ใช่ ${WIDTH}×${HEIGHT}`);
       if (s.kb > 3072) console.warn(`! ${name}-${i + 1}.png ใหญ่เกิน 3 MB`);
     }
   }
