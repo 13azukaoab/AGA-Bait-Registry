@@ -99,6 +99,14 @@ svg text { font-family: "Noto Sans Thai", sans-serif; }
 .t-ok { fill: var(--ok); } .t-warn { fill: var(--warn); } .t-dan { fill: var(--danger); }
 .ln { fill: none; stroke-linecap: round; stroke-linejoin: round; }
 .dash { stroke-dasharray: 8 7; }
+
+/* ===== ภาพในแอป (ปุ่ม "คู่มือ") 1080×1350 (4:5) — ใช้ชิ้นส่วนภาพชุดเดียวกับชุด LINE ในไฟล์นี้ ===== */
+.shot { width: 1080px; height: 1350px; background: var(--surface); margin: 0 auto 40px; padding: 64px; position: relative; overflow: hidden; display: flex; flex-direction: column; }
+.shot .top { display: flex; align-items: center; gap: 28px; height: 150px; flex: none; }
+.shot .snum { width: 96px; height: 96px; flex: none; border-radius: 50%; background: var(--surface); border: 6px solid var(--fg); display: grid; place-items: center; font-size: 62px; font-weight: 800; line-height: 1; color: var(--fg); }
+.shot .stxt { font-size: 56px; font-weight: 800; line-height: 1.25; color: var(--fg); }
+.shot .art { display: block; width: 100%; flex: 1 1 auto; min-height: 0; }
+
 /* กรอบเน้นจุดที่ต้องกด */
 .hl { fill: none; stroke: var(--accent-strong); stroke-width: 6; }
 </style>
@@ -720,6 +728,36 @@ svg text { font-family: "Noto Sans Thai", sans-serif; }
     </div>
   </div>
   <div class="foot"><span>Advance Group Asia (AGA) · ภาพอ้างอิงหน้าจอ ณ 6 ธ.ค. 2026</span><span>ชื่อ/เลขในภาพเป็นข้อมูลตัวอย่าง</span></div>
+</section>
+
+<!-- ============================== ภาพในแอป (ปุ่ม "คู่มือ") 1080×1350 ============================== -->
+<section class="shot" data-file="step-1-login-hub">
+  <div class="top"><div class="snum">1</div><div class="stxt">แตะสาขาที่ไปวันนี้</div></div>
+  <svg class="art" viewBox="0 0 476 516">
+    <g transform="translate(118,36)">
+      <use href="#phone"/>
+      <use href="#pin" transform="translate(120,98) scale(.9)"/>
+      <text x="120" y="122" text-anchor="middle" font-size="14" font-weight="800" class="t-fg">ปักหมุด Check-in งาน</text>
+      <text x="30" y="152" font-size="13" font-weight="700" class="t-fg">วันนี้ไปสาขาไหน</text>
+      <text x="30" y="172" font-size="11" font-weight="700" class="t-mut">HUB.ขอนแก่น</text>
+      <g font-size="12.5" font-weight="800" text-anchor="middle">
+        <rect x="28" y="180" width="58" height="36" rx="8" class="f-s s-bd" stroke-width="2"/><text x="57" y="203" class="t-mut">ขอนแก่น</text>
+        <rect x="91" y="180" width="58" height="36" rx="8" class="f-accs s-acc" stroke-width="3"/><text x="120" y="203" class="t-acc">โคราช</text>
+        <rect x="154" y="180" width="58" height="36" rx="8" class="f-s s-bd" stroke-width="2"/><text x="183" y="203" class="t-mut">อุดรธานี</text>
+      </g>
+      <text x="30" y="240" font-size="11" font-weight="700" class="t-mut">HUB.ภูเก็ต</text>
+      <g font-size="12.5" font-weight="800" text-anchor="middle">
+        <rect x="28" y="248" width="58" height="36" rx="8" class="f-s s-bd" stroke-width="2"/><text x="57" y="271" class="t-mut">ภูเก็ต</text>
+        <rect x="91" y="248" width="58" height="36" rx="8" class="f-s s-bd" stroke-width="2"/><text x="120" y="271" class="t-mut">พังงา</text>
+        <rect x="154" y="248" width="58" height="36" rx="8" class="f-s s-bd" stroke-width="2"/><text x="183" y="271" class="t-mut">กระบี่</text>
+      </g>
+      <rect x="85" y="174" width="70" height="48" rx="11" class="hl"/>
+      <rect x="16" y="350" width="208" height="46" class="f-s"/>
+      <rect x="26" y="356" width="188" height="34" rx="9" class="f-acc"/>
+      <text x="120" y="379" text-anchor="middle" font-size="14" font-weight="800" class="t-w">เริ่มงาน · สาขาโคราช</text>
+      <use href="#hand" transform="translate(144,214) scale(.55)"/>
+    </g>
+  </svg>
 </section>
 
 </body>

@@ -99,6 +99,14 @@ svg text { font-family: "Noto Sans Thai", sans-serif; }
 .t-ok { fill: var(--ok); } .t-warn { fill: var(--warn); } .t-dan { fill: var(--danger); }
 .ln { fill: none; stroke-linecap: round; stroke-linejoin: round; }
 .dash { stroke-dasharray: 8 7; }
+
+/* ===== ภาพในแอป (ปุ่ม "คู่มือ") 1080×1350 (4:5) — ใช้ชิ้นส่วนภาพชุดเดียวกับชุด LINE ในไฟล์นี้ ===== */
+.shot { width: 1080px; height: 1350px; background: var(--surface); margin: 0 auto 40px; padding: 64px; position: relative; overflow: hidden; display: flex; flex-direction: column; }
+.shot .top { display: flex; align-items: center; gap: 28px; height: 150px; flex: none; }
+.shot .snum { width: 96px; height: 96px; flex: none; border-radius: 50%; background: var(--surface); border: 6px solid var(--fg); display: grid; place-items: center; font-size: 62px; font-weight: 800; line-height: 1; color: var(--fg); }
+.shot .stxt { font-size: 56px; font-weight: 800; line-height: 1.25; color: var(--fg); }
+.shot .art { display: block; width: 100%; flex: 1 1 auto; min-height: 0; }
+
 /* กรอบเน้นจุดที่ต้องกด */
 .hl { fill: none; stroke: var(--accent-strong); stroke-width: 6; }
 </style>
@@ -744,6 +752,153 @@ svg text { font-family: "Noto Sans Thai", sans-serif; }
     </div>
   </div>
   <div class="foot"><span>Advance Group Asia (AGA) · ภาพอ้างอิงหน้าจอ ณ 6 ธ.ค. 2026</span><span>ชื่อ/เลขในภาพเป็นข้อมูลตัวอย่าง</span></div>
+</section>
+
+<!-- ============================== ภาพในแอป (ปุ่ม "คู่มือ") 1080×1350 ============================== -->
+<section class="shot" data-file="step-1-login-central">
+  <div class="top"><div class="snum">1</div><div class="stxt">พิมพ์เลขรหัส ต่อจาก AG-</div></div>
+  <svg class="art" viewBox="0 0 476 516">
+    <g transform="translate(118,36)">
+      <use href="#phone"/>
+      <use href="#pin" transform="translate(120,98) scale(.9)"/>
+      <text x="120" y="122" text-anchor="middle" font-size="14" font-weight="800" class="t-fg">ปักหมุด Check-in งาน</text>
+      <text x="30" y="158" font-size="13" class="t-mut">รหัสพนักงาน</text>
+      <rect x="28" y="178" width="184" height="50" rx="10" class="f-s s-fg" stroke-width="2.5"/>
+      <path d="M29.5 188 A9 9 0 0 1 38 179.5 H78 V226.5 H38 A9 9 0 0 1 29.5 218 Z" class="f-s3"/>
+      <text x="54" y="210" text-anchor="middle" font-size="18" font-weight="800" class="t-mut">AG-</text>
+      <text x="90" y="212" font-size="23" font-weight="800" letter-spacing="3" class="t-fg">12345</text>
+      <rect x="20" y="170" width="200" height="66" rx="14" class="hl"/>
+      <rect x="16" y="350" width="208" height="46" class="f-s"/>
+      <rect x="26" y="356" width="188" height="34" rx="9" class="f-acc"/>
+      <text x="120" y="379" text-anchor="middle" font-size="15" font-weight="800" class="t-w">ตรวจรหัส</text>
+      <use href="#hand" transform="translate(162,386) scale(.62)"/>
+    </g>
+  </svg>
+</section>
+<section class="shot" data-file="step-2-card">
+  <div class="top"><div class="snum">2</div><div class="stxt">ถ่ายการ์ดงานให้เห็นเลขสัญญา</div></div>
+  <svg class="art" viewBox="0 0 476 516">
+    <!-- ถูก: ถ่ายตรงจากด้านบน ขนานกับการ์ดงาน -->
+    <g transform="translate(-10,-62)">
+      <path class="ln s-acc dash" stroke-width="3" d="M196 128 L136 300 M300 128 L360 300"/>
+      <rect x="150" y="104" width="196" height="24" rx="9" class="f-s s-fg" stroke-width="4"/>
+      <rect x="236" y="128" width="24" height="7" rx="2" class="f-fg"/>
+      <rect x="120" y="296" width="256" height="9" rx="2" class="f-paper s-fg" stroke-width="3"/>
+      <line x1="70" y1="306" x2="426" y2="306" class="s-fg ln" stroke-width="6"/>
+      <use href="#ok-badge" transform="translate(410,110) scale(1.2)"/>
+    </g>
+    <text x="238" y="276" text-anchor="middle" font-size="26" font-weight="800" class="t-ok">ถ่ายตรงจากด้านบน</text>
+    <!-- ผิด: เอียง -->
+    <g transform="translate(-251,247) scale(.55)">
+      <path class="ln s-bd dash" stroke-width="3" d="M520 170 L556 300 M566 116 L652 300"/>
+      <rect x="500" y="112" width="120" height="22" rx="8" class="f-s s-fg" stroke-width="4" transform="rotate(32 560 123)"/>
+      <rect x="536" y="296" width="140" height="9" rx="2" class="f-paper s-fg" stroke-width="3"/>
+      <line x1="510" y1="306" x2="700" y2="306" class="s-fg ln" stroke-width="6"/>
+      <use href="#x-badge" transform="translate(664,96)"/>
+    </g>
+    <text x="80" y="504" text-anchor="middle" font-size="26" font-weight="800" class="t-dan">ห้ามเอียง</text>
+    <!-- ผลที่ได้: การ์ดงาน เลขสัญญาชัด -->
+    <rect x="186" y="312" width="270" height="150" rx="6" class="f-paper s-fg" stroke-width="4"/>
+    <text x="202" y="340" font-size="17" font-weight="700" class="t-fg">AGA · สัญญาบริการ</text>
+    <rect x="198" y="352" width="246" height="46" rx="8" class="f-s s-acc" stroke-width="5"/>
+    <text x="321" y="384" text-anchor="middle" font-size="24" font-weight="800" letter-spacing="1" class="t-fg">CT26-1234567</text>
+    <path class="ln s-bd" stroke-width="3" d="M202 420 H420 M202 438 H390"/>
+    <text x="321" y="504" text-anchor="middle" font-size="26" font-weight="800" class="t-acc">เลขสัญญาต้องชัด</text>
+  </svg>
+</section>
+<section class="shot" data-file="step-3-check">
+  <div class="top"><div class="snum">3</div><div class="stxt">ช่องเหลือง ตรวจให้ถูก</div></div>
+  <svg class="art" viewBox="0 0 476 516">
+    <g transform="translate(14,40)">
+      <use href="#phone"/>
+      <text x="28" y="72" font-size="15" font-weight="800" class="t-fg">ตรวจข้อมูล</text>
+      <text x="28" y="100" font-size="12" class="t-mut">เลขที่สัญญา</text>
+      <rect x="26" y="108" width="62" height="38" rx="8" class="f-oks s-ok" stroke-width="2.5"/>
+      <text x="57" y="132" text-anchor="middle" font-size="13" font-weight="700" class="t-fg">CT26-</text>
+      <rect x="94" y="108" width="120" height="38" rx="8" class="f-oks s-ok" stroke-width="2.5"/>
+      <text x="154" y="133" text-anchor="middle" font-size="16" font-weight="800" letter-spacing="1.5" class="t-fg">1234567</text>
+      <text x="28" y="172" font-size="12" class="t-mut">ชื่อลูกค้า</text>
+      <rect x="26" y="180" width="188" height="38" rx="8" class="f-warns s-warn" stroke-width="3"/>
+      <text x="38" y="205" font-size="14" font-weight="700" class="t-fg">คุณสมชาย ตัวอย่าง</text>
+      <rect x="20" y="176" width="200" height="46" rx="11" class="hl"/>
+      <text x="28" y="250" font-size="11" class="t-mut">สถานที่ทำบริการ (แสดงอย่างเดียว)</text>
+      <rect x="26" y="258" width="188" height="38" rx="8" class="f-s3 s-bd" stroke-width="2"/>
+      <text x="38" y="283" font-size="14" font-weight="700" class="t-mut">123 ถนนตัวอย่าง</text>
+      <use href="#lock-ico" transform="translate(198,276)"/>
+    </g>
+    <g font-weight="800">
+      <rect x="276" y="96" width="40" height="32" rx="8" class="f-oks s-ok" stroke-width="3"/>
+      <text x="326" y="122" font-size="26" class="t-ok">AI อ่าน</text>
+      <rect x="276" y="168" width="40" height="32" rx="8" class="f-warns s-warn" stroke-width="3"/>
+      <text x="326" y="194" font-size="26" class="t-warn">ดูให้ดี</text>
+      <text x="276" y="232" font-size="24" font-weight="700" class="t-mut">AI ไม่มั่นใจ</text>
+      <text x="276" y="262" font-size="24" font-weight="700" class="t-mut">หรือแก้แล้ว</text>
+      <rect x="276" y="318" width="40" height="32" rx="8" class="f-s3 s-bd" stroke-width="3"/>
+      <use href="#lock-ico" transform="translate(296,334) scale(1)"/>
+      <text x="326" y="344" font-size="26" class="t-mut">แก้ไม่ได้</text>
+    </g>
+  </svg>
+</section>
+<section class="shot" data-file="step-4-house-pin">
+  <div class="top"><div class="snum">4</div><div class="stxt">ยืนหน้าประตูทางเข้าบ้าน</div></div>
+  <svg class="art" viewBox="0 0 476 516">
+    <g transform="translate(150,70) scale(1.25)">
+      <path class="f-s s-fg" stroke-width="5" stroke-linejoin="round" d="M20 120 L120 36 L220 120"/>
+      <rect x="40" y="114" width="160" height="150" class="f-s s-fg" stroke-width="5"/>
+      <rect x="98" y="176" width="44" height="88" rx="3" class="f-accs s-fg" stroke-width="4"/>
+      <rect x="56" y="142" width="30" height="30" class="f-s s-fg" stroke-width="3.5"/>
+      <rect x="152" y="132" width="40" height="26" rx="4" class="f-acc"/>
+      <text x="172" y="151" text-anchor="middle" font-size="16" font-weight="800" class="t-w">123</text>
+      <path class="ln s-fg" stroke-width="4" d="M34 264 H244"/>
+    </g>
+    <rect x="20" y="412" width="436" height="46" rx="6" class="f-s3"/>
+    <path class="ln s-s dash" stroke-width="3" d="M30 435 H446"/>
+    <text x="408" y="490" text-anchor="middle" font-size="24" font-weight="800" class="t-mut">ถนน</text>
+    <ellipse cx="300" cy="404" rx="50" ry="13" fill="none" class="s-acc dash" stroke-width="4"/>
+    <use href="#pin" transform="translate(300,404) scale(1.9)"/>
+    <!-- ผู้ใช้ยืนหน้าบ้าน ถ่ายรูป -->
+    <g transform="translate(34,236) scale(.6)">
+      <use href="#phone"/>
+      <rect x="16" y="44" width="208" height="352" class="f-s"/>
+      <path class="f-s s-fg" stroke-width="5" d="M50 200 L120 140 L190 200 V330 H50 Z"/>
+      <rect x="102" y="250" width="36" height="80" class="f-accs s-fg" stroke-width="4"/>
+      <path class="ln s-acc" stroke-width="6" d="M30 60 V86 M30 60 H56 M210 60 V86 M210 60 H184 M30 380 V354 M30 380 H56 M210 380 V354 M210 380 H184"/>
+    </g>
+  </svg>
+</section>
+<section class="shot" data-file="step-5-send">
+  <div class="top"><div class="snum">5</div><div class="stxt">กดปุ่มเขียว ตรวจแล้ว ส่ง</div></div>
+  <svg class="art" viewBox="0 0 476 516">
+    <g transform="translate(118,36)">
+      <use href="#phone"/>
+      <use href="#job-base"/>
+      <use href="#gps-badge"/>
+      <use href="#send-ok"/>
+      <rect x="18" y="352" width="204" height="46" rx="12" class="hl"/>
+      <use href="#hand" transform="translate(170,388) scale(.7)"/>
+    </g>
+  </svg>
+</section>
+<section class="shot" data-file="step-6-done">
+  <div class="top"><div class="snum">6</div><div class="stxt">ขึ้น "บันทึกเสร็จแล้ว" = เรียบร้อย</div></div>
+  <svg class="art" viewBox="0 0 476 516">
+    <g transform="translate(118,36)">
+      <use href="#phone"/>
+      <use href="#job-base"/>
+      <rect x="16" y="44" width="208" height="352" class="f-scrim"/>
+      <rect x="28" y="82" width="184" height="286" rx="14" class="f-s"/>
+      <rect x="38" y="92" width="164" height="150" rx="12" class="f-oks s-ok" stroke-width="2.5"/>
+      <circle cx="120" cy="130" r="24" class="f-ok"/>
+      <use href="#check-w" transform="translate(120,130) scale(2)"/>
+      <text x="120" y="180" text-anchor="middle" font-size="17" font-weight="800" class="t-ok">บันทึกเสร็จแล้ว</text>
+      <text x="120" y="205" text-anchor="middle" font-size="14" font-weight="800" class="t-fg">CT26-1234567</text>
+      <text x="120" y="226" text-anchor="middle" font-size="11" class="t-fg">คุณสมชาย ตัวอย่าง · สาขาหัวหิน</text>
+      <rect x="38" y="292" width="164" height="34" rx="9" class="f-ok"/>
+      <text x="120" y="314" text-anchor="middle" font-size="12.5" font-weight="800" class="t-w">ตกลง · เริ่มงานใหม่</text>
+      <rect x="38" y="338" width="164" height="6" rx="3" class="f-s3"/>
+      <rect x="38" y="338" width="96" height="6" rx="3" class="f-acc"/>
+    </g>
+  </svg>
 </section>
 
 </body>
