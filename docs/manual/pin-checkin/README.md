@@ -63,7 +63,7 @@ node render.mjs "<path>/node_modules/playwright-core"
 | `components/tech/job/BranchPicker.tsx` | ส่วนกลาง: "สาขาของงานนี้" ปุ่มเรียงแถว |
 | `components/tech/job/HubBranchBadge.tsx` | HUB: ป้ายสาขา + ปุ่ม "เปลี่ยน" |
 | `components/tech/job/MapParts.tsx` | ป้าย GPS · "✎ แก้ตำแหน่ง" · "✓ ใช้ตำแหน่งนี้" |
-| `components/tech/SavedPopup.tsx` | popup เขียว "บันทึกเสร็จแล้ว" / เหลือง "บันทึกในเครื่องแล้ว รอส่ง" · ปิดเอง 30 วินาที · "ตกลง · เริ่มงานใหม่" |
+| `components/tech/SavedPopup.tsx` | popup เขียว "บันทึกเสร็จแล้ว" / เหลือง "บันทึกในเครื่องแล้ว รอส่ง" · ปิดเอง: เขียว 10 วินาที / เหลือง 30 วินาที (แอป v1.1.0 ขึ้นไป · แก้ 8 ธ.ค. 2026) · "ตกลง · เริ่มงานใหม่" |
 | `components/tech/job/QueueBadge.tsx` | ป้าย "รอส่ง N งาน" |
 
 ## ขนาดภาพ (เจ้าของสั่ง 6 ธ.ค. 2026)
