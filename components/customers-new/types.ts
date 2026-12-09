@@ -208,6 +208,11 @@ export type DraftDateField = "startDate" | "endDate" | "mailReceivedDate" | "fir
 export interface PendingFile {
   file: File;
   wasCompressed: boolean;
+  /**
+   * ไฟล์ต้นทางที่ผู้ใช้เลือก (ตามลำดับ) + จำนวนหน้า — มีเมื่อ `file` เป็น PDF ที่รวมจากหลายไฟล์/รูป
+   * เก็บไว้ให้เปิดกล่องไฟล์แนบอีกครั้งแล้วยังเห็นรายการเดิม จัดลำดับ/ลบต่อได้ (อัปโหลดใช้แค่ `file`)
+   */
+  parts?: ReadonlyArray<{ file: File; pages: number }>;
 }
 
 export interface ContractFilterState {
