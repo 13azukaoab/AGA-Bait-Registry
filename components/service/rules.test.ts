@@ -410,6 +410,25 @@ describe("validateForm — งานซ่อม/ฝังเพิ่ม", () =
   });
 });
 
+describe("validateForm — แก้การเข้าเก่า: งานซ่อมเลขจุดที่จุดถูกบันทึกหายภายหลัง (v0.13.7)", () => {
+  const stations = [pt(st("1", "IG", 1), 1), pt(st("2", "IG", 2, "lost"), 2)];
+  const saved: WorkRowDb[] = [{ id: "w1", kind: "cap_replaced", stationType: "IG", stationNos: [2], detail: "", byPoint: true }];
+  const ref = { kind: "cap_replaced" as const, type: "IG" as const, stationNos: [2], byPoint: true, noText: "2", locked: false };
+  it("เลขยังเหมือนที่บันทึกไว้ → ผ่าน แม้จุดนั้นหายไปแล้วในการเข้าครั้งหลัง", () => {
+    const r = validateForm(form({ works: [wk({ id: "w1", kind: "cap_replaced", noText: "2", saved: ref })] }), ctx({ stations, savedWorks: saved }));
+    expect(r.missing).toEqual([]);
+  });
+  it("เปลี่ยนไปใช้เลขจุดอื่นที่ไม่ได้ใช้งานแล้ว / แถวใหม่ที่ใช้จุดที่หาย → ยังบล็อก", () => {
+    const changed = validateForm(
+      form({ works: [wk({ id: "w1", kind: "cap_replaced", noText: "2", saved: { ...ref, stationNos: [5] } })] }),
+      ctx({ stations, savedWorks: saved }),
+    );
+    expect(changed.works.w1?.no).toContain("ไม่ได้ใช้งาน");
+    const fresh = validateForm(form({ works: [wk({ id: "n1", kind: "cap_replaced", noText: "2" })] }), ctx({ stations, savedWorks: saved }));
+    expect(fresh.works.n1?.no).toContain("ไม่ได้ใช้งาน");
+  });
+});
+
 describe("validateForm — กล่อง AG (D10)", () => {
   it("จุดค้างที่ยังไม่กรอก = ขาด · กรอกครบ/ไม่ได้ตรวจ/ข้ามทั้งหมด = ผ่าน", () => {
     const pts = [agp({}), agp({ stationId: "ag2", no: 2 })];
