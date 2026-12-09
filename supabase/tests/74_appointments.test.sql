@@ -10,7 +10,7 @@
 -- ผู้ใช้/ลูกค้า/สัญญา/ทีม ทั้งหมดเป็นข้อมูลสมมติ
 -- a1 host · a2 admin (central) · a3 recorder (central) · a4 recorder (province) · a5 viewer
 BEGIN;
-SELECT plan(53);
+SELECT plan(54);
 
 INSERT INTO auth.users (id, instance_id, aud, role, email)
 SELECT ('00000000-0000-0000-0000-0000000000' || s)::uuid, '00000000-0000-0000-0000-000000000000',
@@ -162,6 +162,8 @@ SELECT pg_temp.as_user('a1');
 SELECT lives_ok($$INSERT INTO appointments (contract_id, kind, service_month)
                   VALUES (pg_temp.id('d4'), 'follow_up', '2026-12-01')$$, 'host writes any branch');
 SELECT is(pg_temp.visible(), 3, 'host sees all rows');
+SELECT throws_ok($$SELECT public.ensure_routine_appointment(pg_temp.id('d4'), '2026-12-01')$$,
+  'AP001', NULL, 'province contract is not due (central only), even for host');
 
 -- ---------------------------------------------------------------- recorder (a3 central · a4 province)
 SELECT pg_temp.as_user('a3');

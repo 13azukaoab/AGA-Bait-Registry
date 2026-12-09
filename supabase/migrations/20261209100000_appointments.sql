@@ -432,7 +432,7 @@ BEGIN
     JOIN branches  b  ON b.id = cu.branch_id
     JOIN zones     z  ON z.id = b.zone_id
     LEFT JOIN appointments a ON a.id = r.appointment_id
-   ORDER BY z.sort_order, b.name, cu.name, ct.contract_no, r.kind, a.created_at;
+   ORDER BY z.sort_order, b.name, cu.name, ct.contract_no, r.kind, a.created_at, r.appointment_id;
 END;
 $$;
 
@@ -461,9 +461,13 @@ BEGIN
     RAISE EXCEPTION 'contract and month are required' USING ERRCODE = '22023';
   END IF;
 
+  -- ⚠ กติกา "ถึงรอบ" ชุดเดียวกับ CTE due ใน list_month_appointments — แก้ที่หนึ่ง ต้องแก้อีกที่ด้วย
   IF NOT EXISTS (
     SELECT 1 FROM contracts ct
+      JOIN customers cu ON cu.id = ct.customer_id
+      JOIN branches  b  ON b.id = cu.branch_id
      WHERE ct.id = p_contract_id
+       AND b.division = 'central'
        AND ct.status IN ('active', 'expired_pending_collection')
        AND ct.cancelled_at IS NULL
        AND date_trunc('month', ct.start_date)::date <= v_month
