@@ -7,6 +7,9 @@
  *                            หยุดถ้ามี visits / สัญญาในแอปบนลูกค้านำเข้า / สัญญาต่ออายุที่อ้างสัญญานำเข้า
  *   --batch jobs-…           ถอยงานเปิดใหม่ (scripts/import-job-openings.ts): เหมือนทะเบียน แต่เปิดโหมดเก็บลูกค้าใช้ร่วม
  *                            (ลูกค้าของ Renew ผูกที่มีสัญญานำเข้ารอบก่อน = ลบแค่สัญญา ไม่ลบลูกค้า · importRollback.ts)
+ *   --batch old-…            ถอยสัญญาเก่า 66 (scripts/import-old-contracts.ts): ลบสัญญาของ batch · ลูกค้าที่มีสัญญาอื่น (นำเข้า/ในแอป)
+ *                            เก็บไว้ · ลบเฉพาะลูกค้าที่ batch สร้าง · ต้องถอยการผูก Renew ก่อน (import-old-contracts --unlink)
+ *   --batch old-…-nopair --created-customers "<log/รายงานตอนนำเข้า>"  (บังคับ) ลบเฉพาะลูกค้าใน createdCustomerIds · ลูกค้าเดิมเก็บไว้
  *   --legacy                 ถอย legacy: ลบ monthly_branch_snapshots source='legacy' เดือน 2025-01 … 2026-09
  *
  * วิธีรัน — ฐานข้อมูลในเครื่อง (ต้องได้คิว DB local จาก HQ ก่อน):
@@ -25,6 +28,8 @@
  * ต่อผ่าน PostgREST ด้วย service_role เท่านั้น (ห้าม role postgres) · พิมพ์/บันทึกเฉพาะตัวเลข (+ id ลูกค้าที่ค้างถ้าลบไม่ครบ)
  * ⚠ contract_files: แถวหายตามสัญญา แต่ไฟล์ใน Storage ไม่หาย (dry-run บอกจำนวน · หลังนำเข้าใหม่ๆ ต้องเป็น 0)
  */
+import { readFileSync } from "node:fs";
+
 import { runGuarded, type GuardedRunResult } from "../lib/import/cloudGuard";
 import {
   RollbackIncompleteError,
@@ -54,9 +59,30 @@ function describeLegacy(p: LegacyRollbackPlan): string {
   return `[dry-run] legacy 2025-01 … 2026-09: จะลบ ${p.legacyRows} แถว · ${p.months} เดือน · แถว source อื่นในช่วง (ไม่ลบ) ${p.otherSourceRows}`;
 }
 
+/**
+ * batch old-…-nopair: ต้องมี --created-customers <log/รายงานของ import-old-contracts.ts --no-pair --apply> (createdCustomerIds)
+ * → ลบเฉพาะลูกค้าที่รอบนั้นสร้าง · ลูกค้าเดิมที่ใช้ซ้ำไม่ถูกลบ · batch อื่นใส่ได้ (ไม่บังคับ)
+ */
+function createdCustomersFor(batch: string): Set<string> | undefined {
+  const p = flag("--created-customers");
+  if (!p) {
+    if (batch.startsWith("old-") && batch.endsWith("-nopair")) {
+      throw new Error("batch แบบไม่จับคู่ต้องระบุ --created-customers <ไฟล์ log/รายงานตอนนำเข้า> (กันลบลูกค้าเดิมที่ใช้ซ้ำ) — หยุด");
+    }
+    return undefined;
+  }
+  const j = JSON.parse(readFileSync(p, "utf8")) as { batch?: unknown; createdCustomerIds?: unknown };
+  if (j.batch !== undefined && j.batch !== batch) throw new Error(`--created-customers: ไฟล์เป็นของ batch ${String(j.batch)} ไม่ใช่ ${batch} — หยุด`);
+  const ids = j.createdCustomerIds;
+  if (!Array.isArray(ids) || ids.some((x) => typeof x !== "string")) throw new Error("--created-customers: ไม่พบ createdCustomerIds ในไฟล์ — หยุด");
+  return new Set(ids as string[]);
+}
+
 function rollbackRegistry(ctx: ScriptContext, batch: string) {
   // งานเปิดใหม่ (jobs-…): Renew ผูกใช้ลูกค้าของสัญญานำเข้ารอบก่อน → เก็บลูกค้านั้นไว้ · batch อื่น = โหมดเดิม
-  const opts = { keepSharedCustomers: batch.startsWith("jobs-") };
+  // สัญญาเก่า (old-…): ลูกค้าเป็นของ Renew (นำเข้า/คีย์ในแอป) → เก็บลูกค้าทุกรายที่มีสัญญาอื่น · ถอยการผูกก่อน (--unlink)
+  const old = batch.startsWith("old-");
+  const opts = { keepSharedCustomers: batch.startsWith("jobs-") || old, keepAppSharedCustomers: old, createdCustomerIds: createdCustomersFor(batch) };
   return runGuarded({
     target: ctx.target,
     apply: ctx.apply,
