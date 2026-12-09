@@ -28,6 +28,9 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { closedAtFor, NEVER_LINK, OLD66, assertOldBatch, type OldImportPlan, type OldSystem, type PlannedOld, type SysContract } from "./oldContracts";
+import { monthKey, serviceMonthsForTerm, type TierRule } from "@/lib/rules";
+
+import { TIER_RULE_COLUMNS, toTierRules, type TierRuleRow } from "../tierRules";
 import { safeDbError } from "./registryDbImport";
 
 type Row = Record<string, unknown>;
@@ -475,4 +478,53 @@ ${values}
 END $$;
 COMMIT;
 `;
+}
+
+// ---------------------------------------------------------------------
+// โหมด no-pair: บริบทสำหรับรายงาน dry-run (อ่านอย่างเดียว)
+//   go_live_month() (RPC · จุดอ่านเดียว ห้าม hardcode) · tier_rules (ป้าย Tier ตัวอย่าง · กฎ 3)
+//   เดือน legacy ใน monthly_branch_snapshots (month_key 'MMM.YY' หรือ 'YYYY-MM') — Dashboard เดือน < go-live ใช้ legacy
+//   (buildDashboardData.limitSources) จึงสัญญาที่เดือนบริการสุดท้าย < go-live ไม่กระทบ Dashboard
+// ---------------------------------------------------------------------
+
+export interface NoPairContext {
+  /** 'YYYY-MM' */
+  goLiveMonth: string;
+  rules: TierRule[];
+  /** เดือน 'MMM.YY' ที่มีแถว legacy (ไม่ซ้ำ · ไม่มีข้อมูลสาขา) */
+  legacyMonthKeys: string[];
+}
+
+export async function loadNoPairContext(client: SupabaseClient): Promise<NoPairContext> {
+  const gl = await client.rpc("go_live_month");
+  if (gl.error) throw new Error(`สัญญาเก่า: อ่าน go_live_month ไม่สำเร็จ: ${safeDbError(gl.error)}`);
+  const goLiveMonth = String(gl.data ?? "").slice(0, 7);
+  if (!/^\d{4}-\d{2}$/.test(goLiveMonth)) throw new Error("สัญญาเก่า: go_live_month อ่านได้ไม่ถูกรูป");
+  const tr = await client.from("tier_rules").select(TIER_RULE_COLUMNS);
+  if (tr.error) throw new Error(`สัญญาเก่า: อ่าน tier_rules ไม่สำเร็จ: ${safeDbError(tr.error)}`);
+  const keys = new Set<string>();
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await client.from("monthly_branch_snapshots").select("month_key").eq("source", "legacy").order("month_key").order("branch_id").range(from, from + PAGE - 1);
+    if (error) throw new Error(`สัญญาเก่า: อ่าน monthly_branch_snapshots ไม่สำเร็จ: ${safeDbError(error)}`);
+    const rows = (data ?? []) as unknown as Row[];
+    for (const r of rows) {
+      const k = String(r.month_key);
+      keys.add(/^\d{4}-\d{2}$/.test(k) ? monthKey(k) : k);
+    }
+    if (rows.length < PAGE) break;
+  }
+  return { goLiveMonth, rules: toTierRules((tr.data ?? []) as unknown as TierRuleRow[]), legacyMonthKeys: [...keys] };
+}
+
+/** ผลกระทบ Dashboard (pure): ใบที่มีเดือนบริการ ≥ go-live (ต้อง 0) + เดือนบริการก่อน go-live ที่ไม่มีแถว legacy */
+export function dashboardImpact(plan: OldImportPlan, ctx: NoPairContext): { goLiveMonth: string; touchingGoLive: string[]; monthsWithoutLegacy: string[] } {
+  const legacy = new Set(ctx.legacyMonthKeys);
+  const touching: string[] = [];
+  const missing = new Set<string>();
+  for (const p of plan.ready) {
+    const months = serviceMonthsForTerm(p.row.startDate, p.row.termMonths);
+    if (months.some((m) => m >= ctx.goLiveMonth)) touching.push(p.row.contractNo);
+    for (const m of months) if (m < ctx.goLiveMonth && !legacy.has(monthKey(m))) missing.add(m);
+  }
+  return { goLiveMonth: ctx.goLiveMonth, touchingGoLive: touching.sort(), monthsWithoutLegacy: [...missing].sort() };
 }

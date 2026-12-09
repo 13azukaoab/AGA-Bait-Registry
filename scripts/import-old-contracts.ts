@@ -13,6 +13,13 @@
  * ตัวเลือก: --batch (ค่าเริ่มต้น old-2568-missing66) · --pair CT25-…=CT26-…,CT25-…=new (HQ ระบุคู่เอง)
  *   · --skip CT25-…,… (ไม่นำเข้ารอบนี้) · --status-renewed / --status-unrenewed  expired_pending_collection | closed
  *   · --today YYYY-MM-DD (ค่าเริ่มต้น = วันนี้เวลาไทย · ใช้ตัดสิน active) · --expect-hash <sha256 ของรายการตัดสิน> (ไม่ตรง = หยุดก่อนเขียน)
+ *   · --source "<ไฟล์เปิดงาน 2568.xlsx>" (ค่าเริ่มต้น = <fixtures>/OLD_SOURCE_FILE · โหมด --no-pair บังคับใส่)
+ *
+ * โหมด "นำเข้าแบบไม่จับคู่" (--no-pair · เจ้าของ 9 ธ.ค. 2569 ผ่าน HQ): ประวัติอย่างเดียว · closed + closed_at = วันสิ้นสุด · ไม่ผูก Renew
+ *   ใบที่ยังอยู่ในเดือนบริการ = เสนอเจ้าของ (ไม่นำเข้า) เว้นแต่ --active CT25-…,… · ลูกค้าชื่อตรงหลายราย = พัก
+ *   batch ค่าเริ่มต้น old-2568-missing66-nopair · ห้ามใช้คู่กับ --pair / --link / --unlink / --status-*
+ *   npx vite-node --config vitest.config.ts scripts/import-old-contracts.ts -- --no-pair --source "<xlsx>" --out "<นอก repo>\r.json" [--apply]
+ *   ถอย: rollback-registry-import.ts --batch old-2568-missing66-nopair (ลูกค้าเดิมที่ใช้ร่วมไม่ถูกลบ · keepAppSharedCustomers)
  * env: NEXT_PUBLIC_SUPABASE_URL · SUPABASE_SERVICE_ROLE_KEY · (cloud) AGA_CLOUD_PROJECT_REF · AGA_IMPORT_LOG_DIR หรือ --log-dir
  * ห้ามใช้ .env.local ของ checkout หลัก (ชี้ production) · service_role ผ่าน PostgREST เท่านั้น
  * รายงาน/log: เลขสัญญา · สาขา · จำนวน · ยอด · uuid · เหตุผล — ไม่มีชื่อ เบอร์ ที่อยู่
@@ -25,6 +32,10 @@ import { runGuarded } from "../lib/import/cloudGuard";
 import {
   assertOldBatch,
   NEVER_LINK,
+  OLD_NOPAIR_BATCH,
+  planOldImportNoPair,
+  summarizeNoPairPlan,
+  type OldRow,
   OLD66,
   OLD_IMPORT_BATCH,
   OLD_SOURCE_FILE,
@@ -37,7 +48,18 @@ import {
   summarizeOldPlan,
   systemWithoutBatch,
 } from "../lib/import/oldContracts";
-import { applyLinks, checkLinks, importOldPlan, linkSql, loadOldSystem, unlinkFromLog, verifyOldBatch, type LinkCheck } from "../lib/import/oldContractsDb";
+import {
+  applyLinks,
+  checkLinks,
+  dashboardImpact,
+  importOldPlan,
+  linkSql,
+  loadNoPairContext,
+  loadOldSystem,
+  unlinkFromLog,
+  verifyOldBatch,
+  type LinkCheck,
+} from "../lib/import/oldContractsDb";
 import { readXlsx } from "../lib/import/xlsx/readXlsx";
 import { errorText, flag, hasFlag, setupScript } from "./_cloudCli";
 
@@ -52,6 +74,7 @@ function out(report: Record<string, unknown>): void {
 }
 
 async function main(): Promise<void> {
+  if (hasFlag("--no-pair")) return runNoPair();
   const dir = flag("--fixtures") ?? process.env.AGA_FIXTURES_DIR;
   if (!dir) throw new Error("ต้องระบุ --fixtures <โฟลเดอร์ fixtures>");
   const batch = assertOldBatch(flag("--batch") ?? OLD_IMPORT_BATCH);
@@ -63,7 +86,7 @@ async function main(): Promise<void> {
   const day = flag("--today") ?? today();
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) throw new Error("--today ต้องเป็น YYYY-MM-DD");
 
-  const rows = readOldRows(readXlsx(join(dir, OLD_SOURCE_FILE)), [...oldNos]);
+  const rows = readOldRows(readXlsx(flag("--source") ?? join(dir, OLD_SOURCE_FILE)), [...oldNos]);
   const ctx = setupScript("import-old-contracts");
   const log: Record<string, unknown> = { status: "error", batch };
   try {
@@ -196,6 +219,125 @@ async function main(): Promise<void> {
       describe: (d) =>
         `[dry-run · batch ${batch}] สัญญาเก่า ${d.planned.contracts} · ลูกค้าใหม่ ${d.planned.newCustomers} · ใช้ลูกค้าเดิม ${d.planned.reusedCustomers}` +
         ` · ทีม ${d.planned.contractTeams} · ทีมที่ผูกไม่ได้ ${d.teamDrops.length} · ยอดรวม ${summary.value.toFixed(2)} · hash ${decisionsHash.slice(0, 12)}`,
+      write: () => importOldPlan(ctx.client, plan, { batch }),
+      ask: ctx.ask,
+      isTTY: ctx.isTTY,
+      forceConfirm: ctx.forceConfirm,
+      print: (t) => console.log(t),
+    });
+    if (res.status === "aborted") {
+      Object.assign(log, { status: "aborted", reason: res.reason });
+      console.log(res.reason);
+      process.exitCode = 3;
+      out(report);
+      return;
+    }
+    const r = res.status === "applied" ? res.result : res.dry;
+    report.result = { mode: r.dryRun ? "dry-run" : "apply", planned: r.planned, written: r.written, teamDrops: r.teamDrops };
+    Object.assign(log, { status: res.status, result: report.result, contractIds: r.contractIds, createdCustomerIds: r.createdCustomerIds, reusedCustomerIds: r.reusedCustomerIds });
+    if (res.status === "applied") {
+      const v = await verifyOldBatch(ctx.client, plan, batch);
+      report.verify = v;
+      log.verify = v;
+      if (!v.ok) {
+        log.status = "applied · verify ไม่ผ่าน";
+        process.exitCode = 2;
+      }
+    }
+    out(report);
+  } catch (e) {
+    log.error = errorText(e, ctx.redact);
+    throw e;
+  } finally {
+    ctx.finishLog(log);
+  }
+}
+
+/**
+ * โหมด --no-pair (ดู Logic summary ใน oldContracts.ts หัวข้อ no-pair)
+ * ลำดับ: อ่านไฟล์ → ภาพในระบบ → แผน → รายงาน (นำเข้า/ลูกค้าเดิม-ใหม่/เสนอเจ้าของ/พัก/ตัวอย่าง/ผลกระทบ /sales + Dashboard)
+ *   → --verify-only หรือ apply ผ่าน runGuarded (พิมพ์ "นำเข้า N" บน cloud) → verify ในตัว
+ */
+async function runNoPair(): Promise<void> {
+  for (const f of ["--pair", "--link", "--unlink", "--status-renewed", "--status-unrenewed", "--link-log", "--link-sql"]) {
+    if (hasFlag(f) || flag(f) !== undefined) throw new Error(`--no-pair ใช้คู่กับ ${f} ไม่ได้ — หยุด`);
+  }
+  const source = flag("--source");
+  if (!source) throw new Error("--no-pair ต้องระบุ --source <ไฟล์เปิดงาน 2568.xlsx> (ไม่เดาชื่อไฟล์)");
+  const batch = assertOldBatch(flag("--batch") ?? OLD_NOPAIR_BATCH);
+  const oldNos = new Set(OLD66.map((o) => o.contractNo));
+  const skip = parseNoList(flag("--skip"), oldNos, "--skip");
+  const active = parseNoList(flag("--active"), oldNos, "--active");
+  const day = flag("--today") ?? today();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) throw new Error("--today ต้องเป็น YYYY-MM-DD");
+  const sourceHash = createHash("sha256").update(readFileSync(source)).digest("hex");
+
+  const rows: OldRow[] = readOldRows(readXlsx(source), [...oldNos]);
+  const ctx = setupScript("import-old-contracts-nopair");
+  const log: Record<string, unknown> = { status: "error", batch, mode: "no-pair" };
+  try {
+    const raw = await loadOldSystem(ctx.client);
+    const afterImport = raw.contracts.some((c) => c.importBatch === batch);
+    const sys = afterImport ? systemWithoutBatch(raw, batch) : raw;
+    const plan = planOldImportNoPair(rows, sys, { today: day, active, skip });
+    const dbCtx = await loadNoPairContext(ctx.client);
+    const summary = summarizeNoPairPlan(plan, rows.length, dbCtx.rules);
+    const dashboard = dashboardImpact(plan, dbCtx);
+    const decisionsHash = createHash("sha256").update(summary.decisions.join("\n")).digest("hex");
+    const settings = { mode: "no-pair", batch, today: day, skip: [...skip], active: [...active], neverLink: NEVER_LINK, sourceSha256: sourceHash };
+    const report: Record<string, unknown> = { settings, alreadyImported: afterImport, decisionsHash, summary, dashboard };
+    Object.assign(log, { settings, decisionsHash, summary: { ...summary, decisions: undefined, fixes: undefined }, dashboard });
+    console.log(
+      `rows ${rows.length} · ready ${summary.ready} · reuse ${summary.reuseCustomer} · new ${summary.newCustomer} · proposeActive ${summary.proposeActive.length}` +
+        ` · parked ${summary.parked.length} · existing ${summary.skippedExisting} · skipped ${summary.skipped} · value ${summary.value.toFixed(2)}` +
+        ` · dashboard touching ${dashboard.touchingGoLive.length} (go-live ${dashboard.goLiveMonth}) · hash ${decisionsHash.slice(0, 12)}`,
+    );
+    const expect = flag("--expect-hash");
+    if (expect && expect !== decisionsHash) {
+      log.status = "hash-mismatch";
+      out(report);
+      console.log(`หยุด: รายการตัดสินไม่ตรงที่ซ้อม (คาด ${expect.slice(0, 12)} · ได้ ${decisionsHash.slice(0, 12)})`);
+      process.exitCode = 4;
+      return;
+    }
+    if (hasFlag("--verify-only")) {
+      const v = await verifyOldBatch(ctx.client, plan, batch);
+      report.verify = v;
+      log.status = v.ok ? "verify-only" : "verify-only · ไม่ผ่าน";
+      log.verify = v;
+      out(report);
+      if (!v.ok) process.exitCode = 2;
+      return;
+    }
+    if (afterImport) {
+      log.status = "nothing-to-import";
+      out(report);
+      console.log(`batch ${batch} นำเข้าแล้ว ${raw.contracts.filter((c) => c.importBatch === batch).length} สัญญา — ไม่มีอะไรเขียน (เขียนใหม่ 0)`);
+      return;
+    }
+    if (dashboard.touchingGoLive.length) {
+      log.status = "touches-dashboard";
+      out(report);
+      console.log(`หยุด: มี ${dashboard.touchingGoLive.length} ใบที่เดือนบริการถึง go-live ${dashboard.goLiveMonth} (กระทบ Dashboard) — ส่ง HQ`);
+      process.exitCode = 2;
+      return;
+    }
+    if (plan.ready.length === 0) {
+      log.status = "nothing-to-import";
+      out(report);
+      console.log("ไม่มีแถวที่จะนำเข้า");
+      return;
+    }
+    const res = await runGuarded({
+      target: ctx.target,
+      apply: ctx.apply,
+      action: "import",
+      dryRun: () => importOldPlan(ctx.client, plan, { batch, dryRun: true }),
+      confirmCount: (d) => d.planned.contracts,
+      describe: (d) =>
+        `[dry-run · no-pair · batch ${batch}] สัญญาเก่า ${d.planned.contracts} (closed ${summary.status.closed ?? 0} · active ${summary.status.active ?? 0})` +
+        ` · ลูกค้าใหม่ ${d.planned.newCustomers} · ใช้ลูกค้าเดิม ${d.planned.reusedCustomers} · ทีม ${d.planned.contractTeams} · ทีมที่ผูกไม่ได้ ${d.teamDrops.length}` +
+        ` · ยอดรวม ${summary.value.toFixed(2)} · เสนอเจ้าของ ${summary.proposeActive.length} · พัก ${summary.parked.length} · hash ${decisionsHash.slice(0, 12)}`,
       write: () => importOldPlan(ctx.client, plan, { batch }),
       ask: ctx.ask,
       isTTY: ctx.isTTY,

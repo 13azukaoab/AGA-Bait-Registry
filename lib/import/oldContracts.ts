@@ -30,7 +30,8 @@
  *
  * PDPA: ชื่อลูกค้าอยู่ในหน่วยความจำเท่านั้น — สรุป/รายงานมีแค่ เลขสัญญา · สาขา · จำนวน · ยอด · เหตุผล
  */
-import { defaultEndDateForTerm, renewalGapOk } from "@/lib/rules";
+import { annualValueForTerm, defaultEndDateForTerm, renewalGapOk, serviceMonthsForTerm, tierOf, type TierRule } from "@/lib/rules";
+import { monthOf } from "@/lib/rules/date";
 
 import { normalizeCustomerType } from "./customerTypes";
 import { normalizeContractNo, normalizeTeams } from "./fields";
@@ -655,4 +656,168 @@ export function summarizeOldPlan(plan: OldImportPlan, rows: number): OldPlanSumm
 /** closed → closed_at = วันสิ้นสุด เที่ยงเวลาไทย (UI ตัด 10 ตัวแรกแล้วได้วันเดียวกัน) */
 export function closedAtFor(p: PlannedOld): string | null {
   return p.status === "closed" ? `${effEnd(p.row)}T12:00:00+07:00` : null;
+}
+
+// ---------------------------------------------------------------------
+// โหมด "นำเข้าแบบไม่จับคู่" (--no-pair · เจ้าของเปลี่ยนคำตัดสิน 9 ธ.ค. 2569 ผ่าน HQ: "นำเข้าแบบไม่จับคู่ กันไว้ก่อน")
+//
+// Logic summary — planOldImportNoPair (pure):
+//   * นำเข้าเป็นประวัติอย่างเดียว: ไม่ดูสัญญาต่อ/คู่ใดๆ (link = none เสมอ · renewed_from ว่าง)
+//   * สถานะ: วันสิ้นสุดจริง < วันนี้ → closed (closed_at = วันสิ้นสุด เที่ยงเวลาไทย · closedAtFor)
+//     ยังอยู่ในเดือนบริการ (วันสิ้นสุดจริง ≥ วันนี้) → **ไม่ตัดสินเอง**: เข้ารายการ proposeActive (ไม่นำเข้ารอบนี้)
+//     เว้นแต่ระบุใน --active → นำเข้าเป็น active · --active ชี้ใบที่หมดแล้ว = หยุด (กันพิมพ์ผิด)
+//   * ลูกค้า (ห้ามสร้างซ้ำ): ชื่อ (name_key ตัวเดียวกับตัวนำเข้าทะเบียน) + สาขาตรงลูกค้าในระบบ
+//     1 ราย = ใช้รายนั้น · 0 = สร้างใหม่ · มากกว่า 1 = พักใบนั้น (parked) + รายงาน (ไม่เดา · ไม่บล็อกใบอื่น)
+//     ลูกค้าของ NEVER_LINK (HQ ยืนยันคนละราย) ไม่นับเป็นชื่อตรง
+//     ลูกค้าใหม่ที่ "ชื่อตรงแบบหลวม" กับลูกค้าในสาขา → รายงาน looseNameNew (ข้อมูลประกอบ ไม่ใช้ตัดสิน)
+//   * กันซ้ำ: เลขที่มีในระบบแล้ว = skippedExisting · --skip = skipped
+//   * renew_unlinked_reason = OLD_UNLINKED_REASON สำหรับแถว Renew (CHECK contracts_renew_unlinked_reason_check)
+// ---------------------------------------------------------------------
+
+export const OLD_NOPAIR_BATCH = "old-2568-missing66-nopair";
+
+export interface NoPairOptions {
+  /** 'YYYY-MM-DD' เวลาไทย */
+  today: string;
+  /** ใบที่ยังอยู่ในเดือนบริการที่เจ้าของสั่งให้นำเข้าเป็น active */
+  active?: ReadonlySet<string>;
+  skip?: ReadonlySet<string>;
+}
+
+export interface ProposeActiveOld {
+  contractNo: string;
+  branch: string;
+  startDate: string;
+  endDate: string;
+  termMonths: number;
+}
+
+export interface ParkedOld {
+  contractNo: string;
+  branch: string;
+  reason: string;
+}
+
+export interface OldNoPairPlan extends OldImportPlan {
+  /** ยังอยู่ในเดือนบริการ — เสนอเจ้าของ (ไม่นำเข้ารอบนี้) */
+  proposeActive: ProposeActiveOld[];
+  /** พัก (ลูกค้าหลายรายชื่อตรง ฯลฯ) — ไม่นำเข้ารอบนี้ · ไม่บล็อกใบอื่น */
+  parked: ParkedOld[];
+  /** ลูกค้าใหม่ที่ชื่อตรงแบบหลวมกับลูกค้าในสาขา (ข้อมูลประกอบ) */
+  looseNameNew: string[];
+}
+
+export function planOldImportNoPair(rows: readonly OldRow[], sys: OldSystem, opts: NoPairOptions): OldNoPairPlan {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(opts.today)) throw new Error("today ต้องเป็น YYYY-MM-DD");
+  const active = opts.active ?? new Set<string>();
+  const skip = opts.skip ?? new Set<string>();
+  const byNo = new Map(sys.contracts.map((c) => [c.contractNo, c]));
+  const banned = new Set(NEVER_LINK.map((n) => byNo.get(n)?.customerId).filter((x): x is string => !!x));
+  const rowNos = new Set(rows.map((r) => r.contractNo));
+  for (const no of active) {
+    if (!rowNos.has(no)) throw new Error(`--active: ${no} ไม่อยู่ในแถวที่อ่าน — หยุด`);
+    if (skip.has(no)) throw new Error(`--active: ${no} อยู่ใน --skip ด้วย — หยุด`);
+  }
+
+  const plan: OldNoPairPlan = { ready: [], ambiguous: [], skippedExisting: [], skipped: [], proposeActive: [], parked: [], looseNameNew: [] };
+  for (const row of rows) {
+    if (byNo.has(row.contractNo)) {
+      plan.skippedExisting.push(row.contractNo);
+      continue;
+    }
+    if (skip.has(row.contractNo)) {
+      plan.skipped.push(row.contractNo);
+      continue;
+    }
+    const ended = effEnd(row) < opts.today;
+    if (!ended && !active.has(row.contractNo)) {
+      plan.proposeActive.push({ contractNo: row.contractNo, branch: row.branch, startDate: row.startDate, endDate: effEnd(row), termMonths: row.termMonths });
+      continue;
+    }
+    if (ended && active.has(row.contractNo)) throw new Error(`--active: ${row.contractNo} หมดสัญญาแล้ว (${effEnd(row)}) ไม่ใช่ใบที่ยังอยู่ในเดือนบริการ — หยุด`);
+    const inBranch = sys.customers.filter((c) => c.branch === row.branch && !banned.has(c.id));
+    const matches = inBranch.filter((c) => c.nameKey === row.nameKey);
+    if (matches.length > 1) {
+      plan.parked.push({ contractNo: row.contractNo, branch: row.branch, reason: `ชื่อตรงลูกค้าในสาขา ${matches.length} ราย — ไม่เดา (พักไว้)` });
+      continue;
+    }
+    let customer: PlannedOld["customer"];
+    if (matches.length === 1) customer = { kind: "reuse", id: matches[0]!.id, via: "ชื่อ+สาขาตรงลูกค้าเดียว (no-pair)" };
+    else {
+      customer = { kind: "new" };
+      const lk = looseNameKey(row.nameKey);
+      if (lk && inBranch.some((c) => looseNameKey(c.nameKey) === lk)) plan.looseNameNew.push(row.contractNo);
+    }
+    plan.ready.push({
+      row,
+      customer,
+      link: { kind: "none" },
+      status: ended ? "closed" : "active",
+      renewUnlinkedReason: row.saleType === "renew" ? OLD_UNLINKED_REASON : null,
+    });
+  }
+  return plan;
+}
+
+export interface NoPairSample {
+  contractNo: string;
+  branch: string;
+  startDate: string;
+  endDate: string;
+  termMonths: number;
+  /** null = อ่านเกณฑ์ไม่ได้ (ไม่ได้ส่ง rules / เกณฑ์ใช้กับเดือนนั้นไม่ได้) */
+  tier: string | null;
+}
+
+export interface NoPairSummary extends OldPlanSummary {
+  proposeActive: ProposeActiveOld[];
+  parked: ParkedOld[];
+  looseNameNew: string[];
+  samples: NoPairSample[];
+  /** ผลกระทบ /sales: สัญญานำเข้าจัดเดือนด้วย start_date เสมอ (salesData.resolveSalesDate) · key 'YYYY-MM' */
+  salesByStartMonth: Record<string, { count: number; value: number; new: number; renew: number }>;
+  /** เดือนบริการสุดท้ายของใบที่จะนำเข้า (สูงสุด) 'YYYY-MM' — เทียบ go_live_month (Dashboard) */
+  lastServiceMonth: string | null;
+}
+
+/** สรุป no-pair (ไม่มีชื่อลูกค้า) · rules = tier_rules จาก DB (ห้าม hardcode) · ไม่ส่ง = tier null */
+export function summarizeNoPairPlan(plan: OldNoPairPlan, rows: number, rules?: readonly TierRule[]): NoPairSummary {
+  const base = summarizeOldPlan(plan, rows);
+  const tierFor = (p: PlannedOld): string | null => {
+    if (!rules || rules.length === 0) return null;
+    try {
+      return `${tierOf(annualValueForTerm(p.row.valueTotal, p.row.termMonths), [...rules], monthOf(p.row.startDate))}${p.row.termMonths >= 36 ? 3 : 1}`;
+    } catch {
+      return null;
+    }
+  };
+  const sorted = [...plan.ready].sort((a, b) => a.row.contractNo.localeCompare(b.row.contractNo));
+  const sales: NoPairSummary["salesByStartMonth"] = {};
+  let last: string | null = null;
+  for (const p of sorted) {
+    const m = monthOf(p.row.startDate);
+    const s = (sales[m] ??= { count: 0, value: 0, new: 0, renew: 0 });
+    s.count++;
+    s.value = Math.round(s.value * 100 + Math.round(p.row.valueTotal * 100)) / 100;
+    s[p.row.saleType]++;
+    const months = serviceMonthsForTerm(p.row.startDate, p.row.termMonths);
+    const lm = months[months.length - 1] ?? null;
+    if (lm && (last === null || lm > last)) last = lm;
+  }
+  return {
+    ...base,
+    proposeActive: plan.proposeActive,
+    parked: plan.parked,
+    looseNameNew: plan.looseNameNew,
+    samples: sorted.slice(0, 5).map((p) => ({
+      contractNo: p.row.contractNo,
+      branch: p.row.branch,
+      startDate: p.row.startDate,
+      endDate: effEnd(p.row),
+      termMonths: p.row.termMonths,
+      tier: tierFor(p),
+    })),
+    salesByStartMonth: Object.fromEntries(Object.entries(sales).sort(([a], [b]) => a.localeCompare(b))),
+    lastServiceMonth: last,
+  };
 }
