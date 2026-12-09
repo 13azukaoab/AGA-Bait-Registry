@@ -440,7 +440,7 @@ export function CallDrawer({
       </div>
 
       {/* ---------- ท้าย: ปุ่ม ---------- */}
-      <div className="flex flex-wrap items-center gap-2 border-t border-border px-4 py-3">
+      <div className="flex flex-wrap items-center gap-2 border-t border-border px-4 py-2.5 sm:py-3">
         {isDone ? (
           <Button variant="danger" className="min-h-11" loading={busy === "done"} disabled={busy !== null} onClick={() => void toggleDone(false)}>
             ยกเลิก “ทำแล้ว”
@@ -463,7 +463,7 @@ export function CallDrawer({
         <Button variant="save" onClick={() => void save()} loading={busy === "save"} disabled={busy !== null}>
           {isDone ? "บันทึกคะแนน" : "บันทึกผลการโทร"}
         </Button>
-        <p className="m-0 basis-full text-[11.5px] text-fg-muted">บันทึก = นับเป็นการโทร 1 ครั้ง · ทุกการแก้ไขลงประวัติ (audit log)</p>
+        <p className="m-0 hidden basis-full text-[11.5px] text-fg-muted sm:block">บันทึก = นับเป็นการโทร 1 ครั้ง · ทุกการแก้ไขลงประวัติ (audit log)</p>
       </div>
     </dialog>
   );

@@ -36,7 +36,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
     items: [
       { key: "todo", label: "สถานะทะเบียนบริการ", href: "/todo", icon: "◉", roles: ["host", "admin", "recorder"] },
       // นัดหมาย เฟส 1 (M60): แท็บโทรนัด = host + admin · แท็บปฏิทิน = host + admin + recorder (อ่านอย่างเดียว) · viewer ไม่เห็น
-      { key: "appointments", label: "นัดหมาย", href: "/appointments", icon: "☎", roles: ["host", "admin", "recorder"] },
+      { key: "appointments", label: "นัดหมาย", href: "/appointments", icon: "◷", roles: ["host", "admin", "recorder"] },
       { key: "service", label: "ลงข้อมูลทำบริการประจำเดือน", href: "/service", icon: "✎", roles: ["host", "recorder"] },
       { key: "bait", label: "กล่อง AG นอกรอบประจำเดือน", href: "/bait", icon: "▣", roles: ["host", "recorder"] },
       { key: "collect", label: "ลูกค้ารอเก็บสถานี", href: "/collection", icon: "⇲", roles: ["host", "admin", "recorder"] },

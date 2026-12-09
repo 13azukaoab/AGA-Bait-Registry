@@ -104,7 +104,7 @@ export function CalendarTab({
             ))}
           </select>
         </div>
-        <p className="m-0 flex-1 text-[12px] text-fg-muted">
+        <p className="m-0 basis-full text-[12px] text-fg-muted sm:flex-1 sm:basis-0">
           ตัวเลขในแต่ละวัน = งานที่นัดไว้ (รวมทำแล้ว) · ดูอย่างเดียว แก้นัดที่แท็บ “โทรนัด”
         </p>
         <span className="num text-[12.5px] text-fg-muted">{loading ? "กำลังโหลด…" : `นัดทั้งเดือน ${items.length.toLocaleString("en-US")} งาน`}</span>

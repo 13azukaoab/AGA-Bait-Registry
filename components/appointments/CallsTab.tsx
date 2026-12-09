@@ -261,7 +261,7 @@ export function CallsTab({
       </div>
 
       <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
-        <p aria-live="polite" className={cx("m-0 flex-1 text-[12px]", searching ? "font-medium text-accent-strong" : "text-fg-muted")}>
+        <p aria-live="polite" className={cx("m-0 basis-full text-[12px] sm:flex-1 sm:basis-0", searching ? "font-medium text-accent-strong" : "text-fg-muted")}>
           {searching
             ? "กำลังค้นทุกเขต — ตัวกรองเขต/สาขาถูกข้ามขณะค้นหา (เหมือนหน้าลงข้อมูลบริการ)"
             : "พิมพ์ค้นหาแล้วระบบจะค้นทุกเขต ไม่สนตัวกรองเขต/สาขา"}
