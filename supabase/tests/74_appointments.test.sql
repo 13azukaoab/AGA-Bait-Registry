@@ -2,7 +2,10 @@
 --   * list_month_appointments: สัญญาส่วนกลางที่ถึงรอบ (is_due) · ไม่รวมสัญญาจบแล้ว / ยกเลิก / พัก / ภูมิภาค
 --     + นัดอื่นของเดือน (งานพิเศษ is_due = false)
 --   * ensure_routine_appointment idempotent · AP001 ไม่ถึงรอบ
---   * record_appointment_call: +1 ครั้ง · เวลาทุก 30 นาที · scheduled ต้องมีวัน · คะแนนเฉพาะงานที่ทำแล้ว (AP006) · AP005
+--   * record_appointment_call: +1 ครั้ง · เวลาทุก 30 นาที · scheduled ต้องมีวัน (AP009) · AP005
+--   * คะแนน = ลูกค้าประเมินบริการเดือนก่อน (เจ้าของ 9 ธ.ค.): กรอกได้ก่อน done · rated_service_month = เดือนก่อน
+--     · สัญญาเริ่มเดือนนี้ → AP008 · สัญญาต่ออายุเริ่มเดือนนี้ → ได้ · list ส่ง has_prior_service
+--   * ล็อกประตูหลัง (REST ตรง): done ต้องผ่านปุ่ม (AP005) · call_count ระบบนับเอง · routine ต้องถึงรอบ (AP001)
 --   * set_appointment_done: done_at/done_by · ยกเลิกกลับ scheduled คะแนนคงอยู่
 --   * ด่าน AP002 planner · AP003 ทีมไม่ใช้งาน · AP004 แก้ช่องตั้งต้น
 --   * สิทธิ์: host ทุกแถว · admin เขียนเฉพาะขอบเขต · recorder อ่านอย่างเดียว (ตามขอบเขต) · viewer 0 แถว · anon ไม่มีสิทธิ์
@@ -10,7 +13,7 @@
 -- ผู้ใช้/ลูกค้า/สัญญา/ทีม ทั้งหมดเป็นข้อมูลสมมติ
 -- a1 host · a2 admin (central) · a3 recorder (central) · a4 recorder (province) · a5 viewer
 BEGIN;
-SELECT plan(54);
+SELECT plan(76);
 
 INSERT INTO auth.users (id, instance_id, aud, role, email)
 SELECT ('00000000-0000-0000-0000-0000000000' || s)::uuid, '00000000-0000-0000-0000-000000000000',
@@ -58,7 +61,11 @@ INSERT INTO contracts (id, customer_id, contract_no, start_date, term_months, va
   (pg_temp.id('d3'), pg_temp.id('c1'), 'APPT-3', '2026-06-01', 12, 24000, 'active', NULL),  -- พักตั้งแต่ พ.ย.
   (pg_temp.id('d4'), pg_temp.id('c2'), 'APPT-4', '2026-06-01', 12, 24000, 'active', NULL),  -- ภูมิภาค
   (pg_temp.id('d5'), pg_temp.id('c1'), 'APPT-5', '2026-03-01', 36, 24000, 'expired_pending_collection', NULL),
-  (pg_temp.id('d6'), pg_temp.id('c1'), 'APPT-6', '2026-03-01', 12, 24000, 'cancelled', now());
+  (pg_temp.id('d6'), pg_temp.id('c1'), 'APPT-6', '2026-03-01', 12, 24000, 'cancelled', now()),
+  (pg_temp.id('d7'), pg_temp.id('c1'), 'APPT-7', '2026-12-01', 12, 24000, 'active', NULL);   -- เริ่มเดือนนี้ (ไม่มีบริการเดือนก่อน)
+-- สัญญาต่ออายุจาก APPT-1 เริ่มเดือนนี้ → บริการเดือนก่อนมาจากสัญญาเดิม (insert ด้วย postgres · ด่าน M28 ใช้กับผู้ใช้ล็อกอิน)
+INSERT INTO contracts (id, customer_id, contract_no, start_date, term_months, value_total, status, renewed_from_contract_id)
+VALUES (pg_temp.id('d8'), pg_temp.id('c1'), 'APPT-8', '2026-12-01', 12, 24000, 'active', pg_temp.id('d1'));
 INSERT INTO contract_pauses (contract_id, paused_from, reason) VALUES (pg_temp.id('d3'), '2026-11-10', 'สมมติ');
 INSERT INTO teams (id, code, name, kind, is_active) VALUES (pg_temp.id('e9'), 'APPT-T', 'ทีมพัก สมมติ', 'service', false);
 
@@ -76,10 +83,16 @@ SET LOCAL ROLE authenticated;
 SELECT pg_temp.as_user('a2');
 
 SELECT results_eq('SELECT contract_no, kind, is_due FROM pg_temp.lst()',
-  $$VALUES ('APPT-1'::text, 'routine'::text, true), ('APPT-5', 'routine', true)$$,
+  $$VALUES ('APPT-1'::text, 'routine'::text, true), ('APPT-5', 'routine', true),
+            ('APPT-7', 'routine', true), ('APPT-8', 'routine', true)$$,
   'due list = central contracts in service month (no ended / paused / cancelled / province)');
-SELECT is((SELECT count(*)::int FROM pg_temp.lst() WHERE appointment_id IS NULL), 2,
+SELECT is((SELECT count(*)::int FROM pg_temp.lst() WHERE appointment_id IS NULL), 4,
   'no rows are created in advance');
+SELECT results_eq($$SELECT contract_no, has_prior_service, rated_service_month
+                      FROM public.list_month_appointments('2026-12-01')
+                     WHERE contract_no IN ('APPT-1', 'APPT-7', 'APPT-8') ORDER BY 1$$,
+  $$VALUES ('APPT-1'::text, true, '2026-11-01'::date), ('APPT-7', false, '2026-11-01'), ('APPT-8', true, '2026-11-01')$$,
+  'list tells which contracts can be rated (started this month = no · renewal = yes) and the rated month');
 SELECT is((SELECT phones FROM public.list_month_appointments('2026-12-01') WHERE contract_no = 'APPT-1'),
   ARRAY['081-000-0009'], 'phones come from customer_phones');
 SELECT is((SELECT last_service_month FROM public.list_month_appointments('2026-12-01') WHERE contract_no = 'APPT-1'),
@@ -109,9 +122,17 @@ SELECT results_eq($$SELECT call_status, call_count, appt_time, note, callback_da
 SELECT throws_ok($$SELECT public.record_appointment_call(pg_temp.appt('d1'), 'scheduled', NULL, '2026-12-10', '09:15')$$,
   '23514', NULL, 'time must be on a 30-minute step');
 SELECT throws_ok($$SELECT public.record_appointment_call(pg_temp.appt('d1'), 'scheduled')$$,
-  '23514', NULL, 'scheduled needs a date');
-SELECT throws_ok($$SELECT public.record_appointment_call(pg_temp.appt('d1'), 'scheduled', NULL, '2026-12-10', '09:30',
-                   NULL, NULL, 5::smallint)$$, 'AP006', NULL, 'no score before the job is done');
+  'AP009', 'กรุณาใส่วันนัด', 'scheduled needs a date (AP code, not raw CHECK)');
+SELECT throws_ok($$UPDATE appointments SET call_status = 'scheduled', appt_date = NULL, appt_time = NULL
+                    WHERE id = pg_temp.appt('d1')$$, 'AP009', NULL, 'direct update: scheduled needs a date too');
+SELECT lives_ok($$SELECT public.record_appointment_call(pg_temp.appt('d1'), 'scheduled', NULL, '2026-12-10', '09:30',
+                  (SELECT id FROM teams WHERE code = 'A'), 'สมมติ', 4::smallint, '  เดือนก่อนดี สมมติ  ')$$,
+  'score is taken while booking (before done)');
+SELECT results_eq($$SELECT call_status, call_count, satisfaction_score, satisfaction_comment, rated_service_month,
+                           satisfaction_at IS NOT NULL
+                      FROM appointments WHERE id = pg_temp.appt('d1')$$,
+  $$VALUES ('scheduled'::text, 3, 4::smallint, 'เดือนก่อนดี สมมติ'::text, '2026-11-01'::date, true)$$,
+  'score belongs to the previous service month');
 SELECT throws_ok($$SELECT public.record_appointment_call(pg_temp.appt('d1'), 'done')$$,
   'AP005', NULL, 'done is not a call result');
 SELECT throws_ok($$SELECT public.record_appointment_call(pg_temp.appt('d1'), 'bogus')$$,
@@ -128,7 +149,7 @@ SELECT lives_ok($$SELECT public.record_appointment_call(pg_temp.appt('d1'), NULL
   'final call records satisfaction');
 SELECT results_eq($$SELECT call_status, call_count, satisfaction_score, satisfaction_at IS NOT NULL
                       FROM appointments WHERE id = pg_temp.appt('d1')$$,
-  $$VALUES ('done'::text, 3, 5::smallint, true)$$, 'status stays done, score saved');
+  $$VALUES ('done'::text, 4, 5::smallint, true)$$, 'status stays done, score saved');
 SELECT throws_ok($$SELECT public.record_appointment_call(pg_temp.appt('d1'), 'pending')$$,
   'AP005', NULL, 'cannot change status of a done job by call');
 SELECT throws_ok($$UPDATE appointments SET satisfaction_score = 6 WHERE id = pg_temp.appt('d1')$$,
@@ -137,11 +158,51 @@ SELECT lives_ok($$SELECT public.set_appointment_done(pg_temp.appt('d1'), false)$
 SELECT results_eq($$SELECT call_status, done_at IS NULL, satisfaction_score FROM appointments WHERE id = pg_temp.appt('d1')$$,
   $$VALUES ('scheduled'::text, true, 5::smallint)$$, 'undo → scheduled, score kept');
 
+-- ล็อกประตูหลัง: admin เขียน REST ตรงเลี่ยงกติกาไม่ได้
+SELECT throws_ok($$UPDATE appointments SET call_status = 'done' WHERE id = pg_temp.appt('d1')$$,
+  'AP005', NULL, 'direct update cannot set done');
+SELECT lives_ok($$SELECT public.set_appointment_done(pg_temp.appt('d1'))$$, 'mark done again by the button');
+SELECT throws_ok($$UPDATE appointments SET call_status = 'pending' WHERE id = pg_temp.appt('d1')$$,
+  'AP005', NULL, 'direct update cannot undo done');
+SELECT lives_ok($$SELECT public.set_appointment_done(pg_temp.appt('d1'), false)$$, 'undo by the button');
+UPDATE appointments SET call_count = 99, last_called_at = '2020-01-01' WHERE id = pg_temp.appt('d1');
+SELECT results_eq($$SELECT call_count, last_called_at > '2020-01-02' FROM appointments WHERE id = pg_temp.appt('d1')$$,
+  $$VALUES (4, true)$$, 'direct update cannot change call count / last called time');
+SELECT throws_ok($$INSERT INTO appointments (contract_id, kind, service_month, call_status)
+                   VALUES (pg_temp.id('d1'), 'follow_up', '2026-12-01', 'done')$$,
+  'AP005', NULL, 'direct insert cannot start as done');
+SELECT throws_ok($$INSERT INTO appointments (contract_id, kind, service_month)
+                   VALUES (pg_temp.id('d2'), 'routine', '2026-12-01')$$,
+  'AP001', NULL, 'direct insert of routine for a contract not in service is refused');
+
+-- คะแนนเดือนก่อน: สัญญาเริ่มเดือนนี้ไม่มีให้ประเมิน · สัญญาต่ออายุมี
+SELECT lives_ok($$SELECT public.ensure_routine_appointment(pg_temp.id('d7'), '2026-12-01')$$, 'new contract is due');
+SELECT throws_ok($$SELECT public.record_appointment_call(pg_temp.appt('d7'), 'pending', NULL, NULL, NULL, NULL, NULL,
+                   5::smallint)$$, 'AP008', 'ยังไม่มีบริการเดือนก่อน — ให้คะแนนความพึงพอใจไม่ได้',
+  'no previous service month → no score');
+SELECT throws_ok($$SELECT public.record_appointment_call(pg_temp.appt('d7'), 'pending', NULL, NULL, NULL, NULL, NULL,
+                   NULL, 'ความเห็น สมมติ')$$, 'AP008', NULL, 'no previous service month → no comment either');
+SELECT throws_ok($$UPDATE appointments SET satisfaction_score = 5 WHERE id = pg_temp.appt('d7')$$,
+  'AP008', NULL, 'direct update cannot rate either');
+SELECT lives_ok($$SELECT public.record_appointment_call(pg_temp.appt('d7'), 'pending', '2026-12-05')$$,
+  'call without a score is fine');
+SELECT is((SELECT call_count FROM appointments WHERE id = pg_temp.appt('d7')), 1, 'failed calls are not counted');
+SELECT lives_ok($$SELECT public.ensure_routine_appointment(pg_temp.id('d8'), '2026-12-01')$$, 'renewal is due');
+SELECT lives_ok($$SELECT public.record_appointment_call(pg_temp.appt('d8'), 'pending', NULL, NULL, NULL, NULL, NULL,
+                  3::smallint)$$, 'renewal starting this month can rate (service came from the old contract)');
+SELECT is((SELECT rated_service_month FROM appointments WHERE id = pg_temp.appt('d8')), '2026-11-01'::date,
+  'renewal score is for the previous month');
+SELECT lives_ok($$SELECT public.record_appointment_call(pg_temp.appt('d8'), 'pending')$$, 'clearing the score');
+SELECT results_eq($$SELECT satisfaction_score, rated_service_month, satisfaction_at FROM appointments
+                     WHERE id = pg_temp.appt('d8')$$,
+  $$VALUES (NULL::smallint, NULL::date, NULL::timestamptz)$$, 'cleared score clears the rated month');
+
 -- งานพิเศษ + ด่าน
 SELECT lives_ok($$INSERT INTO appointments (contract_id, kind, service_month, note)
                   VALUES (pg_temp.id('d1'), 'complain', '2026-12-01', 'สมมติ')$$, 'admin adds a special job');
 SELECT results_eq('SELECT contract_no, kind, is_due FROM pg_temp.lst()',
-  $$VALUES ('APPT-1'::text, 'complain'::text, false), ('APPT-1', 'routine', true), ('APPT-5', 'routine', true)$$,
+  $$VALUES ('APPT-1'::text, 'complain'::text, false), ('APPT-1', 'routine', true), ('APPT-5', 'routine', true),
+            ('APPT-7', 'routine', true), ('APPT-8', 'routine', true)$$,
   'special job appears in the month list');
 SELECT throws_ok($$INSERT INTO appointments (contract_id, kind, service_month)
                    VALUES (pg_temp.id('d1'), 'routine', '2026-12-01')$$, '23505', NULL, 'routine is unique per month');
@@ -162,13 +223,16 @@ SELECT pg_temp.as_user('a1');
 SELECT lives_ok($$INSERT INTO appointments (contract_id, kind, service_month)
                   VALUES (pg_temp.id('d4'), 'follow_up', '2026-12-01')$$, 'host writes any branch');
 SELECT is(pg_temp.visible(), 3, 'host sees all rows');
+SELECT throws_ok($$INSERT INTO appointments (contract_id, kind, service_month)
+                   VALUES (pg_temp.id('d4'), 'routine', '2026-12-01')$$,
+  'AP001', NULL, 'direct insert of routine for a province contract is refused, even for host');
 SELECT throws_ok($$SELECT public.ensure_routine_appointment(pg_temp.id('d4'), '2026-12-01')$$,
   'AP001', NULL, 'province contract is not due (central only), even for host');
 
 -- ---------------------------------------------------------------- recorder (a3 central · a4 province)
 SELECT pg_temp.as_user('a3');
 SELECT is(pg_temp.visible(), 2, 'central recorder sees central rows only');
-SELECT is((SELECT count(*)::int FROM pg_temp.lst()), 3, 'recorder can read the month list');
+SELECT is((SELECT count(*)::int FROM pg_temp.lst()), 5, 'recorder can read the month list');
 SELECT throws_ok($$INSERT INTO appointments (contract_id, kind, service_month)
                    VALUES (pg_temp.id('d1'), 'complain', '2026-12-01')$$, '42501', NULL, 'recorder cannot insert');
 UPDATE appointments SET note = 'แก้โดย recorder' WHERE id = pg_temp.appt('d1');
