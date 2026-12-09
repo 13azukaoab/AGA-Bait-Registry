@@ -198,7 +198,7 @@ export interface SavedWorkRef {
   /**
    * true = ล็อกแถว (แก้ได้แค่รายละเอียด/ลบ) แล้วส่งกลับเหมือนเดิมเป๊ะ:
    *   - งาน IG/IC แบบเลขต่อชนิดเดิม (by_point = false) → ส่ง station_nos เดิม (RPC รับเฉพาะที่ไม่เปลี่ยน)
-   *   - ฝังเพิ่ม IG/IC ของการเข้านี้ (by_point) → ส่ง point_nos เดิม (RPC ไม่สร้างซ้ำ)
+   *   (ฝังเพิ่ม IG/IC by_point ไม่ล็อกแล้วตั้งแต่ 0.13.8 — แก้จำนวน/ชนิดได้ ดู pointPayload.isUnchangedSavedAdded)
    */
   locked: boolean;
 }

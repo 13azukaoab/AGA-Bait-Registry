@@ -18,11 +18,11 @@ import { formatStationNumbers, parseStationNumbers } from "@/lib/service/station
 
 import { newId } from "./formState";
 import { nextAddedPoints, type PointModel } from "./pointIndex";
-import { isNewAddedPointRow } from "./pointPayload";
+import { addedStartTotal, isNewAddedPointRow, isUnchangedSavedAdded } from "./pointPayload";
 import { parseAddedCount } from "./pointText";
 import { ERROR_TEXT, HINT, INPUT, INVALID, SECTION, SECTION_TITLE, STATION_TYPE_TAG } from "./styles";
 import type { NumberIndex } from "./stationIndex";
-import type { FormState, WorkKind, WorkRow } from "./types";
+import type { FormState, WorkKind, WorkRow, WorkRowDb } from "./types";
 import type { FormIssues } from "./validate";
 
 const KIND_LABEL: Record<WorkKind, string> = {
@@ -62,7 +62,7 @@ function lockedText(type: string, byPoint: boolean, nos: readonly number[]): str
 }
 function lockedTitle(byPoint: boolean): string {
   return byPoint
-    ? "สถานีที่ฝังเพิ่มในการเข้านี้ — แก้เลขไม่ได้ ถ้าผิดให้ลบแถวแล้วเพิ่มใหม่"
+    ? "สถานีที่ฝังเพิ่มในการเข้านี้"
     : "งานที่บันทึกก่อนใช้เลขจุดตามการ์ดงาน — แก้เลขไม่ได้ ถ้าผิดให้ลบแถวแล้วเพิ่มใหม่ด้วยเลขจุด";
 }
 
@@ -78,6 +78,7 @@ export function WorksSection({
   form,
   baseline,
   points,
+  savedWorks,
   issues,
   showIssues,
   onChange,
@@ -87,6 +88,8 @@ export function WorksSection({
   baseline: NumberIndex;
   /** ดัชนีเลขจุดตามการ์ดงาน ก่อนการเข้านี้ (แสดงจำนวนจุดบนการ์ด) */
   points: PointModel;
+  /** งานของการเข้านี้ที่โหลดมา (แก้การเข้าเดิม · ว่าง = บันทึกใหม่) ไว้คำนวณเลขฝังเพิ่มหลังย้อนงานฝังเพิ่มเดิม */
+  savedWorks: readonly WorkRowDb[];
   issues: FormIssues;
   showIssues: boolean;
   onChange: (patch: Partial<FormState>) => void;
@@ -100,7 +103,8 @@ export function WorksSection({
   const delta = worksDelta(form.works);
   // เลขจุดที่แถวฝังเพิ่มใหม่จะได้ (N+1… ตามลำดับแถว · ตรงกับที่ pointPayload ส่ง)
   const newAdded = form.works.filter(isNewAddedPointRow);
-  const assigned = nextAddedPoints(points.total, newAdded.map((w) => parseAddedCount(w.noText) ?? 0));
+  const startTotal = points.allPointNos ? addedStartTotal(points.allPointNos, form.works, savedWorks) : points.total;
+  const assigned = nextAddedPoints(startTotal, newAdded.map((w) => parseAddedCount(w.noText) ?? 0));
   const willGet = new Map(newAdded.map((w, i) => [w.id, assigned[i] ?? []]));
   const changed = delta.IG !== 0 || delta.IC !== 0;
 
@@ -125,7 +129,7 @@ export function WorksSection({
       </div>
       <p className={HINT}>
         ใช้<b>เลขจุดตามการ์ดงาน</b> (การ์ดนี้มี {points.total} จุด) · <b>ฝังสถานีใหม่</b> กรอกแค่จำนวน ระบบให้เลขจุดต่อท้าย (จุด{" "}
-        {points.total + 1} เป็นต้นไป) · <b>สถานีหาย / ถอนออก</b> ใส่เลขจุดหลายเลขในแถวเดียว (<b>3, 5, 8-12</b> = 7 จุด) ระบบหักออกจากจำนวนที่ใช้งาน ·
+        {startTotal + 1} เป็นต้นไป) · <b>สถานีหาย / ถอนออก</b> ใส่เลขจุดหลายเลขในแถวเดียว (<b>3, 5, 8-12</b> = 7 จุด) ระบบหักออกจากจำนวนที่ใช้งาน ·
         “สถานีหาย” และ “อื่นๆ” ต้องระบุรายละเอียด
       </p>
 
@@ -182,7 +186,11 @@ export function WorksSection({
                       aria-invalid={issue.no ? true : undefined}
                     />
                     <span className="self-center text-[12.5px] text-fg-muted num">
-                      {w.kind === "added" ? addedText(n, willGet.get(w.id) ?? []) : `${n} จุด`}{" "}
+                      {w.kind === "added"
+                        ? isUnchangedSavedAdded(w) && w.saved
+                          ? `${n} สถานี → จุด ${formatStationNumbers(w.saved.stationNos)} (เดิม)`
+                          : addedText(n, willGet.get(w.id) ?? [])
+                        : `${n} จุด`}{" "}
                       <span className={STATION_TYPE_TAG}>อัตโนมัติ</span>
                     </span>
                   </>

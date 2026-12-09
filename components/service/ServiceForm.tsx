@@ -205,7 +205,7 @@ export function ServiceForm({
 
       // สถานีที่ใช้ได้ตอนจับคู่เลข = ที่ใช้งานอยู่ + ที่มีผลตรวจในการเข้านี้อยู่แล้ว
       const lookup = stations.filter((s) => isInUse(s.status) || savedCheckIds.has(s.id));
-      const built = buildServicePayload(effForm, item.contractId, stations, lookup);
+      const built = buildServicePayload(effForm, item.contractId, stations, lookup, savedWorks);
       if (!built.ok) {
         setErrorMsg(built.error);
         if (initialized) onSaved({ created: false, initialized: true, stay: true });
@@ -374,6 +374,7 @@ export function ServiceForm({
           form={effForm}
           baseline={baseline}
           points={points}
+          savedWorks={savedWorks}
           issues={issues}
           showIssues={showIssues}
           onChange={handleChange}
