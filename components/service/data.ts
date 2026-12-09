@@ -271,6 +271,7 @@ const toStation = (s: StationDb): StationRow => ({
   pointNo: s.point_no ?? null,
 });
 
+// ⏳ `point_no` = ชื่อช่องจาก contract ฉบับแรก รอ contract "แบบง่าย" ยืนยัน — ชื่อผิด = PostgREST ตอบ error ทั้งหน้า (/service + /bait)
 const STATION_COLUMNS = "id, type, station_no, status, point_label, install_bait_g, installed_at, collected_at, point_no";
 
 export async function loadStations(
@@ -388,6 +389,7 @@ export async function loadVisit(
   visitId: string,
 ): Promise<{ visit: LoadedVisit | null; error: string | null }> {
   const [v, teams, checks, works, removals] = await Promise.all([
+    // ⏳ timber_unknown_ig/ic = ชื่อช่องจาก contract ฉบับแรก (หน่วยเปลี่ยนเป็น "ชิ้น") รอ contract ใหม่ยืนยัน
     supabase
       .from("visits")
       .select("id, visit_date, visit_type, start_time, end_time, internal_inspection, timber_unknown_ig, timber_unknown_ic")

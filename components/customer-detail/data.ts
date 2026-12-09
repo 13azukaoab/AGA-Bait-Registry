@@ -230,6 +230,7 @@ export async function loadCustomerDetail(
       collected_at: string | null;
       not_collected_on: string | null;
       not_collected_reason: string | null;
+      /** ⏳ ชื่อช่องรอ contract ใหม่ของ BE */
       point_no: number | null;
     }>((from, to) =>
       supabase
@@ -434,7 +435,9 @@ export async function loadCustomerDetail(
         decidedAt: r.decided_at,
       });
     }
-    // เลขจุดตามการ์ดงาน (*_point_nos) — ig_station_nos/ic_station_nos เดิมเป็นเลขภายใน ไม่ใช้แสดงแล้ว (contract 2026-12-09 §5)
+    // เลขจุดตามการ์ดงาน (*_point_nos) — ig_station_nos/ic_station_nos เดิมเป็นเลขภายใน ไม่ใช้แสดงแล้ว
+    // ⏳ ชื่อคอลัมน์ view (ig_point_nos / ic_point_nos / unknown_ig_points / unknown_ic_points) มาจาก contract ฉบับแรก
+    //    รอ contract "แบบง่าย" ยืนยัน (unknown_* อาจเปลี่ยนชื่อเพราะหน่วยเป็น "ชิ้น") — ชื่อผิด = หน้าลูกค้าโหลดไม่ขึ้น
     for (const t of (tRes.data ?? []) as {
       contract_id: string;
       month: string;
