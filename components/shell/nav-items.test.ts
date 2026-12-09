@@ -39,6 +39,12 @@ describe("filterNavForRole", () => {
     for (const role of ["host", "admin"] as const) expect(labelsFor(role)).toContain("Dashboard งานขาย (New/Renew)");
     for (const role of ["recorder", "viewer"] as const) expect(labelsFor(role)).not.toContain("Dashboard งานขาย (New/Renew)");
   });
+  it("เมนู 'นัดหมาย': host / admin / recorder เห็น · viewer ไม่เห็น · อยู่ต่อจากสถานะทะเบียนบริการ", () => {
+    for (const role of ["host", "admin", "recorder"] as const) expect(labelsFor(role)).toContain("นัดหมาย");
+    expect(labelsFor("viewer")).not.toContain("นัดหมาย");
+    const daily = NAV_GROUPS.find((g) => g.key === "daily")!.items.map((i) => i.key);
+    expect(daily.indexOf("appointments")).toBe(daily.indexOf("todo") + 1);
+  });
   it("viewer เห็นเฉพาะ Dashboard สรุป", () => {
     expect(labelsFor("viewer")).toEqual(["Dashboard สรุปมูลค่าทั้งหมด"]);
   });

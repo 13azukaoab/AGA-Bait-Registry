@@ -23,6 +23,7 @@ import type { UserRole } from "../db/types";
  */
 export const APP_SECTIONS: readonly string[] = [
   "/todo",
+  "/appointments",
   "/service",
   "/bait",
   "/collection",

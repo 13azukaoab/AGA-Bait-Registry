@@ -77,6 +77,12 @@ describe("rolesForPath / canAccessPath", () => {
     expect(canAccessPath("admin", "/service")).toBe(false);
   });
 
+  it("หน้านัดหมาย: host, admin, recorder เข้าได้ · viewer เข้าไม่ได้ · อยู่ในกลุ่มที่ต้องล็อกอิน", () => {
+    expect(rolesForPath("/appointments")).toEqual(["host", "admin", "recorder"]);
+    expect(canAccessPath("viewer", "/appointments")).toBe(false);
+    expect(isAppPath("/appointments")).toBe(true);
+  });
+
   it("กลุ่มดูแลระบบ: เฉพาะ host (รวมหน้ารวม /admin ที่ไม่มีในเมนู)", () => {
     expect(canAccessPath("host", "/admin")).toBe(true);
     expect(canAccessPath("admin", "/admin")).toBe(false);
