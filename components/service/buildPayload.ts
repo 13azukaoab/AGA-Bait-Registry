@@ -2,6 +2,9 @@
  * ฟอร์ม → ข้อมูลส่ง RPC `save_service_visit(p jsonb)` — pure function
  * (ฟิลด์ครบตามหัวไฟล์ migration 20261112150000_service_works_rpc.sql)
  *
+ * ใครใช้: หน้า /bait (กล่อง AG ล้วน) เรียกตรง · หน้า /service เรียกผ่าน `pointPayload.ts` (เลขจุดตามการ์ดงาน
+ * → `save_service_visit_points`) ซึ่งตัด IG/IC ออกก่อนแล้วใช้ไฟล์นี้ทำส่วนกล่อง AG/หัวฟอร์ม
+ *
  * Logic summary:
  *   * 1 สถานี = 1 แถวผลตรวจต่อการเข้า — "พบปลวก" กับ "เปลี่ยนไม้" ของสถานีเดียวกันรวมเป็นแถวเดียว
  *     (ส่ง 2 แถวสถานีเดียว = ON CONFLICT ซ้ำในคำสั่งเดียว → Postgres 21000)
@@ -22,8 +25,9 @@
 import { parseStationNumbers } from "@/lib/service/stationNumbers";
 
 import { resolveBait, resolveEaten, resolvePowder } from "./bait";
+import { unchangedSavedNos } from "./savedWork";
 import { parseSingleNumber } from "./validate";
-import type { AgPointState, FormState, StationRow, StationType, WorkRow } from "./types";
+import type { AgPointState, FindingRow, FormState, StationRow, StationType, WorkRow } from "./types";
 import { isInUse } from "./types";
 
 /** ชื่อ key ใน payload ของ save_service_visit — แก้ที่นี่ที่เดียวถ้า BE เปลี่ยน */
@@ -118,22 +122,8 @@ export function buildPayload(
     if (no === null) return { ok: false, error: `เลขสถานี "${f.noText}" ไม่ถูกต้อง` };
     const id = lookup(f.type, no);
     if (!id) return { ok: false, error: `ไม่พบสถานี ${f.type}-${no} ที่ใช้งานอยู่` };
-    if (f.group === "") return { ok: false, error: `สถานี ${f.type}-${no} ยังไม่ได้เลือกชนิดปลวก` };
-    const c = ensure(id);
-    c.termite_group = f.group;
-    if (f.group === "subterranean") {
-      const bait = resolveBait(f.baitSelect, f.baitCustom);
-      if (bait.status !== "ok") return { ok: false, error: `สถานี ${f.type}-${no} ยังไม่ได้ระบุปริมาณเหยื่อ` };
-      c.bait_added_g = bait.grams;
-      c.bait_eaten_pct = resolveEaten(f.eaten);
-      c.powder_points = null;
-    } else {
-      const powder = resolvePowder(f.powderText);
-      if (powder.status !== "ok") return { ok: false, error: `สถานี ${f.type}-${no} ยังไม่ได้ระบุจำนวนจุดเคมีผง` };
-      c.powder_points = powder.points;
-      c.bait_added_g = null;
-      c.bait_eaten_pct = null;
-    }
+    const err = fillFindingResult(ensure(id), f, `สถานี ${f.type}-${no}`);
+    if (err) return { ok: false, error: err };
   }
 
   // ---------- เปลี่ยนไม้ (รวมเข้าแถวเดียวกับสถานีเดียวกัน) ----------
@@ -184,7 +174,8 @@ export function buildPayload(
   // ---------- งานซ่อม / ฝังเพิ่ม ----------
   const works: SavePayload["works"] = [];
   for (const w of form.works) {
-    const parsed = parseStationNumbers(w.noText);
+    const savedNos = unchangedSavedNos(w);
+    const parsed = savedNos ? { ok: true as const, numbers: savedNos } : parseStationNumbers(w.noText);
     if (!parsed.ok) return { ok: false, error: parsed.error };
     if (parsed.numbers.length === 0) return { ok: false, error: "งานซ่อมมีแถวที่ยังไม่ได้พิมพ์เลขสถานี" };
     const detail = w.detail.trim();
@@ -219,6 +210,37 @@ export function buildPayload(
       skip_all_ag: form.skipAllAg,
     },
   };
+}
+
+/** ช่องผลตรวจที่ "พบปลวก" เติม (ใช้ร่วมกับ point_checks ของ pointPayload.ts) */
+export interface FindingResultFields {
+  termite_group: "subterranean" | "garden" | null;
+  bait_added_g: number | null;
+  bait_eaten_pct: number | null;
+  powder_points: number | null;
+}
+
+/**
+ * เติมผล "พบปลวก" 1 แถวลงผลตรวจ · ปลวกใต้ดิน = เหยื่อ + % กิน (powder = null) · ปลวกสวน = เคมีผง (เหยื่อ = null)
+ * คืนข้อความ error (ขึ้นต้นด้วย `label`) หรือ null ถ้าครบ
+ */
+export function fillFindingResult(target: FindingResultFields, f: FindingRow, label: string): string | null {
+  if (f.group === "") return `${label} ยังไม่ได้เลือกชนิดปลวก`;
+  target.termite_group = f.group;
+  if (f.group === "subterranean") {
+    const bait = resolveBait(f.baitSelect, f.baitCustom);
+    if (bait.status !== "ok") return `${label} ยังไม่ได้ระบุปริมาณเหยื่อ`;
+    target.bait_added_g = bait.grams;
+    target.bait_eaten_pct = resolveEaten(f.eaten);
+    target.powder_points = null;
+  } else {
+    const powder = resolvePowder(f.powderText);
+    if (powder.status !== "ok") return `${label} ยังไม่ได้ระบุจำนวนจุดเคมีผง`;
+    target.powder_points = powder.points;
+    target.bait_added_g = null;
+    target.bait_eaten_pct = null;
+  }
+  return null;
 }
 
 /** ข้อมูลติดตั้งของกล่อง AG ที่ติดใหม่ (ทุกเลขในแถวใช้เหยื่อ/ป้ายเดียวกัน) — ไม่มี % กิน */

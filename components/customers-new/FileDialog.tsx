@@ -8,7 +8,8 @@
  *   * "saved" (บันทึกแล้ว): PDF สัญญา (แนบ/เปลี่ยน/ลบ/เปิดดู) + Site plan หลายเวอร์ชัน
  *     (ต้องกรอกเหตุผลก่อนเลือกไฟล์ · ต้องมี PDF สัญญาก่อน · เก็บทุกเวอร์ชัน)
  *
- * กฎไฟล์: PDF สัญญารับ PDF อย่างเดียว · Site plan รับ PDF/PNG/JPG · ≤5 MB รับเลย ·
+ * กฎไฟล์: ช่องสัญญารับ PDF/JPG/PNG หลายไฟล์ แล้วรวมเป็น PDF ไฟล์เดียว (buildContractPdf · DB รับ contract_pdf เป็น PDF เท่านั้น)
+ *   Site plan รับ PDF/PNG/JPG ไฟล์เดียว · ≤5 MB รับเลย ·
  *   5–10 MB บีบก่อน · >10 MB ปฏิเสธ (fileRules.ts) · สิทธิ์ตัดสินที่ RLS ของ DB/Storage
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -17,6 +18,8 @@ import { useRef, useState } from "react";
 import { Alert, Button } from "@/components/ui";
 import { formatDmyDateTime } from "@/lib/dates/dmy";
 
+import { buildContractPdf } from "./buildContractPdf";
+import { ContractPartsPicker, type PartItem } from "./ContractPartsPicker";
 import { fetchContractFiles } from "./data";
 import { downloadFileName, extensionOf } from "./downloadName";
 import { NO_PDF_EXPLAIN, NO_PDF_TITLE, REASON_LABEL, REASON_PLACEHOLDER, sitePlanGate } from "./fileDialogHints";
@@ -85,6 +88,17 @@ export function FileDialog(props: Props) {
     props.mode === "saved" ? props.files : [],
   );
 
+  const idSeq = useRef(0);
+  const newId = () => `part-${++idSeq.current}`;
+  /** รายการไฟล์ต้นทางตามลำดับหน้า (draft: คืนจาก pending.parts ตอนเปิดกล่องอีกครั้ง) */
+  const [items, setItems] = useState<PartItem[]>(() =>
+    props.mode === "draft"
+      ? (props.pending?.parts ?? []).map((p, i) => ({ id: `part-init-${i}`, file: p.file, pages: p.pages }))
+      : [],
+  );
+  /** saved: PDF ที่รวมแล้วรออัปโหลด */
+  const [staged, setStaged] = useState<PendingFile | null>(null);
+
   const pdf = files.find((f) => f.kind === "contract_pdf") ?? null;
   const locked = props.mode === "saved" && props.locked === true;
   const lockedReason =
@@ -100,6 +114,9 @@ export function FileDialog(props: Props) {
   const customerName = props.customerName ?? derived.customerName;
   const heldFile = props.mode === "draft" ? props.pending : null;
   const hasFile = props.mode === "draft" ? heldFile !== null : files.length > 0;
+  /** PDF ที่รวมแล้วพร้อมใช้ (draft = ที่ส่งให้แถวแล้ว · saved = ที่รออัปโหลด) */
+  const builtFile = props.mode === "draft" ? props.pending : staged;
+  const totalPages = items.reduce((sum, it) => sum + it.pages, 0);
   const dlName = (f: ContractFileRow) =>
     downloadFileName({
       contractNo,
@@ -141,47 +158,102 @@ export function FileDialog(props: Props) {
     return res.ok;
   }
 
-  async function pickPdf(file: File | undefined) {
-    if (!file) return;
+  /**
+   * ใช้รายการไฟล์ชุดใหม่: รวมเป็น PDF เดียว (buildContractPdf) แล้วเก็บผล
+   * ล้มเหลว (เกิน 20 หน้า/5 MB, PDF เสีย/ล็อกรหัส ฯลฯ) = แสดง error และ **คงรายการเดิมไว้** → รายการกับไฟล์ที่จะอัปโหลดตรงกันเสมอ
+   * draft: ส่งผลเข้า `onPick` ทันที (อัปโหลดหลังบันทึกแถวตาม flow เดิม) · saved: พักไว้รอกดปุ่มอัปโหลด
+   */
+  async function applyItems(next: PartItem[]) {
     setBusy(true);
     setError(null);
     setInfo(null);
+    setWarning(null);
     setJustUploaded(false);
     setRetry(null);
-    const prep = await prepareFile("contract_pdf", file);
-    if (!prep.ok) {
+    if (next.length === 0) {
+      setItems([]);
+      if (props.mode === "draft") props.onPick(null);
+      else setStaged(null);
       setBusy(false);
-      setError(prep.error);
-      setRetry(() => () => void pickPdf(file));
       return;
     }
+    const res = await buildContractPdf(next.map((n) => n.file));
+    setBusy(false);
+    if (!res.ok) {
+      setError(res.error);
+      return;
+    }
+    const withPages = next.map((n, i) => ({ ...n, pages: res.pagesPerFile[i] ?? n.pages }));
+    const pending: PendingFile = { ...res.pending, parts: withPages.map((p) => ({ file: p.file, pages: p.pages })) };
+    setItems(withPages);
+    setWarning(res.warning ?? null);
     if (props.mode === "draft") {
-      setBusy(false);
-      props.onPick(prep.pending);
-      setInfo(
-        prep.pending.wasCompressed
-          ? "แนบไว้แล้ว (บีบไฟล์ให้แล้ว) แต่ยังไม่บันทึก — กดปุ่ม 'บันทึกเข้าทะเบียน' ด้านล่างตาราง เพื่อบันทึกจริง"
-          : "แนบไว้แล้ว ยังไม่บันทึก — กดปุ่ม 'บันทึกเข้าทะเบียน' ด้านล่างตาราง เพื่อบันทึกจริง",
-      );
+      props.onPick(pending);
+      setInfo("รวมเป็น PDF ไฟล์เดียวแล้ว แต่ยังไม่บันทึก — กดปุ่ม 'บันทึกเข้าทะเบียน' ด้านล่างตาราง เพื่อบันทึกจริง");
+    } else {
+      setStaged(pending);
+      setInfo("รวมเป็น PDF ไฟล์เดียวแล้ว — กดปุ่มอัปโหลดเพื่อเก็บเข้าระบบ");
+    }
+  }
+
+  async function addFiles(picked: File[]) {
+    if (picked.length === 0) return;
+    const same = (a: File, b: File) => a.name === b.name && a.size === b.size && a.lastModified === b.lastModified;
+    const fresh = picked.filter((f) => !items.some((it) => same(it.file, f)));
+    if (fresh.length === 0) {
+      setError(null);
+      setInfo(null);
+      setWarning("ไฟล์ที่เลือกมีอยู่ในรายการแล้ว");
       return;
     }
+    await applyItems([...items, ...fresh.map((file) => ({ id: newId(), file, pages: 1 }))]);
+  }
+
+  async function moveItem(from: number, to: number) {
+    if (to < 0 || to >= items.length || from === to) return;
+    const next = [...items];
+    const [it] = next.splice(from, 1);
+    if (!it) return;
+    next.splice(to, 0, it);
+    await applyItems(next);
+  }
+
+  async function removeItem(id: string) {
+    await applyItems(items.filter((it) => it.id !== id));
+  }
+
+  /** saved: อัปโหลด PDF ที่รวมแล้วเป็นไฟล์สัญญา (แทนที่ของเดิมถ้ามี) */
+  async function uploadStaged() {
+    if (props.mode !== "saved" || !staged) return;
     const contractId = props.contractId;
+    const pending = staged;
     const ok = await run(
       () =>
-        putContractPdf(
-          supabase,
-          contractId,
-          prep.pending,
-          pdf ? { id: pdf.id, storagePath: pdf.storagePath } : null,
-        ),
+        putContractPdf(supabase, contractId, pending, pdf ? { id: pdf.id, storagePath: pdf.storagePath } : null),
       pdf ? "เปลี่ยนไฟล์สัญญาแล้ว" : "แนบไฟล์สัญญาแล้ว",
     );
     if (ok) {
       setJustUploaded(true);
+      setStaged(null);
+      setItems([]);
       await refresh(contractId);
     } else {
-      setRetry(() => () => void pickPdf(file));
+      setRetry(() => () => void uploadStaged());
     }
+  }
+
+  /** เปิด PDF ที่รวมแล้วในแท็บใหม่ ให้เห็นก่อนบันทึก (blob ในเครื่อง ไม่ส่งไปไหน) */
+  function previewMerged() {
+    if (!builtFile) return;
+    const url = URL.createObjectURL(builtFile.file);
+    window.open(url, "_blank", "noopener");
+    window.setTimeout(() => URL.revokeObjectURL(url), 5 * 60_000);
+  }
+
+  /** ปิดกล่อง — ถ้ามี PDF ที่รวมแล้วแต่ยังไม่อัปโหลด (saved) ให้ยืนยันก่อน กันไฟล์หาย */
+  function closeGuarded() {
+    if (props.mode === "saved" && staged && !window.confirm("มีไฟล์สัญญาที่รวมแล้วแต่ยังไม่ได้อัปโหลด\nปิดกล่องแล้วไฟล์ชุดนี้จะหายไป ต้องการปิดหรือไม่?")) return;
+    onClose();
   }
 
   async function pickSitePlan(file: File | undefined) {
@@ -244,8 +316,23 @@ export function FileDialog(props: Props) {
   const bannerShown =
     variant === "c" && (busy || (!error && (props.mode === "draft" ? heldFile !== null : justUploaded)));
 
+  const footerEl = (
+    <FileDialogFooter
+        variant={variant}
+        mode={props.mode}
+        hasFile={hasFile}
+        busy={busy}
+        hasError={error !== null}
+        canRetry={retry !== null}
+        justUploaded={justUploaded}
+        statusText={statusText}
+        onClose={closeGuarded}
+        onRetry={() => retry?.()}
+    />
+  );
+
   return (
-    <Modal title={title} subtitle={subtitle} onClose={onClose}>
+    <Modal title={title} subtitle={subtitle} onClose={closeGuarded} footer={footerEl}>
       <div className="flex flex-col gap-4 text-[13px]">
         <FileResultBanner
           variant={variant}
@@ -296,75 +383,73 @@ export function FileDialog(props: Props) {
 
         <section aria-labelledby="fd-pdf" className="flex flex-col gap-2">
           <h3 id="fd-pdf" className="m-0 text-[13px] font-semibold">
-            PDF สัญญา + Site plan <span className="font-normal text-fg-muted">(ไฟล์เดียว · PDF เท่านั้น)</span>
+            ไฟล์สัญญา + Site plan{" "}
+            <span className="font-normal text-fg-muted">(แนบได้หลายไฟล์ · ระบบรวมเป็น PDF ไฟล์เดียวให้)</span>
           </h3>
 
-          {props.mode === "draft" ? (
-            props.pending ? (
-              <div className="flex flex-col gap-1.5 rounded-lg border border-border px-3 py-2">
-                <span className="num min-w-0 break-all">
-                  {props.pending.file.name} · {sizeText(props.pending.file.size)}
-                  {props.pending.wasCompressed ? " · บีบแล้ว" : ""}
-                </span>
-                <div className="flex flex-wrap items-center gap-2">
-                  <FileStatusChip mode="draft" busy={false} error={false} />
-                  <span className="flex-1" />
-                  <Button size="sm" className="min-h-11" disabled title={downloadHint("draft", "")}>
-                    ⬇ ดาวน์โหลด
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="danger"
-                    className="min-h-11"
-                    onClick={() => props.onPick(null)}
-                    disabled={busy}
-                  >
-                    เอาออก
-                  </Button>
-                </div>
-                <p className="m-0 text-[11.5px] text-fg-muted">{downloadHint("draft", "")}</p>
-              </div>
+          {props.mode === "saved" ? (
+            pdf ? (
+              <FileLine
+                file={pdf}
+                onView={view}
+                onDownload={download}
+                onRemove={remove}
+                busy={busy}
+                locked={locked}
+                lockedReason={lockedReason}
+                dlName={dlName(pdf)}
+              />
             ) : (
-              <p className="m-0 text-fg-muted">ยังไม่ได้เลือกไฟล์ — แนบทีหลังได้ ไม่บล็อกการบันทึกแถว</p>
+              <p className="m-0 text-fg-muted">ยังไม่ได้แนบไฟล์สัญญา</p>
             )
-          ) : pdf ? (
-            <FileLine
-              file={pdf}
-              onView={view}
-              onDownload={download}
-              onRemove={remove}
-              busy={busy}
-              locked={locked}
-              lockedReason={lockedReason}
-              dlName={dlName(pdf)}
-            />
-          ) : (
-            <p className="m-0 text-fg-muted">ยังไม่ได้แนบไฟล์สัญญา</p>
-          )}
+          ) : items.length === 0 ? (
+            <p className="m-0 text-fg-muted">ยังไม่ได้เลือกไฟล์ — แนบทีหลังได้ ไม่บล็อกการบันทึกแถว</p>
+          ) : null}
 
-          <label className="inline-flex w-fit cursor-pointer items-center rounded-lg border border-border-strong bg-surface px-3 py-1.5 text-[12.5px] hover:bg-surface-2 has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent"
-              title={locked ? lockedReason : undefined}>
-            {props.mode === "draft"
-              ? props.pending
-                ? "เลือกไฟล์ใหม่"
-                : "เลือกไฟล์ PDF"
-              : pdf
-                ? "เปลี่ยนไฟล์ PDF"
-                : "เลือกไฟล์ PDF"}
-            <input
-              ref={pdfInput}
-              type="file"
-              accept="application/pdf"
-              className="sr-only"
-              disabled={busy || locked}
-              onChange={(e) => {
-                void pickPdf(e.target.files?.[0]);
-                e.target.value = "";
-              }}
-            />
-          </label>
+          <ContractPartsPicker
+            items={items}
+            busy={busy}
+            locked={locked}
+            lockedReason={lockedReason}
+            inputRef={pdfInput}
+            onAdd={(picked) => void addFiles(picked)}
+            onMove={(from, to) => void moveItem(from, to)}
+            onRemove={(id) => void removeItem(id)}
+          />
+
+          {builtFile ? (
+            <div className="flex flex-col gap-1.5 rounded-lg border border-border px-3 py-2" data-testid="contract-merged">
+              <span className="num min-w-0 break-all">
+                รวมเป็น PDF ไฟล์เดียว · {totalPages > 0 ? `${totalPages} หน้า · ` : ""}
+                {sizeText(builtFile.file.size)}
+                {builtFile.wasCompressed ? " · ย่อรูปแล้ว" : ""}
+              </span>
+              <div className="flex flex-wrap items-center gap-2">
+                <FileStatusChip mode="draft" busy={false} error={false} />
+                <span className="flex-1" />
+                <Button size="sm" className="min-h-11" onClick={previewMerged} disabled={busy}>
+                  ดูตัวอย่าง PDF ที่รวมแล้ว
+                </Button>
+                {props.mode === "saved" ? (
+                  <Button size="sm" variant="primary" className="min-h-11" onClick={() => void uploadStaged()} disabled={busy || locked}>
+                    {pdf ? "อัปโหลดแทนไฟล์สัญญาเดิม" : "อัปโหลดเป็นไฟล์สัญญา"}
+                  </Button>
+                ) : null}
+              </div>
+              {props.mode === "saved" ? (
+                <p className="m-0 text-[11.5px] text-fg-muted">
+                  ยังไม่ได้อัปโหลด — กดปุ่มด้านบนเพื่อเก็บเข้าระบบ
+                  {pdf ? " (ไฟล์ชุดนี้จะแทนที่ไฟล์สัญญาเดิม ถ้าจะเพิ่มหน้า ให้ดาวน์โหลดไฟล์เดิมแล้วเลือกมารวมด้วย)" : ""}
+                </p>
+              ) : (
+                <p className="m-0 text-[11.5px] text-fg-muted">{downloadHint("draft", "")}</p>
+              )}
+            </div>
+          ) : null}
+
           <p className="m-0 text-[11.5px] text-fg-muted">
-            PDF ต้องไม่เกิน 5 MB — ถ้าใหญ่กว่าให้สแกนใหม่ที่ 150–200 dpi แบบขาวดำหรือเทา
+            รวมแล้วต้องไม่เกิน 20 หน้า และไม่เกิน 5 MB — รูปถูกย่อให้อัตโนมัติ · PDF ย่อไม่ได้ ถ้าไฟล์ใหญ่เกินให้สแกนใหม่ที่ 150–200 dpi
+            แบบขาวดำหรือเทา · รูปจากมือถือรับ JPG / PNG (HEIC ให้บันทึกเป็น JPG ก่อน)
           </p>
         </section>
 
@@ -439,18 +524,6 @@ export function FileDialog(props: Props) {
           </p>
         ) : null}
 
-        <FileDialogFooter
-          variant={variant}
-          mode={props.mode}
-          hasFile={hasFile}
-          busy={busy}
-          hasError={error !== null}
-          canRetry={retry !== null}
-          justUploaded={justUploaded}
-          statusText={statusText}
-          onClose={onClose}
-          onRetry={() => retry?.()}
-        />
       </div>
     </Modal>
   );

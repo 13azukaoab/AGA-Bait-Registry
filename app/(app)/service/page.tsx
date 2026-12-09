@@ -6,7 +6,7 @@
  *   * server อ่านข้อมูลอ้างอิง (เขต/สาขา/ทีมบริการ+ติดตั้ง(teams.kind)/เกณฑ์ Tier) + รายชื่อสัญญาของเดือน/สาขาที่เลือก (`?zone=&branch=&month=`)
  *     ด้วย Supabase client ของผู้ใช้จริง (RLS ทำงาน · ไม่ใช้ service role) แล้วส่งให้ client component
  *   * อ่านข้อมูลไม่ได้ = หน้าแจ้งข้อผิดพลาดที่บอกชัด ไม่แสดงตัวเลขสมมติ
- *   * `?zone=all` = ทุกเขต (v0.13.3) · `?open=<uuid สัญญา>` = เปิดรายนั้นทันที (จากผลค้นเขตอื่น / ปุ่มกลับจากหน้าลูกค้า)
+ *   * `?zone=all` = ทุกเขต (v0.13.3 · v0.13.5 ใช้เป็นค่าเริ่มต้นเมื่อไม่มี ?zone) · `?open=<uuid สัญญา>` = เปิดรายนั้นทันที (จากผลค้นเขตอื่น / ปุ่มกลับจากหน้าลูกค้า)
  *   * โหมดบันทึกบริการชดเชย (DECISIONS 2.96): `?contract=<uuid>&makeup=<YYYY-MM>` — ตรวจที่ server ว่าเดือนที่ตกยังค้างอยู่จริง (list_pending_missed_services)
  *     และบัญชีมีสิทธิ์ (host เสมอ · หัวหน้างานเฉพาะที่ยังไม่เลยเพดาน) ก่อนเปิดฟอร์ม · ไม่ผ่าน = หน้าแจ้งเหตุผล (ไม่ตกไปบันทึกเป็นบริการประจำเดือนธรรมดา)
  *     ค่าใน URL มีแต่ id/เดือน (PDPA) · ไม่มี query ชุดนี้ = หน้าทำงานเหมือนเดิมทุกอย่าง
@@ -88,9 +88,9 @@ export default async function ServicePage({
     );
   }
 
-  const allZones = first(params.zone) === ALL_ZONES;
-  const zone = allZones ? null : (master.zones.find((z) => z.id === first(params.zone)) ?? master.zones[0]);
-  if (!allZones && !zone) return null;
+  // v0.13.5: ไม่มี ?zone (หรือ id ไม่ตรงเขตใด) = เริ่มที่ "ทุกเขต" · ?zone=<id> ที่ถูกต้อง = เขตนั้นเหมือนเดิม
+  const zoneParam = first(params.zone);
+  const zone = zoneParam && zoneParam !== ALL_ZONES ? (master.zones.find((z) => z.id === zoneParam) ?? null) : null;
   const zoneId = zone ? zone.id : ALL_ZONES;
   const zoneBranches = zone ? master.branches.filter((b) => b.zoneId === zone.id) : master.branches;
   const openId = first(params.open) ?? "";

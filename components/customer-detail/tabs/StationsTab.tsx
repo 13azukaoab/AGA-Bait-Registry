@@ -19,6 +19,7 @@ import { Pager } from "@/components/ui";
 
 import {
   checkLinesByStation,
+  displayTypeOf,
   fmtDate,
   filterStations,
   icHanded,
@@ -90,7 +91,7 @@ export function StationsTab({ data, ui, onUi }: { data: CustomerDetailData; ui: 
           </select>
         </FilterField>
         <FilterField label="ค้นรหัสสถานี" htmlFor="f-st-q">
-          <input id="f-st-q" className={CONTROL_CLASS} value={ui.q} placeholder="เช่น AG-04" autoComplete="off" onChange={(e) => set({ q: e.target.value })} />
+          <input id="f-st-q" className={CONTROL_CLASS} value={ui.q} placeholder="เช่น จุด 4 หรือ AG-04" autoComplete="off" onChange={(e) => set({ q: e.target.value })} />
         </FilterField>
       </div>
 
@@ -194,7 +195,12 @@ export function StationsTab({ data, ui, onUi }: { data: CustomerDetailData; ui: 
                             {multi && k ? <div className="font-sans text-xs text-fg-muted">{k.no}</div> : null}
                           </td>
                           <td className={TD_CLASS}>
-                            <span className="rounded border border-border-strong px-1.5 py-0.5 text-xs font-semibold">{s.type}</span>
+                            <span
+                              className="rounded border border-border-strong px-1.5 py-0.5 text-xs font-semibold"
+                              title={s.type === "AG" ? undefined : "ชนิดตามที่กรอกในผลตรวจล่าสุด (ระบบไม่จำชนิดของจุด)"}
+                            >
+                              {displayTypeOf(s, last?.check)}
+                            </span>
                           </td>
                           <td className={TD_CLASS}>{fmtDate(s.installedAt)}</td>
                           <td className={TD_CLASS}>

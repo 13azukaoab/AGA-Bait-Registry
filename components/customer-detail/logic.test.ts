@@ -347,7 +347,7 @@ describe("ผลตรวจ / กราฟ", () => {
     const rows = termiteByMonth({ contract: c, stations, checks, visits, timber, currentMonth: "2026-03" });
     expect(rows.map((r) => r.month)).toEqual(["2026-01", "2026-02", "2026-03", "2026-04"]);
     expect(rows[0]).toMatchObject({ ig: 1, ic: 0, ag: 0, ext: 1, t: 3 });
-    expect(rows[0]?.tL).toEqual(["IG-3", "IG-5", "IC-2"]);
+    expect(rows[0]?.tL).toEqual(["จุด 2 (IC)", "จุด 3 (IG)", "จุด 5 (IG)"]); // เลขจุดตามการ์ดงาน (เรียงตามเลขจุด)
     expect(rows[1]).toMatchObject({ ig: 1, ag: 1, ext: 1 });
     expect(rows[3]?.state).toBe("fut");
   });

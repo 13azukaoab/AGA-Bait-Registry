@@ -35,7 +35,7 @@ function Spinner() {
   );
 }
 
-/** แถบปุ่มท้ายกล่อง (sticky ท้ายพื้นที่เลื่อนของ Modal) */
+/** แถบปุ่มท้ายกล่อง (ส่งเข้า `footer` ของ Modal — อยู่นอกพื้นที่เลื่อน เห็นตลอด) */
 export function FileDialogFooter({
   onClose,
   onRetry,
@@ -53,7 +53,7 @@ export function FileDialogFooter({
     <div
       data-footer-variant={input.variant}
       className={cx(
-        "sticky bottom-0 z-10 -mx-4 -mb-3 mt-4 flex flex-wrap items-center gap-3 border-t border-border bg-surface-2 px-4 py-3",
+        "flex flex-wrap items-center gap-3 border-t border-border bg-surface-2 px-4 py-3",
         wide && "flex-col items-stretch",
       )}
     >
