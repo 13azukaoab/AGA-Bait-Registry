@@ -6,6 +6,7 @@
  *   * server อ่านข้อมูลอ้างอิง (เขต/สาขา/ทีมบริการ+ติดตั้ง(teams.kind)/เกณฑ์ Tier) + รายชื่อสัญญาของเดือน/สาขาที่เลือก (`?zone=&branch=&month=`)
  *     ด้วย Supabase client ของผู้ใช้จริง (RLS ทำงาน · ไม่ใช้ service role) แล้วส่งให้ client component
  *   * อ่านข้อมูลไม่ได้ = หน้าแจ้งข้อผิดพลาดที่บอกชัด ไม่แสดงตัวเลขสมมติ
+ *   * `?zone=all` = ทุกเขต (v0.13.3) · `?open=<uuid สัญญา>` = เปิดรายนั้นทันที (จากผลค้นเขตอื่น / ปุ่มกลับจากหน้าลูกค้า)
  *   * โหมดบันทึกบริการชดเชย (DECISIONS 2.96): `?contract=<uuid>&makeup=<YYYY-MM>` — ตรวจที่ server ว่าเดือนที่ตกยังค้างอยู่จริง (list_pending_missed_services)
  *     และบัญชีมีสิทธิ์ (host เสมอ · หัวหน้างานเฉพาะที่ยังไม่เลยเพดาน) ก่อนเปิดฟอร์ม · ไม่ผ่าน = หน้าแจ้งเหตุผล (ไม่ตกไปบันทึกเป็นบริการประจำเดือนธรรมดา)
  *     ค่าใน URL มีแต่ id/เดือน (PDPA) · ไม่มี query ชุดนี้ = หน้าทำงานเหมือนเดิมทุกอย่าง
@@ -18,6 +19,7 @@ import { loadContractList, loadMakeupTarget, loadServiceMaster } from "@/compone
 import { MAKEUP_BLOCK_MESSAGE, canRecordMakeup, parseMakeupParams, type MakeupBlockReason } from "@/components/service/makeup";
 import { currentBangkokMonth, resolveMonth } from "@/lib/service/months";
 import { ServiceClient } from "@/components/service/ServiceClient";
+import { ALL_ZONES } from "@/components/service/zoneSearch";
 import { Alert } from "@/components/ui";
 import { canAccessPath, homeForRole } from "@/lib/auth/access";
 import { requireProfile } from "@/lib/auth/session";
@@ -31,7 +33,7 @@ const first = (v: Param) => (Array.isArray(v) ? v[0] : v);
 export default async function ServicePage({
   searchParams,
 }: {
-  searchParams: Promise<{ zone?: Param; branch?: Param; month?: Param; contract?: Param; makeup?: Param }>;
+  searchParams: Promise<{ zone?: Param; branch?: Param; month?: Param; contract?: Param; makeup?: Param; open?: Param }>;
 }) {
   const profile = await requireProfile();
   if (!canAccessPath(profile.role, "/service")) redirect(homeForRole(profile.role));
@@ -86,9 +88,12 @@ export default async function ServicePage({
     );
   }
 
-  const zone = master.zones.find((z) => z.id === first(params.zone)) ?? master.zones[0];
-  if (!zone) return null;
-  const zoneBranches = master.branches.filter((b) => b.zoneId === zone.id);
+  const allZones = first(params.zone) === ALL_ZONES;
+  const zone = allZones ? null : (master.zones.find((z) => z.id === first(params.zone)) ?? master.zones[0]);
+  if (!allZones && !zone) return null;
+  const zoneId = zone ? zone.id : ALL_ZONES;
+  const zoneBranches = zone ? master.branches.filter((b) => b.zoneId === zone.id) : master.branches;
+  const openId = first(params.open) ?? "";
   const branchParam = first(params.branch);
   const branch = zoneBranches.find((b) => b.id === branchParam);
 
@@ -111,9 +116,10 @@ export default async function ServicePage({
   return (
     <div className="p-4 max-[640px]:p-3">
       <ServiceClient
-        key={`${zone.id}|${branch?.id ?? ""}|${month}`}
+        key={`${zoneId}|${branch?.id ?? ""}|${month}|${openId}`}
         master={master}
-        zoneId={zone.id}
+        zoneId={zoneId}
+        initialOpenId={openId}
         branchId={branch?.id ?? ""}
         month={month}
         currentMonth={currentMonth}

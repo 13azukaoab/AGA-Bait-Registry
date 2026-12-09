@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { customerDetailHref, customerLinkContexts } from "./customerLink";
+import { customerDetailHref, serviceReturnHref, customerLinkContexts } from "./customerLink";
 
 const CUS = "0b6f3c1e-1111-4a2b-9c3d-aaaaaaaaaaaa";
 const CON = "7d2e9a40-2222-4b3c-8d4e-bbbbbbbbbbbb";
@@ -46,3 +46,26 @@ describe("customerDetailHref", () => {
     expect(href).toMatch(/^\/customers\/[0-9a-f-]+\?[a-z_=&0-9A-Z-]+$/);
   });
 });
+
+describe("มาจากหน้ากรอกผล (/service)", () => {
+  const customer = "11111111-1111-4111-8111-111111111111";
+  const contract = "22222222-2222-4222-8222-222222222222";
+  const zone = "33333333-3333-4333-8333-333333333333";
+
+  it("ใส่ from/zone/month ในลิงก์ และสร้างลิงก์กลับได้", () => {
+    const href = customerDetailHref(customer, { tab: "contracts", contractId: contract, fromService: { zoneId: zone, month: "2026-12" } });
+    expect(href).toBe(`/customers/${customer}?tab=contracts&contract=${contract}&from=service&zone=${zone}&month=2026-12`);
+    expect(serviceReturnHref({ from: "service", zone, month: "2026-12", contract })).toBe(
+      `/service?zone=${zone}&month=2026-12&open=${contract}`,
+    );
+    expect(serviceReturnHref({ from: "service", zone: "all", month: "2026-12", contract })).toContain("zone=all");
+  });
+
+  it("ค่าผิดรูปหรือไม่ได้มาจาก /service = ไม่มีปุ่มกลับ", () => {
+    expect(serviceReturnHref({ zone, month: "2026-12", contract })).toBeNull();
+    expect(serviceReturnHref({ from: "service", zone: "https://x.test", month: "2026-12", contract })).toBeNull();
+    expect(serviceReturnHref({ from: "service", zone, month: "2026-13", contract })).toBeNull();
+    expect(serviceReturnHref({ from: "service", zone, month: "2026-12", contract: "abc" })).toBeNull();
+  });
+});
+

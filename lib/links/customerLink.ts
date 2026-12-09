@@ -3,7 +3,8 @@
  *
  * Logic summary:
  *   * จุดเดียวที่สร้าง URL นี้ — หน้าไหนอยากลิงก์ไปหน้ารายละเอียดลูกค้าให้เรียกที่นี่ ไม่ประกอบสตริงเอง
- *   * query ที่ส่งได้มีแค่ `tab` · `contract` (id) · `status` · `type` ตามที่หน้ารายละเอียดรับ
+ *   * มาจากหน้ากรอกผล (/service): `from=service&zone=&month=` → หน้าลูกค้าแสดงปุ่ม "กลับไปกรอกรายนี้" (serviceReturnHref)
+ *   * query ที่ส่งได้มีแค่ `tab` · `contract` (id) · `status` · `type` (+ ชุด from=service ข้างบน) ตามที่หน้ารายละเอียดรับ
  *     (app/(app)/customers/[id]/page.tsx) — ทุกค่าเป็น id (UUID) หรือค่า enum ที่กำหนดไว้ตายตัว
  *     **ห้ามใส่ชื่อ/เบอร์/ที่อยู่/ป้ายจุด** ลง URL (PDPA · URL ไปอยู่ใน log/history ได้) — ตัวช่วยนี้ไม่มีช่องรับค่าอิสระเลย
  *   * id ที่ไม่ใช่ UUID → คืน null (ผู้เรียกแสดงเป็นข้อความธรรมดา ไม่ทำลิงก์พัง)
@@ -24,6 +25,18 @@ export interface CustomerLinkContext {
   stationStatus?: "pending_removal";
   /** กรองแท็บสถานีตามประเภท */
   stationType?: "AG";
+  /** เปิดมาจากหน้ากรอกผล: เขต (id หรือ "all") + เดือน 'YYYY-MM' ที่กำลังกรอก */
+  fromService?: { zoneId: string; month: string };
+}
+
+const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
+const isZoneParam = (v: string) => v === "all" || UUID_RE.test(v);
+
+/** ลิงก์กลับไปกรอกรายเดิมในหน้า /service · ค่าไม่ครบหรือผิดรูป = null (ไม่แสดงปุ่ม) */
+export function serviceReturnHref(q: { from?: string; zone?: string; month?: string; contract?: string }): string | null {
+  if (q.from !== "service" || !q.zone || !q.month || !q.contract) return null;
+  if (!isZoneParam(q.zone) || !MONTH_RE.test(q.month) || !UUID_RE.test(q.contract)) return null;
+  return `/service?${new URLSearchParams({ zone: q.zone, month: q.month, open: q.contract }).toString()}`;
 }
 
 /** URL ไปหน้ารายละเอียดลูกค้า · คืน null ถ้า customerId ไม่ใช่ UUID */
@@ -34,6 +47,11 @@ export function customerDetailHref(customerId: string | null | undefined, ctx: C
   if (ctx.contractId && UUID_RE.test(ctx.contractId)) qs.set("contract", ctx.contractId);
   if (ctx.stationStatus) qs.set("status", ctx.stationStatus);
   if (ctx.stationType) qs.set("type", ctx.stationType);
+  if (ctx.fromService && isZoneParam(ctx.fromService.zoneId) && MONTH_RE.test(ctx.fromService.month)) {
+    qs.set("from", "service");
+    qs.set("zone", ctx.fromService.zoneId);
+    qs.set("month", ctx.fromService.month);
+  }
   const q = qs.toString();
   return `/customers/${customerId.toLowerCase()}${q ? `?${q}` : ""}`;
 }
