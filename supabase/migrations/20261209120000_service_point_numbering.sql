@@ -28,7 +28,8 @@
 --      * point_checks [{point_no, type, ...ผลตรวจ}] → checks (station_id) · works ที่มี point_nos → station_nos = เลขจุด
 --      * เช็กเบา: เลขจุด 1..N (N = เลขจุดมากสุดของสัญญา) → SP001 · จุดหาย/ถอนแล้ว → SV001 (เว้นแก้ผลเดิมของการเข้านี้)
 --      * ฝังเพิ่ม: เลขต้องเป็น N+1, N+2, … ต่อกันตามลำดับในการบันทึกนี้ (งานเดิมของการเข้านี้ใช้เลขเดิมได้) → ไม่งั้น SP003
---      * หลังบันทึก: ตั้ง entered_type ของผลตรวจ (ฟังก์ชันภายใน service_points_finish) + ชิ้นไม้ไม่ทราบจุดที่ visits
+--      * entered_type / ชิ้นไม้ไม่ทราบจุด ใส่ตอนสร้างแถวผ่าน GUC aga.point_entry + trigger (การกรอกครั้งแรกไม่ลง audit
+--        เป็น "แก้ไข" ปลอม · M3) · แก้การเข้าเดิมที่ค่าเปลี่ยน → service_points_finish / UPDATE visits (= การแก้จริง)
 --      * มี makeup_for_month → save_makeup_service_visit (บันทึกชดเชย · กติกาเดิมทั้งหมด)
 --      * ทุกอย่างใน transaction เดียว
 --   7. `contract_point_capacity(contract)` = N · view วัสดุ/ไม้รายเดือนรวมชนิดที่กรอก + ชิ้นไม้ไม่ทราบจุด
@@ -237,6 +238,65 @@ END;
 $$;
 
 -- =====================================================================
+-- 5b. ใส่ชนิดที่กรอก / ชิ้นไม้ไม่ทราบจุด "ตอนสร้างแถว" (ไม่ใช่ UPDATE ตามหลัง)
+--     เหตุผล: audit ของ visits / station_checks เก็บเฉพาะ UPDATE/DELETE (M3) — ถ้า UPDATE หลังบันทึก
+--     หน้าประวัติจะเห็น "แก้ไข" ปลอมทุกครั้งที่กรอกครั้งแรก
+--     RPC ตั้ง GUC `aga.point_entry` = {"visit": id, "types": {station_id: IG|IC}, "tu_ig": n, "tu_ic": n}
+--     (transaction-local · ผู้ใช้ตั้งเองผ่าน API ไม่ได้) · trigger อ่านเฉพาะแถวของการเข้านั้น
+--     ON CONFLICT DO UPDATE ของ save_service_visit (แถวเดิมที่ค่าเปลี่ยน) ก็ได้ค่าในการแก้ครั้งเดียวกัน
+-- =====================================================================
+CREATE FUNCTION public.station_checks_point_entry()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  v jsonb := nullif(current_setting('aga.point_entry', true), '')::jsonb;
+  t text;
+BEGIN
+  IF v IS NULL OR v ->> 'visit' IS DISTINCT FROM NEW.visit_id::text THEN
+    RETURN NEW;
+  END IF;
+  t := v -> 'types' ->> NEW.station_id::text;
+  IF t IS NOT NULL THEN
+    NEW.entered_type := t::public.station_type;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.station_checks_point_entry() FROM PUBLIC, anon, authenticated;
+
+CREATE TRIGGER station_checks_point_entry
+  BEFORE INSERT OR UPDATE ON public.station_checks
+  FOR EACH ROW EXECUTE FUNCTION public.station_checks_point_entry();
+
+CREATE FUNCTION public.visits_point_entry()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  v jsonb := nullif(current_setting('aga.point_entry', true), '')::jsonb;
+BEGIN
+  IF v IS NULL OR v ->> 'visit' IS DISTINCT FROM NEW.id::text OR NOT (v ? 'tu_ig') THEN
+    RETURN NEW;
+  END IF;
+  NEW.timber_unknown_ig_pcs := (v ->> 'tu_ig')::int;
+  NEW.timber_unknown_ic_pcs := (v ->> 'tu_ic')::int;
+  RETURN NEW;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.visits_point_entry() FROM PUBLIC, anon, authenticated;
+
+CREATE TRIGGER visits_point_entry
+  BEFORE INSERT ON public.visits
+  FOR EACH ROW EXECUTE FUNCTION public.visits_point_entry();
+
+-- =====================================================================
 -- 6. หลังบันทึก: ชนิดที่กรอกของผลตรวจ (ฟังก์ชันภายใน · ทำงานได้เฉพาะใน save_service_visit_points)
 --    p_types = [{ "station_id": uuid, "type": "IG"|"IC" }]
 -- =====================================================================
@@ -425,6 +485,12 @@ BEGIN
   END LOOP;
 
   -- ---------- ③ บันทึกด้วย RPC เดิม (มี makeup_for_month = บันทึกชดเชย) ----------
+  -- ค่าใส่ตอนสร้างแถว (trigger 5b) → การกรอกครั้งแรกไม่เกิดแถว audit "แก้ไข"
+  PERFORM set_config('aga.point_entry', (jsonb_build_object(
+    'visit', v_visit,
+    'types', coalesce((SELECT jsonb_object_agg(x ->> 'station_id', x ->> 'type') FROM jsonb_array_elements(v_types) x), '{}'::jsonb))
+    || CASE WHEN v_tu IS NOT NULL THEN jsonb_build_object('tu_ig', v_tu_ig::int, 'tu_ic', v_tu_ic::int) ELSE '{}'::jsonb END
+    )::text, true);
   v_res := (p - 'point_checks' - 'timber_unknown')
            || jsonb_build_object('checks', coalesce(p -> 'checks', '[]'::jsonb) || v_checks, 'works', v_works);
   IF p ? 'makeup_for_month' THEN
@@ -433,7 +499,7 @@ BEGIN
     v_res := save_service_visit(v_res);
   END IF;
 
-  -- ---------- ④ ชนิดที่กรอก + ชิ้นไม้ไม่ทราบจุด (ไม่ส่ง timber_unknown = คงค่าเดิม · การเข้าใหม่ = 0) ----------
+  -- ---------- ④ แก้การเข้าเดิมที่เปลี่ยนแค่ชนิด/ชิ้นไม้ (แถวไม่ถูก UPDATE ใน ③) — UPDATE เฉพาะค่าที่ต่าง = การแก้จริง ----------
   PERFORM service_points_finish(v_contract, v_visit, v_types);
   IF v_tu IS NOT NULL THEN
     UPDATE visits vi SET timber_unknown_ig_pcs = v_tu_ig::int, timber_unknown_ic_pcs = v_tu_ic::int
@@ -441,6 +507,7 @@ BEGIN
        AND (vi.timber_unknown_ig_pcs, vi.timber_unknown_ic_pcs) IS DISTINCT FROM (v_tu_ig::int, v_tu_ic::int);
   END IF;
 
+  PERFORM set_config('aga.point_entry', '', true);
   PERFORM set_config('aga.service_points', '', true);
   RETURN v_res;
 END;
