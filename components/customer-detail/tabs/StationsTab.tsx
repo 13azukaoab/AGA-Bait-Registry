@@ -96,7 +96,7 @@ export function StationsTab({ data, ui, onUi }: { data: CustomerDetailData; ui: 
       </div>
 
       <div role="group" aria-label="กรองตามชนิดสถานี" className="mb-2 flex flex-wrap items-center gap-2">
-        <span className="text-xs text-fg-muted">ชนิด:</span>
+        <span className="text-xs text-fg-muted" title="นับตามชนิดที่ตั้งสถานีไว้ · ชนิดในแต่ละแถวอาจต่างได้ ถ้าการ์ดงานระบุชนิดไม่ตรงกับที่ตั้งไว้">ชนิด (ตามที่ตั้งไว้):</span>
         <FilterChip tone="info" on={ui.type === "all"} onClick={() => set({ type: "all" })}>
           ทั้งหมด {cnt.total}
         </FilterChip>

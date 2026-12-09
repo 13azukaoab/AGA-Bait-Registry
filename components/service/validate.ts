@@ -171,10 +171,10 @@ export function validateForm(form: FormState, ctx: ValidationContext): FormIssue
     for (const n of nums) (w.type === "AG" ? removedAg : removedPts).add(n);
   }
 
-  /** เลขจุดที่ลงผล/งานซ่อมได้: 1..รวม และสถานียังใช้งาน (ผลเดิมของการเข้านี้แก้ได้แม้สถานีไม่ใช้งานแล้ว) */
-  const pointProblem = (p: number, allowSaved: boolean): string | null => {
+  /** เลขจุดที่ลงผล/งานซ่อมได้: 1..รวม และสถานียังใช้งาน (ผล/งานเดิมของการเข้านี้ที่ยังเลขเดิม แก้ได้แม้สถานีไม่ใช้งานแล้ว) */
+  const pointProblem = (p: number, alreadySaved: boolean): string | null => {
     if (p > total) return `เลขจุดเกินจำนวนจุดบนการ์ด (มี ${total} จุด)`;
-    if (!pm.inUse.has(p) && !(allowSaved && ctx.savedCheckPoints?.has(p))) return "จุดนี้ไม่ได้ใช้งานแล้ว (หาย/ถอนออก)";
+    if (!pm.inUse.has(p) && !alreadySaved) return "จุดนี้ไม่ได้ใช้งานแล้ว (หาย/ถอนออก)";
     return null;
   };
 
@@ -206,7 +206,9 @@ export function validateForm(form: FormState, ctx: ValidationContext): FormIssue
               if (baseline.AG.has(n) && !removedAg.has(n)) clash.push(n);
             } else if (!baseline.AG.has(n)) missingNos.push(n);
           } else if (!pointMsg) {
-            const b = pointProblem(n, false);
+            // v0.13.7: เลขที่งานเดิมของการเข้านี้บันทึกไว้อยู่แล้ว (ยังเหมือนตอนโหลด) ไม่ตรวจสถานะปัจจุบันซ้ำ
+            // — จุดอาจถูกบันทึกหาย/ถอนในการเข้าครั้งหลัง แต่การแก้การเข้าเก่าต้องบันทึกได้ (ยังตรวจช่วง 1..รวมอยู่)
+            const b = pointProblem(n, w.saved?.byPoint === true && w.saved.stationNos.includes(n));
             if (b) pointMsg = `จุด ${n}: ${b}`;
           }
         }
@@ -234,7 +236,7 @@ export function validateForm(form: FormState, ctx: ValidationContext): FormIssue
   // ---------- พบปลวก (เลขจุดตามการ์ดงาน) ----------
   const blocked = (p: number): string | null => {
     if (removedPts.has(p)) return "จุดนี้ถูกบันทึกว่าหาย/ถอนออกในฟอร์มเดียวกัน — ลงผลตรวจไม่ได้";
-    return pointProblem(p, true);
+    return pointProblem(p, ctx.savedCheckPoints?.has(p) === true);
   };
   /** ชนิดของแต่ละจุดในฟอร์มนี้ (พบปลวก + เปลี่ยนไม้ของจุดเดียวกันรวมเป็นผลตรวจแถวเดียว ชนิดต้องตรงกัน) */
   const formType = new Map<number, PointType>();
