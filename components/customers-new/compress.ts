@@ -60,6 +60,38 @@ async function compressImage(file: File): Promise<File | null> {
   return null;
 }
 
+export interface JpegPage {
+  bytes: Uint8Array;
+  width: number;
+  height: number;
+}
+
+/**
+ * แปลงรูป (JPG/PNG) เป็น JPEG ที่ด้านยาวไม่เกิน `maxEdge` px ที่คุณภาพ `quality` — ใช้ตอนรวมไฟล์สัญญาเป็น PDF
+ * (บีบทุกรูปผ่าน canvas เสมอ: ได้พื้นขาวแทนความโปร่งใส และเบราว์เซอร์หมุนรูปมือถือตาม EXIF ให้ตั้งตรง)
+ * ไม่ขยายรูปที่เล็กกว่า maxEdge · null = ทำไม่ได้ (เปิดรูปไม่ออก)
+ */
+export async function reencodeToJpeg(file: File, maxEdge: number, quality: number): Promise<JpegPage | null> {
+  try {
+    const img = await loadImage(file);
+    const longest = Math.max(img.naturalWidth, img.naturalHeight);
+    const scale = longest > maxEdge ? maxEdge / longest : 1;
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+    canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return null;
+    ctx.fillStyle = "white";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    const blob = await canvasToBlob(canvas, quality);
+    if (!blob) return null;
+    return { bytes: new Uint8Array(await blob.arrayBuffer()), width: canvas.width, height: canvas.height };
+  } catch {
+    return null;
+  }
+}
+
 /** บีบรูปภาพให้ ≤ 5 MB · null = บีบไม่สำเร็จ (ให้แจ้งผู้ใช้สแกนใหม่) · PDF ไม่รับเข้ามาบีบ */
 export async function compressFile(file: File): Promise<CompressResult | null> {
   if (file.type === "application/pdf") return null;

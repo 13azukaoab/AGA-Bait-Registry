@@ -19,6 +19,7 @@ import { Pager } from "@/components/ui";
 
 import {
   checkLinesByStation,
+  displayTypeOf,
   fmtDate,
   filterStations,
   icHanded,
@@ -90,12 +91,12 @@ export function StationsTab({ data, ui, onUi }: { data: CustomerDetailData; ui: 
           </select>
         </FilterField>
         <FilterField label="ค้นรหัสสถานี" htmlFor="f-st-q">
-          <input id="f-st-q" className={CONTROL_CLASS} value={ui.q} placeholder="เช่น AG-04" autoComplete="off" onChange={(e) => set({ q: e.target.value })} />
+          <input id="f-st-q" className={CONTROL_CLASS} value={ui.q} placeholder="เช่น จุด 4 หรือ AG-04" autoComplete="off" onChange={(e) => set({ q: e.target.value })} />
         </FilterField>
       </div>
 
       <div role="group" aria-label="กรองตามชนิดสถานี" className="mb-2 flex flex-wrap items-center gap-2">
-        <span className="text-xs text-fg-muted">ชนิด:</span>
+        <span className="text-xs text-fg-muted" title="นับตามชนิดที่ตั้งสถานีไว้ · ชนิดในแต่ละแถวอาจต่างได้ ถ้าการ์ดงานระบุชนิดไม่ตรงกับที่ตั้งไว้">ชนิด (ตามที่ตั้งไว้):</span>
         <FilterChip tone="info" on={ui.type === "all"} onClick={() => set({ type: "all" })}>
           ทั้งหมด {cnt.total}
         </FilterChip>
@@ -194,7 +195,12 @@ export function StationsTab({ data, ui, onUi }: { data: CustomerDetailData; ui: 
                             {multi && k ? <div className="font-sans text-xs text-fg-muted">{k.no}</div> : null}
                           </td>
                           <td className={TD_CLASS}>
-                            <span className="rounded border border-border-strong px-1.5 py-0.5 text-xs font-semibold">{s.type}</span>
+                            <span
+                              className="rounded border border-border-strong px-1.5 py-0.5 text-xs font-semibold"
+                              title={s.type === "AG" ? undefined : "ชนิดตามที่กรอกในผลตรวจล่าสุด (ระบบไม่จำชนิดของจุด)"}
+                            >
+                              {displayTypeOf(s, last?.check)}
+                            </span>
                           </td>
                           <td className={TD_CLASS}>{fmtDate(s.installedAt)}</td>
                           <td className={TD_CLASS}>

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import type { SavePayload } from "./buildPayload";
+import type { PointSavePayload } from "./pointPayload";
 import { loadContractCounts, loadMakeupTarget } from "./data";
 import { describeServiceError } from "./errors";
 import {
@@ -11,7 +12,7 @@ import {
   makeupMonthDate,
   parseMakeupParams,
 } from "./makeup";
-import { saveMakeupServiceVisit, saveServiceVisit } from "./rpc";
+import { saveMakeupServiceVisit, saveServiceVisit, saveServiceVisitPoints } from "./rpc";
 
 // ข้อมูลทดสอบสมมติทั้งหมด
 const CID = "11111111-2222-4333-8444-555555555555";
@@ -68,6 +69,14 @@ describe("เพดานตามบทบาท", () => {
 
 describe("เลือก RPC ถูกตัว", () => {
   const payload = { visit_id: "v1", contract_id: CID, visit_date: "2026-11-20", visit_type: "routine" } as unknown as SavePayload;
+  const pointPayload = {
+    visit_id: "v1",
+    contract_id: CID,
+    visit_date: "2026-11-20",
+    visit_type: "routine",
+    point_checks: [{ point_no: 3, type: "IG" }],
+    timber_unknown: { ig_pcs: 2, ic_pcs: 0 },
+  } as unknown as PointSavePayload;
   const fakeClient = (error: { code?: string; message?: string } | null = null) => {
     const rpc = vi.fn().mockResolvedValue({ error });
     return { client: { rpc } as never, rpc };
@@ -79,15 +88,21 @@ describe("เลือก RPC ถูกตัว", () => {
     expect(rpc).toHaveBeenCalledWith("save_service_visit", { p: payload });
     expect(rpc).toHaveBeenCalledTimes(1);
   });
-  it("โหมดชดเชย → save_makeup_service_visit + makeup_for_month", async () => {
+  it("หน้า /service โหมดปกติ → save_service_visit_points (ไม่มี makeup_for_month)", async () => {
     const { client, rpc } = fakeClient();
-    expect(await saveMakeupServiceVisit(client, payload, "2026-09")).toEqual({ ok: true });
-    expect(rpc).toHaveBeenCalledWith("save_makeup_service_visit", { p: { ...payload, makeup_for_month: "2026-09-01" } });
+    expect(await saveServiceVisitPoints(client, pointPayload)).toEqual({ ok: true });
+    expect(rpc).toHaveBeenCalledWith("save_service_visit_points", { p: pointPayload });
+    expect(rpc).toHaveBeenCalledTimes(1);
+  });
+  it("โหมดชดเชย → save_service_visit_points ตัวเดียว + makeup_for_month (เลขจุด/ไม้ไม่ทราบจุดไปด้วย)", async () => {
+    const { client, rpc } = fakeClient();
+    expect(await saveMakeupServiceVisit(client, pointPayload, "2026-09")).toEqual({ ok: true });
+    expect(rpc).toHaveBeenCalledWith("save_service_visit_points", { p: { ...pointPayload, makeup_for_month: "2026-09-01" } });
     expect(rpc).toHaveBeenCalledTimes(1);
   });
   it("error → ข้อความไทย · ไม่คืนข้อความดิบ", async () => {
     const { client } = fakeClient({ code: "MS008", message: "the make-up deadline has passed" });
-    const r = await saveMakeupServiceVisit(client, payload, "2026-09");
+    const r = await saveMakeupServiceVisit(client, pointPayload, "2026-09");
     expect(r.ok).toBe(false);
     if (!r.ok) {
       expect(r.error.message).toContain("เลยเพดาน");
@@ -98,7 +113,7 @@ describe("เลือก RPC ถูกตัว", () => {
   it("error ที่เป็นบั๊ก log เฉพาะรหัส (ไม่ log ข้อมูล)", async () => {
     const spy = vi.spyOn(console, "error").mockImplementation(() => {});
     const { client } = fakeClient({ code: "XX999", message: "ชื่อลูกค้า secret" });
-    await saveMakeupServiceVisit(client, payload, "2026-09");
+    await saveMakeupServiceVisit(client, pointPayload, "2026-09");
     expect(spy).toHaveBeenCalledWith("[service] makeup RPC error code", "XX999");
     expect(JSON.stringify(spy.mock.calls)).not.toContain("secret");
     spy.mockRestore();
