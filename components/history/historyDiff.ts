@@ -146,6 +146,8 @@ export function entityName(table: string, rec: Record<string, unknown> | null, c
     case "customers":
       return str("name");
     case "stations": {
+      // IG/IC: ชื่อตามเลขจุดของการ์ดงาน (station_no เป็นเลขภายใน · contract 2026-12-09 §5)
+      if (typeof rec.point_no === "number") return `จุด ${rec.point_no}${str("type") ? ` (${str("type")})` : ""}`;
       const label = str("point_label") ?? str("code");
       const no = typeof rec.station_no === "number" ? String(rec.station_no) : null;
       const type = str("type");

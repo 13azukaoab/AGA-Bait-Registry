@@ -120,6 +120,8 @@ export interface CheckRow {
   baitAddedG: number | null;
   note: string | null;
   checked: boolean;
+  /** ชนิดที่ผู้กรอกเลือกครั้งนั้น (station_checks.entered_type) · null/ไม่มี = ใช้ชนิดของสถานี */
+  enteredType?: "IG" | "IC" | null;
 }
 
 export interface FileRow {
@@ -154,7 +156,7 @@ export interface TimberMonth {
   /** เลขจุดตามการ์ดงานที่เปลี่ยนไม้ในเดือนนั้น (view: ig_point_nos / ic_point_nos) */
   igNos: number[];
   icNos: number[];
-  /** เปลี่ยนไม้ "ไม่ทราบจุด" (view: unknown_ig_points / unknown_ic_points · ไม่มี = 0) */
+  /** เปลี่ยนไม้ "ไม่ทราบจุด" เป็นชิ้น (view: unknown_ig_pcs / unknown_ic_pcs · ไม่มี = 0) */
   unknownIg?: number;
   unknownIc?: number;
 }

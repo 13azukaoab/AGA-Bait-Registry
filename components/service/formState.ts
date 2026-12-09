@@ -10,13 +10,12 @@
  *       - กล่องที่การเข้านี้เป็นคนถอด (`removedStationIds`) = สถานะเลือกได้ (ค่าเริ่มต้น "ถอดแล้ว") เพื่อ "ยกเลิกการถอด"
  *         เปลี่ยนกลับเป็น ติดตามผล/รอถอด ได้ (DECISIONS 2.26 · ฐานข้อมูลย้อนค่าให้ M14) แม้ไม่มีแถวผลตรวจในการเข้านี้
  *       - ผลตรวจ IG/IC → แถว "พบปลวก" (มีชนิดปลวก/เหยื่อ/เคมีผง) และ/หรือ "เปลี่ยนไม้" ตามเลขจุดของการ์ดงาน
- *         · สถานีที่ไม่มีเลขจุด (ข้อมูลเก่าที่ยังไม่แปลง) → แถวล็อก `legacyStationId(s)` ส่งตาม station_id
- *       - งานซ่อม IG/IC แสดงเป็นเลขจุด (`savedWorkPoints`) · ฝังเพิ่ม IG/IC แสดงเป็นจำนวน · เก็บ station_nos เดิมไว้ใน `saved` ส่งกลับเป๊ะถ้าไม่แก้
- *       - เปลี่ยนไม้ไม่ทราบจุด โหลดจาก visits.timber_unknown_ig/ic
+ *         ชนิด = coalesce(entered_type, stations.type)
+ *       - งานซ่อม IG/IC: by_point = เลขจุด · เลขต่อชนิดเดิม และฝังเพิ่มของการเข้านี้ = แถวล็อก ส่งกลับเหมือนเดิม (`saved`)
+ *       - เปลี่ยนไม้ไม่ทราบจุด (ชิ้น) โหลดจาก visits.timber_unknown_ig_pcs/ic_pcs
  *   * เลข F ของ AG: บันทึกแล้ว = ค่าจากฐานข้อมูล · ยังไม่บันทึก = F ถัดไปโดยประมาณ (ระบบนับจริงตอนบันทึก)
  */
 import { baitToSelect, eatenToSelect } from "./bait";
-import { savedWorkPoints } from "./pointIndex";
 import { emptySetup } from "./setup";
 import type {
   AgHistory,
@@ -118,49 +117,34 @@ export function formFromVisit(detail: ContractDetail, visit: LoadedVisit): FormS
   const stationById = new Map(detail.stations.map((s) => [s.id, s]));
   const checkByStation = new Map(visit.checks.map((c) => [c.stationId, c]));
 
-  // ---------- IG / IC (เลขจุดตามการ์ดงาน · สถานีที่ไม่มีเลขจุด = แถวเดิมล็อกตาม station_id) ----------
+  // ---------- IG / IC: เลขจุดตามการ์ดงาน · ชนิด = ที่กรอกครั้งนั้น (entered_type) ไม่มีก็ใช้ชนิดของสถานี ----------
   const findings: FindingRow[] = [];
   const timberPts: Record<"IG" | "IC", number[]> = { IG: [], IC: [] };
-  const timberLegacy: Record<"IG" | "IC", string[]> = { IG: [], IC: [] };
   for (const c of visit.checks) {
     const s = stationById.get(c.stationId);
     if (!s || s.type === "AG" || !c.checked) continue;
-    const point = s.pointNo ?? null;
+    const type = c.enteredType ?? s.type;
+    // สถานี IG/IC ทุกตัวมีเลขจุด (migration) · ถ้าไม่มี ปล่อยช่องว่างให้ฟอร์มฟ้อง ไม่เดาเลข
+    const noText = s.pointNo != null ? String(s.pointNo) : "";
     if (c.termiteGroup || c.baitAddedG !== null || c.powderPoints !== null) {
       const bait = baitToSelect(c.baitAddedG);
-      const row: FindingRow = {
+      findings.push({
         key: rowKey("f"),
-        type: s.type,
-        noText: point === null ? "" : String(point),
+        type,
+        noText,
         group: c.termiteGroup ?? "",
         baitSelect: bait.select,
         baitCustom: bait.custom,
         eaten: eatenToSelect(c.baitEatenPct),
         powderText: c.powderPoints === null ? "" : String(c.powderPoints),
-      };
-      if (point === null) row.legacyStationId = s.id;
-      findings.push(row);
+      });
     }
-    if (c.timberReplaced) {
-      if (point === null) timberLegacy[s.type].push(s.id);
-      else timberPts[s.type].push(point);
-    }
+    if (c.timberReplaced && s.pointNo != null) timberPts[type].push(s.pointNo);
   }
-  // จุดเรียงตามเลขจุด · แถวเดิม (ไม่มีเลขจุด) ไว้ท้าย
-  findings.sort(
-    (a, b) =>
-      Number(!!a.legacyStationId) - Number(!!b.legacyStationId) ||
-      Number(a.noText) - Number(b.noText) ||
-      a.type.localeCompare(b.type),
-  );
-  const timbers: TimberRow[] = [
-    ...(["IG", "IC"] as const)
-      .filter((t) => timberPts[t].length > 0)
-      .map((t): TimberRow => ({ key: rowKey("t"), type: t, noText: formatStationNumbers(timberPts[t]) })),
-    ...(["IG", "IC"] as const)
-      .filter((t) => timberLegacy[t].length > 0)
-      .map((t): TimberRow => ({ key: rowKey("t"), type: t, noText: "", legacyStationIds: timberLegacy[t] })),
-  ];
+  findings.sort((a, b) => Number(a.noText) - Number(b.noText) || a.type.localeCompare(b.type));
+  const timbers: TimberRow[] = (["IG", "IC"] as const)
+    .filter((t) => timberPts[t].length > 0)
+    .map((t): TimberRow => ({ key: rowKey("t"), type: t, noText: formatStationNumbers(timberPts[t]) }));
 
   // ---------- AG: ที่ยังใช้งาน + ที่มีผลตรวจในการเข้านี้แล้ว ----------
   // กล่อง AG ที่ติดใหม่ในการเข้านี้ (งาน "ฝังใหม่" AG) ไม่ใช่จุดตรวจ — แสดงเป็นกล่องใหม่ (S) แทน
@@ -199,23 +183,18 @@ export function formFromVisit(detail: ContractDetail, visit: LoadedVisit): FormS
     .sort(byNo);
 
   const works: WorkRow[] = visit.works.map((w) => {
-    // IG/IC: แสดงเป็นเลขจุด (แปลงไม่ได้ = ล็อกแถว ไม่โชว์เลขภายใน) · ฝังเพิ่ม = จำนวน · ไม่แก้แถว = ส่ง station_nos เดิมเป๊ะ
-    let noText = formatStationNumbers(w.stationNos);
-    let locked = false;
-    if (w.stationType !== "AG" && w.kind === "added") {
-      noText = String(w.stationNos.length);
-    } else if (w.stationType !== "AG") {
-      const pts = savedWorkPoints(detail.stations, w);
-      locked = pts === null;
-      noText = pts === null ? "" : formatStationNumbers(pts);
-    }
+    // IG/IC: by_point = เลขจุด (แก้ได้ · ยกเว้นฝังเพิ่มที่ล็อกไว้ส่งเลขเดิม) · เลขต่อชนิดเดิม = ล็อก ส่ง station_nos เดิมเป๊ะ
+    const isPoint = w.stationType !== "AG";
+    const byPoint = w.byPoint === true;
+    const locked = isPoint && (!byPoint || w.kind === "added");
+    const noText = formatStationNumbers(w.stationNos);
     const row: WorkRow = {
       id: w.id,
       kind: w.kind,
       type: w.stationType,
       noText,
       detail: w.detail,
-      saved: { kind: w.kind, type: w.stationType, stationNos: [...w.stationNos], noText, locked },
+      saved: { kind: w.kind, type: w.stationType, stationNos: [...w.stationNos], byPoint, noText, locked },
     };
     if (w.kind === "added" && w.stationType === "AG") {
       // ข้อมูลติดตั้งเดิม (เหยื่อที่ใส่ + ป้ายจุด) จากสถานีที่งานนี้สร้าง — ใช้ค่าของเลขแรกเป็นตัวแทนของแถว

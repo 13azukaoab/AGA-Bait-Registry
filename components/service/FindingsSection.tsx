@@ -4,12 +4,11 @@
  * FindingsSection — หมวด "พบปลวก" และ "เปลี่ยนไม้ล่อ" (IG/IC · กรอกแบบ exception ตั้งต้นว่าทุกจุดปกติ)
  *
  *   * เลขที่กรอก = "เลขจุดตามการ์ดงานระบบเหยื่อ" (การ์ดนับต่อกันทุกชนิด 1..รวม) + ชนิด IG/IC ตามที่เลือกในแถว
- *       - แถวผลเดิมของสถานีที่ไม่มีเลขจุด (legacy) แสดง "IG ยังไม่ระบุจุด" ล็อกเลข แก้ผล/ลบได้
  *   * พบปลวก: ชนิด IG/IC + เลขจุด (ตัวเลขเดียว) + ชนิดปลวก
  *       - ปลวกใต้ดิน (ชิปสีฟ้า) = ใส่เหยื่อ (0–200 หรือมากกว่า 200 พิมพ์เอง หาร 50) + % การกินเหยื่อ (ไม่บังคับ)
  *       - ปลวกสวน = เคมีผง จำนวนจุด ≥ 1 → แปลงกรัม 0.3 ก./จุด
  *   * เปลี่ยนไม้: ชนิด + เลขจุด (หลายเลข/ช่วง "3, 5, 8-12") → ไม้ IG ×2 · IC ×1 ชิ้น (คำนวณเอง)
- *       + แถว "ไม่ทราบจุด" กรอกแค่จำนวน IG / IC (หน่วย จุด/ชิ้น ตาม TIMBER_UNKNOWN_UNIT ใน pointText.ts)
+ *       + แถว "ไม่ทราบจุด" กรอกจำนวน "ชิ้น" ของ IG / IC (หน่วยตั้งที่ TIMBER_UNKNOWN_UNIT ใน pointText.ts)
  *   * สถานีเดียวกันอยู่ได้ทั้งสองหมวด (ตอนบันทึกรวมเป็นผลตรวจแถวเดียว — ดู buildPayload.ts)
  */
 import { Button, Chip } from "@/components/ui";
@@ -22,10 +21,10 @@ import { rowKey } from "./formState";
 import {
   parseTimberUnknown,
   TIMBER_PIECES_PER_POINT,
+  TIMBER_UNKNOWN_UNIT,
   timberUnknownHint,
   timberUnknownPieces,
   timberUnknownUnitWord,
-  unboundLabel,
 } from "./pointText";
 import {
   CHIP_SUBTERRANEAN,
@@ -119,11 +118,6 @@ export function FindingsSection({
                     <label htmlFor={`${f.key}-no`} className={LABEL}>
                       จุด (ตามการ์ดงาน)
                     </label>
-                    {f.legacyStationId ? (
-                      <span className="flex min-h-9 items-center gap-1 text-[13px] text-fg-muted" title="ผลเดิมที่บันทึกก่อนใช้เลขจุดตามการ์ดงาน">
-                        {unboundLabel(f.type)} <span className={STATION_TYPE_TAG}>ผลเดิม</span>
-                      </span>
-                    ) : (
                     <div className="flex items-center gap-1">
                       <select
                         aria-label="ชนิดสถานี"
@@ -144,7 +138,6 @@ export function FindingsSection({
                         aria-invalid={issue.no ? true : undefined}
                       />
                     </div>
-                    )}
                   </div>
 
                   <div className="flex flex-col gap-1">
@@ -281,26 +274,6 @@ export function FindingsSection({
           {form.timbers.map((t) => {
             const msg = showIssues ? issues.timbers[t.key] : undefined;
             const n = timberRowCount(t);
-            if (t.legacyStationIds) {
-              return (
-                <div key={t.key} className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-surface-2 p-2.5">
-                  <span className="text-[13px] text-fg-muted" title="ผลเดิมที่บันทึกก่อนใช้เลขจุดตามการ์ดงาน">
-                    {unboundLabel(t.type)} <span className={STATION_TYPE_TAG}>ผลเดิม</span>
-                  </span>
-                  <span className="text-[12.5px] text-fg-muted num">
-                    {n} สถานี · {n * TIMBER_PIECES_PER_POINT[t.type]} ชิ้น
-                  </span>
-                  <Button
-                    variant="danger"
-                    size="sm"
-                    className="ml-auto"
-                    onClick={() => onChange({ timbers: form.timbers.filter((x) => x.key !== t.key) })}
-                  >
-                    ลบ
-                  </Button>
-                </div>
-              );
-            }
             return (
               <div key={t.key} className="flex flex-wrap items-start gap-2 rounded-lg border border-border bg-surface-2 p-2.5">
                 <select
@@ -372,9 +345,12 @@ export function FindingsSection({
                         className={cx(INPUT, "num w-[90px]", err && INVALID)}
                         aria-invalid={err ? true : undefined}
                       />
-                      <span className="text-[12px] text-fg-muted num">
-                        = {parsed === null ? 0 : timberUnknownPieces(type, parsed)} ชิ้น
-                      </span>
+                      {/* หน่วย "จุด" เท่านั้นที่ต้องแปลงเป็นชิ้นให้ดู · หน่วย "ชิ้น" กรอกตรงอยู่แล้ว */}
+                      {TIMBER_UNKNOWN_UNIT === "point" ? (
+                        <span className="text-[12px] text-fg-muted num">
+                          = {parsed === null ? 0 : timberUnknownPieces(type, parsed)} ชิ้น
+                        </span>
+                      ) : null}
                     </div>
                     {err ? <p className={ERROR_TEXT}>{err}</p> : null}
                   </div>
@@ -388,9 +364,8 @@ export function FindingsSection({
   );
 }
 
-/** จำนวนจุดของแถวเปลี่ยนไม้ (แถวผลเดิม = จำนวนสถานี) */
+/** จำนวนจุดของแถวเปลี่ยนไม้ */
 function timberRowCount(t: TimberRow): number {
-  if (t.legacyStationIds) return t.legacyStationIds.length;
   const parsed = parseStationNumbers(t.noText);
   return parsed.ok ? parsed.numbers.length : 0;
 }

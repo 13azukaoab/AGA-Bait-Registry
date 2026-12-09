@@ -1,14 +1,14 @@
 /**
- * เทสต์ "เลขจุดตามการ์ดงานระบบเหยื่อ" (แบบง่าย · เจ้าของตัดสิน 9 ธ.ค. 2026) — ข้อมูลสมมติล้วน ไม่มีชื่อลูกค้าจริง
- * ⏳ ส่วน payload (pointPayload) เป็นรูปแบบชั่วคราว รอ contract ใหม่ของ BE — แก้เทสต์ชุดนั้นพร้อมกันเมื่อได้ contract
+ * เทสต์ "เลขจุดตามการ์ดงานระบบเหยื่อ" (แบบง่าย · contract docs/2026-12-09_service-point-numbering-contract.md)
+ * ข้อมูลสมมติล้วน ไม่มีชื่อลูกค้าจริง
  */
 import { describe, expect, it } from "vitest";
 
 import { buildPayload } from "./buildPayload";
 import { describeServiceError } from "./errors";
 import { formFromVisit } from "./formState";
-import { baselineStations, buildPointModel, plannedStations, savedWorkPoints } from "./pointIndex";
-import { buildServicePayload, hasPointData, isAddedCountWork, isPointNosWork, toLegacyPayload } from "./pointPayload";
+import { baselineStations, buildPointModel, nextAddedPoints, plannedStations } from "./pointIndex";
+import { buildServicePayload, isPointNosWork } from "./pointPayload";
 import {
   parseAddedCount,
   parseTimberUnknown,
@@ -95,11 +95,12 @@ describe("pointText — ป้าย / หน่วยไม้ไม่ทร�
     expect(timberUnknownPieces("IC", 3, "point")).toBe(3);
     expect(timberUnknownUnitWord("point")).toBe("จุด");
   });
-  it("parseTimberUnknown: ว่าง = 0 · 0–500 · ผิด = null", () => {
+  it("parseTimberUnknown: ว่าง = 0 · 0–1000 (ตาม DB) · ผิด = null", () => {
     expect(parseTimberUnknown("")).toBe(0);
     expect(parseTimberUnknown(undefined)).toBe(0);
     expect(parseTimberUnknown(" 12 ")).toBe(12);
-    for (const bad of ["-1", "1.5", "abc", "501"]) expect(parseTimberUnknown(bad)).toBeNull();
+    expect(parseTimberUnknown("1000")).toBe(1000);
+    for (const bad of ["-1", "1.5", "abc", "1001"]) expect(parseTimberUnknown(bad)).toBeNull();
   });
   it("parseAddedCount: จำนวนเต็ม 1–500", () => {
     expect(parseAddedCount("2")).toBe(2);
@@ -127,21 +128,20 @@ describe("pointIndex — รวม / จุดที่ใช้งาน", () =
     const planned = plannedStations(renew, old);
     expect(planned.map((s) => s.pointNo)).toEqual([1, 2, 3]);
   });
-  it("baselineStations: แก้การเข้าเดิม — ตัดสถานีที่ฝังในการเข้านี้ · คืนสถานีที่การเข้านี้ทำหาย", () => {
-    const stations = [st("g1", "IG", 1, 1), st("g2", "IG", 2, 2, "lost"), st("g3", "IG", 3, 3)];
-    const base = baselineStations(stations, [
-      { id: "a", kind: "added", stationType: "IG", stationNos: [3], detail: "" },
-      { id: "b", kind: "lost", stationType: "IG", stationNos: [2], detail: "x" },
-    ]);
-    const m = buildPointModel(base);
-    expect([...m.inUse].sort()).toEqual([1, 2]);
+  it("baselineStations: แก้การเข้าเดิม — ตัดสถานีที่ฝังในการเข้านี้ · คืนสถานีที่การเข้านี้ทำหาย (by_point = เลขจุด · เดิม = เลขต่อชนิด)", () => {
+    const stations = [st("g1", "IG", 1, 1), st("g2", "IG", 2, 2, "lost"), st("g3", "IG", 3, 5), st("c1", "IC", 1, 4, "lost")];
+    const saved = [
+      { id: "a", kind: "added" as const, stationType: "IG" as const, stationNos: [5], detail: "", byPoint: true },
+      { id: "b", kind: "lost" as const, stationType: "IG" as const, stationNos: [2], detail: "x", byPoint: true },
+      { id: "c", kind: "lost" as const, stationType: "IC" as const, stationNos: [1], detail: "x", byPoint: false },
+    ];
+    const m = buildPointModel(stations, baselineStations(stations, saved));
+    expect([...m.inUse].sort()).toEqual([1, 2, 4]);
+    expect(m.total).toBe(5); // N = เลขจุดมากสุดของสถานีปัจจุบัน (ตรงกับ RPC)
   });
-  it("savedWorkPoints: เลขภายในของงานเดิม → เลขจุด · แปลงไม่ได้ = null (แถวล็อก)", () => {
-    expect(savedWorkPoints(CARD, { id: "w", kind: "cap_replaced", stationType: "IC", stationNos: [3, 5], detail: "" })).toEqual([4, 7]);
-    expect(savedWorkPoints([st("x", "IG", 1, null)], { id: "w", kind: "other", stationType: "IG", stationNos: [1], detail: "" })).toBeNull();
-    // หาย: เลขภายในชี้ได้หลายสถานีที่หายแล้วและเลขจุดต่างกัน = กำกวม
-    const amb = [st("p", "IC", 6, 6, "lost"), st("q", "IC", 6, 9, "lost")];
-    expect(savedWorkPoints(amb, { id: "w", kind: "lost", stationType: "IC", stationNos: [6], detail: "" })).toBeNull();
+  it("nextAddedPoints: N+1… ต่อกันตามลำดับแถว", () => {
+    expect(nextAddedPoints(7, [2, 1])).toEqual([[8, 9], [10]]);
+    expect(nextAddedPoints(0, [])).toEqual([]);
   });
 });
 
@@ -162,10 +162,10 @@ describe("validateForm — โจทย์จริง: พิมพ์ 'IG 4' �
   });
 });
 
-// ───────────────────────── pointPayload (⏳ รูปแบบชั่วคราว) ─────────────────────────
+// ───────────────────────── pointPayload (contract §4) ─────────────────────────
 
-describe("buildServicePayload — ⏳ รูปแบบชั่วคราว รอ contract ใหม่", () => {
-  it("พบปลวก + เปลี่ยนไม้ ของจุดเดียวกันรวมเป็นแถวเดียว · ส่ง point_no + entered_type · ไม่ส่ง checks ของ IG/IC", () => {
+describe("buildServicePayload — contract §4", () => {
+  it("พบปลวก + เปลี่ยนไม้ ของจุดเดียวกันรวมเป็นแถวเดียว · { point_no, type } ไม่มี station_id · IG/IC ไม่อยู่ใน checks", () => {
     const r = buildServicePayload(
       baseForm({ findings: [finding({ noText: "5" })], timbers: [{ key: "t", type: "IG", noText: "5, 3" }] }),
       "k1",
@@ -174,28 +174,45 @@ describe("buildServicePayload — ⏳ รูปแบบชั่วคราว
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     expect(r.payload.point_checks).toEqual([
-      expect.objectContaining({ point_no: 3, entered_type: "IG", termite_group: null, timber_replaced: true }),
-      expect.objectContaining({
-        point_no: 5,
-        entered_type: "IG",
-        termite_group: "subterranean",
-        bait_added_g: 100,
-        bait_eaten_pct: 50,
-        timber_replaced: true,
-      }),
+      expect.objectContaining({ point_no: 3, type: "IG", termite_group: null, timber_replaced: true }),
+      expect.objectContaining({ point_no: 5, type: "IG", termite_group: "subterranean", bait_added_g: 100, bait_eaten_pct: 50, timber_replaced: true }),
     ]);
+    for (const c of r.payload.point_checks) expect("station_id" in c).toBe(false);
     expect(r.payload.checks).toEqual([]);
+  });
+  it("การ์ด 7 จุด (IC IC IG IC IG IC IC): กรอกจุด 3, 5 เป็น IG ผ่าน แม้ระบบตั้ง IG ไว้ที่จุด 1–2", () => {
+    const setupLike = [
+      st("g1", "IG", 1, 1),
+      st("g2", "IG", 2, 2),
+      st("c1", "IC", 1, 3),
+      st("c2", "IC", 2, 4),
+      st("c3", "IC", 3, 5),
+      st("c4", "IC", 4, 6),
+      st("c5", "IC", 5, 7),
+    ];
+    const form = baseForm({
+      findings: [finding({ key: "a", noText: "3" }), finding({ key: "b", noText: "5", group: "garden", powderText: "2" })],
+    });
+    const v = validateForm(form, { stations: setupLike, savedWorks: [], needsSetup: false, plan: null, month: "2026-12" });
+    expect(v.missing).toEqual([]);
+    expect(v.warnings).toEqual([]);
+    const r = buildServicePayload(form, "k1", setupLike);
+    expect(r.ok && r.payload.point_checks.map((c) => [c.point_no, c.type])).toEqual([
+      [3, "IG"],
+      [5, "IG"],
+    ]);
   });
   it("จุดเดียวกันคนละชนิดในฟอร์ม = error ไม่ส่ง", () => {
     const r = buildServicePayload(baseForm({ findings: [finding({ noText: "5" })], timbers: [{ key: "t", type: "IC", noText: "5" }] }), "k1", CARD);
     expect(r.ok).toBe(false);
   });
-  it("งานซ่อม IG/IC ส่ง point_nos (ไม่มี station_nos) · ฝังเพิ่มส่ง count · AG ยังส่ง station_nos", () => {
+  it("งานซ่อม IG/IC ส่ง point_nos + id · ฝังเพิ่มใหม่ = N+1… ตามลำดับแถว · AG ยังส่ง station_nos · ไม่มีงานไหนส่งทั้งคู่", () => {
     const r = buildServicePayload(
       baseForm({
         works: [
-          work({ id: "add", kind: "added", type: "IC", noText: "2" }),
+          work({ id: "add1", kind: "added", type: "IC", noText: "2" }),
           work({ id: "lost", kind: "lost", type: "IC", noText: "6", detail: "หาย" }),
+          work({ id: "add2", kind: "added", type: "IG", noText: "1" }),
           work({ id: "ag", kind: "added", type: "AG", noText: "2" }),
         ],
       }),
@@ -205,49 +222,50 @@ describe("buildServicePayload — ⏳ รูปแบบชั่วคราว
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     const byId = new Map(r.payload.works.map((w) => [w.id, w]));
-    const lost = byId.get("lost")!;
-    expect(isPointNosWork(lost) && lost.point_nos).toEqual([6]);
-    expect("station_nos" in lost).toBe(false);
-    const add = byId.get("add")!;
-    expect(isAddedCountWork(add) && add.count).toBe(2);
-    expect("station_nos" in add || "point_nos" in add).toBe(false);
+    expect(byId.get("lost")).toMatchObject({ point_nos: [6], station_type: "IC" });
+    expect(byId.get("add1")).toMatchObject({ point_nos: [8, 9], station_type: "IC" });
+    expect(byId.get("add2")).toMatchObject({ point_nos: [10], station_type: "IG" });
     expect(byId.get("ag")).toMatchObject({ station_nos: [2] });
-    // ไม่ใช่ฝังใหม่ก่อน ฝังใหม่
-    expect(r.payload.works.map((w) => w.id)).toEqual(["lost", "add", "ag"]);
+    for (const w of r.payload.works) expect("point_nos" in w && "station_nos" in w).toBe(false);
+    // ไม่ใช่ฝังใหม่ก่อน ฝังใหม่ (คงลำดับในกลุ่ม)
+    expect(r.payload.works.map((w) => w.id)).toEqual(["lost", "add1", "add2", "ag"]);
   });
-  it("งานที่โหลดมาและไม่ได้แก้ ส่ง station_nos เดิมเป๊ะ · แก้ข้อความแล้วเปลี่ยนเป็น point_nos", () => {
-    const saved = { kind: "cap_replaced" as const, type: "IC" as const, stationNos: [3, 5], noText: "4, 7", locked: false };
-    const same = buildServicePayload(baseForm({ works: [work({ type: "IC", noText: "4, 7", saved })] }), "k1", CARD);
-    expect(same.ok && same.payload.works[0]).toMatchObject({ station_nos: [3, 5] });
-    const edited = buildServicePayload(baseForm({ works: [work({ type: "IC", noText: "4", saved })] }), "k1", CARD);
-    expect(edited.ok && edited.payload.works[0]).toMatchObject({ point_nos: [4] });
-    const locked = buildServicePayload(
-      baseForm({ works: [work({ type: "IG", noText: "", saved: { ...saved, type: "IG", noText: "", locked: true } })] }),
-      "k1",
-      CARD,
-    );
-    expect(locked.ok && locked.payload.works[0]).toMatchObject({ station_nos: [3, 5] });
+  it("N นับสถานีหาย/ถอนด้วย (เลขค้างบนการ์ด) → ฝังเพิ่มต่อจากเลขมากสุดทุกสถานะ", () => {
+    const withLost = [...CARD, st("c9", "IC", 9, 12, "lost")];
+    const r = buildServicePayload(baseForm({ works: [work({ id: "a", kind: "added", type: "IG", noText: "1" })] }), "k1", withLost);
+    expect(r.ok && r.payload.works[0]).toMatchObject({ point_nos: [13] });
   });
-  it("ผลเดิมที่ไม่มีเลขจุด ส่งเป็น checks ตาม station_id (ไม่ปนกับ point_checks)", () => {
+  it("แก้การเข้าเดิม: by_point แก้ได้ → point_nos ใหม่ · ฝังเพิ่มล็อก → point_nos เดิม · งานเลขต่อชนิดเดิม → station_nos เดิมเป๊ะ (kind/type เดิม)", () => {
+    const ref = (o: Partial<WorkRow["saved"]> & { stationNos: number[] }) => ({
+      kind: "cap_replaced" as const,
+      type: "IC" as const,
+      byPoint: true,
+      noText: o.stationNos.join(", "),
+      locked: false,
+      ...o,
+    });
     const r = buildServicePayload(
       baseForm({
-        findings: [finding({ noText: "", legacyStationId: "old-ig" })],
-        timbers: [{ key: "t", type: "IG", noText: "", legacyStationIds: ["old-ig", "old-ig2"] }],
+        works: [
+          work({ id: "bp", type: "IC", noText: "4", saved: ref({ stationNos: [4, 7], noText: "4, 7" }) }),
+          work({ id: "ad", kind: "added", type: "IG", noText: "8", saved: ref({ kind: "added", type: "IG", stationNos: [8], locked: true }) }),
+          work({ id: "old", type: "IG", noText: "3", saved: ref({ type: "IG", byPoint: false, stationNos: [2, 3], locked: true }) }),
+        ],
       }),
       "k1",
-      CARD,
+      [...CARD, st("g8", "IG", 3, 8)],
     );
     expect(r.ok).toBe(true);
     if (!r.ok) return;
-    expect(r.payload.point_checks).toEqual([]);
-    expect(r.payload.checks).toEqual([
-      expect.objectContaining({ station_id: "old-ig", termite_group: "subterranean", timber_replaced: true }),
-      expect.objectContaining({ station_id: "old-ig2", termite_group: null, timber_replaced: true }),
-    ]);
+    const byId = new Map(r.payload.works.map((w) => [w.id, w]));
+    expect(byId.get("bp")).toMatchObject({ point_nos: [4] });
+    expect(byId.get("ad")).toMatchObject({ point_nos: [8], kind: "added" });
+    expect(byId.get("old")).toMatchObject({ station_nos: [2, 3], kind: "cap_replaced", station_type: "IG" });
+    expect(isPointNosWork(byId.get("old")!)).toBe(false);
   });
-  it("timber_unknown ส่งทุกครั้งเมื่อฟอร์มมีช่อง (0 ได้) · ฟอร์มไม่มีช่อง = ไม่ส่ง · ผิดรูปแบบ = error", () => {
+  it("timber_unknown = { ig_pcs, ic_pcs } (ชิ้น) ส่งทุกครั้งเมื่อฟอร์มมีช่อง · ไม่มีช่อง = ไม่ส่ง · ผิดรูปแบบ = error", () => {
     const r = buildServicePayload(baseForm({ timberUnknownIg: "4" }), "k1", CARD);
-    expect(r.ok && r.payload.timber_unknown).toEqual({ ig: 4, ic: 0 });
+    expect(r.ok && r.payload.timber_unknown).toEqual({ ig_pcs: 4, ic_pcs: 0 });
     const none = buildServicePayload(baseForm({ timberUnknownIg: undefined, timberUnknownIc: undefined }), "k1", CARD);
     expect(none.ok && "timber_unknown" in none.payload).toBe(false);
     expect(buildServicePayload(baseForm({ timberUnknownIc: "x" }), "k1", CARD).ok).toBe(false);
@@ -260,31 +278,24 @@ describe("buildServicePayload — ⏳ รูปแบบชั่วคราว
     if (!a.ok || !b.ok) return;
     const { point_checks, timber_unknown, ...rest } = a.payload;
     expect(point_checks).toEqual([]);
-    expect(timber_unknown).toEqual({ ig: 0, ic: 0 });
+    expect(timber_unknown).toEqual({ ig_pcs: 0, ic_pcs: 0 });
     expect(rest).toEqual(b.payload);
-  });
-  it("บริการชดเชย: มีข้อมูลเลขจุด → toLegacyPayload = null (ไม่ส่งให้ข้อมูลหายเงียบ) · ไม่มี = payload เดิม", () => {
-    const withPoints = buildServicePayload(baseForm({ findings: [finding()] }), "k1", CARD);
-    expect(withPoints.ok && hasPointData(withPoints.payload)).toBe(true);
-    expect(withPoints.ok && toLegacyPayload(withPoints.payload)).toBeNull();
-    const unknownOnly = buildServicePayload(baseForm({ timberUnknownIc: "2" }), "k1", CARD);
-    expect(unknownOnly.ok && toLegacyPayload(unknownOnly.payload)).toBeNull();
-    const plain = buildServicePayload(baseForm(), "k1", CARD);
-    const legacy = buildPayload(baseForm(), "k1", CARD);
-    expect(plain.ok && toLegacyPayload(plain.payload)).toEqual(legacy.ok && legacy.payload);
   });
 });
 
-// ───────────────────────── errors (⏳ รหัสรอ contract ใหม่) ─────────────────────────
+// ───────────────────────── errors (contract §4 Error) ─────────────────────────
 
-describe("errors — SP", () => {
-  it("SP001 แสดงจำนวนจุดจาก DETAIL · SP005 = บั๊กหน้าจอ", () => {
-    expect(describeServiceError({ code: "SP001", details: "7" })).toEqual({
-      message: expect.stringContaining("มี 7 จุด"),
-      isBug: false,
-    });
+describe("errors — เลขจุด", () => {
+  it("SP001 แสดง N · SP003 แสดงเลขที่ควรเริ่ม · SV001 แสดงจุดจาก DETAIL · SP005 = บั๊กหน้าจอ", () => {
+    expect(describeServiceError({ code: "SP001", details: "7" })).toEqual({ message: expect.stringContaining("มี 7 จุด"), isBug: false });
     expect(describeServiceError({ code: "SP001", details: null }).message).not.toContain("มี ");
+    expect(describeServiceError({ code: "SP003", details: "8" })).toEqual({ message: expect.stringContaining("เริ่มที่จุด 8"), isBug: false });
+    const sv = describeServiceError({ code: "SV001", details: "จุด 4 หายหรือถอนออกแล้ว" });
+    expect(sv.message).toContain("(จุด 4 หายหรือถอนออกแล้ว)");
+    expect(describeServiceError({ code: "SV001" }).message).not.toContain("หายหรือถอนออกแล้ว)");
     expect(describeServiceError({ code: "SP005" }).isBug).toBe(true);
+    // SP002 ไม่มีแล้ว → ข้อความทั่วไป
+    expect(describeServiceError({ code: "SP002" }).message).not.toContain("ผูก");
   });
 });
 
@@ -293,13 +304,25 @@ describe("errors — SP", () => {
 describe("formFromVisit — แก้การเข้าเดิม", () => {
   const detail: ContractDetail = {
     contractId: "k1",
-    stations: [...CARD, st("old", "IG", 9, null)],
+    stations: [...CARD, st("g8", "IG", 3, 8)],
     stationsTruncated: false,
     oldStations: [],
     visitsInMonth: [],
     lastTeamIds: [],
     agHistory: [],
   };
+  const chk = (stationId: string, o: Partial<LoadedVisit["checks"][number]>): LoadedVisit["checks"][number] => ({
+    stationId,
+    checked: true,
+    termiteGroup: null,
+    termiteCaste: null,
+    baitAddedG: null,
+    baitEatenPct: null,
+    powderPoints: null,
+    timberReplaced: false,
+    followUpNo: null,
+    ...o,
+  });
   const visit: LoadedVisit = {
     id: "v1",
     visitDate: "2026-12-09",
@@ -311,44 +334,46 @@ describe("formFromVisit — แก้การเข้าเดิม", () => {
     timberUnknownIg: 3,
     timberUnknownIc: 0,
     checks: [
-      { stationId: "c3", checked: true, termiteGroup: "garden", termiteCaste: null, baitAddedG: null, baitEatenPct: null, powderPoints: 2, timberReplaced: true, followUpNo: null },
-      { stationId: "old", checked: true, termiteGroup: "subterranean", termiteCaste: null, baitAddedG: 50, baitEatenPct: null, powderPoints: null, timberReplaced: true, followUpNo: null },
+      chk("c3", { termiteGroup: "garden", powderPoints: 2, timberReplaced: true, enteredType: "IG" }),
+      chk("c4", { timberReplaced: true }),
     ],
     works: [
-      { id: "wa", kind: "added", stationType: "IG", stationNos: [1, 2], detail: "" },
-      { id: "wb", kind: "cap_replaced", stationType: "IC", stationNos: [5], detail: "" },
-      { id: "wc", kind: "other", stationType: "IG", stationNos: [9], detail: "x" },
+      { id: "wa", kind: "added", stationType: "IG", stationNos: [8], detail: "", byPoint: true },
+      { id: "wb", kind: "cap_replaced", stationType: "IC", stationNos: [6, 7], detail: "", byPoint: true },
+      { id: "wc", kind: "other", stationType: "IG", stationNos: [2], detail: "x", byPoint: false },
     ],
   };
   const f = formFromVisit(detail, visit);
-  it("ผลตรวจ: สถานีมีเลขจุด → แถวตามเลขจุด · ไม่มีเลขจุด → แถวล็อกตาม station_id", () => {
-    expect(f.findings.map((x) => [x.noText, x.type, x.legacyStationId ?? null])).toEqual([
-      ["4", "IC", null],
-      ["", "IG", "old"],
-    ]);
+  it("ผลตรวจ → แถวตามเลขจุด · ชนิด = entered_type ไม่มีก็ใช้ชนิดสถานี", () => {
+    expect(f.findings.map((x) => [x.noText, x.type])).toEqual([["4", "IG"]]);
     expect(f.timbers).toEqual([
-      expect.objectContaining({ type: "IC", noText: "4" }),
-      expect.objectContaining({ type: "IG", legacyStationIds: ["old"] }),
+      expect.objectContaining({ type: "IG", noText: "4" }),
+      expect.objectContaining({ type: "IC", noText: "6" }),
     ]);
   });
-  it("งานซ่อม: ฝังเพิ่ม IG/IC = จำนวน · งานอื่น = เลขจุด · แปลงไม่ได้ = ล็อก · เก็บ station_nos เดิม", () => {
-    expect(f.works.map((w) => [w.id, w.noText, w.saved?.locked])).toEqual([
-      ["wa", "2", false],
-      ["wb", "7", false],
-      ["wc", "", true],
+  it("งาน: by_point แก้ได้ · ฝังเพิ่ม by_point ล็อก · เลขต่อชนิดเดิมล็อก", () => {
+    expect(f.works.map((w) => [w.id, w.noText, w.saved?.byPoint, w.saved?.locked])).toEqual([
+      ["wa", "8", true, true],
+      ["wb", "6-7", true, false],
+      ["wc", "2", false, true],
     ]);
-    expect(f.works[1]?.saved?.stationNos).toEqual([5]);
   });
-  it("ไม้ไม่ทราบจุดโหลดค่าเดิม (0 = ช่องว่าง)", () => {
+  it("ไม้ไม่ทราบจุด (ชิ้น) โหลดค่าเดิม (0 = ช่องว่าง)", () => {
     expect([f.timberUnknownIg, f.timberUnknownIc]).toEqual(["3", ""]);
   });
-  it("โหลดแล้วบันทึกซ้ำโดยไม่แก้ = ส่งผลเดิมครบ (point_checks + checks เดิม + station_nos เดิม)", () => {
+  it("โหลดแล้วบันทึกซ้ำโดยไม่แก้ = ส่งผลเดิมครบ (เลขจุด + ชนิดที่กรอก · งานเดิมเลขเดิม)", () => {
     const r = buildServicePayload({ ...f, skipAllAg: true }, "k1", detail.stations);
     expect(r.ok ? "" : r.error).toBe("");
     if (!r.ok) return;
-    expect(r.payload.point_checks).toEqual([expect.objectContaining({ point_no: 4, entered_type: "IC", powder_points: 2, timber_replaced: true })]);
-    expect(r.payload.checks).toEqual([expect.objectContaining({ station_id: "old", bait_added_g: 50, timber_replaced: true })]);
-    expect(r.payload.works.map((w) => ("station_nos" in w ? w.station_nos : null))).toEqual([[5], [9], [1, 2]]);
-    expect(r.payload.timber_unknown).toEqual({ ig: 3, ic: 0 });
+    expect(r.payload.point_checks).toEqual([
+      expect.objectContaining({ point_no: 4, type: "IG", powder_points: 2, timber_replaced: true }),
+      expect.objectContaining({ point_no: 6, type: "IC", termite_group: null, timber_replaced: true }),
+    ]);
+    expect(r.payload.works).toEqual([
+      expect.objectContaining({ id: "wb", point_nos: [6, 7] }),
+      expect.objectContaining({ id: "wc", station_nos: [2], kind: "other", station_type: "IG" }),
+      expect.objectContaining({ id: "wa", point_nos: [8], kind: "added" }),
+    ]);
+    expect(r.payload.timber_unknown).toEqual({ ig_pcs: 3, ic_pcs: 0 });
   });
 });

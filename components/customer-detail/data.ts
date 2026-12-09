@@ -20,7 +20,7 @@ import { TIER_RULE_COLUMNS, contractTierForMonth, toTierRules, type TierRuleRow 
 import type { UserRole } from "@/lib/db/types";
 
 import { effectiveContractStatus } from "@/components/todo/contractEnd";
-import { pointLabel, unboundLabel } from "@/components/service/pointText";
+import { unboundLabel } from "@/components/service/pointText";
 
 import { changedFieldNames } from "./logic";
 import type {
@@ -146,11 +146,12 @@ export function toContractRow(c: ContractDb, rules: TierRule[], today: string = 
 
 /**
  * รหัสสถานีที่แสดง
- *   * IG/IC: เลขจุดตามการ์ดงาน "จุด 4 (IG)" · ไม่มีเลขจุด = "IG ยังไม่ระบุจุด" (station_no / code เดิม = เลขภายใน ไม่แสดง)
+ *   * IG/IC: เลขจุดตามการ์ดงาน "จุด 4" (ชนิดแสดงแยก — ระบบไม่จำชนิดของจุด · contract 2026-12-09 §5)
+ *     · ไม่มีเลขจุด = "IG ยังไม่ระบุจุด" (station_no / code เดิม = เลขภายใน ไม่แสดง)
  *   * AG: ใช้ code ในฐานข้อมูลถ้ามี ไม่งั้น ชนิด-เลข (AG-4)
  */
 export function stationCodeOf(type: StationType, no: number | null, code: string | null, pointNo: number | null = null): string {
-  if (type === "IG" || type === "IC") return pointNo !== null ? pointLabel(pointNo, type) : unboundLabel(type);
+  if (type === "IG" || type === "IC") return pointNo !== null ? `จุด ${pointNo}` : unboundLabel(type);
   if (code && code.trim()) return code;
   return no !== null ? `${type}-${no}` : type;
 }
@@ -230,7 +231,7 @@ export async function loadCustomerDetail(
       collected_at: string | null;
       not_collected_on: string | null;
       not_collected_reason: string | null;
-      /** ⏳ ชื่อช่องรอ contract ใหม่ของ BE */
+      /** เลขจุดตามการ์ดงาน (IG/IC · AG = null) */
       point_no: number | null;
     }>((from, to) =>
       supabase
@@ -346,10 +347,11 @@ export async function loadCustomerDetail(
         bait_added_g: number | null;
         note: string | null;
         checked: boolean;
+        entered_type: "IG" | "IC" | null;
       }>((from, to) =>
         supabase
           .from("station_checks")
-          .select("visit_id, station_id, follow_up_no, termite_caste, termite_group, bait_added_g, note, checked")
+          .select("visit_id, station_id, follow_up_no, termite_caste, termite_group, bait_added_g, note, checked, entered_type")
           .in("visit_id", part)
           .eq("checked", true)
           .or("termite_caste.not.is.null,termite_group.not.is.null")
@@ -369,6 +371,7 @@ export async function loadCustomerDetail(
           baitAddedG: k.bait_added_g,
           note: k.note,
           checked: k.checked,
+          enteredType: k.entered_type ?? null,
         });
       }
     }
@@ -384,7 +387,7 @@ export async function loadCustomerDetail(
         .from("missed_service_resolutions")
         .select("contract_id, missed_month, kind, reason, evidence_path, decided_by, decided_at")
         .in("contract_id", contractIds),
-      supabase.from("v_contract_monthly_timber").select("contract_id, month, ig_point_nos, ic_point_nos, unknown_ig_points, unknown_ic_points").in("contract_id", contractIds).order("month"),
+      supabase.from("v_contract_monthly_timber").select("contract_id, month, ig_point_nos, ic_point_nos, unknown_ig_pcs, unknown_ic_pcs").in("contract_id", contractIds).order("month"),
     ]);
     for (const r of [fRes, rRes, tRes]) if (r.error) return fail(dbErr(r.error));
     for (const f of (fRes.data ?? []) as {
@@ -436,23 +439,21 @@ export async function loadCustomerDetail(
       });
     }
     // เลขจุดตามการ์ดงาน (*_point_nos) — ig_station_nos/ic_station_nos เดิมเป็นเลขภายใน ไม่ใช้แสดงแล้ว
-    // ⏳ ชื่อคอลัมน์ view (ig_point_nos / ic_point_nos / unknown_ig_points / unknown_ic_points) มาจาก contract ฉบับแรก
-    //    รอ contract "แบบง่าย" ยืนยัน (unknown_* อาจเปลี่ยนชื่อเพราะหน่วยเป็น "ชิ้น") — ชื่อผิด = หน้าลูกค้าโหลดไม่ขึ้น
     for (const t of (tRes.data ?? []) as {
       contract_id: string;
       month: string;
       ig_point_nos: number[] | null;
       ic_point_nos: number[] | null;
-      unknown_ig_points: number | null;
-      unknown_ic_points: number | null;
+      unknown_ig_pcs: number | null;
+      unknown_ic_pcs: number | null;
     }[]) {
       timber.push({
         contractId: t.contract_id,
         month: t.month,
         igNos: t.ig_point_nos ?? [],
         icNos: t.ic_point_nos ?? [],
-        unknownIg: t.unknown_ig_points ?? 0,
-        unknownIc: t.unknown_ic_points ?? 0,
+        unknownIg: t.unknown_ig_pcs ?? 0,
+        unknownIc: t.unknown_ic_pcs ?? 0,
       });
     }
   }

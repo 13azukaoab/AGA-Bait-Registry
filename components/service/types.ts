@@ -85,7 +85,7 @@ export interface StationRow {
   /** วันเวลาที่ "เก็บ" สถานี IG แล้ว (ISO) · null/ไม่มี = ยังไม่เก็บ หรือ "ไม่เก็บ" (DECISIONS 2.50) — อ่านอย่างเดียว เขียนผ่าน RPC เท่านั้น */
   collectedAt?: string | null;
   /**
-   * เลขจุดตามการ์ดงานระบบเหยื่อ = ตัวระบุสถานี IG/IC (⏳ ช่อง stations.point_no รอ contract ใหม่) · null/ไม่มี = ข้อมูลเก่าที่ยังไม่มีเลขจุด
+   * เลขจุดตามการ์ดงานระบบเหยื่อ = ตัวระบุสถานี IG/IC (stations.point_no · ระบบให้เลขเอง ไม่ซ้ำในสัญญา · AG = null)
    * `no` (station_no) ของ IG/IC เป็นเลขภายใน ห้ามแสดงให้ผู้ใช้เห็น (เจ้าของตัดสิน 9 ธ.ค. 2026)
    */
   pointNo?: number | null;
@@ -101,6 +101,8 @@ export interface CheckRow {
   powderPoints: number | null;
   timberReplaced: boolean;
   followUpNo: number | null;
+  /** ชนิดที่ผู้กรอกเลือกครั้งนั้น (station_checks.entered_type) · null/ไม่มี = ใช้ชนิดของสถานี */
+  enteredType?: "IG" | "IC" | null;
 }
 
 export interface WorkRowDb {
@@ -109,6 +111,8 @@ export interface WorkRowDb {
   stationType: StationType;
   stationNos: number[];
   detail: string;
+  /** station_works.by_point — true = stationNos เป็นเลขจุด · false/ไม่มี = เลขต่อชนิดแบบเดิม (IG/IC) */
+  byPoint?: boolean;
 }
 
 export interface VisitSummary {
@@ -130,7 +134,7 @@ export interface LoadedVisit extends VisitSummary {
   works: WorkRowDb[];
   /** กล่อง AG ที่การเข้านี้เป็นคนถอด (จากตาราง station_ag_removals) — เอาติ๊ก "ถอด" ออกได้ (DECISIONS 2.26) */
   removedStationIds: string[];
-  /** เปลี่ยนไม้ "ไม่ทราบจุด" ที่บันทึกไว้ (visits.timber_unknown_ig/ic · ไม่มี = 0) */
+  /** เปลี่ยนไม้ "ไม่ทราบจุด" ที่บันทึกไว้ เป็นชิ้น (visits.timber_unknown_ig_pcs/ic_pcs · ไม่มี = 0) */
   timberUnknownIg?: number;
   timberUnknownIc?: number;
 }
@@ -162,10 +166,7 @@ export interface ContractDetail {
 export type BaitSelect = "" | "0" | "50" | "100" | "150" | "200" | "other";
 export type EatenSelect = "" | "0" | "25" | "50" | "75" | "100";
 
-/**
- * พบปลวก (IG/IC) — 1 แถว = 1 จุด · `noText` = เลขจุดตามการ์ดงาน (ไม่ใช่เลขต่อชนิด)
- * แถวเดิมของสถานีที่ไม่มีเลขจุด (ข้อมูลเก่า) มี `legacyStationId` → ล็อกเลข ส่งเป็น `checks` ตาม station_id
- */
+/** พบปลวก (IG/IC) — 1 แถว = 1 จุด · `noText` = เลขจุดตามการ์ดงาน (ไม่ใช่เลขต่อชนิด) · `type` = ชนิดที่เลือกในแถว */
 export interface FindingRow {
   key: string;
   type: "IG" | "IC";
@@ -175,29 +176,30 @@ export interface FindingRow {
   baitCustom: string;
   eaten: EatenSelect;
   powderText: string;
-  legacyStationId?: string;
 }
 
-/**
- * เปลี่ยนไม้ล่อ — 1 แถวใส่ได้หลายเลขจุด ("3, 5, 8-12")
- * แถวเดิมของสถานีที่ไม่มีเลขจุด มี `legacyStationIds` → แสดงเป็นจำนวน ล็อกเลข ส่งเป็น `checks` ตาม station_id
- */
+/** เปลี่ยนไม้ล่อ — 1 แถวใส่ได้หลายเลขจุด ("3, 5, 8-12") */
 export interface TimberRow {
   key: string;
   type: "IG" | "IC";
   noText: string;
-  legacyStationIds?: string[];
 }
 
-/** งานซ่อมที่โหลดจากฐานข้อมูล (แก้การเข้าเดิม) — ใช้ส่ง `station_nos` เดิมเป๊ะถ้าผู้ใช้ไม่ได้แก้แถว */
+/** งานซ่อมที่โหลดจากฐานข้อมูล (แก้การเข้าเดิม) */
 export interface SavedWorkRef {
   kind: WorkKind;
   type: StationType;
-  /** station_nos (เลขภายใน) ที่บันทึกไว้ */
+  /** station_works.station_nos ที่บันทึกไว้ (by_point = เลขจุด · ไม่ใช่ = เลขต่อชนิดเดิม) */
   stationNos: number[];
-  /** ข้อความเลขที่แสดงตอนโหลด (IG/IC = เลขจุด) — ผู้ใช้แก้ข้อความ = ส่งเป็น point_nos ใหม่ */
+  /** station_works.by_point */
+  byPoint: boolean;
+  /** ข้อความเลขที่แสดงตอนโหลด */
   noText: string;
-  /** true = แปลงเป็นเลขจุดไม่ได้ (สถานีว่างเดิม/เลขกำกวม) → ล็อกแถว แก้ได้แค่รายละเอียด/ลบ */
+  /**
+   * true = ล็อกแถว (แก้ได้แค่รายละเอียด/ลบ) แล้วส่งกลับเหมือนเดิมเป๊ะ:
+   *   - งาน IG/IC แบบเลขต่อชนิดเดิม (by_point = false) → ส่ง station_nos เดิม (RPC รับเฉพาะที่ไม่เปลี่ยน)
+   *   - ฝังเพิ่ม IG/IC ของการเข้านี้ (by_point) → ส่ง point_nos เดิม (RPC ไม่สร้างซ้ำ)
+   */
   locked: boolean;
 }
 

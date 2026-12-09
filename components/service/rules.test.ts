@@ -336,12 +336,8 @@ describe("validateForm — พบปลวก", () => {
     const r = validateForm(form({ findings: [f()], timbers: [{ key: "t", type: "IC", noText: "3" }] }), ctx());
     expect(r.timbers.t).toContain("ทั้ง IG และ IC");
   });
-  it("แถวผลเดิมที่ไม่มีเลขจุด (legacy) ไม่ตรวจเลข แต่ยังตรวจผล", () => {
-    expect(validateForm(form({ findings: [f({ noText: "", legacyStationId: "old" })] }), ctx()).missing).toEqual([]);
-    const r = validateForm(form({ findings: [f({ noText: "", legacyStationId: "old", group: "" })] }), ctx());
-    expect(r.findings.f?.no).toBeUndefined();
-    expect(r.findings.f?.group).toBeTruthy();
-    expect(validateForm(form({ timbers: [{ key: "t", type: "IG", noText: "", legacyStationIds: ["a", "b"] }] }), ctx()).missing).toEqual([]);
+  it("เลขจุดว่าง (เช่น สถานีที่ไม่มีเลขจุด) = ฟอร์มฟ้อง ไม่เดาเลข", () => {
+    expect(validateForm(form({ findings: [f({ noText: "" })] }), ctx()).findings.f?.no).toContain("เลขจุด");
   });
   it("ตั้งสถานีครั้งแรก: IG 2 + IC 5 = จุด 1–7 กรอกได้ทันที · จุด 8 เกิน", () => {
     const plan = buildInitPlan({ ...emptySetup(), igCount: "2", icCount: "5" }, false, []);
@@ -385,19 +381,27 @@ describe("validateForm — งานซ่อม/ฝังเพิ่ม", () =
     );
     expect(r.works.b?.no).toContain("ซ้ำ");
   });
-  it("แก้การเข้าเดิม: งานที่บันทึกไว้แล้วไม่ชนตัวเอง (ฝังใหม่ 1 สถานี / หายจุด 3 เดิม) · แถวล็อกไม่ตรวจเลข", () => {
-    const stations = [pt(st("1", "IG", 1), 1), pt(st("2", "IG", 6), 6), pt(st("3", "IG", 3, "lost"), 3)];
+  it("แก้การเข้าเดิม: งานที่บันทึกไว้แล้วไม่ชนตัวเอง (ฝังใหม่จุด 6 ล็อก / หายจุด 3 by_point) · งานเลขต่อชนิดเดิมล็อกไม่ตรวจเลข", () => {
+    const stations = [pt(st("1", "IG", 1), 1), pt(st("2", "IG", 2), 6), pt(st("3", "IG", 3, "lost"), 3)];
     const saved: WorkRowDb[] = [
-      { id: "w1", kind: "added", stationType: "IG", stationNos: [6], detail: "" },
-      { id: "w2", kind: "lost", stationType: "IG", stationNos: [3], detail: "x" },
+      { id: "w1", kind: "added", stationType: "IG", stationNos: [6], detail: "", byPoint: true },
+      { id: "w2", kind: "lost", stationType: "IG", stationNos: [3], detail: "x", byPoint: true },
+      { id: "w3", kind: "cap_replaced", stationType: "IG", stationNos: [9], detail: "", byPoint: false },
     ];
-    const ref = (w: WorkRowDb, noText: string, locked = false) => ({ kind: w.kind, type: w.stationType, stationNos: w.stationNos, noText, locked });
+    const ref = (w: WorkRowDb, locked: boolean) => ({
+      kind: w.kind,
+      type: w.stationType,
+      stationNos: w.stationNos,
+      byPoint: w.byPoint === true,
+      noText: w.stationNos.join(", "),
+      locked,
+    });
     const r = validateForm(
       form({
         works: [
-          wk({ id: "w1", kind: "added", noText: "1", saved: ref(saved[0] as WorkRowDb, "1") }),
-          wk({ id: "w2", kind: "lost", noText: "3", detail: "x", saved: ref(saved[1] as WorkRowDb, "3") }),
-          wk({ id: "w3", kind: "cap_replaced", noText: "", saved: ref(saved[1] as WorkRowDb, "", true) }),
+          wk({ id: "w1", kind: "added", noText: "6", saved: ref(saved[0] as WorkRowDb, true) }),
+          wk({ id: "w2", kind: "lost", noText: "3", detail: "x", saved: ref(saved[1] as WorkRowDb, false) }),
+          wk({ id: "w3", kind: "cap_replaced", noText: "9", saved: ref(saved[2] as WorkRowDb, true) }),
         ],
       }),
       ctx({ stations, savedWorks: saved }),

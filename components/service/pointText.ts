@@ -1,7 +1,7 @@
 /**
  * ข้อความและหน่วยของ "เลขจุดตามการ์ดงานระบบเหยื่อ" (หน้า /service + หน้าลูกค้า) — pure function ล้วน
  *
- * Logic summary (แบบง่าย — เจ้าของตัดสิน 9 ธ.ค. 2026 ผ่าน HQ):
+ * Logic summary (แบบง่าย — เจ้าของตัดสิน 9 ธ.ค. 2026 · data contract docs/2026-12-09_service-point-numbering-contract.md):
  *   * เลขจุด = ตัวระบุสถานี IG/IC ของสัญญา (ตั้ง IG 2 + IC 5 = จุด 1–7 ทันที) · กรอกจุด p = สถานี p
  *   * แสดงสถานี IG/IC เป็น "จุด 4 (IG)" · ห้ามแสดงเลขต่อชนิดเดิม (IG-1/IC-3) · กล่อง AG ใช้เลขกล่องเดิม
  *   * ไม่มีการ "ผูกจุด" / "ชนิดที่ระบบจำ" / คำเตือนชนิดไม่ตรง — ชนิด IG/IC ตามที่เลือกในแถวทุกครั้ง
@@ -18,7 +18,7 @@ export function pointLabel(pointNo: number, type: PointType): string {
   return `จุด ${pointNo} (${type})`;
 }
 
-/** สถานี IG/IC ที่ไม่มีเลขจุด (ไม่ควรเกิดในแบบง่าย — กันข้อมูลเก่าที่ยังไม่ได้แปลง) */
+/** สถานี IG/IC ที่ไม่มีเลขจุด (ไม่ควรเกิด — migration ให้เลขจุดทุกสถานี IG/IC แล้ว · กันค่าว่างไว้เฉยๆ) */
 export function unboundLabel(type: PointType): string {
   return `${type} ยังไม่ระบุจุด`;
 }
@@ -55,9 +55,10 @@ export function timberUnknownHint(unit: TimberUnknownUnit = TIMBER_UNKNOWN_UNIT)
     : "ใช้เมื่อเปลี่ยนไม้แต่ไม่รู้เลขจุด — กรอกจำนวนชิ้นไม้ของ IG / IC ตรงๆ · ไม่นับรอบ F";
 }
 
-export const TIMBER_UNKNOWN_MAX = 500;
+/** ช่วงที่ฐานข้อมูลรับ (visits.timber_unknown_*_pcs 0–1000) */
+export const TIMBER_UNKNOWN_MAX = 1000;
 
-/** ช่องว่าง = 0 · จำนวนเต็ม 0–500 · ผิดรูปแบบ = null */
+/** ช่องว่าง = 0 · จำนวนเต็ม 0–1000 · ผิดรูปแบบ = null */
 export function parseTimberUnknown(text: string | undefined): number | null {
   const t = (text ?? "").trim();
   if (t === "") return 0;

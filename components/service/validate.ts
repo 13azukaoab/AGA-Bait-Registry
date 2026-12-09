@@ -8,7 +8,7 @@
  *       - พบปลวก/เปลี่ยนไม้/งานซ่อม: เลขจุดต้องอยู่ใน 1..รวม และสถานีของจุดนั้นยังใช้งาน (pointIndex.ts)
  *       - ชนิด IG/IC ตามที่เลือกในแถว ไม่ตรวจกับข้อมูลเดิม · จุดเดียวกันกรอกคนละชนิดในฟอร์มเดียว = บล็อก (รวมแถวไม่ได้)
  *       - ฝังเพิ่ม: กรอกแค่ "จำนวน" (ระบบให้เลขจุดต่อท้าย N+1 เอง)
- *       - แถวเดิมที่แปลงเป็นเลขจุดไม่ได้ (legacy / ล็อก) ไม่ตรวจเลข — ส่งตาม station_id/station_nos ฐานข้อมูลตรวจเอง
+ *       - งานเดิมที่ล็อก (เลขต่อชนิดเดิม / ฝังเพิ่มของการเข้านี้) ไม่ตรวจเลข — ส่งกลับเหมือนเดิม ฐานข้อมูลตรวจเอง
  *   * เลขกล่อง AG ตรวจกับ "ชุดเลขที่ใช้งานอยู่" (DECISIONS 2.20 ไม่ใช่ 1..max · ฝังใหม่ใช้เลขเดิมของกล่องที่ถอดได้)
  *   * กล่อง AG ที่ใช้งานทุกจุด: กรอกผลครบ (เหยื่อ + สัดส่วนปลวก) หรือ "ไม่ได้ตรวจจุดนี้" หรือ "ข้ามทุกจุด"
  *   * กันชนกับกติกาฐานข้อมูล (ไม่งั้นได้ SV001/SV002 ตอนบันทึก):
@@ -17,8 +17,6 @@
  *   * ผลคือ `missing` (รายการ "ยังขาด" กดเลื่อนไปที่ช่อง) + `issues` (ข้อความใต้ช่องรายแถว)
  */
 import { parseStationNumbers } from "@/lib/service/stationNumbers";
-
-import { unchangedSaved } from "./savedWork";
 
 import { BAIT_CUSTOM_HINT, resolveBait, resolvePowder } from "./bait";
 import { isAgPointOff } from "./formState";
@@ -35,7 +33,7 @@ function fallbackPointModel(ctx: ValidationContext): PointModel {
     const n = ctx.plan.igNos.length + ctx.plan.icNos.length;
     return { total: n, inUse: new Set(Array.from({ length: n }, (_, i) => i + 1)) };
   }
-  return buildPointModel(baselineStations(ctx.stations, ctx.savedWorks));
+  return buildPointModel(ctx.stations, baselineStations(ctx.stations, ctx.savedWorks));
 }
 
 export interface ValidationContext {
@@ -185,8 +183,8 @@ export function validateForm(form: FormState, ctx: ValidationContext): FormIssue
   for (const w of form.works) {
     const issue: WorkIssue = {};
     const isPoint = w.type !== "AG";
-    if (w.saved?.locked || (isPoint && w.kind === "added" && unchangedSaved(w))) {
-      // งานเดิมที่ไม่ได้แก้ — ส่งเลขเดิม ฐานข้อมูลตรวจเอง
+    if (w.saved?.locked) {
+      // งานเดิมที่ล็อก — ส่งเลขเดิม ฐานข้อมูลตรวจเอง
     } else if (isPoint && w.kind === "added") {
       // ฝังเพิ่ม IG/IC: กรอกแค่จำนวน ระบบให้เลขจุดต่อท้าย (N+1) เอง
       if (parseAddedCount(w.noText) === null) issue.no = `พิมพ์จำนวนสถานีที่ฝังเพิ่ม (1–${MAX_ADDED_PER_ROW})`;
@@ -251,15 +249,13 @@ export function validateForm(form: FormState, ctx: ValidationContext): FormIssue
   const seenFinding = new Set<number>();
   for (const f of form.findings) {
     const issue: FindingIssue = {};
-    if (!f.legacyStationId) {
-      const n = parseSingleNumber(f.noText);
-      if (n === null) issue.no = "พิมพ์เลขจุดตามการ์ดงาน (ตัวเลขเดียว)";
-      else {
-        const b = blocked(n) ?? conflictOf(n, f.type);
-        if (b) issue.no = b;
-        else if (seenFinding.has(n)) issue.no = "จุดนี้อยู่ในรายการแล้ว";
-        seenFinding.add(n);
-      }
+    const n = parseSingleNumber(f.noText);
+    if (n === null) issue.no = "พิมพ์เลขจุดตามการ์ดงาน (ตัวเลขเดียว)";
+    else {
+      const b = blocked(n) ?? conflictOf(n, f.type);
+      if (b) issue.no = b;
+      else if (seenFinding.has(n)) issue.no = "จุดนี้อยู่ในรายการแล้ว";
+      seenFinding.add(n);
     }
     if (f.group === "") issue.group = "เลือกชนิดปลวก";
     else if (f.group === "subterranean") {
@@ -280,7 +276,6 @@ export function validateForm(form: FormState, ctx: ValidationContext): FormIssue
   // ---------- เปลี่ยนไม้ (เลขจุดตามการ์ดงาน) ----------
   let timbersBad = 0;
   for (const t of form.timbers) {
-    if (t.legacyStationIds) continue; // ผลเดิมที่แปลงเป็นเลขจุดไม่ได้ — ส่งตาม station_id
     const parsed = parseStationNumbers(t.noText);
     let msg: string | undefined;
     if (t.noText.trim() === "" || (parsed.ok && parsed.numbers.length === 0)) msg = "พิมพ์เลขจุดตามการ์ดงาน";

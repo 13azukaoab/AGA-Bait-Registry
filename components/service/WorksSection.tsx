@@ -14,11 +14,12 @@
  */
 import { Button, Chip } from "@/components/ui";
 import { cx } from "@/components/ui/cx";
-import { parseStationNumbers } from "@/lib/service/stationNumbers";
+import { formatStationNumbers, parseStationNumbers } from "@/lib/service/stationNumbers";
 
 import { newId } from "./formState";
-import type { PointModel } from "./pointIndex";
-import { parseAddedCount, unboundLabel } from "./pointText";
+import { nextAddedPoints, type PointModel } from "./pointIndex";
+import { isNewAddedPointRow } from "./pointPayload";
+import { parseAddedCount } from "./pointText";
 import { ERROR_TEXT, HINT, INPUT, INVALID, SECTION, SECTION_TITLE, STATION_TYPE_TAG } from "./styles";
 import type { NumberIndex } from "./stationIndex";
 import type { FormState, WorkKind, WorkRow } from "./types";
@@ -42,6 +43,27 @@ export function worksDelta(works: readonly WorkRow[]): { IG: number; IC: number 
     else if (w.kind === "lost" || w.kind === "withdrawn") d[w.type] -= n;
   }
   return d;
+}
+
+/** ข้อความแถวฝังเพิ่มใหม่ เช่น "2 สถานีใหม่ → จุด 8–9" */
+function addedText(n: number, pts: readonly number[]): string {
+  if (n === 0 || pts.length === 0) return "0 สถานีใหม่";
+  const first = pts[0] as number;
+  const last = pts[pts.length - 1] as number;
+  return `${n} สถานีใหม่ → จุด ${first === last ? first : `${first}–${last}`}`;
+}
+
+/**
+ * ข้อความของแถวล็อก · ฝังเพิ่มของการเข้านี้ = "IG จุด 8, 9" · งานเลขต่อชนิดแบบเดิม (by_point = false) = แสดงแบบเดิม
+ * ตาม contract §5 ("IG เลขเดิม 3, 5") เพราะไม่รู้ว่าตรงกับจุดไหนบนการ์ด
+ */
+function lockedText(type: string, byPoint: boolean, nos: readonly number[]): string {
+  return byPoint ? `${type} จุด ${formatStationNumbers(nos)}` : `${type} เลขเดิม ${formatStationNumbers(nos)}`;
+}
+function lockedTitle(byPoint: boolean): string {
+  return byPoint
+    ? "สถานีที่ฝังเพิ่มในการเข้านี้ — แก้เลขไม่ได้ ถ้าผิดให้ลบแถวแล้วเพิ่มใหม่"
+    : "งานที่บันทึกก่อนใช้เลขจุดตามการ์ดงาน — แก้เลขไม่ได้ ถ้าผิดให้ลบแถวแล้วเพิ่มใหม่ด้วยเลขจุด";
 }
 
 /** จำนวนสถานีของแถว (แถวล็อก = จำนวนสถานีเดิม · ฝังเพิ่ม IG/IC = จำนวนที่กรอก) */
@@ -76,6 +98,10 @@ export function WorksSection({
   const changeKind = (w: WorkRow, kind: WorkKind) =>
     update(w.id, (kind === "added") !== (w.kind === "added") ? { kind, noText: "" } : { kind });
   const delta = worksDelta(form.works);
+  // เลขจุดที่แถวฝังเพิ่มใหม่จะได้ (N+1… ตามลำดับแถว · ตรงกับที่ pointPayload ส่ง)
+  const newAdded = form.works.filter(isNewAddedPointRow);
+  const assigned = nextAddedPoints(points.total, newAdded.map((w) => parseAddedCount(w.noText) ?? 0));
+  const willGet = new Map(newAdded.map((w, i) => [w.id, assigned[i] ?? []]));
   const changed = delta.IG !== 0 || delta.IC !== 0;
 
   const add = (kind: WorkKind) =>
@@ -130,9 +156,10 @@ export function WorksSection({
                     <option value="added">{KIND_LABEL.added}</option>
                   </optgroup>
                 </select>
-                {locked ? (
-                  <span className="self-center text-[13px] text-fg-muted" title="งานเดิมที่บันทึกก่อนใช้เลขจุดตามการ์ดงาน">
-                    {unboundLabel(w.type as "IG" | "IC")} {n} สถานี <span className={STATION_TYPE_TAG}>งานเดิม</span>
+                {locked && w.saved ? (
+                  <span className="self-center text-[13px] text-fg-muted num" title={lockedTitle(w.saved.byPoint)}>
+                    {lockedText(w.type, w.saved.byPoint, w.saved.stationNos)}{" "}
+                    <span className={STATION_TYPE_TAG}>{w.saved.byPoint ? "ฝังในการเข้านี้" : "งานเดิม"}</span>
                   </span>
                 ) : (
                   <>
@@ -155,7 +182,7 @@ export function WorksSection({
                       aria-invalid={issue.no ? true : undefined}
                     />
                     <span className="self-center text-[12.5px] text-fg-muted num">
-                      {w.kind === "added" ? `${n} สถานีใหม่ (ระบบให้เลขจุดเอง)` : `${n} จุด`}{" "}
+                      {w.kind === "added" ? addedText(n, willGet.get(w.id) ?? []) : `${n} จุด`}{" "}
                       <span className={STATION_TYPE_TAG}>อัตโนมัติ</span>
                     </span>
                   </>

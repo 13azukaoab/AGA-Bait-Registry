@@ -10,7 +10,7 @@
  *   * M43: 23514 จาก CHECK visits_internal_inspection_routine_only = ข้อความไทย "ติ๊กตรวจภายในได้เฉพาะการเข้าบริการประจำเดือน" (ไม่ใช่บั๊ก) · 23514 ตัวอื่นยังเป็นบั๊กหน้าจอ
  * M37: SV012 ไม่ใช่กล่อง AG · SV013 สถานีถอด/กำจัด/หาย/ถอนแล้ว · SV014 แก้ชื่อจุดตรงไม่ได้ · 22001 ชื่อจุดยาวเกิน 40
  *   * 42501 = ไม่มีสิทธิ์ · อื่นๆ = ข้อความทั่วไป
- *   * SP001/SP005 = เลขจุดตามการ์ดงาน (save_service_visit_points · ⏳ รอ contract ใหม่) — ดู describePointError
+ *   * SP001/SP003/SP005 + DETAIL ของ SV001 = เลขจุดตามการ์ดงาน (save_service_visit_points) — ดู describePointError
  */
 
 import { describeTeamError } from "@/lib/service/teamErrors";
@@ -83,23 +83,33 @@ const BUG_MESSAGE =
   "บันทึกไม่สำเร็จเพราะข้อมูลที่ส่งไม่ครบหรือไม่ถูกรูปแบบ (ข้อผิดพลาดของระบบ) กรุณาแจ้งผู้ดูแลระบบพร้อมบอกว่ากรอกอะไรไว้";
 
 /**
- * ตระกูล SP — เลขจุดตามการ์ดงาน (RPC save_service_visit_points)
- * ⏳ ชั่วคราว: รหัส/ความหมายมาจาก contract ฉบับแรก (ถูกแทนด้วย "แบบง่าย") — รอ contract ใหม่ยืนยันรหัสก่อนใช้จริง
- * SP001 DETAIL = จำนวนจุดบนการ์ด ใส่ในข้อความ · SP005 = หน้าจอเขียน point_no ตรง (บั๊กหน้าจอ)
+ * เลขจุดตามการ์ดงาน (RPC save_service_visit_points · contract 2026-12-09 §4 Error)
+ *   * SP001 เลขจุด < 1 หรือ > N (DETAIL = N) · SP003 ฝังเพิ่มไม่ใช่เลขถัดไป (DETAIL = เลขที่ควรเริ่ม)
+ *   * SV001 จาก RPC นี้มี DETAIL "จุด n หายหรือถอนออกแล้ว" → ต่อท้ายข้อความเดิมให้รู้ว่าจุดไหน
+ *   * SP005 = หน้าจอเขียน point_no ตรง (บั๊กหน้าจอ)
  */
 export function describePointError(code: string, details: string | null | undefined): ServiceError | null {
+  const d = (details ?? "").trim();
+  const isNum = /^\d+$/.test(d);
   switch (code) {
-    case "SP001": {
-      const r = (details ?? "").trim();
+    case "SP001":
       return {
-        message: /^\d+$/.test(r)
-          ? `เลขจุดเกินจำนวนจุดบนการ์ดงาน (มี ${r} จุด) — ตรวจเลขจุดกับการ์ดงานแล้วบันทึกอีกครั้ง`
+        message: isNum
+          ? `เลขจุดเกินจำนวนจุดบนการ์ดงาน (มี ${d} จุด) — ตรวจเลขจุดกับการ์ดงานแล้วบันทึกอีกครั้ง`
           : "เลขจุดเกินจำนวนจุดบนการ์ดงาน — ตรวจเลขจุดกับการ์ดงานแล้วบันทึกอีกครั้ง",
         isBug: false,
       };
-    }
+    case "SP003":
+      return {
+        message: isNum
+          ? `ฝังเพิ่มต้องใช้เลขจุดถัดไป เริ่มที่จุด ${d} (อาจมีคนบันทึกฝังเพิ่มพร้อมกัน) — รีเฟรชรายนี้แล้วบันทึกอีกครั้ง`
+          : "ฝังเพิ่มต้องใช้เลขจุดถัดไป — รีเฟรชรายนี้แล้วบันทึกอีกครั้ง",
+        isBug: false,
+      };
     case "SP005":
       return { message: BUG_MESSAGE, isBug: true };
+    case "SV001":
+      return d && /^จุด /.test(d) ? { message: `${RPC_ERRORS.SV001} (${d})`, isBug: false } : null;
     default:
       return null;
   }

@@ -2,7 +2,7 @@
  * งานซ่อมที่โหลดจากฐานข้อมูล (แก้การเข้าเดิม) — pure function
  *
  * แถวที่ผู้ใช้ "ไม่ได้แก้" (ชนิดงาน/ชนิดสถานี/ข้อความเลขเหมือนตอนโหลด หรือแถวล็อก) ต้องส่ง station_nos เดิมเป๊ะ
- * (ส่งซ้ำแล้วฐานข้อมูลไม่ย้อนผลทำใหม่ · กัน SV005) — ใช้ร่วมกันระหว่าง buildPayload / pointPayload / validate
+ * (ส่งซ้ำแล้วฐานข้อมูลไม่ย้อนผลทำใหม่ · กัน SV005) — ใช้กับงานกล่อง AG ใน buildPayload (งาน IG/IC ดู pointPayload.ts)
  */
 import type { WorkRow } from "./types";
 
@@ -15,6 +15,3 @@ export function unchangedSavedNos(w: WorkRow): number[] | null {
   return null;
 }
 
-export function unchangedSaved(w: WorkRow): boolean {
-  return unchangedSavedNos(w) !== null;
-}

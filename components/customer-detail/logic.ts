@@ -601,6 +601,12 @@ export interface DashMonth {
   tUnknownIc: number;
 }
 
+/** ชนิดที่แสดงของสถานี IG/IC = ชนิดที่กรอกในผลตรวจล่าสุด (มีให้) ไม่งั้นชนิดของสถานี · AG = AG */
+export function displayTypeOf(s: Pick<StationRow, "type">, lastCheck?: Pick<CheckRow, "enteredType"> | null): StationRow["type"] {
+  if (s.type === "AG") return "AG";
+  return lastCheck?.enteredType ?? s.type;
+}
+
 /** ลำดับเรียงในตารางสถานี: IG/IC ตามเลขจุดตามการ์ดงาน (ไม่มีเลขจุดไว้ท้าย) · AG ตามเลขกล่อง */
 function sortNoOf(s: Pick<StationRow, "type" | "no" | "pointNo">): number {
   if (s.type === "IG" || s.type === "IC") return s.pointNo ?? Number.MAX_SAFE_INTEGER;
@@ -644,7 +650,8 @@ export function termiteByMonth(args: {
     const s = stById.get(c.stationId);
     const d = visitDate.get(c.visitId);
     if (!s || !d || !isFoundCheck(s.type, c)) continue;
-    slot(monthOf(d))[s.type].set(s.id, s.code);
+    // ชนิด = ที่กรอกครั้งนั้น (entered_type) ไม่มีก็ใช้ชนิดของสถานี (contract 2026-12-09 §3)
+    slot(monthOf(d))[s.type === "AG" ? "AG" : (c.enteredType ?? s.type)].set(s.id, s.code);
   }
   const tByMonth = new Map(args.timber.filter((t) => t.contractId === k.id).map((t) => [monthOf(t.month), t]));
   const states = new Map(monthStates(k, args.visits, args.currentMonth).map((x) => [x.month, x.state]));

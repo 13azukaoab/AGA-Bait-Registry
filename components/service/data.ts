@@ -255,7 +255,7 @@ type StationDb = {
   install_bait_g: number | null;
   installed_at: string | null;
   collected_at: string | null;
-  /** เลขจุดตามการ์ดงาน (IG/IC) — ⏳ ชื่อช่องรอ contract ใหม่ของ BE */
+  /** เลขจุดตามการ์ดงาน (IG/IC · AG = null) — migration 20261209120000 */
   point_no: number | null;
 };
 
@@ -271,7 +271,6 @@ const toStation = (s: StationDb): StationRow => ({
   pointNo: s.point_no ?? null,
 });
 
-// ⏳ `point_no` = ชื่อช่องจาก contract ฉบับแรก รอ contract "แบบง่าย" ยืนยัน — ชื่อผิด = PostgREST ตอบ error ทั้งหน้า (/service + /bait)
 const STATION_COLUMNS = "id, type, station_no, status, point_label, install_bait_g, installed_at, collected_at, point_no";
 
 export async function loadStations(
@@ -389,21 +388,20 @@ export async function loadVisit(
   visitId: string,
 ): Promise<{ visit: LoadedVisit | null; error: string | null }> {
   const [v, teams, checks, works, removals] = await Promise.all([
-    // ⏳ timber_unknown_ig/ic = ชื่อช่องจาก contract ฉบับแรก (หน่วยเปลี่ยนเป็น "ชิ้น") รอ contract ใหม่ยืนยัน
     supabase
       .from("visits")
-      .select("id, visit_date, visit_type, start_time, end_time, internal_inspection, timber_unknown_ig, timber_unknown_ic")
+      .select("id, visit_date, visit_type, start_time, end_time, internal_inspection, timber_unknown_ig_pcs, timber_unknown_ic_pcs")
       .eq("id", visitId)
       .maybeSingle(),
     supabase.from("visit_teams").select("team_id").eq("visit_id", visitId),
     supabase
       .from("station_checks")
       .select(
-        "station_id, checked, termite_group, termite_caste, bait_added_g, bait_eaten_pct, powder_points, timber_replaced, follow_up_no",
+        "station_id, checked, termite_group, termite_caste, bait_added_g, bait_eaten_pct, powder_points, timber_replaced, follow_up_no, entered_type",
       )
       .eq("visit_id", visitId)
       .limit(2000),
-    supabase.from("station_works").select("id, kind, station_type, station_nos, detail, created_at").eq("visit_id", visitId).order("created_at"),
+    supabase.from("station_works").select("id, kind, station_type, station_nos, detail, created_at, by_point").eq("visit_id", visitId).order("created_at"),
     supabase.from("station_ag_removals").select("station_id").eq("visit_id", visitId),
   ]);
   const failed = [v, teams, checks, works, removals].find((r) => r.error);
@@ -414,8 +412,8 @@ export async function loadVisit(
     visit: {
       ...toVisit(v.data as unknown as VisitDb),
       internalInspection: (v.data as unknown as { internal_inspection: boolean | null }).internal_inspection ?? null,
-      timberUnknownIg: (v.data as unknown as { timber_unknown_ig: number | null }).timber_unknown_ig ?? 0,
-      timberUnknownIc: (v.data as unknown as { timber_unknown_ic: number | null }).timber_unknown_ic ?? 0,
+      timberUnknownIg: (v.data as unknown as { timber_unknown_ig_pcs: number | null }).timber_unknown_ig_pcs ?? 0,
+      timberUnknownIc: (v.data as unknown as { timber_unknown_ic_pcs: number | null }).timber_unknown_ic_pcs ?? 0,
       teamIds: ((teams.data ?? []) as { team_id: string }[]).map((t) => t.team_id),
       removedStationIds: ((removals.data ?? []) as { station_id: string }[]).map((r) => r.station_id),
       checks: ((checks.data ?? []) as unknown as {
@@ -428,6 +426,7 @@ export async function loadVisit(
         powder_points: number | null;
         timber_replaced: boolean;
         follow_up_no: number | null;
+        entered_type: "IG" | "IC" | null;
       }[]).map(
         (c): CheckRow => ({
           stationId: c.station_id,
@@ -439,6 +438,7 @@ export async function loadVisit(
           powderPoints: c.powder_points,
           timberReplaced: c.timber_replaced,
           followUpNo: c.follow_up_no,
+          enteredType: c.entered_type ?? null,
         }),
       ),
       works: ((works.data ?? []) as unknown as {
@@ -447,6 +447,7 @@ export async function loadVisit(
         station_type: StationType;
         station_nos: number[];
         detail: string | null;
+        by_point: boolean | null;
       }[]).map(
         (w): WorkRowDb => ({
           id: w.id,
@@ -454,6 +455,7 @@ export async function loadVisit(
           stationType: w.station_type,
           stationNos: [...w.station_nos].sort((a, b) => a - b),
           detail: w.detail ?? "",
+          byPoint: w.by_point === true,
         }),
       ),
     },

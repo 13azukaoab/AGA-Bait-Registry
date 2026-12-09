@@ -30,7 +30,7 @@ import { ConfirmDialog } from "./ConfirmDialog";
 import { loadStations } from "./data";
 import { FindingsSection } from "./FindingsSection";
 import { baselineStations, buildPointModel, plannedStations } from "./pointIndex";
-import { buildServicePayload, MAKEUP_POINTS_UNSUPPORTED, toLegacyPayload } from "./pointPayload";
+import { buildServicePayload } from "./pointPayload";
 import { parseTimberUnknown } from "./pointText";
 import { deleteServiceVisit, initializeStations, saveMakeupServiceVisit, saveServiceVisitPoints } from "./rpc";
 import { buildInitPlan } from "./setup";
@@ -134,14 +134,11 @@ export function ServiceForm({
     return pts;
   }, [detail.stations, savedCheckIds]);
 
-  // ดัชนีเลขจุดตามการ์ดงาน "ก่อนการเข้านี้" (รวม · จุดที่ใช้งาน) — ตั้งสถานีครั้งแรกใช้สถานีที่จะสร้าง
-  const points = useMemo(
-    () =>
-      buildPointModel(
-        needsSetup ? plannedStations(plan, detail.oldStations) : baselineStations(detail.stations, savedWorks),
-      ),
-    [needsSetup, plan, detail.oldStations, detail.stations, savedWorks],
-  );
+  // ดัชนีเลขจุดตามการ์ดงาน: N จากสถานีปัจจุบัน · จุดที่ใช้งาน "ก่อนการเข้านี้" — ตั้งสถานีครั้งแรกใช้สถานีที่จะสร้าง
+  const points = useMemo(() => {
+    if (needsSetup) return buildPointModel(plannedStations(plan, detail.oldStations));
+    return buildPointModel(detail.stations, baselineStations(detail.stations, savedWorks));
+  }, [needsSetup, plan, detail.oldStations, detail.stations, savedWorks]);
 
   const issues = useMemo(
     () =>
@@ -157,7 +154,13 @@ export function ServiceForm({
     [effForm, detail.stations, savedWorks, needsSetup, plan, month, points, savedCheckPoints],
   );
 
-  const baseline = needsSetup ? plan.index : baselineIndex(detail.stations, savedWorks);
+  // จำนวนสถานี "ก่อนการเข้านี้" (ไว้แสดงสรุป) · IG/IC ย้อนงานซ่อมแบบรู้เลขจุด (by_point) · AG ใช้เลขกล่องเดิม
+  const baseline = useMemo(() => {
+    if (needsSetup) return plan.index;
+    const ag = baselineIndex(detail.stations, savedWorks).AG;
+    const pts = inUseIndex(baselineStations(detail.stations, savedWorks));
+    return { IG: pts.IG, IC: pts.IC, AG: ag };
+  }, [needsSetup, plan.index, detail.stations, savedWorks]);
 
   // เมื่อแก้ AG ผ่านหมวดกล่อง AG: รวมกับจุดที่ถูกติ๊กไม่ย้าย (ที่ซ่อนอยู่) เพื่อไม่ให้หาย
   const handleChange = (patch: Partial<FormState>) => {
@@ -202,33 +205,20 @@ export function ServiceForm({
 
       // สถานีที่ใช้ได้ตอนจับคู่เลข = ที่ใช้งานอยู่ + ที่มีผลตรวจในการเข้านี้อยู่แล้ว
       const lookup = stations.filter((s) => isInUse(s.status) || savedCheckIds.has(s.id));
-      const built = buildServicePayload(effForm, item.contractId, lookup);
+      const built = buildServicePayload(effForm, item.contractId, stations, lookup);
       if (!built.ok) {
         setErrorMsg(built.error);
         if (initialized) onSaved({ created: false, initialized: true, stay: true });
         return;
       }
-      if (makeupMonth) {
-        // บริการชดเชยยังเรียก save_service_visit เดิม (ไม่รู้จักเลขจุด) — มีข้อมูลเลขจุด = ไม่ส่ง กันข้อมูลหายเงียบ
-        const legacy = toLegacyPayload(built.payload);
-        if (!legacy) {
-          setErrorMsg(MAKEUP_POINTS_UNSUPPORTED);
-          if (initialized) onSaved({ created: false, initialized: true, stay: true });
-          return;
-        }
-        const saved = await saveMakeupServiceVisit(supabase, legacy, makeupMonth);
-        if (!saved.ok) {
-          setErrorMsg(saved.error.message);
-          if (initialized) onSaved({ created: false, initialized: true, stay: true });
-          return;
-        }
-      } else {
-        const saved = await saveServiceVisitPoints(supabase, built.payload);
-        if (!saved.ok) {
-          setErrorMsg(saved.error.message);
-          if (initialized) onSaved({ created: false, initialized: true, stay: true });
-          return;
-        }
+      // RPC ตัวเดียวทั้งปกติและชดเชย (ชดเชย = payload + makeup_for_month · RPC ส่งต่อให้ save_makeup_service_visit)
+      const saved = makeupMonth
+        ? await saveMakeupServiceVisit(supabase, built.payload, makeupMonth)
+        : await saveServiceVisitPoints(supabase, built.payload);
+      if (!saved.ok) {
+        setErrorMsg(saved.error.message);
+        if (initialized) onSaved({ created: false, initialized: true, stay: true });
+        return;
       }
       onSaved({ created: !form.isExisting, initialized });
     } finally {

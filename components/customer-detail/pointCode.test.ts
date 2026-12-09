@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vitest";
 
 import { stationCodeOf } from "./data";
-import { dashDistinctStations, filterStations, termiteByMonth, timberUnknownLabel } from "./logic";
+import { dashDistinctStations, displayTypeOf, filterStations, termiteByMonth, timberUnknownLabel } from "./logic";
 import type { CheckRow, ContractRow, StationRow, VisitRow } from "./types";
 
 const station = (o: Partial<StationRow> & { id: string }): StationRow => ({
@@ -25,9 +25,9 @@ const station = (o: Partial<StationRow> & { id: string }): StationRow => ({
 });
 
 describe("stationCodeOf — รหัสที่แสดง", () => {
-  it("IG/IC = เลขจุดตามการ์ดงาน (ไม่สนเลขภายใน/code เดิม) · ไม่มีเลขจุด = ยังไม่ระบุจุด · AG คงเดิม", () => {
-    expect(stationCodeOf("IG", 1, "IG-1", 4)).toBe("จุด 4 (IG)");
-    expect(stationCodeOf("IC", 3, null, 7)).toBe("จุด 7 (IC)");
+  it("IG/IC = จุด N ตามการ์ดงาน (ไม่สนเลขภายใน/code เดิม · ชนิดแสดงแยกตามที่กรอก) · ไม่มีเลขจุด = ยังไม่ระบุจุด · AG คงเดิม", () => {
+    expect(stationCodeOf("IG", 1, "IG-1", 4)).toBe("จุด 4");
+    expect(stationCodeOf("IC", 3, null, 7)).toBe("จุด 7");
     expect(stationCodeOf("IC", 3, null, null)).toBe("IC ยังไม่ระบุจุด");
     expect(stationCodeOf("AG", 4, null)).toBe("AG-4");
     expect(stationCodeOf("AG", 4, "AG-04", null)).toBe("AG-04");
@@ -74,5 +74,21 @@ describe("termiteByMonth — นับสถานีไม่ซ้ำด้ว
     expect(rows[0]).toMatchObject({ t: 1, tL: ["จุด 4 (IG)"], tUnknownIg: 3, tUnknownIc: 1 });
     expect(timberUnknownLabel(rows[0]!)).toBe("ไม่ทราบจุด IG 3 · IC 1 ชิ้น");
     expect(timberUnknownLabel({ tUnknownIg: 0, tUnknownIc: 0 })).toBeNull();
+  });
+});
+
+describe("ชนิดที่แสดง / กราฟตามชนิดที่กรอก", () => {
+  it("displayTypeOf: ผลตรวจล่าสุดมี entered_type ใช้ค่านั้น · ไม่มีใช้ชนิดสถานี · AG คงเดิม", () => {
+    expect(displayTypeOf({ type: "IC" }, { enteredType: "IG" })).toBe("IG");
+    expect(displayTypeOf({ type: "IC" }, { enteredType: null })).toBe("IC");
+    expect(displayTypeOf({ type: "IC" })).toBe("IC");
+    expect(displayTypeOf({ type: "AG" }, { enteredType: "IG" })).toBe("AG");
+  });
+  it("termiteByMonth นับเข้ากลุ่มตามชนิดที่กรอก (สถานี IC แต่กรอก IG = นับ IG)", () => {
+    const contract = { id: "c1", startDate: "2026-01-01", termMonths: 12 } as unknown as ContractRow;
+    const visits = [{ id: "v1", contractId: "c1", date: "2026-01-10", type: "routine" } as unknown as VisitRow];
+    const check = { visitId: "v1", stationId: "s", checked: true, termiteGroup: "garden", caste: null, followUpNo: null, baitAddedG: null, enteredType: "IG" } as unknown as CheckRow;
+    const rows = termiteByMonth({ contract, stations: [station({ id: "s", type: "IC", pointNo: 5, code: "จุด 5" })], checks: [check], visits, timber: [], currentMonth: "2026-01" });
+    expect(rows[0]).toMatchObject({ ig: 1, ic: 0, igL: ["จุด 5"] });
   });
 });
