@@ -5,7 +5,8 @@
  *
  * Logic summary:
  *   * ลำดับบันทึก: (1) ถ้าสัญญายังไม่ตั้งสถานี → `initialize_contract_stations` (ครั้งเดียว · SV007 = ตั้งแล้ว ผ่าน)
- *     แล้วโหลดสถานีใหม่ (2) `save_service_visit` ครั้งเดียว (ผลตรวจ · ทีม · งานซ่อม · ป้าย/สถานะ AG)
+ *     แล้วโหลดสถานีใหม่ (2) `save_service_visit_points` ครั้งเดียว (ผลตรวจ · ทีม · งานซ่อม · ป้าย/สถานะ AG)
+ *     — IG/IC ใช้เลขจุดตามการ์ดงาน (pointPayload.ts · ⏳ รูปแบบ payload รอ contract ใหม่ของ BE)
  *     — 2 ขั้นไม่ atomic: ถ้าขั้น 2 ล้ม สัญญาถือว่าตั้งสถานีแล้ว ฟอร์มที่กรอกไว้ยังอยู่ กดบันทึกซ้ำได้
  *   * `visit_id` สร้างตอนเปิดฟอร์ม (formState.ts) → กดบันทึกซ้ำ/เน็ตสะดุดแล้วกดใหม่ = แก้ครั้งเดิม ไม่เกิดรายการซ้ำ
  *   * ถอดกล่อง AG พร้อมผลตรวจ และกล่อง AG ใหม่ (S) พร้อมเหยื่อ/ป้าย ส่งใน `save_service_visit` ครั้งเดียว (M13)
@@ -25,11 +26,13 @@ import { cx } from "@/components/ui/cx";
 import { customerLinkContexts } from "@/lib/links/customerLink";
 
 import { AgSection } from "./AgSection";
-import { buildPayload } from "./buildPayload";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { loadStations } from "./data";
 import { FindingsSection } from "./FindingsSection";
-import { deleteServiceVisit, initializeStations, saveMakeupServiceVisit, saveServiceVisit } from "./rpc";
+import { baselineStations, buildPointModel, plannedStations } from "./pointIndex";
+import { buildServicePayload } from "./pointPayload";
+import { parseTimberUnknown } from "./pointText";
+import { deleteServiceVisit, initializeStations, saveMakeupServiceVisit, saveServiceVisitPoints } from "./rpc";
 import { buildInitPlan } from "./setup";
 import { baselineIndex, inUseIndex } from "./stationIndex";
 import { StationSetup } from "./StationSetup";
@@ -124,11 +127,18 @@ export function ServiceForm({
 
   const savedWorks = useMemo(() => loadedVisit?.works ?? [], [loadedVisit]);
   const savedCheckIds = useMemo(() => new Set((loadedVisit?.checks ?? []).map((c) => c.stationId)), [loadedVisit]);
-  const savedCheckKeys = useMemo(() => {
-    const keys = new Set<string>();
-    for (const s of detail.stations) if (savedCheckIds.has(s.id) && s.no !== null) keys.add(`${s.type}-${s.no}`);
-    return keys;
+  // เลขจุดของสถานีที่มีผลตรวจในการเข้านี้อยู่แล้ว (แก้ผลเดิมได้แม้สถานีหาย/ถอนออกแล้ว)
+  const savedCheckPoints = useMemo(() => {
+    const pts = new Set<number>();
+    for (const s of detail.stations) if (savedCheckIds.has(s.id) && s.pointNo != null) pts.add(s.pointNo);
+    return pts;
   }, [detail.stations, savedCheckIds]);
+
+  // ดัชนีเลขจุดตามการ์ดงาน: N จากสถานีปัจจุบัน · จุดที่ใช้งาน "ก่อนการเข้านี้" — ตั้งสถานีครั้งแรกใช้สถานีที่จะสร้าง
+  const points = useMemo(() => {
+    if (needsSetup) return buildPointModel(plannedStations(plan, detail.oldStations));
+    return buildPointModel(detail.stations, baselineStations(detail.stations, savedWorks));
+  }, [needsSetup, plan, detail.oldStations, detail.stations, savedWorks]);
 
   const issues = useMemo(
     () =>
@@ -138,12 +148,19 @@ export function ServiceForm({
         needsSetup,
         plan: needsSetup ? plan : null,
         month,
-        savedCheckKeys,
+        points,
+        savedCheckPoints,
       }),
-    [effForm, detail.stations, savedWorks, needsSetup, plan, month, savedCheckKeys],
+    [effForm, detail.stations, savedWorks, needsSetup, plan, month, points, savedCheckPoints],
   );
 
-  const baseline = needsSetup ? plan.index : baselineIndex(detail.stations, savedWorks);
+  // จำนวนสถานี "ก่อนการเข้านี้" (ไว้แสดงสรุป) · IG/IC ย้อนงานซ่อมแบบรู้เลขจุด (by_point) · AG ใช้เลขกล่องเดิม
+  const baseline = useMemo(() => {
+    if (needsSetup) return plan.index;
+    const ag = baselineIndex(detail.stations, savedWorks).AG;
+    const pts = inUseIndex(baselineStations(detail.stations, savedWorks));
+    return { IG: pts.IG, IC: pts.IC, AG: ag };
+  }, [needsSetup, plan.index, detail.stations, savedWorks]);
 
   // เมื่อแก้ AG ผ่านหมวดกล่อง AG: รวมกับจุดที่ถูกติ๊กไม่ย้าย (ที่ซ่อนอยู่) เพื่อไม่ให้หาย
   const handleChange = (patch: Partial<FormState>) => {
@@ -188,15 +205,16 @@ export function ServiceForm({
 
       // สถานีที่ใช้ได้ตอนจับคู่เลข = ที่ใช้งานอยู่ + ที่มีผลตรวจในการเข้านี้อยู่แล้ว
       const lookup = stations.filter((s) => isInUse(s.status) || savedCheckIds.has(s.id));
-      const built = buildPayload(effForm, item.contractId, lookup);
+      const built = buildServicePayload(effForm, item.contractId, stations, lookup);
       if (!built.ok) {
         setErrorMsg(built.error);
         if (initialized) onSaved({ created: false, initialized: true, stay: true });
         return;
       }
+      // RPC ตัวเดียวทั้งปกติและชดเชย (ชดเชย = payload + makeup_for_month · RPC ส่งต่อให้ save_makeup_service_visit)
       const saved = makeupMonth
         ? await saveMakeupServiceVisit(supabase, built.payload, makeupMonth)
-        : await saveServiceVisit(supabase, built.payload);
+        : await saveServiceVisitPoints(supabase, built.payload);
       if (!saved.ok) {
         setErrorMsg(saved.error.message);
         if (initialized) onSaved({ created: false, initialized: true, stay: true });
@@ -315,7 +333,7 @@ export function ServiceForm({
           data-tour="svc-allok"
           aria-pressed={form.normal}
           onClick={() => {
-            if (!form.normal && (form.findings.length || form.timbers.length || form.works.some((w) => w.type !== "AG"))) {
+            if (!form.normal && (form.findings.length || form.timbers.length || hasTimberUnknown(form) || form.works.some((w) => w.type !== "AG"))) {
               setErrorMsg("มีรายการพบปลวก/เปลี่ยนไม้/งานซ่อมอยู่ — ลบออกก่อนจึงกด “ปกติทั้งหมด” ได้");
               return;
             }
@@ -345,8 +363,21 @@ export function ServiceForm({
           </span>
         </button>
 
-        <FindingsSection form={effForm} issues={issues} showIssues={showIssues} onChange={handleChange} />
-        <WorksSection form={effForm} baseline={baseline} issues={issues} showIssues={showIssues} onChange={handleChange} />
+        <FindingsSection
+          form={effForm}
+          total={points.total}
+          issues={issues}
+          showIssues={showIssues}
+          onChange={handleChange}
+        />
+        <WorksSection
+          form={effForm}
+          baseline={baseline}
+          points={points}
+          issues={issues}
+          showIssues={showIssues}
+          onChange={handleChange}
+        />
         <AgSection
           form={effForm}
           stations={needsSetup ? detail.oldStations : detail.stations}
@@ -420,4 +451,9 @@ export function ServiceForm({
       ) : null}
     </div>
   );
+}
+
+/** มีค่าเปลี่ยนไม้ไม่ทราบจุด (> 0) อยู่ไหม */
+function hasTimberUnknown(form: FormState): boolean {
+  return (parseTimberUnknown(form.timberUnknownIg) ?? 1) > 0 || (parseTimberUnknown(form.timberUnknownIc) ?? 1) > 0;
 }

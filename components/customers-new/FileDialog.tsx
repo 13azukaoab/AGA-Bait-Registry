@@ -316,8 +316,23 @@ export function FileDialog(props: Props) {
   const bannerShown =
     variant === "c" && (busy || (!error && (props.mode === "draft" ? heldFile !== null : justUploaded)));
 
+  const footerEl = (
+    <FileDialogFooter
+        variant={variant}
+        mode={props.mode}
+        hasFile={hasFile}
+        busy={busy}
+        hasError={error !== null}
+        canRetry={retry !== null}
+        justUploaded={justUploaded}
+        statusText={statusText}
+        onClose={closeGuarded}
+        onRetry={() => retry?.()}
+    />
+  );
+
   return (
-    <Modal title={title} subtitle={subtitle} onClose={closeGuarded}>
+    <Modal title={title} subtitle={subtitle} onClose={closeGuarded} footer={footerEl}>
       <div className="flex flex-col gap-4 text-[13px]">
         <FileResultBanner
           variant={variant}
@@ -509,18 +524,6 @@ export function FileDialog(props: Props) {
           </p>
         ) : null}
 
-        <FileDialogFooter
-          variant={variant}
-          mode={props.mode}
-          hasFile={hasFile}
-          busy={busy}
-          hasError={error !== null}
-          canRetry={retry !== null}
-          justUploaded={justUploaded}
-          statusText={statusText}
-          onClose={onClose}
-          onRetry={() => retry?.()}
-        />
       </div>
     </Modal>
   );

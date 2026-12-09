@@ -26,6 +26,7 @@ import {
   sortContracts,
   termiteByMonth,
   termText,
+  timberUnknownLabel,
   type DashFilter,
   type DashMonth,
   type Tone,
@@ -169,7 +170,7 @@ export function DashTab({
   if (f.ext) cols.push({ head: "IG", get: (r) => r.ig, codes: (r) => r.igL }, { head: "IC", get: (r) => r.ic, codes: (r) => r.icL });
   if (f.ag) cols.push({ head: "AG", get: (r) => r.ag, codes: (r) => r.agL });
   if (hasF) cols.push({ head: "รวมพบปลวก (จุด)", get: (r) => dashPoints(r, f), codes: (r) => [...(f.ext ? [...r.igL, ...r.icL] : []), ...(f.ag ? r.agL : [])], bold: true });
-  if (f.timber) cols.push({ head: "เปลี่ยนไม้ (จุด)", get: (r) => r.t, codes: (r) => r.tL, bold: true });
+  if (f.timber) cols.push({ head: "เปลี่ยนไม้ (จุด)", get: (r) => r.t, codes: (r) => timberCodes(r), bold: true });
 
   return (
     <div ref={hostRef} style={CHART_VARS}>
@@ -354,4 +355,10 @@ function Stat({ value, label, small }: { value: React.ReactNode; label: string; 
       <div className="text-xs text-fg-muted">{label}</div>
     </div>
   );
+}
+
+/** ป้ายเปลี่ยนไม้ของเดือน: เลขจุดตามการ์ดงาน + ไม่ทราบจุด (ถ้ามี) */
+function timberCodes(r: DashMonth): string[] {
+  const unknown = timberUnknownLabel(r);
+  return unknown ? [...r.tL, unknown] : r.tL;
 }

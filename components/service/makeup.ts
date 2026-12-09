@@ -4,14 +4,12 @@
  * Logic summary:
  *   * ลิงก์จาก /todo และแท็บการเข้าในหน้าลูกค้า: `/service?contract=<uuid>&makeup=<YYYY-MM>` — มีแต่ id กับเดือน (PDPA: ไม่ใส่ชื่อ)
  *   * `parseMakeupParams` รับเฉพาะ "ทั้งสองค่าถูกรูปแบบ" · ค่าเดียว/ผิดรูปแบบ = ไม่ใช่โหมดชดเชย (หน้าทำงานแบบปกติ)
- *   * โหมดชดเชยบันทึกการเข้าเป็น routine ใหม่ในเดือนปัจจุบัน แล้วเรียก RPC `save_makeup_service_visit`
- *     (= payload ของ save_service_visit + `makeup_for_month` 'YYYY-MM-01' เดือนที่ตก) แทน `save_service_visit`
+ *   * โหมดชดเชยบันทึกการเข้าเป็น routine ใหม่ในเดือนปัจจุบัน แล้วเรียก RPC `save_service_visit_points`
+ *     (= payload เลขจุด + `makeup_for_month` 'YYYY-MM-01' เดือนที่ตก · RPC ส่งต่อให้ save_makeup_service_visit)
  *   * สิทธิ์: host ทำได้เสมอ (เลยเพดานเป็นกรณีพิเศษ) · recorder ทำได้เมื่อยังไม่เลยเพดาน (ตรงกับ missedActionState ใน todo/logic.ts)
  *     — ด่านจริงอยู่ที่ฐานข้อมูล (MS008) ที่นี่แค่กันก่อนเปิดฟอร์ม
  */
 import type { UserRole } from "@/lib/db/types";
-
-import type { SavePayload } from "./buildPayload";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
@@ -42,8 +40,8 @@ export function makeupMonthDate(missedMonth: string): string {
   return `${missedMonth}-01`;
 }
 
-/** payload ของ save_makeup_service_visit = payload เดิม + makeup_for_month (key บังคับ) */
-export function buildMakeupPayload(payload: SavePayload, missedMonth: string): SavePayload & { makeup_for_month: string } {
+/** payload บริการชดเชย = payload เลขจุด + makeup_for_month (key บังคับ · ส่งเข้า save_service_visit_points) */
+export function buildMakeupPayload<P extends object>(payload: P, missedMonth: string): P & { makeup_for_month: string } {
   return { ...payload, makeup_for_month: makeupMonthDate(missedMonth) };
 }
 

@@ -138,7 +138,8 @@ const FIELD_LABEL: Record<string, string> = {
   code: "รหัส",
   type: "ชนิด",
   installed_at: "วันที่ติดตั้ง",
-  station_no: "เลขสถานี",
+  station_no: "เลขสถานี (ภายใน)",
+  point_no: "เลขจุดตามการ์ดงาน",
   point_label: "ชื่อจุดติดตั้ง",
   removed_at: "วันที่ถอน",
   collected_at: "วันที่เก็บ",
@@ -160,6 +161,8 @@ const FIELD_LABEL: Record<string, string> = {
   first_install: "ติดตั้งครั้งแรก",
   note: "หมายเหตุ",
   makeup_for_month: "ทำชดเชยเดือน",
+  timber_unknown_ig_pcs: "ไม้ IG ไม่ทราบจุด (ชิ้น)",
+  timber_unknown_ic_pcs: "ไม้ IC ไม่ทราบจุด (ชิ้น)",
   // ผลตรวจสถานี
   visit_id: "การเข้าบริการ",
   station_id: "สถานี",
@@ -172,6 +175,7 @@ const FIELD_LABEL: Record<string, string> = {
   powder_points: "จุดที่ใส่ผง",
   timber_replaced: "เปลี่ยนไม้",
   checked: "ตรวจแล้ว",
+  entered_type: "ชนิดที่กรอก",
   // Port
   month_key: "เดือน",
   source: "ที่มา",

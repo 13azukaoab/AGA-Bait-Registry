@@ -210,7 +210,17 @@ describe("stationIndex", () => {
 });
 
 // ---------------- validateForm ----------------
-const STATIONS: StationRow[] = [st("ig3", "IG", 3), st("ig5", "IG", 5), st("ic2", "IC", 2), st("ag1", "AG", 1), st("ag2", "AG", 2)];
+/** ข้อมูลสมมติ: IG/IC มีเลขจุดตามการ์ดงาน (pointNo) — จุด 2 (IC) · 3 (IG) · 5 (IG) ใช้งาน · การ์ดมี 5 จุด (จุด 1/4 = สถานีหาย) */
+const pt = (s: StationRow, pointNo: number): StationRow => ({ ...s, pointNo });
+const STATIONS: StationRow[] = [
+  pt(st("ig3", "IG", 3), 3),
+  pt(st("ig5", "IG", 5), 5),
+  pt(st("ic2", "IC", 2), 2),
+  pt(st("ig1x", "IG", 1, "lost"), 1),
+  pt(st("ic4x", "IC", 4, "withdrawn"), 4),
+  st("ag1", "AG", 1),
+  st("ag2", "AG", 2),
+];
 
 function form(over: Partial<FormState> = {}): FormState {
   return {
@@ -300,52 +310,100 @@ describe("validateForm — พบปลวก", () => {
     expect(validateForm(form({ findings: [f()] }), ctx()).missing).toEqual([]);
   });
   it("เลขที่ไม่มี / เลขซ้ำ / ไม่เลือกชนิดปลวก / ไม่มีเหยื่อ / สวนไม่มีเคมีผง", () => {
-    expect(validateForm(form({ findings: [f({ noText: "99" })] }), ctx()).findings.f?.no).toContain("ไม่พบ");
+    expect(validateForm(form({ findings: [f({ noText: "99" })] }), ctx()).findings.f?.no).toContain("เกินจำนวนจุดบนการ์ด (มี 5 จุด)");
     const dup = validateForm(form({ findings: [f({ key: "a" }), f({ key: "b" })] }), ctx());
     expect(dup.findings.b?.no).toContain("อยู่ในรายการแล้ว");
     expect(validateForm(form({ findings: [f({ group: "" })] }), ctx()).findings.f?.group).toBeTruthy();
     expect(validateForm(form({ findings: [f({ baitSelect: "" })] }), ctx()).findings.f?.bait).toBeTruthy();
     expect(validateForm(form({ findings: [f({ group: "garden", powderText: "0" })] }), ctx()).findings.f?.powder).toBeTruthy();
   });
-  it("สถานีที่ฟอร์มเดียวกันสั่งหาย/ฝังใหม่ ลงผลตรวจไม่ได้", () => {
+  it("สถานีที่ฟอร์มเดียวกันสั่งหาย ลงผลตรวจไม่ได้ · จุดที่ฝังเพิ่ม (ยังไม่มีเลข เกินการ์ด) ลงผลไม่ได้", () => {
     const lost = validateForm(form({ works: [wk({ kind: "lost", noText: "3", detail: "x" })], findings: [f()] }), ctx());
     expect(lost.findings.f?.no).toContain("หาย");
-    const added = validateForm(form({ works: [wk({ kind: "added", noText: "7" })], findings: [f({ noText: "7" })] }), ctx());
-    expect(added.findings.f?.no).toBeTruthy();
+    const added = validateForm(form({ works: [wk({ kind: "added", noText: "1" })], findings: [f({ noText: "6" })] }), ctx());
+    expect(added.findings.f?.no).toContain("เกิน");
+  });
+  it("เลขจุดนับต่อกันทุกชนิด: ชนิดตามที่เลือกในแถว ไม่เตือน ไม่บล็อก (จุด 2 เป็น IC แต่กรอก IG ได้)", () => {
+    const r = validateForm(form({ findings: [f({ noText: "2", type: "IG" })] }), ctx());
+    expect(r.missing).toEqual([]);
+    expect(r.warnings).toEqual([]);
+  });
+  it("จุดของสถานีที่หาย/ถอนออกแล้ว = ลงผลไม่ได้ · ยกเว้นผลเดิมของการเข้านี้ (แก้การเข้าเดิม)", () => {
+    expect(validateForm(form({ findings: [f({ noText: "4" })] }), ctx()).findings.f?.no).toContain("ไม่ได้ใช้งาน");
+    expect(validateForm(form({ findings: [f({ noText: "4" })] }), ctx({ savedCheckPoints: new Set([4]) })).missing).toEqual([]);
+  });
+  it("จุดเดียวกันกรอกคนละชนิดในฟอร์มเดียว (พบปลวก IG 3 + เปลี่ยนไม้ IC 3) = บล็อก", () => {
+    const r = validateForm(form({ findings: [f()], timbers: [{ key: "t", type: "IC", noText: "3" }] }), ctx());
+    expect(r.timbers.t).toContain("ทั้ง IG และ IC");
+  });
+  it("เลขจุดว่าง (เช่น สถานีที่ไม่มีเลขจุด) = ฟอร์มฟ้อง ไม่เดาเลข", () => {
+    expect(validateForm(form({ findings: [f({ noText: "" })] }), ctx()).findings.f?.no).toContain("เลขจุด");
+  });
+  it("ตั้งสถานีครั้งแรก: IG 2 + IC 5 = จุด 1–7 กรอกได้ทันที · จุด 8 เกิน", () => {
+    const plan = buildInitPlan({ ...emptySetup(), igCount: "2", icCount: "5" }, false, []);
+    const c = ctx({ needsSetup: true, plan, stations: [] });
+    expect(validateForm(form({ findings: [f({ noText: "7", type: "IC" })] }), c).missing).toEqual([]);
+    expect(validateForm(form({ findings: [f({ noText: "8" })] }), c).findings.f?.no).toContain("มี 7 จุด");
   });
 });
 
 describe("validateForm — งานซ่อม/ฝังเพิ่ม", () => {
   it("เปลี่ยนฝา: เลขต้องมีอยู่จริง · หายต้องมีรายละเอียด · อื่นๆ ต้องมีรายละเอียด", () => {
     expect(validateForm(form({ works: [wk({ noText: "3, 5" })] }), ctx()).missing).toEqual([]);
-    expect(validateForm(form({ works: [wk({ noText: "4" })] }), ctx()).works.w?.no).toContain("ไม่พบ");
+    expect(validateForm(form({ works: [wk({ noText: "4" })] }), ctx()).works.w?.no).toContain("ไม่ได้ใช้งาน");
+    expect(validateForm(form({ works: [wk({ noText: "9" })] }), ctx()).works.w?.no).toContain("เกิน");
     expect(validateForm(form({ works: [wk({ kind: "lost" })] }), ctx()).works.w?.detail).toBeTruthy();
     expect(validateForm(form({ works: [wk({ kind: "other" })] }), ctx()).works.w?.detail).toBeTruthy();
     expect(validateForm(form({ works: [wk({ noText: "" })] }), ctx()).works.w?.no).toBeTruthy();
   });
-  it("ฝังใหม่: ใช้เลขช่องว่างได้ (ไม่ใช่ 1..max) แต่ห้ามชนสถานีที่ใช้งาน", () => {
-    expect(validateForm(form({ works: [wk({ kind: "added", noText: "4" })] }), ctx()).missing).toEqual([]);
-    expect(validateForm(form({ works: [wk({ kind: "added", noText: "5" })] }), ctx()).works.w?.no).toContain("ซ้ำ");
+  it("ฝังเพิ่ม IG/IC: กรอกแค่จำนวน 1–500 (ระบบให้เลขจุด N+1 เอง)", () => {
+    expect(validateForm(form({ works: [wk({ kind: "added", noText: "2" })] }), ctx()).missing).toEqual([]);
+    for (const bad of ["", "0", "3, 5", "501", "abc"]) {
+      expect(validateForm(form({ works: [wk({ kind: "added", noText: bad })] }), ctx()).works.w?.no).toContain("จำนวน");
+    }
   });
-  it("หาย IG-5 แล้วฝัง IG-5 ใหม่ในฟอร์มเดียวกัน ได้ (DECISIONS 2.20)", () => {
+  it("หายจุด 5 แล้วฝังเพิ่มในฟอร์มเดียวกัน ได้", () => {
     const r = validateForm(
-      form({ works: [wk({ id: "a", kind: "lost", noText: "5", detail: "หาย" }), wk({ id: "b", kind: "added", noText: "5" })] }),
+      form({ works: [wk({ id: "a", kind: "lost", noText: "5", detail: "หาย" }), wk({ id: "b", kind: "added", noText: "1" })] }),
       ctx(),
     );
     expect(r.missing).toEqual([]);
   });
-  it("เลขซ้ำระหว่างแถวฝังใหม่ 2 แถว = ผิด", () => {
-    const r = validateForm(form({ works: [wk({ id: "a", kind: "added", noText: "8-9" }), wk({ id: "b", kind: "added", noText: "9" })] }), ctx());
+  it("เลขจุดซ้ำระหว่างแถวหาย 2 แถว (ข้ามชนิดก็นับซ้ำ) = ผิด", () => {
+    const r = validateForm(
+      form({
+        works: [
+          wk({ id: "a", kind: "lost", noText: "3", detail: "x" }),
+          wk({ id: "b", kind: "withdrawn", type: "IC", noText: "3" }),
+        ],
+      }),
+      ctx(),
+    );
     expect(r.works.b?.no).toContain("ซ้ำ");
   });
-  it("แก้การเข้าเดิม: งานที่บันทึกไว้แล้วไม่ชนตัวเอง (ฝังใหม่ IG-6 / หาย IG-3 เดิม)", () => {
-    const stations = [st("1", "IG", 1), st("2", "IG", 6), st("3", "IG", 3, "lost")];
+  it("แก้การเข้าเดิม: งานที่บันทึกไว้แล้วไม่ชนตัวเอง (ฝังใหม่จุด 6 ล็อก / หายจุด 3 by_point) · งานเลขต่อชนิดเดิมล็อกไม่ตรวจเลข", () => {
+    const stations = [pt(st("1", "IG", 1), 1), pt(st("2", "IG", 2), 6), pt(st("3", "IG", 3, "lost"), 3)];
     const saved: WorkRowDb[] = [
-      { id: "w1", kind: "added", stationType: "IG", stationNos: [6], detail: "" },
-      { id: "w2", kind: "lost", stationType: "IG", stationNos: [3], detail: "x" },
+      { id: "w1", kind: "added", stationType: "IG", stationNos: [6], detail: "", byPoint: true },
+      { id: "w2", kind: "lost", stationType: "IG", stationNos: [3], detail: "x", byPoint: true },
+      { id: "w3", kind: "cap_replaced", stationType: "IG", stationNos: [9], detail: "", byPoint: false },
     ];
+    const ref = (w: WorkRowDb, locked: boolean) => ({
+      kind: w.kind,
+      type: w.stationType,
+      stationNos: w.stationNos,
+      byPoint: w.byPoint === true,
+      noText: w.stationNos.join(", "),
+      locked,
+    });
     const r = validateForm(
-      form({ works: [wk({ id: "w1", kind: "added", noText: "6" }), wk({ id: "w2", kind: "lost", noText: "3", detail: "x" })] }),
+      form({
+        works: [
+          wk({ id: "w1", kind: "added", noText: "6", saved: ref(saved[0] as WorkRowDb, true) }),
+          wk({ id: "w2", kind: "lost", noText: "3", detail: "x", saved: ref(saved[1] as WorkRowDb, false) }),
+          wk({ id: "w3", kind: "cap_replaced", noText: "9", saved: ref(saved[2] as WorkRowDb, true) }),
+        ],
+      }),
       ctx({ stations, savedWorks: saved }),
     );
     expect(r.missing).toEqual([]);
