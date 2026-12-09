@@ -9,6 +9,8 @@ import {
   applyDbRow,
   areaOptions,
   buildRecordArgs,
+  ratedMonthBadge,
+  shortThaiMonth,
   buildSpecialInsert,
   calendarCells,
   countByDay,
@@ -67,6 +69,8 @@ function row(over: Partial<AppointmentRow> = {}): AppointmentRow {
     note: null,
     satisfaction_score: null,
     satisfaction_comment: null,
+    rated_service_month: "2026-11-01",
+    has_prior_service: true,
     done_at: null,
     updated_at: null,
     ...over,
@@ -179,7 +183,7 @@ describe("ค้นหา + ตัวกรอง", () => {
 describe("ฟอร์ม → อาร์กิวเมนต์ record_appointment_call", () => {
   const base: CallForm = { status: "pending", callbackDate: "", note: "", apptDate: "", apptTime: "", teamId: "", score: null, comment: "" };
 
-  it("ติดต่อไม่ได้ + วันโทรกลับ: ล้างวัน/เวลา/ทีม ไม่ส่งคะแนน", () => {
+  it("ติดต่อไม่ได้ + วันโทรกลับ: ล้างวัน/เวลา/ทีม · ส่งคะแนนเดือนก่อนตามฟอร์ม (ทุกสถานะ)", () => {
     const a = buildRecordArgs("id1", { ...base, status: "unreachable", callbackDate: "2026-12-12", note: "  ไม่รับสาย  ", apptDate: "2026-12-20", apptTime: "09:00", teamId: "t-a", score: 4, comment: "x" }, false);
     expect(a).toEqual({
       p_id: "id1",
@@ -189,8 +193,19 @@ describe("ฟอร์ม → อาร์กิวเมนต์ record_appoin
       p_appt_time: null,
       p_team_id: null,
       p_note: "ไม่รับสาย",
-      p_satisfaction_score: null,
-      p_satisfaction_comment: null,
+      p_satisfaction_score: 4,
+      p_satisfaction_comment: "x",
+    });
+  });
+  it("ไม่มีบริการเดือนก่อน → ส่งคะแนน/ความเห็นเป็น null เสมอ (กัน AP008)", () => {
+    const a = buildRecordArgs("id1", { ...base, status: "scheduled", apptDate: "2026-12-20", apptTime: "09:00", score: 5, comment: "ดี" }, false, false);
+    expect([a.p_satisfaction_score, a.p_satisfaction_comment]).toEqual([null, null]);
+  });
+  it("ยังไม่ทำบริการ + ไม่ใส่คะแนน = ส่ง null (ล้าง) · ใส่แล้วส่งค่าเดิมกลับทุกครั้ง", () => {
+    expect(buildRecordArgs("id1", { ...base, status: "pending" }, false).p_satisfaction_score).toBeNull();
+    expect(buildRecordArgs("id1", { ...base, status: "pending", score: 3, comment: "  ok " }, false)).toMatchObject({
+      p_satisfaction_score: 3,
+      p_satisfaction_comment: "ok",
     });
   });
   it("นัดสำเร็จ: ส่งวัน/เวลา/ทีม ล้างวันโทรกลับ", () => {
@@ -231,7 +246,7 @@ describe("ฟอร์ม → อาร์กิวเมนต์ record_appoin
 describe("ตรวจฟอร์ม", () => {
   const f: CallForm = { status: "scheduled", callbackDate: "", note: "", apptDate: "", apptTime: "", teamId: "", score: null, comment: "" };
   it("นัดสำเร็จต้องมีวันและเวลา", () => {
-    expect(validateForm(f, false)).toMatch(/วัน/);
+    expect(validateForm(f, false)).toBe("กรุณาใส่วันนัด");
     expect(validateForm({ ...f, apptDate: "2026-12-20" }, false)).toMatch(/เวลา/);
     expect(validateForm({ ...f, apptDate: "2026-12-20", apptTime: "09:00" }, false)).toBeNull();
   });
@@ -242,6 +257,19 @@ describe("ตรวจฟอร์ม", () => {
   it("ข้อความยาวเกิน 1,000 ตัวไม่ผ่าน", () => {
     expect(validateForm({ ...f, status: "pending", note: "ก".repeat(1001) }, false)).toMatch(/หมายเหตุ/);
     expect(validateForm({ ...f, status: "done", comment: "ก".repeat(1001) }, true)).toMatch(/ความเห็น/);
+  });
+});
+
+describe("ป้ายเดือนของคะแนนความพึงพอใจ", () => {
+  it("shortThaiMonth: เดือนย่อ + ปี พ.ศ. 2 หลัก", () => {
+    expect(shortThaiMonth("2026-11-01")).toBe("พ.ย. 69");
+    expect(shortThaiMonth("2027-01-01")).toBe("ม.ค. 70");
+    expect(shortThaiMonth("2026-12")).toBe("ธ.ค. 69");
+    expect(shortThaiMonth(null)).toBe("");
+    expect(shortThaiMonth("x")).toBe("");
+  });
+  it("ratedMonthBadge: นัด ธ.ค. → บริการ พ.ย. 69", () => {
+    expect(ratedMonthBadge(row({ rated_service_month: "2026-11-01" }))).toBe("ความพึงพอใจบริการ พ.ย. 69");
   });
 });
 
@@ -298,7 +326,8 @@ describe("ข้อความผิดพลาด", () => {
     expect(appointmentErrorMessage({ code: "AP005", message: "งานนี้ทำแล้ว — ยกเลิกก่อน" })).toBe("งานนี้ทำแล้ว — ยกเลิกก่อน");
   });
   it("AP ที่ข้อความไม่ใช่ไทย ใช้ข้อความสำรอง", () => {
-    expect(appointmentErrorMessage({ code: "AP006", message: "boom" })).toMatch(/คะแนน/);
+    expect(appointmentErrorMessage({ code: "AP008", message: "boom" })).toMatch(/ยังไม่มีบริการเดือนก่อน/);
+    expect(appointmentErrorMessage({ code: "AP009", message: "boom" })).toBe("กรุณาใส่วันนัด");
   });
   it("42501 / 22023 / 23514 / 23505 เขียนไทยเอง (ไม่โชว์อังกฤษของ DB)", () => {
     for (const code of ["42501", "22023", "23514", "23505"]) {

@@ -46,6 +46,10 @@ export interface AppointmentRow {
   note: string | null;
   satisfaction_score: number | null;
   satisfaction_comment: string | null;
+  /** เดือนที่คะแนน/ความเห็นประเมิน = เดือนก่อน service_month (วันที่ 1 · มีค่าเสมอ แม้ยังไม่บันทึก) */
+  rated_service_month: string;
+  /** false = สัญญาไม่มีบริการเดือนก่อน (เริ่มเดือนนี้ ไม่ใช่สัญญาต่ออายุ) → ปิดช่องคะแนน/ความเห็น */
+  has_prior_service: boolean;
   done_at: string | null;
   updated_at: string | null;
 }

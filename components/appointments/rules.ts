@@ -11,10 +11,12 @@
  *   * ฟอร์ม → อาร์กิวเมนต์ `record_appointment_call` (ส่งทั้งฟอร์ม · null = ล้างช่อง):
  *       - ยังไม่ทำ + scheduled: ส่งวัน/เวลา/ทีม · ล้างวันโทรกลับ
  *       - ยังไม่ทำ + สถานะอื่น: ล้างวัน/เวลา/ทีม · ส่งวันโทรกลับ
- *       - ยังไม่ทำ: ไม่ส่งคะแนน (ไม่งั้นได้ AP006)
- *       - ทำแล้ว (done): ส่ง `done` + ค่านัดเดิมทั้งหมดซ้ำ (ไม่งั้นการให้คะแนนจะล้างนัดทิ้ง) + คะแนน/ความเห็น
+ *       - คะแนน + ความเห็น = ประเมินบริการ "เดือนก่อน" (`rated_service_month`) ส่งได้ทุกสถานะ · ส่งค่าเดิมกลับทุกครั้ง (null = ล้าง)
+ *         · สัญญาไม่มีบริการเดือนก่อน (`has_prior_service = false`) → ส่ง null เสมอ (ไม่งั้น AP008)
+ *       - ทำแล้ว (done): ส่ง `done` + ค่านัดเดิมทั้งหมดซ้ำ (ไม่งั้นการบันทึกจะล้างนัดทิ้ง)
  *   * หลังบันทึก: ผสานแถวที่ RPC คืนเข้าแถวในรายการ (`applyDbRow`) — ไม่ดึงทั้งรายการใหม่
- *   * ข้อความผิดพลาด: AP001–AP007 ใช้ข้อความไทยจากฐานข้อมูล · 42501/22023/23514/23505 เขียนไทยเอง (ข้อความ DB เป็นอังกฤษ)
+ *   * ป้ายเดือนของคะแนน: `ratedMonthBadge` → "ความพึงพอใจบริการ พ.ย. 69"
+ *   * ข้อความผิดพลาด: AP001–AP005 · AP007–AP009 ใช้ข้อความไทยจากฐานข้อมูล · 42501/22023/23514/23505 เขียนไทยเอง (ข้อความ DB เป็นอังกฤษ)
  */
 import { shiftMonth } from "@/lib/service/months";
 
@@ -305,7 +307,7 @@ export function validateForm(form: CallForm, isDone: boolean): string | null {
   if (form.comment.trim().length > NOTE_MAX) return `ความเห็นลูกค้ายาวเกิน ${NOTE_MAX} ตัวอักษร`;
   if (isDone) return null;
   if (form.status === "scheduled") {
-    if (!form.apptDate) return "เลือกวันที่นัดก่อนบันทึก";
+    if (!form.apptDate) return "กรุณาใส่วันนัด";
     if (!form.apptTime) return "เลือกเวลานัดก่อนบันทึก";
   }
   return null;
@@ -317,8 +319,14 @@ const emptyToNull = (s: string): string | null => {
 };
 
 /** ฟอร์ม → อาร์กิวเมนต์ `record_appointment_call` (ดูกติกาที่หัวไฟล์) */
-export function buildRecordArgs(id: string, form: CallForm, isDone: boolean): RecordCallArgs {
-  const base = { p_id: id, p_note: emptyToNull(form.note) };
+export function buildRecordArgs(id: string, form: CallForm, isDone: boolean, hasPriorService = true): RecordCallArgs {
+  // คะแนน/ความเห็น: ส่งทุกสถานะ (ประเมินบริการเดือนก่อน) · ไม่มีบริการเดือนก่อน = ส่ง null (กัน AP008)
+  const base = {
+    p_id: id,
+    p_note: emptyToNull(form.note),
+    p_satisfaction_score: hasPriorService ? form.score : null,
+    p_satisfaction_comment: hasPriorService ? emptyToNull(form.comment) : null,
+  };
   if (isDone) {
     return {
       ...base,
@@ -327,8 +335,6 @@ export function buildRecordArgs(id: string, form: CallForm, isDone: boolean): Re
       p_appt_date: form.apptDate || null,
       p_appt_time: form.apptDate && form.apptTime ? form.apptTime : null,
       p_team_id: form.teamId || null,
-      p_satisfaction_score: form.score,
-      p_satisfaction_comment: emptyToNull(form.comment),
     };
   }
   const scheduled = form.status === "scheduled";
@@ -339,9 +345,22 @@ export function buildRecordArgs(id: string, form: CallForm, isDone: boolean): Re
     p_appt_date: scheduled ? form.apptDate || null : null,
     p_appt_time: scheduled && form.apptDate && form.apptTime ? form.apptTime : null,
     p_team_id: scheduled ? form.teamId || null : null,
-    p_satisfaction_score: null,
-    p_satisfaction_comment: null,
   };
+}
+
+const MONTH_SHORT = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."] as const;
+
+/** 'YYYY-MM-DD' (หรือ 'YYYY-MM') → "พ.ย. 69" (เดือนย่อ + ปี พ.ศ. 2 หลัก) · ค่าผิดรูปแบบ = "" */
+export function shortThaiMonth(date: string | null | undefined): string {
+  const m = /^(\d{4})-(0[1-9]|1[0-2])/.exec(date ?? "");
+  if (!m) return "";
+  return `${MONTH_SHORT[Number(m[2]) - 1]} ${String((Number(m[1]) + 543) % 100).padStart(2, "0")}`;
+}
+
+/** ป้ายหัวส่วนคะแนน: "ความพึงพอใจบริการ พ.ย. 69" (ไม่มีเดือน = "ความพึงพอใจบริการเดือนก่อน") */
+export function ratedMonthBadge(row: Pick<AppointmentRow, "rated_service_month">): string {
+  const m = shortThaiMonth(row.rated_service_month);
+  return m ? `ความพึงพอใจบริการ ${m}` : "ความพึงพอใจบริการเดือนก่อน";
 }
 
 /** ผสานแถวที่ RPC คืนเข้าแถวในรายการ (คงข้อมูลสัญญา/ลูกค้าเดิม) */
@@ -375,8 +394,9 @@ const FALLBACK_MESSAGE: Record<string, string> = {
   AP003: "ทีมนี้ไม่ได้ใช้งานอยู่ — เลือกทีมอื่น",
   AP004: "แก้สัญญา ประเภทงาน หรือรอบเดือนของนัดไม่ได้",
   AP005: "งานนี้ทำแล้ว — กดยกเลิก \"ทำบริการเสร็จแล้ว\" ก่อนเปลี่ยนสถานะ",
-  AP006: "ให้คะแนนความพึงพอใจได้เมื่อทำบริการแล้วเท่านั้น",
   AP007: "ไม่พบนัดนี้ (หรือไม่มีสิทธิ์)",
+  AP008: "ยังไม่มีบริการเดือนก่อน — ให้คะแนนความพึงพอใจไม่ได้",
+  AP009: "กรุณาใส่วันนัด",
   "23514": "ข้อมูลไม่ตรงกติกา: ตรวจวันที่นัด เวลา (ต้องลงตัว 30 นาที) คะแนน 1–5 และความยาวข้อความ",
   "23505": "มีรายการนี้อยู่แล้ว",
   "42501": "บัญชีนี้ไม่มีสิทธิ์ทำรายการนี้",
@@ -384,7 +404,7 @@ const FALLBACK_MESSAGE: Record<string, string> = {
 };
 
 /** รหัสที่ฐานข้อมูลเขียนข้อความไทยมาให้แล้ว (แสดงตามนั้น) */
-const DB_THAI_CODES = new Set(["AP001", "AP002", "AP003", "AP004", "AP005", "AP006", "AP007"]);
+const DB_THAI_CODES = new Set(["AP001", "AP002", "AP003", "AP004", "AP005", "AP007", "AP008", "AP009"]);
 
 /** แปลง error ของ Supabase เป็นข้อความไทยที่ผู้ใช้เข้าใจ */
 export function appointmentErrorMessage(err: { code?: string | null; message?: string | null }): string {
