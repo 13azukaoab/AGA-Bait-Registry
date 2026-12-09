@@ -10,7 +10,10 @@
 --      * call_status: pending รอนัด · unreachable ติดต่อไม่ได้ · postponed ขอเลื่อน · issue มีประเด็น
 --                     · scheduled นัดสำเร็จ (ต้องมี appt_date) · done ทำแล้ว
 --      * done_at / done_by ตั้งเองใน trigger ตาม call_status ('done' ↔ มีค่า) — เฟส 1 Planner กด "ทำบริการเสร็จแล้ว" เอง
---      * คะแนนความพึงพอใจ 1–5 + ความเห็น อยู่ในแถวเดียวกัน (Q13) · รับผ่าน record_appointment_call เฉพาะงานที่ done
+--      * คะแนนความพึงพอใจ 1–5 + ความเห็น อยู่ในแถวเดียวกัน (Q13) = **ลูกค้าประเมินบริการเดือนก่อน**
+--        (เจ้าของ 9 ธ.ค. 2026 "การให้คะแนนความพึงพอใจ คือการประเมินของลูกค้า เดือนที่แล้ว")
+--        · กรอกได้ทุกครั้งที่บันทึกผลโทร ไม่ต้องรอ done · rated_service_month = service_month − 1 เดือน (trigger ตั้งเอง)
+--        · สัญญาที่ไม่มีบริการเดือนก่อน (เริ่มเดือนนี้หรือหลังจากนี้ และไม่ใช่สัญญาต่ออายุ) → ให้คะแนนไม่ได้ (AP008)
 --      * เผื่อเฟส 2: visit_id (ปิดนัดอัตโนมัติจากผลบริการ) · day_order (ลำดับในวัน) — ยังไม่มีอะไรตั้งให้
 --   2. รายชื่อ "ต้องนัด" ไม่สร้างแถวล่วงหน้า — RPC `list_month_appointments(p_month)` คำนวณสด:
 --      สัญญาส่วนกลาง (branches.division='central') status active/expired_pending_collection ไม่ยกเลิก
@@ -20,7 +23,7 @@
 --      แถวจริงสร้างตอนบันทึกครั้งแรกด้วย `ensure_routine_appointment` (idempotent · ON CONFLICT DO NOTHING)
 --      → ไม่มีแถวค้างเมื่อสัญญาเปลี่ยน · กดซ้ำ/สองคนกดพร้อมกันได้แถวเดียว
 --   3. `record_appointment_call` = บันทึกผลการโทร 1 ครั้ง (ฟอร์มเดียว Q13): call_count +1 · last_called_at = now()
---      ตั้งช่องตามฟอร์มทั้งชุด (ค่า NULL = ล้างช่อง) · ห้ามตั้ง 'done' ที่นี่ (ใช้ set_appointment_done)
+--      ตั้งช่องตามฟอร์มทั้งชุด (ค่า NULL = ล้างช่อง · รวมคะแนน/ความเห็น) · ห้ามตั้ง 'done' ที่นี่ (ใช้ set_appointment_done)
 --      · งานที่ done แล้ว: สถานะคงเดิม รับคะแนน/ความเห็น/หมายเหตุ (การโทรครั้งสุดท้าย)
 --   4. สิทธิ์ (RLS) — viewer / anon อ่านไม่ได้ (มีชื่อ/เบอร์ลูกค้า · กฎข้อ 2 CLAUDE.md)
 --      * อ่าน: host ทุกแถว · admin / recorder เฉพาะสัญญาในขอบเขต (contract_in_scope)
@@ -31,13 +34,23 @@
 --        เพิ่มแค่ WHEN 'appointments' → contract_id + month_key = service_month (branch หาจากสัญญาตามเดิม)
 --        ตารางอื่นได้ผลเหมือนเดิมทุกตัวอักษร · แก้ audit_trigger รอบหน้า ต้องต่อจากไฟล์นี้
 --      · ประวัติการโทรรายครั้ง = แถว audit ของ appointments (ยังไม่มีตาราง appointment_calls ในเฟส 1)
---   6. ด่านใน trigger `appointments_before_write` (SECURITY DEFINER · ถอน EXECUTE):
+--   6. ด่านใน trigger `appointments_before_write` (SECURITY DEFINER · ถอน EXECUTE) — **กติกาบังคับที่ตาราง**
+--      (เจ้าของ 9 ธ.ค. 2026 ล็อกประตูหลัง: admin เขียน REST ตรงได้ ต้องเลี่ยงกติกาใน RPC ไม่ได้):
 --      created_by / updated_by / updated_at ตั้งเอง · planner_id ว่างตอนสร้าง + ผู้สร้างเป็น admin → ตัวเอง
 --      planner ต้องเป็นบัญชีที่ใช้งานอยู่ role admin/host (AP002) · ทีมต้อง is_active (AP003)
 --      · ห้ามเปลี่ยน contract_id / kind / service_month / created_by หลังสร้าง (AP004)
---   * error ใหม่: AP001 สัญญาไม่ถึงรอบบริการเดือนนี้ · AP002 Planner ไม่ถูกต้อง · AP003 ทีมไม่ใช้งาน
---     · AP004 แก้ช่องตั้งต้นไม่ได้ · AP005 ตั้ง 'ทำแล้ว' ต้องใช้ปุ่มทำบริการเสร็จ · AP006 ให้คะแนนได้เมื่อทำแล้ว
---     · AP007 ไม่พบนัด (หรือไม่มีสิทธิ์) · 42501 ไม่มีสิทธิ์ · 22023 ค่าไม่ถูกต้อง
+--      · INSERT งาน routine ต้องถึงรอบ (AP001 · helper appointment_contract_due ชุดเดียวกับ ensure_routine_appointment)
+--      · เข้า/ออกสถานะ 'done' ได้เฉพาะผ่าน set_appointment_done (AP005)
+--      · call_count / last_called_at ตั้งเองเสมอ: INSERT = 0 / NULL · +1 เฉพาะผ่าน record_appointment_call · ทางอื่นคงค่าเดิม
+--      · scheduled ต้องมีวันนัด (AP009 · ก่อนถึง CHECK จะได้รหัสที่หน้าจอแปลได้)
+--      · คะแนน/ความเห็น → rated_service_month + satisfaction_at ตั้งเอง · ไม่มีบริการเดือนก่อน → AP008
+--      RPC บอก trigger ว่า "มาจากปุ่มไหน" ด้วย GUC ระดับ transaction `aga.appt_mode` ('call' / 'done')
+--      ตั้งก่อน UPDATE แล้วล้างทันทีหลัง UPDATE · ผู้ใช้ตั้ง GUC เองผ่าน REST ไม่ได้ (set_config ไม่อยู่ใน schema ที่เปิด)
+--   * error: AP001 สัญญาไม่ถึงรอบบริการเดือนนี้ · AP002 Planner ไม่ถูกต้อง · AP003 ทีมไม่ใช้งาน
+--     · AP004 แก้ช่องตั้งต้นไม่ได้ · AP005 ตั้ง/ยกเลิก 'ทำแล้ว' ต้องใช้ปุ่มทำบริการเสร็จ
+--     · AP006 (เลิกใช้ — เดิม "ให้คะแนนได้เมื่อทำแล้ว") · AP007 ไม่พบนัด (หรือไม่มีสิทธิ์)
+--     · AP008 ยังไม่มีบริการเดือนก่อน (ให้คะแนนไม่ได้) · AP009 กรุณาใส่วันนัด
+--     · 42501 ไม่มีสิทธิ์ · 22023 ค่าไม่ถูกต้อง
 --   * ไม่แตะ teams / contracts / RLS ตารางเดิม
 --   * เทส: supabase/tests/74_appointments.test.sql
 -- =====================================================================
@@ -62,6 +75,7 @@ CREATE TABLE public.appointments (
   satisfaction_score   smallint,
   satisfaction_comment text,
   satisfaction_at      timestamptz,
+  rated_service_month  date,                                                     -- เดือนบริการที่ลูกค้าประเมิน (= service_month − 1)
   done_at              timestamptz,
   done_by              uuid REFERENCES auth.users (id) ON DELETE SET NULL,
   visit_id             uuid REFERENCES public.visits (id) ON DELETE SET NULL,   -- เฟส 2: ปิดนัดอัตโนมัติ
@@ -90,7 +104,11 @@ CREATE TABLE public.appointments (
   CONSTRAINT appointments_note_length CHECK (note IS NULL OR char_length(note) <= 1000),
   CONSTRAINT appointments_comment_length
     CHECK (satisfaction_comment IS NULL OR char_length(satisfaction_comment) <= 1000),
-  CONSTRAINT appointments_day_order_check CHECK (day_order IS NULL OR day_order >= 1)
+  CONSTRAINT appointments_day_order_check CHECK (day_order IS NULL OR day_order >= 1),
+  CONSTRAINT appointments_rated_month_consistent
+    CHECK ((satisfaction_score IS NULL AND satisfaction_comment IS NULL) = (rated_service_month IS NULL)
+           AND (rated_service_month IS NULL
+                OR rated_service_month = (service_month - interval '1 month')::date))
 );
 
 COMMENT ON TABLE public.appointments IS
@@ -101,6 +119,11 @@ COMMENT ON COLUMN public.appointments.call_status IS
   'pending รอนัด · unreachable ติดต่อไม่ได้ · postponed ขอเลื่อน · issue มีประเด็น · scheduled นัดสำเร็จ · done ทำแล้ว';
 COMMENT ON COLUMN public.appointments.appt_time IS 'เวลานัด ทุก 30 นาที (R6) · ต้องมี appt_date';
 COMMENT ON COLUMN public.appointments.done_at IS 'ตั้งเองใน trigger เมื่อ call_status = done · เฟส 1 Planner กดเอง';
+COMMENT ON COLUMN public.appointments.satisfaction_score IS
+  'คะแนนที่ลูกค้าประเมินบริการเดือนก่อน (rated_service_month) 1–5 · กรอกตอนโทรนัด ไม่ผูกกับ done';
+COMMENT ON COLUMN public.appointments.rated_service_month IS
+  'เดือนบริการที่คะแนน/ความเห็นนี้ประเมิน = service_month − 1 เดือน · trigger ตั้งเอง · NULL = ยังไม่มีคะแนน/ความเห็น';
+COMMENT ON COLUMN public.appointments.call_count IS 'จำนวนครั้งที่โทร · trigger ตั้งเอง (+1 เฉพาะผ่าน record_appointment_call)';
 COMMENT ON COLUMN public.appointments.visit_id IS 'เฟส 2: ผลบริการที่ปิดนัดนี้ (ยังไม่มีอะไรตั้งให้)';
 COMMENT ON COLUMN public.appointments.day_order IS 'เฟส 2: ลำดับงานในวันของทีม';
 
@@ -115,6 +138,56 @@ CREATE INDEX appointments_contract_idx ON public.appointments (contract_id);
 -- =====================================================================
 -- 2. ด่านก่อนเขียน
 -- =====================================================================
+
+-- 2a. สัญญาถึงรอบบริการเดือนนี้ไหม (ใช้ใน trigger + ensure_routine_appointment)
+--     ⚠ กติกา "ถึงรอบ" ชุดเดียวกับ CTE due ใน list_month_appointments — แก้ที่หนึ่ง ต้องแก้อีกที่ด้วย
+--     INVOKER: เรียกจาก trigger (DEFINER) อ่านได้ทุกสัญญา · เรียกจาก RPC ของผู้ใช้ → ติด RLS (= "ไม่พบ/ไม่มีสิทธิ์")
+CREATE FUNCTION public.appointment_contract_due(p_contract_id uuid, p_month date)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY INVOKER
+SET search_path = public, pg_temp
+AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM contracts ct
+      JOIN customers cu ON cu.id = ct.customer_id
+      JOIN branches  b  ON b.id = cu.branch_id
+     WHERE ct.id = p_contract_id
+       AND b.division = 'central'
+       AND ct.status IN ('active', 'expired_pending_collection')
+       AND ct.cancelled_at IS NULL
+       AND date_trunc('month', ct.start_date)::date <= date_trunc('month', p_month)::date
+       AND (date_trunc('month', ct.start_date) + make_interval(months => ct.term_months - 1))::date
+           >= date_trunc('month', p_month)::date
+       AND NOT EXISTS (SELECT 1 FROM contract_pauses p
+                        WHERE p.contract_id = ct.id
+                          AND p.paused_month <= date_trunc('month', p_month)::date
+                          AND (p.resume_month IS NULL OR date_trunc('month', p_month)::date < p.resume_month)))
+$$;
+REVOKE ALL ON FUNCTION public.appointment_contract_due(uuid, date) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.appointment_contract_due(uuid, date) TO authenticated;
+
+-- 2b. สัญญามีบริการเดือนก่อน p_month ไหม (ให้คะแนนความพึงพอใจได้ไหม · เจ้าของ 9 ธ.ค. 2026)
+--     มี = เดือนเริ่มสัญญาอยู่ก่อนเดือนนี้ · หรือเป็นสัญญาต่ออายุ (renewed_from_contract_id → บริการเดือนก่อนมาจากสัญญาเดิม)
+--     ไม่ดูเดือนพักสัญญา (เดือนก่อนพัก = ลูกค้ายังประเมินบริการครั้งล่าสุดได้)
+CREATE FUNCTION public.appointment_has_prior_service(p_contract_id uuid, p_month date)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY INVOKER
+SET search_path = public, pg_temp
+AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM contracts ct
+     WHERE ct.id = p_contract_id
+       AND (date_trunc('month', ct.start_date)::date < date_trunc('month', p_month)::date
+            OR ct.renewed_from_contract_id IS NOT NULL))
+$$;
+REVOKE ALL ON FUNCTION public.appointment_has_prior_service(uuid, date) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.appointment_has_prior_service(uuid, date) TO authenticated;
+
+-- 2c. trigger ก่อนเขียน — กติกาทั้งหมดบังคับที่นี่ (REST ตรง / RPC ได้ผลเหมือนกัน)
 CREATE FUNCTION public.appointments_before_write()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -122,8 +195,11 @@ SECURITY DEFINER
 SET search_path = public, pg_temp
 AS $$
 DECLARE
-  v_uid  uuid := auth.uid();
-  v_role text;
+  v_uid       uuid := auth.uid();
+  v_role      text;
+  v_mode      text := coalesce(current_setting('aga.appt_mode', true), '');   -- 'call' / 'done' จาก RPC
+  v_was_done  boolean := (TG_OP = 'UPDATE' AND OLD.call_status = 'done');
+  v_rate_chg  boolean;
 BEGIN
   IF TG_OP = 'INSERT' THEN
     NEW.created_by := coalesce(v_uid, NEW.created_by);
@@ -131,6 +207,10 @@ BEGIN
     IF NEW.planner_id IS NULL AND v_uid IS NOT NULL THEN
       SELECT p.role::text INTO v_role FROM profiles p WHERE p.user_id = v_uid AND p.is_active;
       IF v_role = 'admin' THEN NEW.planner_id := v_uid; END IF;
+    END IF;
+    -- งานประจำเดือนต้องถึงรอบ (กัน INSERT ตรงข้าม ensure_routine_appointment)
+    IF NEW.kind = 'routine' AND NOT public.appointment_contract_due(NEW.contract_id, NEW.service_month) THEN
+      RAISE EXCEPTION 'สัญญานี้ไม่ถึงรอบบริการเดือนนี้ — ใช้ "+ งานพิเศษ" แทน' USING ERRCODE = 'AP001';
     END IF;
   ELSE
     IF NEW.contract_id IS DISTINCT FROM OLD.contract_id
@@ -145,6 +225,18 @@ BEGIN
 
   NEW.updated_by := coalesce(v_uid, NEW.updated_by);
   NEW.updated_at := clock_timestamp();
+
+  -- จำนวนครั้งที่โทร: ระบบนับเอง (+1 เฉพาะผ่าน record_appointment_call)
+  IF TG_OP = 'INSERT' THEN
+    NEW.call_count     := 0;
+    NEW.last_called_at := NULL;
+  ELSIF v_mode = 'call' THEN
+    NEW.call_count     := OLD.call_count + 1;
+    NEW.last_called_at := clock_timestamp();
+  ELSE
+    NEW.call_count     := OLD.call_count;
+    NEW.last_called_at := OLD.last_called_at;
+  END IF;
 
   -- Planner ต้องเป็นบัญชีที่ใช้งานอยู่ ตำแหน่ง admin / host
   IF NEW.planner_id IS NOT NULL
@@ -161,9 +253,19 @@ BEGIN
     RAISE EXCEPTION 'ทีมนี้ไม่ได้ใช้งานอยู่' USING ERRCODE = 'AP003';
   END IF;
 
+  -- นัดสำเร็จต้องมีวันนัด (ก่อน CHECK appointments_scheduled_has_date → ได้รหัสที่หน้าจอแปลได้)
+  IF NEW.call_status = 'scheduled' AND NEW.appt_date IS NULL THEN
+    RAISE EXCEPTION 'กรุณาใส่วันนัด' USING ERRCODE = 'AP009';
+  END IF;
+
+  -- เข้า/ออก "ทำแล้ว" ได้เฉพาะปุ่มทำบริการเสร็จแล้ว (set_appointment_done)
+  IF (NEW.call_status = 'done') <> v_was_done AND v_mode <> 'done' THEN
+    RAISE EXCEPTION 'ตั้งหรือยกเลิก "ทำแล้ว" ด้วยปุ่มทำบริการเสร็จแล้ว' USING ERRCODE = 'AP005';
+  END IF;
+
   -- ทำแล้ว ↔ done_at
   IF NEW.call_status = 'done' THEN
-    IF TG_OP = 'INSERT' OR OLD.call_status <> 'done' THEN
+    IF NOT v_was_done THEN
       NEW.done_at := clock_timestamp();
       NEW.done_by := v_uid;
     ELSE
@@ -175,14 +277,24 @@ BEGIN
     NEW.done_by := NULL;
   END IF;
 
-  -- เวลาให้คะแนน
-  IF NEW.satisfaction_score IS NULL THEN
-    NEW.satisfaction_at := NULL;
-  ELSIF TG_OP = 'INSERT' OR NEW.satisfaction_score IS DISTINCT FROM OLD.satisfaction_score
-        OR NEW.satisfaction_comment IS DISTINCT FROM OLD.satisfaction_comment THEN
-    NEW.satisfaction_at := clock_timestamp();
+  -- คะแนนความพึงพอใจ = ลูกค้าประเมินบริการเดือนก่อน (ไม่ผูกกับ done)
+  NEW.satisfaction_comment := nullif(btrim(NEW.satisfaction_comment), '');
+  IF NEW.satisfaction_score IS NULL AND NEW.satisfaction_comment IS NULL THEN
+    NEW.satisfaction_at     := NULL;
+    NEW.rated_service_month := NULL;
   ELSE
-    NEW.satisfaction_at := OLD.satisfaction_at;
+    NEW.rated_service_month := (NEW.service_month - interval '1 month')::date;
+    v_rate_chg := TG_OP = 'INSERT'
+                  OR NEW.satisfaction_score   IS DISTINCT FROM OLD.satisfaction_score
+                  OR NEW.satisfaction_comment IS DISTINCT FROM OLD.satisfaction_comment;
+    IF v_rate_chg THEN
+      IF NOT public.appointment_has_prior_service(NEW.contract_id, NEW.service_month) THEN
+        RAISE EXCEPTION 'ยังไม่มีบริการเดือนก่อน — ให้คะแนนความพึงพอใจไม่ได้' USING ERRCODE = 'AP008';
+      END IF;
+      NEW.satisfaction_at := clock_timestamp();
+    ELSE
+      NEW.satisfaction_at := OLD.satisfaction_at;
+    END IF;
   END IF;
 
   RETURN NEW;
@@ -366,6 +478,8 @@ RETURNS TABLE (
   note                 text,
   satisfaction_score   smallint,
   satisfaction_comment text,
+  rated_service_month  date,
+  has_prior_service    boolean,
   done_at              timestamptz,
   updated_at           timestamptz
 )
@@ -425,7 +539,11 @@ BEGIN
                      FROM contract_teams t WHERE t.contract_id = ct.id), '{}'),
          coalesce(a.call_status, 'pending'), coalesce(a.call_count, 0), a.last_called_at, a.callback_date,
          a.appt_date, a.appt_time, a.team_id, a.planner_id, a.note,
-         a.satisfaction_score, a.satisfaction_comment, a.done_at, a.updated_at
+         a.satisfaction_score, a.satisfaction_comment,
+         (v_month - interval '1 month')::date,                          -- เดือนที่คะแนนของแถวนี้ประเมิน
+         (date_trunc('month', ct.start_date)::date < v_month             -- = appointment_has_prior_service
+          OR ct.renewed_from_contract_id IS NOT NULL),
+         a.done_at, a.updated_at
     FROM lst r
     JOIN contracts ct ON ct.id = r.contract_id
     JOIN customers cu ON cu.id = ct.customer_id
@@ -437,7 +555,7 @@ END;
 $$;
 
 COMMENT ON FUNCTION public.list_month_appointments(date) IS
-  'M60: รายชื่อนัดของรอบเดือน — สัญญาส่วนกลางที่ถึงรอบบริการ (is_due) + นัดที่มีแล้วทุกแถวของเดือน · appointment_id NULL = ยังไม่เคยบันทึก · INVOKER (RLS ผู้เรียก)';
+  'M60: รายชื่อนัดของรอบเดือน — สัญญาส่วนกลางที่ถึงรอบบริการ (is_due) + นัดที่มีแล้วทุกแถวของเดือน · appointment_id NULL = ยังไม่เคยบันทึก · rated_service_month = เดือนที่คะแนนประเมิน · has_prior_service = ให้คะแนนได้ · INVOKER (RLS ผู้เรียก)';
 REVOKE ALL ON FUNCTION public.list_month_appointments(date) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.list_month_appointments(date) TO authenticated;
 
@@ -461,21 +579,8 @@ BEGIN
     RAISE EXCEPTION 'contract and month are required' USING ERRCODE = '22023';
   END IF;
 
-  -- ⚠ กติกา "ถึงรอบ" ชุดเดียวกับ CTE due ใน list_month_appointments — แก้ที่หนึ่ง ต้องแก้อีกที่ด้วย
-  IF NOT EXISTS (
-    SELECT 1 FROM contracts ct
-      JOIN customers cu ON cu.id = ct.customer_id
-      JOIN branches  b  ON b.id = cu.branch_id
-     WHERE ct.id = p_contract_id
-       AND b.division = 'central'
-       AND ct.status IN ('active', 'expired_pending_collection')
-       AND ct.cancelled_at IS NULL
-       AND date_trunc('month', ct.start_date)::date <= v_month
-       AND (date_trunc('month', ct.start_date) + make_interval(months => ct.term_months - 1))::date >= v_month
-       AND NOT EXISTS (SELECT 1 FROM contract_pauses p
-                        WHERE p.contract_id = ct.id
-                          AND p.paused_month <= v_month
-                          AND (p.resume_month IS NULL OR v_month < p.resume_month))) THEN
+  -- ด่านเดียวกับ trigger (เรียกแบบ INVOKER → สัญญานอกขอบเขต = ไม่พบ) · ข้อความบอก "หรือไม่มีสิทธิ์" ด้วย
+  IF NOT public.appointment_contract_due(p_contract_id, v_month) THEN
     RAISE EXCEPTION 'สัญญานี้ไม่ถึงรอบบริการเดือนนี้ (หรือไม่พบ/ไม่มีสิทธิ์) — ใช้ "+ งานพิเศษ" แทน'
       USING ERRCODE = 'AP001';
   END IF;
@@ -543,32 +648,28 @@ BEGIN
        OR p_call_status NOT IN ('pending', 'unreachable', 'postponed', 'issue', 'scheduled') THEN
       RAISE EXCEPTION 'สถานะการโทรไม่ถูกต้อง' USING ERRCODE = '22023';
     END IF;
-    IF p_satisfaction_score IS NOT NULL OR nullif(btrim(p_satisfaction_comment), '') IS NOT NULL THEN
-      RAISE EXCEPTION 'ให้คะแนนความพึงพอใจได้เมื่อทำบริการแล้ว' USING ERRCODE = 'AP006';
-    END IF;
   END IF;
 
+  -- call_count +1 / last_called_at / ด่านวันนัด (AP009) / คะแนนเดือนก่อน (AP008) อยู่ใน trigger
+  PERFORM set_config('aga.appt_mode', 'call', true);
   UPDATE appointments a
      SET call_status          = CASE WHEN v_cur.call_status = 'done' THEN 'done' ELSE p_call_status END,
-         call_count           = a.call_count + 1,
-         last_called_at       = clock_timestamp(),
          callback_date        = p_callback_date,
          appt_date            = p_appt_date,
          appt_time            = p_appt_time,
          team_id              = p_team_id,
          note                 = nullif(btrim(p_note), ''),
-         satisfaction_score   = CASE WHEN v_cur.call_status = 'done' THEN p_satisfaction_score
-                                     ELSE a.satisfaction_score END,
-         satisfaction_comment = CASE WHEN v_cur.call_status = 'done' THEN nullif(btrim(p_satisfaction_comment), '')
-                                     ELSE a.satisfaction_comment END
+         satisfaction_score   = p_satisfaction_score,
+         satisfaction_comment = nullif(btrim(p_satisfaction_comment), '')
    WHERE a.id = p_id
   RETURNING a.* INTO v_row;
+  PERFORM set_config('aga.appt_mode', '', true);
   RETURN v_row;
 END;
 $$;
 
 COMMENT ON FUNCTION public.record_appointment_call(uuid, text, date, date, time, uuid, text, smallint, text) IS
-  'M60: บันทึกผลการโทร 1 ครั้ง (call_count +1) · ช่องทั้งหมดตามฟอร์ม (NULL = ล้าง) · คะแนนรับเฉพาะงานที่ทำแล้ว · host/admin';
+  'M60: บันทึกผลการโทร 1 ครั้ง (call_count +1) · ช่องทั้งหมดตามฟอร์ม (NULL = ล้าง) · คะแนน = ลูกค้าประเมินบริการเดือนก่อน (AP008 ถ้าไม่มี) · scheduled ต้องมีวัน (AP009) · host/admin';
 REVOKE ALL ON FUNCTION public.record_appointment_call(uuid, text, date, date, time, uuid, text, smallint, text)
   FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.record_appointment_call(uuid, text, date, date, time, uuid, text, smallint, text)
@@ -591,6 +692,8 @@ BEGIN
   END IF;
 
   -- ยกเลิกทำแล้ว → กลับเป็น "นัดสำเร็จ" ถ้ามีวันนัด ไม่งั้น "รอนัด" (คะแนนที่ให้ไว้คงอยู่)
+  -- aga.appt_mode = 'done' → trigger ยอมให้เข้า/ออกสถานะ done (ทางอื่นได้ AP005)
+  PERFORM set_config('aga.appt_mode', 'done', true);
   UPDATE appointments a
      SET call_status = CASE WHEN coalesce(p_done, true) THEN 'done'
                             WHEN a.call_status <> 'done' THEN a.call_status
@@ -598,6 +701,7 @@ BEGIN
                             ELSE 'pending' END
    WHERE a.id = p_id
   RETURNING a.* INTO v_row;
+  PERFORM set_config('aga.appt_mode', '', true);
   IF NOT FOUND THEN
     RAISE EXCEPTION 'ไม่พบนัด (หรือไม่มีสิทธิ์)' USING ERRCODE = 'AP007';
   END IF;
