@@ -65,6 +65,7 @@ export function ServiceForm({
   form,
   teams,
   month,
+  linkFrom,
   position,
   visitChoices,
   chosenVisitId,
@@ -75,7 +76,6 @@ export function ServiceForm({
   onDeleted,
   onPrev,
   onSkip,
-  guardLeave,
   makeupMonth = null,
 }: {
   supabase: SupabaseClient;
@@ -85,6 +85,8 @@ export function ServiceForm({
   form: FormState;
   teams: readonly TeamOption[];
   month: string;
+  /** ค่าสำหรับปุ่ม "กลับไปกรอกรายนี้" ในหน้าลูกค้า (โหมดชดเชยไม่ส่ง) */
+  linkFrom?: { zoneId: string; month: string };
   position: { index: number; total: number };
   visitChoices: readonly VisitSummary[];
   /** "new" = การเข้าใหม่ */
@@ -96,8 +98,6 @@ export function ServiceForm({
   onDeleted: () => void;
   onPrev: () => void;
   onSkip: () => void;
-  /** กล่องยืนยันก่อนออกจากรายที่ยังไม่บันทึก (ของ ServiceClient) — ใช้กับลิงก์ชื่อลูกค้า */
-  guardLeave: (go: () => void) => void;
   /** 'YYYY-MM' เดือนที่ตกบริการ = โหมดบันทึกบริการชดเชย · ไม่ส่ง/null = โหมดปกติ */
   makeupMonth?: string | null;
 }) {
@@ -235,7 +235,11 @@ export function ServiceForm({
         )}
         {item.routineCountInMonth > 0 ? <Chip tone="ok">กรอกแล้ว · บันทึกซ้ำเพื่อแก้ไข</Chip> : null}
         <b className="text-[16px]">
-          <CustomerLink customerId={item.customerId} context={customerLinkContexts.contract(item.contractId)} guardLeave={guardLeave}>
+          <CustomerLink
+            customerId={item.customerId}
+            context={{ ...customerLinkContexts.contract(item.contractId), fromService: linkFrom }}
+            newTab
+          >
             {item.customerName}
           </CustomerLink>
         </b>
