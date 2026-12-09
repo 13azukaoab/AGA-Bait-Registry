@@ -10,6 +10,7 @@
  *   * M43: 23514 จาก CHECK visits_internal_inspection_routine_only = ข้อความไทย "ติ๊กตรวจภายในได้เฉพาะการเข้าบริการประจำเดือน" (ไม่ใช่บั๊ก) · 23514 ตัวอื่นยังเป็นบั๊กหน้าจอ
  * M37: SV012 ไม่ใช่กล่อง AG · SV013 สถานีถอด/กำจัด/หาย/ถอนแล้ว · SV014 แก้ชื่อจุดตรงไม่ได้ · 22001 ชื่อจุดยาวเกิน 40
  *   * 42501 = ไม่มีสิทธิ์ · อื่นๆ = ข้อความทั่วไป
+ *   * SP001/SP005 = เลขจุดตามการ์ดงาน (save_service_visit_points · ⏳ รอ contract ใหม่) — ดู describePointError
  */
 
 import { describeTeamError } from "@/lib/service/teamErrors";
@@ -81,6 +82,29 @@ const INTERNAL_INSPECTION_ROUTINE_ONLY = "ติ๊กตรวจภายใ�
 const BUG_MESSAGE =
   "บันทึกไม่สำเร็จเพราะข้อมูลที่ส่งไม่ครบหรือไม่ถูกรูปแบบ (ข้อผิดพลาดของระบบ) กรุณาแจ้งผู้ดูแลระบบพร้อมบอกว่ากรอกอะไรไว้";
 
+/**
+ * ตระกูล SP — เลขจุดตามการ์ดงาน (RPC save_service_visit_points)
+ * ⏳ ชั่วคราว: รหัส/ความหมายมาจาก contract ฉบับแรก (ถูกแทนด้วย "แบบง่าย") — รอ contract ใหม่ยืนยันรหัสก่อนใช้จริง
+ * SP001 DETAIL = จำนวนจุดบนการ์ด ใส่ในข้อความ · SP005 = หน้าจอเขียน point_no ตรง (บั๊กหน้าจอ)
+ */
+export function describePointError(code: string, details: string | null | undefined): ServiceError | null {
+  switch (code) {
+    case "SP001": {
+      const r = (details ?? "").trim();
+      return {
+        message: /^\d+$/.test(r)
+          ? `เลขจุดเกินจำนวนจุดบนการ์ดงาน (มี ${r} จุด) — ตรวจเลขจุดกับการ์ดงานแล้วบันทึกอีกครั้ง`
+          : "เลขจุดเกินจำนวนจุดบนการ์ดงาน — ตรวจเลขจุดกับการ์ดงานแล้วบันทึกอีกครั้ง",
+        isBug: false,
+      };
+    }
+    case "SP005":
+      return { message: BUG_MESSAGE, isBug: true };
+    default:
+      return null;
+  }
+}
+
 export function describeServiceError(error: DbErrorLike): ServiceError {
   const code = error.code ?? "";
   const msg = (error.message ?? "").toLowerCase();
@@ -88,6 +112,9 @@ export function describeServiceError(error: DbErrorLike): ServiceError {
 
   const team = describeTeamError(code, error.details);
   if (team) return { message: team, isBug: false };
+
+  const point = describePointError(code, error.details);
+  if (point) return point;
 
   const rpc = RPC_ERRORS[code];
   if (rpc) return { message: rpc, isBug: false };

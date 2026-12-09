@@ -72,8 +72,13 @@ export interface StationRow {
   contractId: string;
   type: StationType;
   no: number | null;
-  /** รหัสที่แสดง เช่น IG-17 */
+  /**
+   * รหัสที่แสดง · AG = เลขกล่อง (AG-04) · IG/IC = เลขจุดตามการ์ดงาน "จุด 4 (IG)" หรือ "IG ยังไม่ระบุจุด"
+   * (ห้ามแสดงเลขต่อชนิด IG-17 — เป็นเลขภายใน · เจ้าของตัดสิน 9 ธ.ค. 2026)
+   */
   code: string;
+  /** เลขจุดตามการ์ดงาน (IG/IC · null = ไม่มีเลขจุด) */
+  pointNo?: number | null;
   pointLabel: string | null;
   installedAt: string | null;
   status: StationStatus;
@@ -146,8 +151,12 @@ export interface ResolutionRow {
 export interface TimberMonth {
   contractId: string;
   month: string;
+  /** เลขจุดตามการ์ดงานที่เปลี่ยนไม้ในเดือนนั้น (view: ig_point_nos / ic_point_nos) */
   igNos: number[];
   icNos: number[];
+  /** เปลี่ยนไม้ "ไม่ทราบจุด" (view: unknown_ig_points / unknown_ic_points · ไม่มี = 0) */
+  unknownIg?: number;
+  unknownIc?: number;
 }
 
 export interface AuditEntry {

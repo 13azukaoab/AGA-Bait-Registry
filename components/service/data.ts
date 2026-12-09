@@ -255,6 +255,8 @@ type StationDb = {
   install_bait_g: number | null;
   installed_at: string | null;
   collected_at: string | null;
+  /** เลขจุดตามการ์ดงาน (IG/IC) — ⏳ ชื่อช่องรอ contract ใหม่ของ BE */
+  point_no: number | null;
 };
 
 const toStation = (s: StationDb): StationRow => ({
@@ -266,9 +268,10 @@ const toStation = (s: StationDb): StationRow => ({
   installBaitG: s.install_bait_g,
   installedAt: s.installed_at,
   collectedAt: s.collected_at,
+  pointNo: s.point_no ?? null,
 });
 
-const STATION_COLUMNS = "id, type, station_no, status, point_label, install_bait_g, installed_at, collected_at";
+const STATION_COLUMNS = "id, type, station_no, status, point_label, install_bait_g, installed_at, collected_at, point_no";
 
 export async function loadStations(
   supabase: SupabaseClient,
@@ -387,7 +390,7 @@ export async function loadVisit(
   const [v, teams, checks, works, removals] = await Promise.all([
     supabase
       .from("visits")
-      .select("id, visit_date, visit_type, start_time, end_time, internal_inspection")
+      .select("id, visit_date, visit_type, start_time, end_time, internal_inspection, timber_unknown_ig, timber_unknown_ic")
       .eq("id", visitId)
       .maybeSingle(),
     supabase.from("visit_teams").select("team_id").eq("visit_id", visitId),
@@ -409,6 +412,8 @@ export async function loadVisit(
     visit: {
       ...toVisit(v.data as unknown as VisitDb),
       internalInspection: (v.data as unknown as { internal_inspection: boolean | null }).internal_inspection ?? null,
+      timberUnknownIg: (v.data as unknown as { timber_unknown_ig: number | null }).timber_unknown_ig ?? 0,
+      timberUnknownIc: (v.data as unknown as { timber_unknown_ic: number | null }).timber_unknown_ic ?? 0,
       teamIds: ((teams.data ?? []) as { team_id: string }[]).map((t) => t.team_id),
       removedStationIds: ((removals.data ?? []) as { station_id: string }[]).map((r) => r.station_id),
       checks: ((checks.data ?? []) as unknown as {

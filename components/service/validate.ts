@@ -4,7 +4,12 @@
  * Logic summary (SPEC v1.8 §8.1 "กันลืมกล่อง D10" + "ช่วยผู้ใช้"):
  *   * บังคับ: วันที่ · ทีมอย่างน้อย 1 · เวลาเข้า–ออก (24 ชม. ออกหลังเข้า) · (ลูกค้ายังไม่ตั้งสถานี) จำนวนสถานี
  *   * ไม่บังคับระบุผล IG/IC (เจ้าของตัดสิน 10 พ.ย. — บันทึกได้แม้ไม่พบอะไร) แต่แถวที่เพิ่มต้องครบถูกต้อง
- *   * เลขสถานีตรวจกับ "ชุดเลขที่ใช้งานอยู่" (DECISIONS 2.20 ไม่ใช่ 1..max · ฝังใหม่ใช้เลขเดิมของสถานีที่หาย/ถอนได้)
+ *   * IG/IC ใช้ "เลขจุดตามการ์ดงาน" = ตัวระบุสถานี (แบบง่าย · เจ้าของตัดสิน 9 ธ.ค. 2026):
+ *       - พบปลวก/เปลี่ยนไม้/งานซ่อม: เลขจุดต้องอยู่ใน 1..รวม และสถานีของจุดนั้นยังใช้งาน (pointIndex.ts)
+ *       - ชนิด IG/IC ตามที่เลือกในแถว ไม่ตรวจกับข้อมูลเดิม · จุดเดียวกันกรอกคนละชนิดในฟอร์มเดียว = บล็อก (รวมแถวไม่ได้)
+ *       - ฝังเพิ่ม: กรอกแค่ "จำนวน" (ระบบให้เลขจุดต่อท้าย N+1 เอง)
+ *       - แถวเดิมที่แปลงเป็นเลขจุดไม่ได้ (legacy / ล็อก) ไม่ตรวจเลข — ส่งตาม station_id/station_nos ฐานข้อมูลตรวจเอง
+ *   * เลขกล่อง AG ตรวจกับ "ชุดเลขที่ใช้งานอยู่" (DECISIONS 2.20 ไม่ใช่ 1..max · ฝังใหม่ใช้เลขเดิมของกล่องที่ถอดได้)
  *   * กล่อง AG ที่ใช้งานทุกจุด: กรอกผลครบ (เหยื่อ + สัดส่วนปลวก) หรือ "ไม่ได้ตรวจจุดนี้" หรือ "ข้ามทุกจุด"
  *   * กันชนกับกติกาฐานข้อมูล (ไม่งั้นได้ SV001/SV002 ตอนบันทึก):
  *       - ผลตรวจสถานีที่ฟอร์มเดียวกันสั่ง "หาย/ถอนออก" หรือ "ฝังใหม่" ไม่ได้ (สถานีฝังใหม่ตรวจรอบหน้า)
@@ -13,12 +18,25 @@
  */
 import { parseStationNumbers } from "@/lib/service/stationNumbers";
 
+import { unchangedSaved } from "./savedWork";
+
 import { BAIT_CUSTOM_HINT, resolveBait, resolvePowder } from "./bait";
 import { isAgPointOff } from "./formState";
+import { baselineStations, buildPointModel, type PointModel } from "./pointIndex";
+import { MAX_ADDED_PER_ROW, parseAddedCount, parseTimberUnknown, TIMBER_UNKNOWN_MAX, type PointType } from "./pointText";
 import type { InitPlan } from "./setup";
-import { baselineIndex, inUseIndex, type NumberIndex } from "./stationIndex";
+import { baselineIndex, type NumberIndex } from "./stationIndex";
 import { isValidTime, workTime } from "./timeInput";
 import type { FormState, MissingItem, StationRow, WorkRowDb } from "./types";
+
+/** ดัชนีเลขจุดเมื่อผู้เรียกไม่ส่งมา: สถานีจริง (ย้อนงานซ่อมของการเข้านี้) · ตั้งสถานีครั้งแรก = จุด 1..จำนวนที่จะสร้าง */
+function fallbackPointModel(ctx: ValidationContext): PointModel {
+  if (ctx.needsSetup && ctx.plan) {
+    const n = ctx.plan.igNos.length + ctx.plan.icNos.length;
+    return { total: n, inUse: new Set(Array.from({ length: n }, (_, i) => i + 1)) };
+  }
+  return buildPointModel(baselineStations(ctx.stations, ctx.savedWorks));
+}
 
 export interface ValidationContext {
   stations: readonly StationRow[];
@@ -29,8 +47,15 @@ export interface ValidationContext {
   plan: InitPlan | null;
   /** เดือนที่เลือกในตัวกรอง 'YYYY-MM' */
   month: string;
-  /** สถานีที่มีผลตรวจอยู่แล้วในการเข้านี้ แม้ตอนนี้ไม่ใช่ "ใช้งาน" แล้ว (เช่น "IG-3") — แก้ผลเดิมได้ */
+  /** สถานีที่มีผลตรวจอยู่แล้วในการเข้านี้ แม้ตอนนี้ไม่ใช่ "ใช้งาน" แล้ว (เช่น "AG-3") — แก้ผลเดิมได้ (หน้า /bait) */
   savedCheckKeys?: ReadonlySet<string>;
+  /**
+   * ดัชนีเลขจุดตามการ์ดงาน "ก่อนการเข้านี้" (IG/IC) — หน้า /service ส่งมา (pointIndex.ts)
+   * ไม่ส่ง = คำนวณจาก `stations` + `savedWorks`
+   */
+  points?: PointModel;
+  /** เลขจุดของสถานีที่มีผลตรวจในการเข้านี้อยู่แล้ว (แก้ผลเดิมได้แม้สถานีหาย/ถอนออกแล้ว) */
+  savedCheckPoints?: ReadonlySet<number>;
 }
 
 export interface FindingIssue {
@@ -56,6 +81,8 @@ export interface FormIssues {
   timbers: Record<string, string>;
   works: Record<string, WorkIssue>;
   ag: Record<string, AgIssue>;
+  /** ช่องเปลี่ยนไม้ไม่ทราบจุดที่ผิด (ไม่มี = ถูก/ไม่มีช่อง) */
+  timberUnknown?: { ig?: string; ic?: string };
   /** คำเตือนที่ไม่บล็อกการบันทึก */
   warnings: string[];
   /** ช่องหัวฟอร์มที่ผิด (ไว้ใส่กรอบแดง) */
@@ -129,51 +156,72 @@ export function validateForm(form: FormState, ctx: ValidationContext): FormIssue
     for (const e of ctx.plan?.errors ?? ["ยังไม่ได้ระบุจำนวนสถานี"]) add(e, "setup");
   }
 
-  const index: NumberIndex = ctx.needsSetup && ctx.plan ? ctx.plan.index : inUseIndex(ctx.stations);
+  // กล่อง AG ยังใช้เลขกล่อง (ต่อชนิด) · IG/IC ใช้เลขจุดตามการ์ดงาน (ดัชนี "ก่อนการเข้านี้")
   const baseline: NumberIndex =
     ctx.needsSetup && ctx.plan ? ctx.plan.index : baselineIndex(ctx.stations, ctx.savedWorks);
+  const pm: PointModel = ctx.points ?? fallbackPointModel(ctx);
+  const total = pm.total;
+  const list = (xs: number[]) => xs.slice(0, 8).join(", ");
 
-  // ---------- งานซ่อม / ฝังเพิ่ม (ตรวจก่อน เพราะผลตรวจต้องรู้ว่าเลขไหนหาย/ฝังใหม่) ----------
-  const removedNos: Record<"IG" | "IC" | "AG", Set<number>> = { IG: new Set(), IC: new Set(), AG: new Set() };
-  const addedNos: Record<"IG" | "IC" | "AG", Set<number>> = { IG: new Set(), IC: new Set(), AG: new Set() };
+  // ---------- งานซ่อม / ฝังเพิ่ม (ตรวจก่อน เพราะผลตรวจต้องรู้ว่าเลขไหนหาย) ----------
+  const removedAg = new Set<number>();
+  const removedPts = new Set<number>();
   for (const w of form.works) {
+    if (w.saved?.locked || w.kind !== "lost" && w.kind !== "withdrawn") continue;
     const nums = workNumbers(w.noText);
     if (!nums) continue;
-    const bucket = w.kind === "lost" || w.kind === "withdrawn" ? removedNos : w.kind === "added" ? addedNos : null;
-    if (bucket) for (const n of nums) bucket[w.type].add(n);
+    for (const n of nums) (w.type === "AG" ? removedAg : removedPts).add(n);
   }
+
+  /** เลขจุดที่ลงผล/งานซ่อมได้: 1..รวม และสถานียังใช้งาน (ผลเดิมของการเข้านี้แก้ได้แม้สถานีไม่ใช้งานแล้ว) */
+  const pointProblem = (p: number, allowSaved: boolean): string | null => {
+    if (p > total) return `เลขจุดเกินจำนวนจุดบนการ์ด (มี ${total} จุด)`;
+    if (!pm.inUse.has(p) && !(allowSaved && ctx.savedCheckPoints?.has(p))) return "จุดนี้ไม่ได้ใช้งานแล้ว (หาย/ถอนออก)";
+    return null;
+  };
 
   let worksBad = 0;
   const seen: Record<string, Set<number>> = {};
   for (const w of form.works) {
     const issue: WorkIssue = {};
-    const parsed = parseStationNumbers(w.noText);
-    if (w.noText.trim() === "") issue.no = "พิมพ์เลขสถานี";
-    else if (!parsed.ok) issue.no = parsed.error;
-    else if (parsed.numbers.length === 0) issue.no = "พิมพ์เลขสถานี";
-    else {
-      const isAdd = w.kind === "added";
-      const clash: number[] = [];
-      const missingNos: number[] = [];
-      for (const n of parsed.numbers) {
-        if (isAdd) {
-          // ฝังใหม่ใช้เลขเดิมของสถานีที่หาย/ถอนได้ (2.20) แต่ห้ามชนสถานีที่ยังใช้งาน
-          const stillUsed = baseline[w.type].has(n) && !removedNos[w.type].has(n);
-          if (stillUsed) clash.push(n);
-        } else if (!baseline[w.type].has(n)) {
-          missingNos.push(n);
+    const isPoint = w.type !== "AG";
+    if (w.saved?.locked || (isPoint && w.kind === "added" && unchangedSaved(w))) {
+      // งานเดิมที่ไม่ได้แก้ — ส่งเลขเดิม ฐานข้อมูลตรวจเอง
+    } else if (isPoint && w.kind === "added") {
+      // ฝังเพิ่ม IG/IC: กรอกแค่จำนวน ระบบให้เลขจุดต่อท้าย (N+1) เอง
+      if (parseAddedCount(w.noText) === null) issue.no = `พิมพ์จำนวนสถานีที่ฝังเพิ่ม (1–${MAX_ADDED_PER_ROW})`;
+    } else {
+      const parsed = parseStationNumbers(w.noText);
+      const word = isPoint ? "เลขจุด" : "เลขสถานี";
+      if (w.noText.trim() === "") issue.no = `พิมพ์${word}`;
+      else if (!parsed.ok) issue.no = parsed.error;
+      else if (parsed.numbers.length === 0) issue.no = `พิมพ์${word}`;
+      else {
+        const isAdd = w.kind === "added";
+        const clash: number[] = [];
+        const missingNos: number[] = [];
+        let pointMsg: string | null = null;
+        for (const n of parsed.numbers) {
+          if (!isPoint) {
+            if (isAdd) {
+              // ฝังใหม่ใช้เลขเดิมของกล่องที่ถอดได้ (2.20) แต่ห้ามชนกล่องที่ยังใช้งาน
+              if (baseline.AG.has(n) && !removedAg.has(n)) clash.push(n);
+            } else if (!baseline.AG.has(n)) missingNos.push(n);
+          } else if (!pointMsg) {
+            const b = pointProblem(n, false);
+            if (b) pointMsg = `จุด ${n}: ${b}`;
+          }
         }
+        if (clash.length) issue.no = `ซ้ำกับสถานีที่ใช้งานอยู่: ${list(clash)}`;
+        if (missingNos.length) issue.no = `ไม่พบสถานี ${w.type} เลขนี้ที่ใช้งานอยู่: ${list(missingNos)}`;
+        if (pointMsg) issue.no = pointMsg;
+        // เลขซ้ำระหว่างแถว (IG/IC: เลขจุดไม่ซ้ำข้ามชนิด · AG: ต่อชนิด) เช่น หายซ้ำ 2 แถว
+        const group = w.kind === "added" ? "add" : w.kind === "lost" || w.kind === "withdrawn" ? "rm" : w.kind;
+        const set = (seen[`${isPoint ? "PT" : "AG"}:${group}`] ??= new Set());
+        const dup = parsed.numbers.filter((n) => set.has(n));
+        if (dup.length && !issue.no) issue.no = `เลขซ้ำกับแถวอื่น: ${list(dup)}`;
+        parsed.numbers.forEach((n) => set.add(n));
       }
-      if (clash.length) issue.no = `ซ้ำกับสถานีที่ใช้งานอยู่: ${clash.slice(0, 8).join(", ")}`;
-      if (missingNos.length) {
-        issue.no = `ไม่พบสถานี ${w.type} เลขนี้ที่ใช้งานอยู่: ${missingNos.slice(0, 8).join(", ")}`;
-      }
-      // เลขซ้ำระหว่างแถวชนิดเดียวกัน (เช่น หายซ้ำ 2 แถว / ฝังใหม่เลขเดียวกัน 2 แถว)
-      const bucketKey = `${w.type}:${w.kind === "added" ? "add" : w.kind === "lost" || w.kind === "withdrawn" ? "rm" : w.kind}`;
-      const set = (seen[bucketKey] ??= new Set());
-      const dup = parsed.numbers.filter((n) => set.has(n));
-      if (dup.length && !issue.no) issue.no = `เลขซ้ำกับแถวอื่น: ${dup.slice(0, 8).join(", ")}`;
-      parsed.numbers.forEach((n) => set.add(n));
     }
     if ((w.kind === "lost" || w.kind === "other") && w.detail.trim() === "") {
       issue.detail = w.kind === "lost" ? "ระบุรายละเอียด เช่น อุปกรณ์ไม่พอซ่อมรอบนี้" : "ระบุว่าเกิดอะไรขึ้น";
@@ -185,27 +233,33 @@ export function validateForm(form: FormState, ctx: ValidationContext): FormIssue
   }
   if (worksBad) add(`งานซ่อม/ฝังเพิ่ม: ${worksBad} แถวยังไม่ครบ/ไม่ถูกต้อง`, "works");
 
-  // ---------- พบปลวก ----------
-  const blocked = (type: "IG" | "IC", n: number): string | null => {
-    if (removedNos[type].has(n)) return "สถานีนี้ถูกบันทึกว่าหาย/ถอนออกในฟอร์มเดียวกัน — ลงผลตรวจไม่ได้";
-    if (addedNos[type].has(n)) return "สถานีที่ฝังใหม่ในการเข้านี้ตรวจรอบหน้า (ลงผลตรวจเลยไม่ได้)";
-    if (!index[type].has(n) && !ctx.savedCheckKeys?.has(`${type}-${n}`)) {
-      return `ไม่พบสถานี ${type}-${n} ที่ใช้งานอยู่`;
-    }
+  // ---------- พบปลวก (เลขจุดตามการ์ดงาน) ----------
+  const blocked = (p: number): string | null => {
+    if (removedPts.has(p)) return "จุดนี้ถูกบันทึกว่าหาย/ถอนออกในฟอร์มเดียวกัน — ลงผลตรวจไม่ได้";
+    return pointProblem(p, true);
+  };
+  /** ชนิดของแต่ละจุดในฟอร์มนี้ (พบปลวก + เปลี่ยนไม้ของจุดเดียวกันรวมเป็นผลตรวจแถวเดียว ชนิดต้องตรงกัน) */
+  const formType = new Map<number, PointType>();
+  const conflictOf = (p: number, type: PointType): string | null => {
+    const prev = formType.get(p);
+    if (prev && prev !== type) return `จุด ${p} กรอกเป็นทั้ง ${prev} และ ${type} ในฟอร์มนี้ — แก้ให้เป็นชนิดเดียวกัน`;
+    formType.set(p, type);
     return null;
   };
 
   let findingsBad = 0;
-  const seenFinding = new Set<string>();
+  const seenFinding = new Set<number>();
   for (const f of form.findings) {
     const issue: FindingIssue = {};
-    const n = parseSingleNumber(f.noText);
-    if (n === null) issue.no = "พิมพ์เลขสถานี (ตัวเลขเดียว)";
-    else {
-      const b = blocked(f.type, n);
-      if (b) issue.no = b;
-      else if (seenFinding.has(`${f.type}-${n}`)) issue.no = "สถานีนี้อยู่ในรายการแล้ว";
-      seenFinding.add(`${f.type}-${n}`);
+    if (!f.legacyStationId) {
+      const n = parseSingleNumber(f.noText);
+      if (n === null) issue.no = "พิมพ์เลขจุดตามการ์ดงาน (ตัวเลขเดียว)";
+      else {
+        const b = blocked(n) ?? conflictOf(n, f.type);
+        if (b) issue.no = b;
+        else if (seenFinding.has(n)) issue.no = "จุดนี้อยู่ในรายการแล้ว";
+        seenFinding.add(n);
+      }
     }
     if (f.group === "") issue.group = "เลือกชนิดปลวก";
     else if (f.group === "subterranean") {
@@ -223,18 +277,19 @@ export function validateForm(form: FormState, ctx: ValidationContext): FormIssue
   }
   if (findingsBad) add(`พบปลวก: ${findingsBad} แถวยังไม่ครบ/ไม่ถูกต้อง`, "findings");
 
-  // ---------- เปลี่ยนไม้ ----------
+  // ---------- เปลี่ยนไม้ (เลขจุดตามการ์ดงาน) ----------
   let timbersBad = 0;
   for (const t of form.timbers) {
+    if (t.legacyStationIds) continue; // ผลเดิมที่แปลงเป็นเลขจุดไม่ได้ — ส่งตาม station_id
     const parsed = parseStationNumbers(t.noText);
     let msg: string | undefined;
-    if (t.noText.trim() === "" || (parsed.ok && parsed.numbers.length === 0)) msg = "พิมพ์เลขสถานี";
+    if (t.noText.trim() === "" || (parsed.ok && parsed.numbers.length === 0)) msg = "พิมพ์เลขจุดตามการ์ดงาน";
     else if (!parsed.ok) msg = parsed.error;
     else {
       for (const n of parsed.numbers) {
-        const b = blocked(t.type, n);
+        const b = blocked(n) ?? conflictOf(n, t.type);
         if (b) {
-          msg = `${t.type}-${n}: ${b}`;
+          msg = `จุด ${n}: ${b}`;
           break;
         }
       }
@@ -245,6 +300,19 @@ export function validateForm(form: FormState, ctx: ValidationContext): FormIssue
     }
   }
   if (timbersBad) add(`เปลี่ยนไม้: ${timbersBad} แถวยังไม่ครบ/ไม่ถูกต้อง`, "timbers");
+
+  // ---------- เปลี่ยนไม้ไม่ทราบจุด (มีเฉพาะฟอร์มที่มีช่องนี้) ----------
+  const unknownIssue: { ig?: string; ic?: string } = {};
+  if (form.timberUnknownIg !== undefined && parseTimberUnknown(form.timberUnknownIg) === null) {
+    unknownIssue.ig = `จำนวนเต็ม 0–${TIMBER_UNKNOWN_MAX}`;
+  }
+  if (form.timberUnknownIc !== undefined && parseTimberUnknown(form.timberUnknownIc) === null) {
+    unknownIssue.ic = `จำนวนเต็ม 0–${TIMBER_UNKNOWN_MAX}`;
+  }
+  if (unknownIssue.ig || unknownIssue.ic) {
+    out.timberUnknown = unknownIssue;
+    add(`เปลี่ยนไม้ไม่ทราบจุด: ต้องเป็นจำนวนเต็ม 0–${TIMBER_UNKNOWN_MAX}`, "timbers");
+  }
 
   // ---------- กล่อง AG (กันลืมกล่อง D10) ----------
   const agMissingNos: number[] = [];

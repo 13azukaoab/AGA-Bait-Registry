@@ -20,6 +20,7 @@ import { TIER_RULE_COLUMNS, contractTierForMonth, toTierRules, type TierRuleRow 
 import type { UserRole } from "@/lib/db/types";
 
 import { effectiveContractStatus } from "@/components/todo/contractEnd";
+import { pointLabel, unboundLabel } from "@/components/service/pointText";
 
 import { changedFieldNames } from "./logic";
 import type {
@@ -143,8 +144,13 @@ export function toContractRow(c: ContractDb, rules: TierRule[], today: string = 
   };
 }
 
-/** รหัสสถานีที่แสดง: ใช้ code ในฐานข้อมูลถ้ามี ไม่งั้น ชนิด-เลข */
-export function stationCodeOf(type: StationType, no: number | null, code: string | null): string {
+/**
+ * รหัสสถานีที่แสดง
+ *   * IG/IC: เลขจุดตามการ์ดงาน "จุด 4 (IG)" · ไม่มีเลขจุด = "IG ยังไม่ระบุจุด" (station_no / code เดิม = เลขภายใน ไม่แสดง)
+ *   * AG: ใช้ code ในฐานข้อมูลถ้ามี ไม่งั้น ชนิด-เลข (AG-4)
+ */
+export function stationCodeOf(type: StationType, no: number | null, code: string | null, pointNo: number | null = null): string {
+  if (type === "IG" || type === "IC") return pointNo !== null ? pointLabel(pointNo, type) : unboundLabel(type);
   if (code && code.trim()) return code;
   return no !== null ? `${type}-${no}` : type;
 }
@@ -224,10 +230,11 @@ export async function loadCustomerDetail(
       collected_at: string | null;
       not_collected_on: string | null;
       not_collected_reason: string | null;
+      point_no: number | null;
     }>((from, to) =>
       supabase
         .from("stations")
-        .select("id, contract_id, type, station_no, code, point_label, installed_at, status, removed_at, collected_at, not_collected_on, not_collected_reason")
+        .select("id, contract_id, type, station_no, code, point_label, installed_at, status, removed_at, collected_at, not_collected_on, not_collected_reason, point_no")
         .in("contract_id", contractIds)
         .order("id")
         .range(from, to),
@@ -247,7 +254,8 @@ export async function loadCustomerDetail(
         contractId: s.contract_id,
         type: s.type,
         no: s.station_no,
-        code: stationCodeOf(s.type, s.station_no, s.code),
+        code: stationCodeOf(s.type, s.station_no, s.code, s.point_no ?? null),
+        pointNo: s.point_no ?? null,
         pointLabel: s.point_label,
         installedAt: s.installed_at,
         status: s.status,
@@ -375,7 +383,7 @@ export async function loadCustomerDetail(
         .from("missed_service_resolutions")
         .select("contract_id, missed_month, kind, reason, evidence_path, decided_by, decided_at")
         .in("contract_id", contractIds),
-      supabase.from("v_contract_monthly_timber").select("contract_id, month, ig_station_nos, ic_station_nos").in("contract_id", contractIds).order("month"),
+      supabase.from("v_contract_monthly_timber").select("contract_id, month, ig_point_nos, ic_point_nos, unknown_ig_points, unknown_ic_points").in("contract_id", contractIds).order("month"),
     ]);
     for (const r of [fRes, rRes, tRes]) if (r.error) return fail(dbErr(r.error));
     for (const f of (fRes.data ?? []) as {
@@ -426,8 +434,23 @@ export async function loadCustomerDetail(
         decidedAt: r.decided_at,
       });
     }
-    for (const t of (tRes.data ?? []) as { contract_id: string; month: string; ig_station_nos: number[] | null; ic_station_nos: number[] | null }[]) {
-      timber.push({ contractId: t.contract_id, month: t.month, igNos: t.ig_station_nos ?? [], icNos: t.ic_station_nos ?? [] });
+    // เลขจุดตามการ์ดงาน (*_point_nos) — ig_station_nos/ic_station_nos เดิมเป็นเลขภายใน ไม่ใช้แสดงแล้ว (contract 2026-12-09 §5)
+    for (const t of (tRes.data ?? []) as {
+      contract_id: string;
+      month: string;
+      ig_point_nos: number[] | null;
+      ic_point_nos: number[] | null;
+      unknown_ig_points: number | null;
+      unknown_ic_points: number | null;
+    }[]) {
+      timber.push({
+        contractId: t.contract_id,
+        month: t.month,
+        igNos: t.ig_point_nos ?? [],
+        icNos: t.ic_point_nos ?? [],
+        unknownIg: t.unknown_ig_points ?? 0,
+        unknownIc: t.unknown_ic_points ?? 0,
+      });
     }
   }
 

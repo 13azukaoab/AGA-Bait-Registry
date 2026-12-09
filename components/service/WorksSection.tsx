@@ -3,11 +3,12 @@
 /**
  * WorksSection — หมวด "งานซ่อม / ฝังเพิ่ม" (หมวดเดียว 2 กลุ่ม — ฝังเพิ่มไม่ใช่งานซ่อม · SPEC v1.8 §8.1)
  *
- *   * งานซ่อม: เปลี่ยนฝาสถานี · สถานีหาย · ถอนสถานีออก · อื่นๆ — IG/IC + เลขสถานีเดิม หลายเลข/ช่วงในแถวเดียว
+ *   * IG/IC ใช้ "เลขจุดตามการ์ดงานระบบเหยื่อ" (นับต่อกันทุกชนิด 1..รวม · แบบง่าย 9 ธ.ค. 2026) — ไม่ใช่เลขต่อชนิด
+ *       - งานเดิมที่แปลงเป็นเลขจุดไม่ได้ (สถานีไม่มีเลขจุด) = แถวล็อก แสดง "IG ยังไม่ระบุจุด" แก้ได้แค่รายละเอียด/ลบ
+ *   * งานซ่อม: เปลี่ยนฝาสถานี · สถานีหาย · ถอนสถานีออก · อื่นๆ — IG/IC + เลขจุดเดิม หลายเลข/ช่วงในแถวเดียว
  *     ("3, 5, 8-12" = 7 สถานี · ระบบนับเอง) · "สถานีหาย" และ "อื่นๆ" ต้องระบุรายละเอียด ·
  *     หาย/ถอนออก หักจากจำนวนที่ใช้งาน (เปลี่ยนสถานะ ไม่ลบแถว)
- *   * ฝังเพิ่ม: ฝังสถานีใหม่ IG/IC — พิมพ์เลขที่ฝัง · ใช้เลขเดิมของสถานีที่หาย/ถอนได้ (DECISIONS 2.20)
- *     แต่ห้ามชนสถานีที่ยังใช้งาน · ไม่บังคับเลขต่อเนื่อง
+ *   * ฝังเพิ่ม: ฝังสถานีใหม่ IG/IC — กรอกแค่ "จำนวน" ระบบให้เลขจุดต่อท้าย (N+1) เอง
  *   * สรุปสดก่อนบันทึก: "จำนวนสถานีลูกค้า (หลังบันทึก): IG 80 → 85"
  *   * กล่อง AG ใหม่ (S) อยู่ในหมวดกล่อง AG (ใช้ข้อมูลชุดเดียวกัน kind = added, type = AG)
  */
@@ -16,6 +17,8 @@ import { cx } from "@/components/ui/cx";
 import { parseStationNumbers } from "@/lib/service/stationNumbers";
 
 import { newId } from "./formState";
+import type { PointModel } from "./pointIndex";
+import { parseAddedCount, unboundLabel } from "./pointText";
 import { ERROR_TEXT, HINT, INPUT, INVALID, SECTION, SECTION_TITLE, STATION_TYPE_TAG } from "./styles";
 import type { NumberIndex } from "./stationIndex";
 import type { FormState, WorkKind, WorkRow } from "./types";
@@ -34,17 +37,25 @@ export function worksDelta(works: readonly WorkRow[]): { IG: number; IC: number 
   const d = { IG: 0, IC: 0 };
   for (const w of works) {
     if (w.type === "AG") continue;
-    const p = parseStationNumbers(w.noText);
-    if (!p.ok) continue;
-    if (w.kind === "added") d[w.type] += p.numbers.length;
-    else if (w.kind === "lost" || w.kind === "withdrawn") d[w.type] -= p.numbers.length;
+    const n = workRowCount(w);
+    if (w.kind === "added") d[w.type] += n;
+    else if (w.kind === "lost" || w.kind === "withdrawn") d[w.type] -= n;
   }
   return d;
+}
+
+/** จำนวนสถานีของแถว (แถวล็อก = จำนวนสถานีเดิม · ฝังเพิ่ม IG/IC = จำนวนที่กรอก) */
+export function workRowCount(w: WorkRow): number {
+  if (w.saved?.locked) return w.saved.stationNos.length;
+  if (w.type !== "AG" && w.kind === "added") return parseAddedCount(w.noText) ?? 0;
+  const p = parseStationNumbers(w.noText);
+  return p.ok ? p.numbers.length : 0;
 }
 
 export function WorksSection({
   form,
   baseline,
+  points,
   issues,
   showIssues,
   onChange,
@@ -52,6 +63,8 @@ export function WorksSection({
   form: FormState;
   /** ชุดเลขสถานีที่ใช้งานก่อนการเข้านี้ (ไว้แสดงสรุปจำนวน) */
   baseline: NumberIndex;
+  /** ดัชนีเลขจุดตามการ์ดงาน ก่อนการเข้านี้ (แสดงจำนวนจุดบนการ์ด) */
+  points: PointModel;
   issues: FormIssues;
   showIssues: boolean;
   onChange: (patch: Partial<FormState>) => void;
@@ -59,6 +72,9 @@ export function WorksSection({
   const rows = form.works.filter((w) => w.type !== "AG");
   const update = (id: string, patch: Partial<WorkRow>) =>
     onChange({ works: form.works.map((w) => (w.id === id ? { ...w, ...patch } : w)) });
+  /** สลับระหว่าง "ฝังสถานีใหม่" (กรอกจำนวน) กับงานซ่อม (กรอกเลขจุด) → ล้างช่องเลข กันความหมายสลับกัน */
+  const changeKind = (w: WorkRow, kind: WorkKind) =>
+    update(w.id, (kind === "added") !== (w.kind === "added") ? { kind, noText: "" } : { kind });
   const delta = worksDelta(form.works);
   const changed = delta.IG !== 0 || delta.IC !== 0;
 
@@ -82,16 +98,16 @@ export function WorksSection({
         )}
       </div>
       <p className={HINT}>
-        <b>ฝังสถานีใหม่</b> พิมพ์เลขสถานีใหม่ที่ฝัง (เช่น <b>81-85</b> หรือ <b>81, 82, 90</b>) · ฝังแทนสถานีที่หาย/ถอนออกใช้เลขเดิมได้ ·{" "}
-        <b>สถานีหาย / ถอนออก</b> ใส่เลขเดิมหลายเลขในแถวเดียว (<b>3, 5, 8-12</b> = 7 สถานี) ระบบหักออกจากจำนวนที่ใช้งาน ·
+        ใช้<b>เลขจุดตามการ์ดงาน</b> (การ์ดนี้มี {points.total} จุด) · <b>ฝังสถานีใหม่</b> กรอกแค่จำนวน ระบบให้เลขจุดต่อท้าย (จุด{" "}
+        {points.total + 1} เป็นต้นไป) · <b>สถานีหาย / ถอนออก</b> ใส่เลขจุดหลายเลขในแถวเดียว (<b>3, 5, 8-12</b> = 7 จุด) ระบบหักออกจากจำนวนที่ใช้งาน ·
         “สถานีหาย” และ “อื่นๆ” ต้องระบุรายละเอียด
       </p>
 
       <div className="mt-2.5 flex flex-col gap-2.5">
         {rows.map((w) => {
           const issue = (showIssues ? issues.works[w.id] : undefined) ?? {};
-          const parsed = parseStationNumbers(w.noText);
-          const n = parsed.ok ? parsed.numbers.length : 0;
+          const n = workRowCount(w);
+          const locked = w.saved?.locked === true;
           const needsDetail = w.kind === "lost" || w.kind === "other";
           return (
             <div key={w.id} className="rounded-lg border border-border bg-surface-2 p-2.5">
@@ -99,7 +115,8 @@ export function WorksSection({
                 <select
                   aria-label="ประเภทงาน"
                   value={w.kind}
-                  onChange={(e) => update(w.id, { kind: e.target.value as WorkKind })}
+                  onChange={(e) => changeKind(w, e.target.value as WorkKind)}
+                  disabled={locked}
                   className={cx(INPUT, "w-[190px]")}
                 >
                   <optgroup label="งานซ่อม">
@@ -113,26 +130,36 @@ export function WorksSection({
                     <option value="added">{KIND_LABEL.added}</option>
                   </optgroup>
                 </select>
-                <select
-                  aria-label="ชนิดสถานี"
-                  value={w.type}
-                  onChange={(e) => update(w.id, { type: e.target.value as "IG" | "IC" })}
-                  className={cx(INPUT, "w-[70px]")}
-                >
-                  <option>IG</option>
-                  <option>IC</option>
-                </select>
-                <input
-                  aria-label="เลขสถานี (หลายเลขคั่นด้วยจุลภาค หรือช่วงด้วยขีด)"
-                  placeholder={w.kind === "added" ? "เช่น 81-85 (เลขสถานีใหม่)" : "เช่น 3, 5, 8-12"}
-                  value={w.noText}
-                  onChange={(e) => update(w.id, { noText: e.target.value })}
-                  className={cx(INPUT, "num w-[210px]", issue.no && INVALID)}
-                  aria-invalid={issue.no ? true : undefined}
-                />
-                <span className="self-center text-[12.5px] text-fg-muted num">
-                  {n} สถานี <span className={STATION_TYPE_TAG}>อัตโนมัติ</span>
-                </span>
+                {locked ? (
+                  <span className="self-center text-[13px] text-fg-muted" title="งานเดิมที่บันทึกก่อนใช้เลขจุดตามการ์ดงาน">
+                    {unboundLabel(w.type as "IG" | "IC")} {n} สถานี <span className={STATION_TYPE_TAG}>งานเดิม</span>
+                  </span>
+                ) : (
+                  <>
+                    <select
+                      aria-label="ชนิดสถานี"
+                      value={w.type}
+                      onChange={(e) => update(w.id, { type: e.target.value as "IG" | "IC" })}
+                      className={cx(INPUT, "w-[70px]")}
+                    >
+                      <option>IG</option>
+                      <option>IC</option>
+                    </select>
+                    <input
+                      aria-label={w.kind === "added" ? "จำนวนสถานีที่ฝังเพิ่ม" : "เลขจุดตามการ์ดงาน (หลายเลขคั่นด้วยจุลภาค หรือช่วงด้วยขีด)"}
+                      inputMode={w.kind === "added" ? "numeric" : undefined}
+                      placeholder={w.kind === "added" ? "จำนวน เช่น 2" : "เช่น 3, 5, 8-12"}
+                      value={w.noText}
+                      onChange={(e) => update(w.id, { noText: e.target.value })}
+                      className={cx(INPUT, "num w-[210px]", issue.no && INVALID)}
+                      aria-invalid={issue.no ? true : undefined}
+                    />
+                    <span className="self-center text-[12.5px] text-fg-muted num">
+                      {w.kind === "added" ? `${n} สถานีใหม่ (ระบบให้เลขจุดเอง)` : `${n} จุด`}{" "}
+                      <span className={STATION_TYPE_TAG}>อัตโนมัติ</span>
+                    </span>
+                  </>
+                )}
                 <Button
                   variant="danger"
                   size="sm"

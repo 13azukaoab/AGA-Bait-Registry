@@ -4,7 +4,8 @@
  * Logic summary:
  *   * `initialize_contract_stations(p_contract_id, p_ig_nos, p_ic_nos, p_transfer_station_ids)` — ครั้งเดียวต่อสัญญา
  *       ตอบ SV007 (ตั้งไปแล้ว — เช่น กดซ้ำหลังบันทึกผลไม่สำเร็จ) ถือว่าผ่าน แล้วให้ผู้เรียกโหลดสถานีใหม่ต่อ
- *   * `save_service_visit(p jsonb)` — 1 การเรียก = 1 transaction (สร้าง/แก้การเข้า · ทีม · ผลตรวจ · งานซ่อม)
+ *   * `save_service_visit(p jsonb)` — 1 การเรียก = 1 transaction (สร้าง/แก้การเข้า · ทีม · ผลตรวจ · งานซ่อม) — หน้า /bait
+ *   * `save_service_visit_points(p jsonb)` — หน้า /service (เลขจุดตามการ์ดงาน · ⏳ รอ contract ใหม่)
  *   * `delete_service_visit(p_visit_id)` — ย้อนผลงานซ่อมแล้วลบการเข้า
  *   * ทุกฟังก์ชันคืน `{ ok: true } | { ok: false, error: ServiceError }` (แปลเป็นไทยแล้ว · บั๊กหน้าจอ console.error ดิบ)
  */
@@ -13,6 +14,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { SavePayload } from "./buildPayload";
 import { buildMakeupPayload } from "./makeup";
 import { describeServiceError, type DbErrorLike, type ServiceError } from "./errors";
+import type { PointSavePayload } from "./pointPayload";
 import type { InitPlan } from "./setup";
 
 export type RpcResult = { ok: true; alreadyDone?: boolean } | { ok: false; error: ServiceError };
@@ -42,6 +44,19 @@ export async function initializeStations(
 export async function saveServiceVisit(supabase: SupabaseClient, payload: SavePayload): Promise<RpcResult> {
   const { error } = await supabase.rpc("save_service_visit", { p: payload });
   return error ? fail(error) : { ok: true };
+}
+
+/**
+ * หน้า /service: `save_service_visit_points(p jsonb)` — เลขจุดตามการ์ดงาน (แบบง่าย · ไม่มี warnings/bound)
+ * ⏳ รอ data contract ใหม่ของ BE: รูปแบบ payload อยู่ที่ pointPayload.ts · ผลคืนยังไม่ได้ใช้
+ * types ของ Supabase ยังไม่มี RPC นี้ → เรียกด้วยชื่อ string (client ไม่ผูก schema อยู่แล้ว)
+ */
+export async function saveServiceVisitPoints(supabase: SupabaseClient, payload: PointSavePayload): Promise<RpcResult> {
+  const { error } = await supabase.rpc("save_service_visit_points", { p: payload });
+  if (!error) return { ok: true };
+  const described = describeServiceError(error);
+  if (described.isBug) console.error("[service] points RPC error code", error.code ?? "unknown");
+  return { ok: false, error: described };
 }
 
 /**
