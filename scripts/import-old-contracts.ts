@@ -354,6 +354,8 @@ async function runNoPair(): Promise<void> {
     const r = res.status === "applied" ? res.result : res.dry;
     report.result = { mode: r.dryRun ? "dry-run" : "apply", planned: r.planned, written: r.written, teamDrops: r.teamDrops };
     Object.assign(log, { status: res.status, result: report.result, contractIds: r.contractIds, createdCustomerIds: r.createdCustomerIds, reusedCustomerIds: r.reusedCustomerIds });
+    // uuid (ไม่ใช่ข้อมูลส่วนบุคคล) — rollback-registry-import.ts --created-customers อ่านจากไฟล์นี้ได้ (ลบเฉพาะลูกค้าที่รอบนี้สร้าง)
+    if (res.status === "applied") Object.assign(report, { batch, createdCustomerIds: r.createdCustomerIds, reusedCustomerIds: r.reusedCustomerIds });
     if (res.status === "applied") {
       const v = await verifyOldBatch(ctx.client, plan, batch);
       report.verify = v;

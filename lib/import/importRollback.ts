@@ -25,6 +25,8 @@
  *     - ตรวจหลังลบ: ลูกค้าที่ไม่ใช่ลูกค้าใช้ร่วม = 0 · ลูกค้าใช้ร่วมยังอยู่ครบ
  *     - keepAppSharedCustomers (batch old-… สัญญาเก่า 66): สัญญาในแอปบนลูกค้าของ batch ก็เป็นลูกค้าใช้ร่วม (ไม่หยุด)
  *       สัญญาต่อที่ผูกเข้า batch ยังเป็นด่านหยุด → ถอยการผูกก่อน (import-old-contracts.ts --unlink)
+ *     - createdCustomerIds (batch old-…-nopair): ลบเฉพาะลูกค้าที่รอบนั้นสร้าง · ลูกค้าเดิมที่ใช้ซ้ำเก็บไว้เสมอ
+ *       (ซ้อม 9 ธ.ค.: ลูกค้าเดิมที่ยังไม่มีสัญญาอื่นถูกนับเป็นของ batch แล้วถูกลบ → ต้องใช้รายการจาก log)
  *
  * Logic summary — legacy (monthly_branch_snapshots source='legacy' เดือน 2025-01 … 2026-09 · แผน 5.2):
  *   planLegacyRollback นับแถว legacy / จำนวนเดือน / แถว source อื่นในช่วง (ไม่ลบ · ไม่แตะ)
@@ -111,6 +113,12 @@ export interface RegistryRollbackOptions {
    * (ไม่ใช่ด่านหยุด) — สัญญาเก่านำเข้าไปอยู่ใต้ลูกค้าของ Renew ที่คีย์ในแอป · ลบเฉพาะสัญญาของ batch · ค่าเริ่มต้น false = เดิม
    */
   keepAppSharedCustomers?: boolean;
+  /**
+   * (batch old-…-nopair · สัญญาเก่า 66 แบบไม่จับคู่) รายการลูกค้าที่ "รอบนำเข้านี้สร้าง" (createdCustomerIds จาก log/รายงานของ
+   * import-old-contracts.ts) — ลูกค้าของ batch ที่ไม่อยู่ในรายการ = ลูกค้าเดิมที่ใช้ซ้ำ → เก็บ (ไม่ลบ) แม้ไม่มีสัญญาอื่นเหลือ
+   * (ลูกค้าเดิมที่ยังไม่มีสัญญาใดในระบบ ดูจากสัญญาอย่างเดียวแยกไม่ออก) · ไม่ส่ง = พฤติกรรมเดิม
+   */
+  createdCustomerIds?: ReadonlySet<string>;
 }
 
 export interface RegistryRollbackPlan {
@@ -157,6 +165,7 @@ async function buildPlan(client: SupabaseClient, batch: string, opts: RegistryRo
     for (const r of imported) shared.add(String(r.customer_id));
     otherContractsOnCustomers = others.length - imported.length; // เหลือเฉพาะสัญญาเปิดในแอป = ด่านหยุด (keepAppShared = 0)
   }
+  if (opts.createdCustomerIds) for (const id of customerIds) if (!opts.createdCustomerIds.has(id)) shared.add(id);
   const renewals = await selectIn(client, "contracts", "id, import_batch", "renewed_from_contract_id", contractIds);
   const renewalsFromOutside = renewals.filter((r) => r.import_batch !== batch).length;
 

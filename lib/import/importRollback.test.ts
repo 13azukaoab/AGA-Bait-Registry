@@ -374,3 +374,32 @@ describe("โหมดสัญญาเก่า (keepAppSharedCustomers · bat
     expect(plan.blocked).toBe(true);
   });
 });
+
+describe("โหมดสัญญาเก่าแบบไม่จับคู่ (createdCustomerIds · batch old-…-nopair)", () => {
+  const NP = "old-TEST-nopair";
+  /** ลูกค้าเดิม cu-pre (ยังไม่มีสัญญาอื่น) ถูกใช้ซ้ำ + ลูกค้าที่รอบนี้สร้าง cu-new — ข้อมูลสมมติ */
+  function seedNp(): Db {
+    const db = seed(1);
+    db.customers!.push({ id: "cu-pre", branch_id: "b1" }, { id: "cu-new", branch_id: "b1" });
+    db.contracts!.push({ id: "ct-n1", customer_id: "cu-pre", import_batch: NP, renewed_from_contract_id: null });
+    db.contracts!.push({ id: "ct-n2", customer_id: "cu-new", import_batch: NP, renewed_from_contract_id: null });
+    return db;
+  }
+
+  it("ไม่ส่งรายการ: ลูกค้าเดิมที่ไม่มีสัญญาอื่นถูกนับเป็นของ batch (เหตุที่ต้องมีรายการ)", async () => {
+    const plan = await planRegistryRollback(fakeClient(seedNp()).client, NP, { keepSharedCustomers: true, keepAppSharedCustomers: true });
+    expect(plan).toMatchObject({ contracts: 2, customers: 2, sharedCustomers: 0 });
+  });
+
+  it("ส่งรายการลูกค้าที่สร้าง: ลบเฉพาะ cu-new · cu-pre อยู่ครบ", async () => {
+    const f = fakeClient(seedNp());
+    const opts = { keepSharedCustomers: true, keepAppSharedCustomers: true, createdCustomerIds: new Set(["cu-new"]) };
+    const plan = await planRegistryRollback(f.client, NP, opts);
+    expect(plan).toMatchObject({ contracts: 2, customers: 1, sharedCustomers: 1, blocked: false });
+    const res = await applyRegistryRollback(f.client, NP, 2, opts);
+    expect(res).toEqual({ deletedContracts: 2, deletedCustomers: 1, keptSharedCustomers: 1 });
+    expect(f.db.customers!.some((c) => c.id === "cu-pre")).toBe(true);
+    expect(f.db.customers!.some((c) => c.id === "cu-new")).toBe(false);
+    expect(f.db.contracts!.some((c) => c.import_batch === NP)).toBe(false);
+  });
+});
