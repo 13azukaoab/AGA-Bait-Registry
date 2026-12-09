@@ -4,7 +4,7 @@
 --   * ฝังเพิ่ม/หาย ด้วยเลขจุด · บันทึกซ้ำไม่เพิ่มสถานี · พังกลางทางย้อนการผูกจุด · สิทธิ์ · view วัสดุ/ไม้รายเดือน
 -- ข้อมูลสมมติทั้งหมด
 BEGIN;
-SELECT plan(57);
+SELECT plan(61);
 
 INSERT INTO auth.users (id, instance_id, aud, role, email) VALUES
   ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'host@test.local'),
@@ -198,6 +198,25 @@ SELECT is((SELECT type || ':' || point_no FROM stations
             WHERE contract_id = pg_temp.sid('d1') AND point_no = 4 AND status = 'active'), 'IC:4',
   'a new station may reuse the card number of a lost point');
 
+-- แก้การเข้าเก่าหลังเลขจุด 4 ถูกใช้ซ้ำ → ยังชี้สถานีเดิม (ประวัติไม่ย้าย)
+INSERT INTO _r SELECT 'v1c', public.save_service_visit_points(pg_temp.pl('f1', jsonb_build_object(
+  'point_checks', jsonb_build_array(
+    jsonb_build_object('point_no', 3, 'type', 'IG', 'termite_group', 'subterranean',
+                       'bait_added_g', 100, 'timber_replaced', true),
+    jsonb_build_object('point_no', 5, 'type', 'IG', 'timber_replaced', true),
+    jsonb_build_object('point_no', 4, 'type', 'IC', 'timber_replaced', true)))));
+SELECT ok(EXISTS (SELECT 1 FROM station_checks WHERE visit_id = pg_temp.sid('f1') AND station_id = pg_temp.sid('e1'))
+          AND NOT EXISTS (SELECT 1 FROM station_checks sc JOIN stations s ON s.id = sc.station_id
+                           WHERE sc.visit_id = pg_temp.sid('f1') AND s.point_no = 4 AND s.status = 'active'),
+  're-saving an old visit keeps its point-4 check on the original (now lost) station');
+SELECT lives_ok($$SELECT public.save_service_visit_points(pg_temp.pl('f4', jsonb_build_object('works', jsonb_build_array(
+    jsonb_build_object('id', pg_temp.sid('72'), 'kind', 'lost', 'station_type', 'IC', 'point_nos', '[4]'::jsonb,
+                       'detail', 'สมมติ แก้ข้อความ')))))$$,
+  're-saving the old lost work after point 4 was reused still works');
+SELECT ok(pg_temp.pt('e1') = 'IC:1:4:lost'
+          AND (SELECT count(*) FROM stations WHERE contract_id = pg_temp.sid('d1') AND point_no = 4 AND status = 'active') = 1,
+  'the lost station stays lost and the new point-4 station is untouched');
+
 -- แถวงานซ่อมเดียวมีจุดต่างชนิด
 SELECT throws_ok($$SELECT public.save_service_visit_points(pg_temp.pl('f6', jsonb_build_object('works', jsonb_build_array(
     jsonb_build_object('id', gen_random_uuid(), 'kind', 'cap_replaced', 'station_type', 'IG', 'point_nos', '[3,4]'::jsonb)))))$$,
@@ -228,6 +247,11 @@ SELECT throws_ok($$SELECT public.save_service_visit_points(pg_temp.pl('f6', '{"t
   '22023', NULL, 'negative unknown timber count → 22023');
 SELECT throws_ok($$SELECT public.save_service_visit_points(pg_temp.pl('f6', '{"point_checks":[{"point_no":2,"type":"AG"}]}'))$$,
   '22023', NULL, 'type AG in point_checks → 22023');
+
+-- บันทึกชดเชยผ่าน RPC เดียวกัน → ส่งต่อ save_makeup_service_visit (เดือนที่ไม่ใช่เดือนบริการที่ผ่านมา → MS001)
+SELECT throws_ok($$SELECT public.save_service_visit_points(pg_temp.pl('f6',
+    '{"makeup_for_month":"2030-01-01","point_checks":[{"point_no":2,"type":"IC"}]}'))$$,
+  'MS001', NULL, 'a makeup payload is routed to save_makeup_service_visit');
 
 -- RPC เดิมยังใช้ได้ (หน้าจอเก่า)
 SELECT lives_ok($$SELECT public.save_service_visit(pg_temp.pl('f8', jsonb_build_object('checks', jsonb_build_array(

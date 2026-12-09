@@ -11,13 +11,14 @@
 --   3. `station_works.point_nos` = เลขจุดที่ผู้ใช้กรอก (ไว้แสดงผล · station_nos เป็นเลขภายใน)
 --   4. RPC `save_service_visit_points(p jsonb)` (SECURITY INVOKER) — ห่อ `save_service_visit` เดิม **ไม่แทนที่**
 --      * แปลง point_checks / works.point_nos → station_id / station_nos ภายใต้ล็อกต่อสัญญาตัวเดียวกับ save_service_visit
---      * แปลงจุด (p, ชนิดที่กรอก T): ① สถานีใช้งานที่ผูก p แล้ว ② สถานีที่ผูก p และการเข้านี้อ้างอยู่ (แก้การเข้าเดิม)
+--      * แปลงจุด (p, ชนิดที่กรอก T): ① สถานีที่ผูก p และการเข้านี้อ้างอยู่ (แก้การเข้าเดิม) ② สถานีใช้งานที่ผูก p แล้ว
 --        ③ ผูก p แต่หาย/ถอนแล้ว → SV001 ④ p เกิน R → SP001 ⑤ ผูกกับสถานีว่างที่ไม่มีประวัติ ชนิด T ก่อน
 --        ไม่มี → ใช้อีกชนิดแล้วเปลี่ยนชนิดเป็น T (retyped) · ไม่เหลือ → SP002
 --      * ชนิดที่จำไว้ ≠ ที่กรอก → บันทึกตามที่จำไว้ + คืน warnings (ไม่บล็อก · ฟอร์ก 5)
 --      * ฝังเพิ่มด้วยเลขจุด: p ต้องเป็นเลขที่ว่างจริง (เลขของจุดที่หาย/ถอนที่ยังไม่มีใครใช้ หรือ > R) · ≤ R + จำนวนที่ฝังเพิ่ม
 --        ไม่งั้น SP003 / SP001 · ระบบจัด station_no ภายในเอง (max+1 ต่อชนิด) แล้วผูก point_no หลังบันทึก
 --      * ทุกอย่างใน transaction เดียว — พังที่ไหนย้อนทั้งก้อน (รวมการผูกจุด)
+--      * payload มี `makeup_for_month` → เรียก save_makeup_service_visit (บันทึกชดเชย) แทน · กติกาชดเชยเดิมทั้งหมด
 --   5. `contract_point_capacity(contract)` = R (จำนวนจุดบนการ์ด) — SECURITY INVOKER (RLS ของ stations)
 --   6. view `v_service_materials.timber_pcs` และ `v_contract_monthly_timber` รวมไม้ไม่ทราบจุด ·
 --      v_contract_monthly_timber เพิ่มช่องต่อท้าย ig_point_nos / ic_point_nos / unknown_ig_points / unknown_ic_points
@@ -168,17 +169,8 @@ BEGIN
       USING ERRCODE = 'SP001', DETAIL = p_capacity::text;
   END IF;
 
-  -- ① สถานีใช้งานที่ผูกเลขนี้แล้ว
-  SELECT s.id, s.type, s.station_no INTO v_id, v_type, v_no
-    FROM stations s
-   WHERE s.contract_id = p_contract_id AND s.point_no = p_point_no
-     AND s.status IN ('active', 'eliminated', 'pending_removal');
-  IF FOUND THEN
-    RETURN QUERY SELECT v_id, v_type, v_no, false, false;
-    RETURN;
-  END IF;
-
-  -- ② ผูกเลขนี้ และการเข้านี้อ้างอยู่ (แก้การเข้าเดิม: ผลตรวจเดิม / งานหาย-ถอนของการเข้านี้)
+  -- ① ผูกเลขนี้ และการเข้านี้อ้างอยู่ (แก้การเข้าเดิม: ผลตรวจเดิม / งานหาย-ถอนของการเข้านี้)
+  --    มาก่อน ② เสมอ: เลขของจุดที่หายถูกสถานีใหม่ใช้ซ้ำได้ (2.20) → แก้การเข้าเก่าต้องยังชี้สถานีเดิม ไม่ย้ายประวัติ
   SELECT s.id, s.type, s.station_no INTO v_id, v_type, v_no
     FROM stations s
    WHERE s.contract_id = p_contract_id AND s.point_no = p_point_no
@@ -187,6 +179,16 @@ BEGIN
                       WHERE sw.visit_id = p_visit_id AND coalesce(sw.effects -> 'prev', '{}'::jsonb) ? s.id::text))
    ORDER BY s.created_at DESC
    LIMIT 1;
+  IF FOUND THEN
+    RETURN QUERY SELECT v_id, v_type, v_no, false, false;
+    RETURN;
+  END IF;
+
+  -- ② สถานีใช้งานที่ผูกเลขนี้แล้ว
+  SELECT s.id, s.type, s.station_no INTO v_id, v_type, v_no
+    FROM stations s
+   WHERE s.contract_id = p_contract_id AND s.point_no = p_point_no
+     AND s.status IN ('active', 'eliminated', 'pending_removal');
   IF FOUND THEN
     RETURN QUERY SELECT v_id, v_type, v_no, false, false;
     RETURN;
@@ -487,11 +489,15 @@ BEGIN
                                                'points', to_jsonb(v_points));
   END LOOP;
 
-  -- ---------- ③ บันทึกด้วย RPC เดิม ----------
-  v_res := save_service_visit(
-    (p - 'point_checks' - 'timber_unknown')
-    || jsonb_build_object('checks', coalesce(p -> 'checks', '[]'::jsonb) || v_checks,
-                          'works', v_works));
+  -- ---------- ③ บันทึกด้วย RPC เดิม (มี makeup_for_month = บันทึกชดเชย → save_makeup_service_visit · M18 / 2.96) ----------
+  v_res := (p - 'point_checks' - 'timber_unknown')
+           || jsonb_build_object('checks', coalesce(p -> 'checks', '[]'::jsonb) || v_checks,
+                                 'works', v_works);
+  IF p ? 'makeup_for_month' THEN
+    v_res := save_makeup_service_visit(v_res);
+  ELSE
+    v_res := save_service_visit(v_res);
+  END IF;
 
   -- ---------- ④ ไม้ไม่ทราบจุด (ไม่ส่ง = คงค่าเดิม · การเข้าใหม่ = 0) ----------
   IF v_tu IS NOT NULL THEN
