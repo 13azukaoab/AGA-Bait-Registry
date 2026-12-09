@@ -8,7 +8,7 @@ import { buildPayload } from "./buildPayload";
 import { describeServiceError } from "./errors";
 import { formFromVisit } from "./formState";
 import { baselineStations, buildPointModel, nextAddedPoints, plannedStations } from "./pointIndex";
-import { buildServicePayload, isPointNosWork } from "./pointPayload";
+import { addedStartTotal, buildServicePayload, isPointNosWork } from "./pointPayload";
 import {
   parseAddedCount,
   parseTimberUnknown,
@@ -20,7 +20,7 @@ import {
   unboundLabel,
 } from "./pointText";
 import { buildInitPlan, emptySetup } from "./setup";
-import type { ContractDetail, FindingRow, FormState, LoadedVisit, StationRow, WorkRow } from "./types";
+import type { ContractDetail, FindingRow, FormState, LoadedVisit, StationRow, WorkRow, WorkRowDb } from "./types";
 import { validateForm } from "./validate";
 
 const st = (
@@ -351,9 +351,9 @@ describe("formFromVisit — แก้การเข้าเดิม", () => {
       expect.objectContaining({ type: "IC", noText: "6" }),
     ]);
   });
-  it("งาน: by_point แก้ได้ · ฝังเพิ่ม by_point ล็อก · เลขต่อชนิดเดิมล็อก", () => {
+  it("งาน: by_point แก้ได้ · ฝังเพิ่ม by_point แก้จำนวนได้ (noText = จำนวน) · เลขต่อชนิดเดิมล็อก", () => {
     expect(f.works.map((w) => [w.id, w.noText, w.saved?.byPoint, w.saved?.locked])).toEqual([
-      ["wa", "8", true, true],
+      ["wa", "1", true, false],
       ["wb", "6-7", true, false],
       ["wc", "2", false, true],
     ]);
@@ -375,5 +375,74 @@ describe("formFromVisit — แก้การเข้าเดิม", () => {
       expect.objectContaining({ id: "wa", point_nos: [8], kind: "added" }),
     ]);
     expect(r.payload.timber_unknown).toEqual({ ig_pcs: 3, ic_pcs: 0 });
+  });
+});
+
+// ───────────────────────── แก้จำนวนฝังเพิ่มเดิม (v0.13.8) ─────────────────────────
+
+describe("ฝังเพิ่มเดิมของการเข้านี้ — แก้จำนวน/ชนิดได้ (เลขนับต่อจากสถานีที่เหลือ)", () => {
+  // การ์ด 7 จุด + ฝังเพิ่มในการเข้านี้: A = IG จุด 8–9 · B = IC จุด 10
+  const stations = [...CARD, st("n8", "IG", 3, 8), st("n9", "IG", 4, 9), st("n10", "IC", 6, 10)];
+  const dbA: WorkRowDb = { id: "A", kind: "added", stationType: "IG", stationNos: [8, 9], detail: "", byPoint: true };
+  const dbB: WorkRowDb = { id: "B", kind: "added", stationType: "IC", stationNos: [10], detail: "", byPoint: true };
+  const saved = (db: WorkRowDb) => ({
+    kind: db.kind,
+    type: db.stationType as "IG" | "IC",
+    stationNos: [...db.stationNos],
+    byPoint: true,
+    noText: String(db.stationNos.length),
+    locked: false,
+  });
+  const rowA = (over: Partial<WorkRow> = {}) =>
+    work({ id: "A", kind: "added", type: "IG", noText: "2", saved: saved(dbA), ...over });
+  const rowB = (over: Partial<WorkRow> = {}) =>
+    work({ id: "B", kind: "added", type: "IC", noText: "1", saved: saved(dbB), ...over });
+  const run = (works: WorkRow[]) => {
+    const r = buildServicePayload(baseForm({ works }), "k1", stations, stations, [dbA, dbB]);
+    if (!r.ok) throw new Error(r.error);
+    return new Map(r.payload.works.map((w) => [w.id, w]));
+  };
+
+  it("ไม่แก้ → ส่ง point_nos เดิม", () => {
+    const m = run([rowA(), rowB()]);
+    expect(m.get("A")).toMatchObject({ point_nos: [8, 9] });
+    expect(m.get("B")).toMatchObject({ point_nos: [10] });
+  });
+  it("แก้งานท้ายสุดจาก 1 เป็น 3 → เลขเริ่มที่สถานีเดิมของงานนั้น ([10,11,12])", () => {
+    const m = run([rowA(), rowB({ noText: "3" })]);
+    expect(m.get("A")).toMatchObject({ point_nos: [8, 9] });
+    expect(m.get("B")).toMatchObject({ point_nos: [10, 11, 12] });
+  });
+  it("แก้งานกลาง (A 2→3) ขณะ B ไม่แก้ → A ต่อจากเลขมากสุดที่เหลือ ([11,12,13])", () => {
+    const m = run([rowA({ noText: "3" }), rowB()]);
+    expect(m.get("A")).toMatchObject({ point_nos: [11, 12, 13] });
+    expect(m.get("B")).toMatchObject({ point_nos: [10] });
+  });
+  it("ลดจำนวน (A 2→1) และเปลี่ยนชนิด (B IC→IG) ได้", () => {
+    const m = run([rowA({ noText: "1" }), rowB({ type: "IG" })]);
+    expect(m.get("A")).toMatchObject({ point_nos: [8], station_type: "IG" }); // ทั้ง A และ B ถูกแก้ → เลขของทั้งคู่ว่าง นับใหม่จาก 7
+    expect(m.get("B")).toMatchObject({ point_nos: [9], station_type: "IG" });
+  });
+  it("ลบแถวฝังเพิ่มเดิมแล้วเพิ่มแถวใหม่ → เลขของแถวที่ลบว่าง นับต่อจากที่เหลือ", () => {
+    const m = run([rowA(), work({ id: "N", kind: "added", type: "IC", noText: "2" })]);
+    expect(m.get("A")).toMatchObject({ point_nos: [8, 9] });
+    expect(m.get("N")).toMatchObject({ point_nos: [10, 11] }); // B ถูกลบ → เหลือเลขมากสุด 9
+  });
+  it("addedStartTotal: แถวไม่แก้ไม่ถูกย้อน · แก้/ลบ = ย้อนออกจากสถานีที่นับ", () => {
+    const nos = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+    expect(addedStartTotal(nos, [rowA(), rowB()], [dbA, dbB])).toBe(10);
+    expect(addedStartTotal(nos, [rowA(), rowB({ noText: "2" })], [dbA, dbB])).toBe(9);
+    expect(addedStartTotal(nos, [], [dbA, dbB])).toBe(7);
+    expect(addedStartTotal(nos, [], [])).toBe(10);
+  });
+  it("จำนวนไม่ถูกต้อง (ว่าง/0) ยังบล็อกตอนตรวจ", () => {
+    const v = validateForm(baseForm({ works: [rowA({ noText: "" })] }), {
+      stations,
+      savedWorks: [dbA, dbB],
+      needsSetup: false,
+      plan: null,
+      month: "2026-12",
+    });
+    expect(v.missing.some((m) => m.field === "works")).toBe(true);
   });
 });

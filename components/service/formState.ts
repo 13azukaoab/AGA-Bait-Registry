@@ -183,11 +183,12 @@ export function formFromVisit(detail: ContractDetail, visit: LoadedVisit): FormS
     .sort(byNo);
 
   const works: WorkRow[] = visit.works.map((w) => {
-    // IG/IC: by_point = เลขจุด (แก้ได้ · ยกเว้นฝังเพิ่มที่ล็อกไว้ส่งเลขเดิม) · เลขต่อชนิดเดิม = ล็อก ส่ง station_nos เดิมเป๊ะ
+    // IG/IC: by_point = เลขจุด (แก้ได้ · ฝังเพิ่ม = จำนวน) · เลขต่อชนิดเดิม = ล็อก ส่ง station_nos เดิมเป๊ะ
     const isPoint = w.stationType !== "AG";
     const byPoint = w.byPoint === true;
-    const locked = isPoint && (!byPoint || w.kind === "added");
-    const noText = formatStationNumbers(w.stationNos);
+    const locked = isPoint && !byPoint;
+    // ฝังเพิ่ม IG/IC (by_point) กรอกเป็น "จำนวน" — แก้จำนวน/ชนิดได้ (ฐานข้อมูลลบสถานีเดิมแล้วนับเลขใหม่)
+    const noText = isPoint && byPoint && w.kind === "added" ? String(w.stationNos.length) : formatStationNumbers(w.stationNos);
     const row: WorkRow = {
       id: w.id,
       kind: w.kind,

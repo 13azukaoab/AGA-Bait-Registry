@@ -9,7 +9,9 @@
  *   * งาน IG/IC (มี `id` เสมอ):
  *       - งานซ่อม: `point_nos` จากที่กรอก
  *       - ฝังเพิ่มใหม่: กรอกจำนวน → `point_nos` = N+1, N+2, … ต่อกันตามลำดับแถว (N = เลขจุดมากสุดของสัญญา · DB: SP003)
- *       - แถวล็อกที่โหลดมา: ฝังเพิ่มของการเข้านี้ → `point_nos` เดิม · งานเลขต่อชนิดเดิม (by_point = false) → `station_nos` เดิมเป๊ะ
+ *       - ฝังเพิ่มเดิมของการเข้านี้ (โหลดมา): ไม่แก้ชนิด/จำนวน → `point_nos` เดิม · แก้แล้ว = นับเป็นแถวใหม่ (DB ลบสถานีเดิมก่อน
+ *         แล้วนับ N จากสถานีที่เหลือ → `addedStartTotal`) เช่น เดิมจุด 4 แก้เป็น 2 สถานี → [4,5]
+ *       - แถวล็อก: งานเลขต่อชนิดเดิม (by_point = false) → `station_nos` เดิมเป๊ะ
  *       - ไม่ส่ง `point_nos` คู่ `station_nos` ในงานเดียวกัน (DB 22023)
  *   * `timber_unknown: { ig_pcs, ic_pcs }` (ชิ้น) ส่งเมื่อฟอร์มมีช่องนี้ (หน้า /service ส่งทุกครั้ง แม้ 0 — แก้การเข้าเดิมล้างค่าได้)
  *   * บริการชดเชย: payload เดียวกัน + `makeup_for_month` เรียก RPC ตัวเดียวกัน (ดู makeup.ts / rpc.ts)
@@ -19,7 +21,7 @@ import { parseStationNumbers } from "@/lib/service/stationNumbers";
 import { buildPayload, fillFindingResult, type SavePayload } from "./buildPayload";
 import { nextAddedPoints } from "./pointIndex";
 import { parseAddedCount, parseTimberUnknown, pointLabel, type PointType } from "./pointText";
-import type { FormState, StationRow, WorkRow } from "./types";
+import type { FormState, StationRow, WorkRow, WorkRowDb } from "./types";
 import { parseSingleNumber } from "./validate";
 
 export interface PointCheckPayload {
@@ -53,7 +55,37 @@ export function isPointNosWork(w: PointWorkPayload): w is PointNosWork {
 
 /** แถวฝังเพิ่ม IG/IC ใหม่ (ไม่ใช่แถวล็อกที่โหลดมา) — กรอกเป็นจำนวน */
 export function isNewAddedPointRow(w: WorkRow): boolean {
-  return w.type !== "AG" && w.kind === "added" && !w.saved?.locked;
+  return w.type !== "AG" && w.kind === "added" && !w.saved?.locked && !isUnchangedSavedAdded(w);
+}
+
+/**
+ * แถวฝังเพิ่ม IG/IC ที่โหลดจากการเข้าเดิมและยังไม่ถูกแก้ (ชนิด + จำนวนเท่าเดิม) → ส่ง `point_nos` เดิม ฐานข้อมูลไม่ทำซ้ำ
+ * แก้ชนิด/จำนวนแล้ว = นับเป็นแถวฝังใหม่ (ฐานข้อมูลลบสถานีเดิมของงานนี้ก่อน แล้วนับเลขถัดไปจากสถานีที่เหลือ)
+ */
+export function isUnchangedSavedAdded(w: WorkRow): boolean {
+  const s = w.saved;
+  if (!s || !s.byPoint || s.kind !== "added" || s.type === "AG") return false;
+  return w.kind === "added" && w.type === s.type && parseAddedCount(w.noText) === s.stationNos.length;
+}
+
+/**
+ * N สำหรับนับเลขฝังเพิ่มใหม่ = เลขจุดมากสุดของสถานีที่เหลือ หลังย้อนงานฝังเพิ่มเดิมของการเข้านี้ที่ถูกลบ/แก้
+ * (ตรงกับที่ RPC `save_service_visit_points` คิด — เลข 20261209130000)
+ */
+export function addedStartTotal(
+  pointNos: readonly number[],
+  works: readonly WorkRow[],
+  savedWorks: readonly WorkRowDb[],
+): number {
+  const kept = new Set(works.filter(isUnchangedSavedAdded).map((w) => w.id));
+  const undone = new Set<number>();
+  for (const sw of savedWorks) {
+    if (sw.kind !== "added" || !sw.byPoint || sw.stationType === "AG" || kept.has(sw.id)) continue;
+    for (const n of sw.stationNos) undone.add(n);
+  }
+  let total = 0;
+  for (const n of pointNos) if (!undone.has(n) && n > total) total = n;
+  return total;
 }
 
 /**
@@ -66,6 +98,7 @@ export function buildServicePayload(
   contractId: string,
   stations: readonly StationRow[],
   agLookup: readonly StationRow[] = stations,
+  savedWorks: readonly WorkRowDb[] = [],
 ): PointBuildResult {
   const base = buildPayload(
     { ...form, findings: [], timbers: [], works: form.works.filter((w) => w.type === "AG") },
@@ -116,8 +149,8 @@ export function buildServicePayload(
   }
 
   // ---------- เลขจุดของแถวฝังเพิ่มใหม่ = N+1… ตามลำดับแถว ----------
-  let total = 0;
-  for (const s of stations) if (s.type !== "AG" && s.pointNo != null && s.pointNo > total) total = s.pointNo;
+  const pointNos = stations.flatMap((s) => (s.type !== "AG" && s.pointNo != null ? [s.pointNo] : []));
+  const total = addedStartTotal(pointNos, form.works, savedWorks);
   const newAdded = form.works.filter(isNewAddedPointRow);
   const counts: number[] = [];
   for (const w of newAdded) {
@@ -146,6 +179,10 @@ export function buildServicePayload(
           ? { ...head, point_nos: [...w.saved.stationNos] }
           : { ...head, kind: w.saved.kind, station_type: w.saved.type, station_nos: [...w.saved.stationNos] },
       );
+      continue;
+    }
+    if (isUnchangedSavedAdded(w) && w.saved) {
+      works.push({ ...head, point_nos: [...w.saved.stationNos] });
       continue;
     }
     const added = addedPoints.get(w.id);

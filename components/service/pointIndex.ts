@@ -21,14 +21,19 @@ export interface PointModel {
   total: number;
   /** เลขจุดของสถานี IG/IC ที่ยังใช้งาน */
   inUse: Set<number>;
+  /** เลขจุด IG/IC ของสถานีปัจจุบันทุกสถานะ (ไว้คำนวณเลขฝังเพิ่มหลังย้อนงานฝังเพิ่มเดิม · ไม่ส่ง = ใช้ `total`) */
+  allPointNos?: readonly number[];
 }
 
 const isPointType = (t: string): t is PointType => t === "IG" || t === "IC";
 
 export function buildPointModel(stations: readonly StationRow[], baseline: readonly StationRow[] = stations): PointModel {
   let total = 0;
+  const allPointNos: number[] = [];
   for (const s of stations) {
-    if (isPointType(s.type) && s.pointNo != null && s.pointNo > total) total = s.pointNo;
+    if (!isPointType(s.type) || s.pointNo == null) continue;
+    allPointNos.push(s.pointNo);
+    if (s.pointNo > total) total = s.pointNo;
   }
   const inUse = new Set<number>();
   for (const s of baseline) {
@@ -36,7 +41,7 @@ export function buildPointModel(stations: readonly StationRow[], baseline: reado
     if (s.pointNo > total) total = s.pointNo;
     if (isInUse(s.status)) inUse.add(s.pointNo);
   }
-  return { total, inUse };
+  return { total, inUse, allPointNos };
 }
 
 /** เลขจุดของแถวฝังเพิ่มใหม่ในการบันทึกนี้: ต่อจาก N ตามลำดับแถว (แถวละ `count` จุด) */
