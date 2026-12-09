@@ -45,10 +45,10 @@ SELECT ok(has_function_privilege('authenticated', 'public.contract_default_end_d
           AND has_function_privilege('authenticated', 'public.renewal_gap_ok(date, date, integer, date)', 'EXECUTE'),
   'authenticated can call the pure helpers');
 SELECT ok(has_function_privilege('authenticated',
-    'public.save_job_opening(uuid, text, text, text, date, date, numeric, public.sale_type, uuid[], uuid, uuid, boolean, text, text, boolean, uuid, date, date, time, text, timestamptz, text, integer)',
+    'public.save_job_opening(uuid, text, text, text, date, date, numeric, public.sale_type, uuid[], uuid, uuid, boolean, text, text, boolean, uuid, date, date, time, text, timestamptz, text, integer, text, text, jsonb)',
     'EXECUTE')
   AND NOT has_function_privilege('anon',
-    'public.save_job_opening(uuid, text, text, text, date, date, numeric, public.sale_type, uuid[], uuid, uuid, boolean, text, text, boolean, uuid, date, date, time, text, timestamptz, text, integer)',
+    'public.save_job_opening(uuid, text, text, text, date, date, numeric, public.sale_type, uuid[], uuid, uuid, boolean, text, text, boolean, uuid, date, date, time, text, timestamptz, text, integer, text, text, jsonb)',
     'EXECUTE'),
   'save_job_opening (new signature): authenticated yes, anon no');
 SELECT is((SELECT count(*)::int FROM pg_proc WHERE proname = 'save_job_opening' AND pronamespace = 'public'::regnamespace),

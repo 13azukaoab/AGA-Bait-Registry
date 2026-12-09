@@ -14,6 +14,8 @@
   --surface: #ffffff;
   --surface-2: #f4f7fb;
   --surface-3: #e9eff6;
+  /* พื้นแถวตารางตอนชี้เมาส์/โฟกัส (ต้องต่างจากแถวสลับสี --surface-2 ชัดเจน) */
+  --row-hover: #e2ebf5;
 
   /* ตัวหนังสือ (เข้ม → จาง) */
   --fg: #17212e;
@@ -29,6 +31,8 @@
   --accent-strong: #164a85;
   --accent-fg: #ffffff;
   --accent-soft: #e6f0fb;
+  /* พื้นแถวที่กำลังแก้ (เด่นกว่า --accent-soft · ตัวหนังสือ --fg ผ่าน 4.5:1) */
+  --edit-row-bg: #dfeafc;
 
   /* สถานะ: สำเร็จ / เตือน / ผิดพลาด */
   --ok: #1a8a5c;
@@ -93,6 +97,7 @@
     --surface: #16202c;
     --surface-2: #1b2733;
     --surface-3: #222f3d;
+    --row-hover: #263647;
 
     --fg: #e7eef5;
     --fg-muted: #9fb0c1;
@@ -105,6 +110,8 @@
     --accent-strong: #5fa0e3;
     --accent-fg: #0b1420;
     --accent-soft: #16304a;
+    /* พื้นแถวที่กำลังแก้ (เด่นกว่า --accent-soft · ตัวหนังสือ --fg ผ่าน 4.5:1) */
+    --edit-row-bg: #1b3c61;
 
     --ok: #3bb183;
     --ok-soft: #133227;
@@ -159,6 +166,7 @@
   --surface: #16202c;
   --surface-2: #1b2733;
   --surface-3: #222f3d;
+  --row-hover: #263647;
 
   --fg: #e7eef5;
   --fg-muted: #9fb0c1;
@@ -171,6 +179,8 @@
   --accent-strong: #5fa0e3;
   --accent-fg: #0b1420;
   --accent-soft: #16304a;
+  /* พื้นแถวที่กำลังแก้ (เด่นกว่า --accent-soft · ตัวหนังสือ --fg ผ่าน 4.5:1) */
+  --edit-row-bg: #1b3c61;
 
   --ok: #3bb183;
   --ok-soft: #133227;
@@ -225,6 +235,7 @@
   --color-surface: var(--surface);
   --color-surface-2: var(--surface-2);
   --color-surface-3: var(--surface-3);
+  --color-row-hover: var(--row-hover);
   --color-fg: var(--fg);
   --color-fg-muted: var(--fg-muted);
   --color-fg-faint: var(--fg-faint);

@@ -9,6 +9,7 @@
  *   * รูปแบบค่าตัดสินจากหน้าตาของค่า (วันที่ / เดือน / เวลา / ตัวเลข / boolean) ไม่ใช่จากชื่อช่อง → ช่องใหม่ในอนาคตไม่พัง
  *   * ⚠ ข้อมูลลูกค้าอยู่ในค่าเหล่านี้ — ฟังก์ชันที่นี่ไม่ log/ไม่ส่งออกนอกเครื่อง
  */
+import { bangkokDateIso, formatDmy, formatDmyDateTime } from "@/lib/dates/dmy";
 import { fieldLabel, NOISE_KEYS, tableNoun, valueLabel } from "./historyLabels";
 import type { AuditRow } from "./historyTypes";
 
@@ -45,44 +46,15 @@ const TIME_RE = /^(\d{2}):(\d{2})(:\d{2})?$/;
 const MAX_TEXT = 80;
 const MAX_HEADLINE_CHANGES = 3;
 
-/** วัน-เวลาไทย เช่น "5 พ.ย. 14:20" (ปีเป็น ค.ศ. ตาม mockup เมื่อ withYear) */
-export function formatThaiDateTime(iso: string, withYear = false): string {
-  const ms = Date.parse(iso);
-  if (Number.isNaN(ms)) return iso;
-  const p = bangkokParts(ms);
-  return `${p.day} ${TH_MONTHS[p.month - 1]}${withYear ? ` ${p.year}` : ""} ${p.hh}:${p.mm}`;
-}
-
-export function formatThaiDate(ymd: string): string {
-  const m = DATE_RE.exec(ymd);
-  if (!m) return ymd;
-  return `${Number(m[3])} ${TH_MONTHS[Number(m[2]) - 1]} ${m[1]}`;
-}
-
 export function formatMonthKey(ym: string): string {
   const m = MONTH_RE.exec(ym);
   if (!m) return ym;
   return `${TH_MONTHS[Number(m[2]) - 1]} ${m[1]}`;
 }
 
-/** วันที่ไทยของเวลา (YYYY-MM-DD) */
+/** วันที่ไทยของเวลา (YYYY-MM-DD) — ใช้จัดกลุ่ม/เทียบวัน ไม่ใช่ข้อความแสดงผล */
 export function bangkokDay(iso: string): string {
-  const ms = Date.parse(iso);
-  if (Number.isNaN(ms)) return "";
-  const p = bangkokParts(ms);
-  return `${p.year}-${String(p.month).padStart(2, "0")}-${String(p.day).padStart(2, "0")}`;
-}
-
-function bangkokParts(ms: number): { year: number; month: number; day: number; hh: string; mm: string } {
-  // ไทยคือ UTC+7 ตลอดปี (ไม่มี DST) — บวก 7 ชม. แล้วอ่านเป็น UTC ได้โดยไม่พึ่ง Intl/ICU
-  const d = new Date(ms + 7 * 3600_000);
-  return {
-    year: d.getUTCFullYear(),
-    month: d.getUTCMonth() + 1,
-    day: d.getUTCDate(),
-    hh: String(d.getUTCHours()).padStart(2, "0"),
-    mm: String(d.getUTCMinutes()).padStart(2, "0"),
-  };
+  return bangkokDateIso(iso);
 }
 
 function isUuidKey(key: string): boolean {
@@ -106,8 +78,8 @@ export function formatValue(key: string, v: unknown, ctx: FormatCtx): { text: st
     const name = key === "branch_id" ? ctx.branchName(s) : key.endsWith("_by") || key === "user_id" ? ctx.personName(s) : null;
     return name ? { text: name, opaque: false } : { text: "", opaque: true };
   }
-  if (TIMESTAMP_RE.test(s)) return { text: formatThaiDateTime(s, true), opaque: false };
-  if (DATE_RE.test(s)) return { text: formatThaiDate(s), opaque: false };
+  if (TIMESTAMP_RE.test(s)) return { text: formatDmyDateTime(s) || s, opaque: false };
+  if (DATE_RE.test(s)) return { text: formatDmy(s) || s, opaque: false };
   if (MONTH_RE.test(s)) return { text: formatMonthKey(s), opaque: false };
   const t = TIME_RE.exec(s);
   if (t) return { text: `${t[1]}:${t[2]}`, opaque: false };
@@ -174,6 +146,8 @@ export function entityName(table: string, rec: Record<string, unknown> | null, c
     case "customers":
       return str("name");
     case "stations": {
+      // IG/IC: ชื่อตามเลขจุดของการ์ดงาน (station_no เป็นเลขภายใน · contract 2026-12-09 §5)
+      if (typeof rec.point_no === "number") return `จุด ${rec.point_no}${str("type") ? ` (${str("type")})` : ""}`;
       const label = str("point_label") ?? str("code");
       const no = typeof rec.station_no === "number" ? String(rec.station_no) : null;
       const type = str("type");
@@ -187,7 +161,7 @@ export function entityName(table: string, rec: Record<string, unknown> | null, c
       return str("display_name") ?? str("username");
     case "visits": {
       const d = str("visit_date");
-      return d ? formatThaiDate(d) : null;
+      return d ? formatDmy(d) || d : null;
     }
     case "monthly_branch_snapshots": {
       const b = str("branch_id");

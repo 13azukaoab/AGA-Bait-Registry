@@ -13,6 +13,7 @@
  *   * ข้อมูลติดต่อ: ส่งเฉพาะช่องที่เปลี่ยนไป RPC (ถ้าไม่เปลี่ยนเลยไม่เรียก — ไม่ประทับ "แก้ล่าสุด" ปลอม)
  */
 import type { DbErrorLike } from "@/components/service/errors";
+import { pointLabel, timberUnknownPoints, timberUnknownUnitWord } from "@/components/service/pointText";
 import {
   isSuperseded,
   lastServiceMonth,
@@ -532,7 +533,7 @@ export function filterStations(
     .sort((a, b) => {
       if (a.contractId !== b.contractId) return a.contractId < b.contractId ? 1 : -1;
       if (a.type !== b.type) return TYPE_ORDER[a.type] - TYPE_ORDER[b.type];
-      return (a.no ?? 0) - (b.no ?? 0) || a.code.localeCompare(b.code);
+      return sortNoOf(a) - sortNoOf(b) || a.code.localeCompare(b.code);
     });
 }
 
@@ -591,6 +592,33 @@ export interface DashMonth {
   icL: string[];
   agL: string[];
   tL: string[];
+  /** station id ของจุดที่พบปลวก (นับสถานีไม่ซ้ำ — สถานีที่ไม่มีเลขจุดใช้ป้ายเดียวกัน จึงนับจากรหัสป้ายไม่ได้) */
+  igK: string[];
+  icK: string[];
+  agK: string[];
+  /** เปลี่ยนไม้ "ไม่ทราบจุด" ของเดือน (จำนวนตามหน่วยที่ตั้ง · รวมใน t แล้วถ้าหน่วยเป็นจุด) */
+  tUnknownIg: number;
+  tUnknownIc: number;
+}
+
+/** ชนิดที่แสดงของสถานี IG/IC = ชนิดที่กรอกในผลตรวจล่าสุด (มีให้) ไม่งั้นชนิดของสถานี · AG = AG */
+export function displayTypeOf(s: Pick<StationRow, "type">, lastCheck?: Pick<CheckRow, "enteredType"> | null): StationRow["type"] {
+  if (s.type === "AG") return "AG";
+  return lastCheck?.enteredType ?? s.type;
+}
+
+/** ลำดับเรียงในตารางสถานี: IG/IC ตามเลขจุดตามการ์ดงาน (ไม่มีเลขจุดไว้ท้าย) · AG ตามเลขกล่อง */
+function sortNoOf(s: Pick<StationRow, "type" | "no" | "pointNo">): number {
+  if (s.type === "IG" || s.type === "IC") return s.pointNo ?? Number.MAX_SAFE_INTEGER;
+  return s.no ?? 0;
+}
+
+/** ป้ายเปลี่ยนไม้ไม่ทราบจุดของเดือน (ไว้แสดงใน tooltip · ไม่ใช้นับสถานีไม่ซ้ำ) */
+export function timberUnknownLabel(r: Pick<DashMonth, "tUnknownIg" | "tUnknownIc">): string | null {
+  const parts: string[] = [];
+  if (r.tUnknownIg > 0) parts.push(`IG ${r.tUnknownIg}`);
+  if (r.tUnknownIc > 0) parts.push(`IC ${r.tUnknownIc}`);
+  return parts.length ? `ไม่ทราบจุด ${parts.join(" · ")} ${timberUnknownUnitWord()}` : null;
 }
 
 /**
@@ -608,11 +636,12 @@ export function termiteByMonth(args: {
   const { contract: k } = args;
   const stById = new Map(args.stations.filter((s) => s.contractId === k.id).map((s) => [s.id, s]));
   const visitDate = new Map(args.visits.filter((v) => v.contractId === k.id).map((v) => [v.id, v.date]));
-  const found = new Map<string, { IG: Set<string>; IC: Set<string>; AG: Set<string> }>();
+  // ต่อเดือน: station id → ป้ายที่แสดง (นับไม่ซ้ำด้วย id · สถานีที่ไม่มีเลขจุดมีป้ายซ้ำกันได้)
+  const found = new Map<string, { IG: Map<string, string>; IC: Map<string, string>; AG: Map<string, string> }>();
   const slot = (m: string) => {
     let o = found.get(m);
     if (!o) {
-      o = { IG: new Set(), IC: new Set(), AG: new Set() };
+      o = { IG: new Map(), IC: new Map(), AG: new Map() };
       found.set(m, o);
     }
     return o;
@@ -621,18 +650,27 @@ export function termiteByMonth(args: {
     const s = stById.get(c.stationId);
     const d = visitDate.get(c.visitId);
     if (!s || !d || !isFoundCheck(s.type, c)) continue;
-    slot(monthOf(d))[s.type].add(s.code);
+    // ชนิด = ที่กรอกครั้งนั้น (entered_type) ไม่มีก็ใช้ชนิดของสถานี (contract 2026-12-09 §3)
+    slot(monthOf(d))[s.type === "AG" ? "AG" : (c.enteredType ?? s.type)].set(s.id, s.code);
   }
   const tByMonth = new Map(args.timber.filter((t) => t.contractId === k.id).map((t) => [monthOf(t.month), t]));
   const states = new Map(monthStates(k, args.visits, args.currentMonth).map((x) => [x.month, x.state]));
-  const sortCodes = (set: Set<string>) => [...set].sort((a, b) => a.localeCompare(b, "en", { numeric: true }));
+  const sortCodes = (map: Map<string, string>) => [...map.values()].sort((a, b) => a.localeCompare(b, "th", { numeric: true }));
   return serviceMonthsForTerm(k.startDate, k.termMonths).map((month) => {
     const o = found.get(month);
     const tm = tByMonth.get(month);
     const igL = o ? sortCodes(o.IG) : [];
     const icL = o ? sortCodes(o.IC) : [];
     const agL = o ? sortCodes(o.AG) : [];
-    const tL = tm ? [...tm.igNos.map((n) => `IG-${n}`), ...tm.icNos.map((n) => `IC-${n}`)] : [];
+    // เปลี่ยนไม้: เลขจุดตามการ์ดงาน (เรียงตามเลขจุด) + ไม่ทราบจุด (นับรวมใน t เมื่อหน่วยเป็น "จุด")
+    const tL = tm
+      ? [...tm.igNos.map((n) => ({ n, l: pointLabel(n, "IG") })), ...tm.icNos.map((n) => ({ n, l: pointLabel(n, "IC") }))]
+          .sort((a, b) => a.n - b.n)
+          .map((x) => x.l)
+      : [];
+    const tUnknownIg = tm?.unknownIg ?? 0;
+    const tUnknownIc = tm?.unknownIc ?? 0;
+    const unknownPts = (timberUnknownPoints(tUnknownIg) ?? 0) + (timberUnknownPoints(tUnknownIc) ?? 0);
     return {
       month,
       state: states.get(month) ?? "fut",
@@ -640,11 +678,16 @@ export function termiteByMonth(args: {
       ic: icL.length,
       ag: agL.length,
       ext: igL.length + icL.length,
-      t: tL.length,
+      t: tL.length + unknownPts,
       igL,
       icL,
       agL,
       tL,
+      igK: o ? [...o.IG.keys()] : [],
+      icK: o ? [...o.IC.keys()] : [],
+      agK: o ? [...o.AG.keys()] : [],
+      tUnknownIg,
+      tUnknownIc,
     };
   });
 }
@@ -695,8 +738,8 @@ export function dashDistinctStations(rows: readonly DashMonth[], f: DashFilter):
   const seen = new Set<string>();
   for (const r of rows) {
     if (dashHasFind(f)) {
-      if (f.ext) [...r.igL, ...r.icL].forEach((c) => seen.add(c));
-      if (f.ag) r.agL.forEach((c) => seen.add(c));
+      if (f.ext) [...r.igK, ...r.icK].forEach((c) => seen.add(c));
+      if (f.ag) r.agK.forEach((c) => seen.add(c));
     } else r.tL.forEach((c) => seen.add(c));
   }
   return seen.size;
@@ -724,6 +767,20 @@ export function validateNote(v: string): string | null {
   return v.trim().length > NOTE_MAX ? `หมายเหตุยาวเกิน ${NOTE_MAX} ตัวอักษร` : null;
 }
 
+export const ADDRESS_MAX = 300;
+export const ADDRESS_CLEAR_MESSAGE = "ล้างที่อยู่ไม่ได้ — แก้เป็นที่อยู่ใหม่แทน";
+
+/**
+ * ตรวจที่อยู่ (2.142/2.144) — ยาวเกิน 300 ตัวอักษร (หลัง trim) ไม่ได้ · มีที่อยู่แล้วห้ามล้างเป็นว่าง
+ * ที่อยู่ว่างอยู่เดิมแล้วปล่อยว่างต่อ = ไม่ผิด (ไม่มีการเปลี่ยน)
+ */
+export function validateAddress(next: string, current: string | null | undefined): string | null {
+  const t = next.trim();
+  if (!t && (current ?? "").trim() !== "") return ADDRESS_CLEAR_MESSAGE;
+  if (t.length > ADDRESS_MAX) return `ที่อยู่ยาวเกิน ${ADDRESS_MAX} ตัวอักษร`;
+  return null;
+}
+
 export const digitsOf = (s: string): string => s.replace(/\D/g, "");
 
 /** ตรวจเบอร์ที่เพิ่ม/แก้ — `editingId` = id ของเบอร์ที่กำลังแก้ (ไม่นับว่าซ้ำกับตัวเอง) */
@@ -738,13 +795,14 @@ export function validatePhone(phone: string, label: string, others: readonly Pic
 export type ContactEdit =
   | { field: "contact"; value: string }
   | { field: "note"; value: string }
+  | { field: "address"; value: string }
   | { field: "phone"; id: string | null; phone: string; label: string };
 
 /** สร้าง payload ของ save_customer_contact จากการแก้ 1 ช่อง — null = ไม่มีอะไรเปลี่ยน (ไม่ต้องเรียก RPC) */
 export function buildContactPayload(
   customerId: string,
   edit: ContactEdit,
-  current: { contactName: string | null; note: string | null; phones: readonly PhoneRow[] },
+  current: { contactName: string | null; note: string | null; address?: string | null; phones: readonly PhoneRow[] },
   confirmCrossTeam: boolean,
 ): Record<string, unknown> | null {
   const base: Record<string, unknown> = { customer_id: customerId, ...(confirmCrossTeam ? { confirm_cross_team: true } : {}) };
@@ -753,6 +811,13 @@ export function buildContactPayload(
   }
   if (edit.field === "note") {
     return edit.value.trim() === (current.note ?? "") ? null : { ...base, note: edit.value.trim() };
+  }
+  if (edit.field === "address") {
+    // ส่งคีย์ `address` (ใน jsonb p) เฉพาะเมื่อเปลี่ยน · ห้ามส่งว่างทับที่อยู่เดิม (RPC ตอบ CC007) — ผู้เรียกต้องผ่าน validateAddress ก่อน
+    const next = edit.value.trim();
+    if (next === (current.address ?? "").trim()) return null;
+    if (!next && (current.address ?? "").trim() !== "") return null;
+    return { ...base, address: next };
   }
   const phone = edit.phone.trim();
   const label = edit.label.trim();
@@ -790,8 +855,9 @@ export function describeContactError(error: DbErrorLike): ContactErrorInfo {
     return { message: "ลูกค้ารายนี้เป็นของทีมอื่น — ยืนยันก่อนแก้ข้อมูลติดต่อ", needsCrossTeamConfirm: true, teamCodes: teams, isBug: false };
   }
   const known: Record<string, string> = {
-    CC002: error.message ?? "ข้อมูลไม่ถูกต้อง",
+    CC002: error.message ?? "ข้อมูลไม่ถูกต้อง (ที่อยู่ยาวเกิน 300 ตัวอักษร หรือกรอกไม่ครบ)",
     CC003: "มีเบอร์นี้อยู่แล้ว",
+    CC007: "ลบที่อยู่ไม่ได้ — แก้เป็นที่อยู่ใหม่แทน",
     CC004: "ลบเบอร์สุดท้ายไม่ได้ — ลูกค้าต้องมีเบอร์โทรอย่างน้อย 1 เบอร์",
     AG004: "ไม่พบลูกค้าหรือเบอร์นี้ (อาจถูกลบไปแล้ว) รีเฟรชหน้า",
     "42501": "ไม่มีสิทธิ์แก้ข้อมูลติดต่อของลูกค้ารายนี้",

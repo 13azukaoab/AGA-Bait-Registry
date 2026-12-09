@@ -1,6 +1,6 @@
 {
   "name": "aga-bait-registry",
-  "version": "0.11.0",
+  "version": "0.13.7",
   "private": true,
   "scripts": {
     "dev": "next dev",
@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
+    "icons": "node scripts/build-app-icons.mjs",
     "test": "vitest run",
     "test:watch": "vitest",
     "db:reset": "npx supabase db reset",
@@ -17,7 +18,9 @@
     "@sentry/nextjs": "11.11.0",
     "@supabase/ssr": "^0.5.2",
     "@supabase/supabase-js": "^2.47.10",
+    "html-to-image": "1.11.13",
     "next": "^15.1.6",
+    "pdf-lib": "^1.17.1",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },

@@ -1,0 +1,489 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mockup · นัดบริการด่วนจากชิป "รอนัด" (หน้าเปิดงาน)</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@300;400;500;600;700&display=swap">
+<!--
+  Mockup: คลิกชิป "รอนัด" ในตารางสัญญาที่บันทึกแล้ว (หน้าเปิดงาน /customers/new) เพื่อนัดวันบริการได้ทันที
+  Logic summary:
+   * โหมดนัดด่วน: ชิป "รอนัด" กดได้ -> ป๊อปโอเวอร์ (มือถือ = bottom sheet) มี วันที่ · เวลา · ทีม(ไม่บังคับ)
+     กด "บันทึกนัด" = บันทึกเฉพาะ 3 ช่องนี้ทันที ไม่ต้องเปิดโหมดแก้ทั้งแถว
+   * โหมดแก้ทีละแถว (ข้อ 2): แก้ได้ทีละ 1 แถว · ปุ่ม "แก้" ของแถวอื่นกดไม่ได้จนกว่าจะบันทึก/ยกเลิก
+   * ข้อมูลทั้งหมดเป็นข้อมูลสมมติ · ห้ามใส่ hex นอกบล็อก :root (token คัดจาก customer-contact.html)
+-->
+<style>
+:root{
+  --bg:#eef2f7; --surface:#ffffff; --surface-2:#f4f7fb; --surface-3:#e9eff6;
+  --fg:#17212e; --fg-muted:#5a6b7e; --fg-faint:#626c77;
+  --border:#d8e0ea; --border-strong:#c3cedb;
+  --accent:#1f5fa8; --accent-strong:#164a85; --accent-fg:#fff; --accent-soft:#e6f0fb;
+  --ok:#177a51; --ok-soft:#e3f4ec; --warn:#935f08; --warn-soft:#fbf0db; --danger:#be392d; --danger-soft:#fbe8e5;
+  --new:#6d47b8; --new-soft:#efeafa;
+  --tier-s:#1f5fa8; --tier-s-soft:#e6f0fb; --tier-s-ink:#1f5fa8;
+  --tier-m:#157a50; --tier-m-soft:#e3f4ec; --tier-m-ink:#157a50;
+  --tier-l:#a86c07; --tier-l-soft:#fbf0db; --tier-l-ink:#976106;
+  --tier-xl:#c2561f; --tier-xl-soft:#fce6da; --tier-xl-ink:#ab4c1b;
+  --on-tier:#fff;
+  --edit-row-bg:#cfe2f7;
+  --radius:10px; --shadow:0 1px 2px rgba(20,40,70,.06),0 1px 3px rgba(20,40,70,.05);
+  --shadow-pop:0 12px 40px rgba(20,40,70,.28);
+  --scrim:rgba(10,20,35,.42);
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0e1621; --surface:#16202c; --surface-2:#1b2733; --surface-3:#222f3d;
+  --fg:#e7eef5; --fg-muted:#9fb0c1; --fg-faint:#8798a9;
+  --border:#2a3744; --border-strong:#36485a;
+  --accent:#4a90d9; --accent-strong:#5fa0e3; --accent-fg:#0b1420; --accent-soft:#16304a;
+  --ok:#3bb183; --ok-soft:#133227; --warn:#d99b3e; --warn-soft:#332713; --danger:#e57466; --danger-soft:#331a16;
+  --new:#a98be0; --new-soft:#2a2040;
+  --tier-s:#4a90d9; --tier-s-soft:#16304a; --tier-s-ink:#5c9bdd;
+  --tier-m:#3bb183; --tier-m-soft:#133227; --tier-m-ink:#3bb183;
+  --tier-l:#d99b3e; --tier-l-soft:#332713; --tier-l-ink:#d99b3e;
+  --tier-xl:#e07a4e; --tier-xl-soft:#3a2016; --tier-xl-ink:#e07a4e;
+  --on-tier:#0b1420;
+  --edit-row-bg:#1a3a5c;
+  --shadow:0 1px 2px rgba(0,0,0,.3); --shadow-pop:0 12px 40px rgba(0,0,0,.6); --scrim:rgba(0,0,0,.6);
+}}
+:root[data-theme="dark"]{
+  --bg:#0e1621; --surface:#16202c; --surface-2:#1b2733; --surface-3:#222f3d;
+  --fg:#e7eef5; --fg-muted:#9fb0c1; --fg-faint:#8798a9;
+  --border:#2a3744; --border-strong:#36485a;
+  --accent:#4a90d9; --accent-strong:#5fa0e3; --accent-fg:#0b1420; --accent-soft:#16304a;
+  --ok:#3bb183; --ok-soft:#133227; --warn:#d99b3e; --warn-soft:#332713; --danger:#e57466; --danger-soft:#331a16;
+  --new:#a98be0; --new-soft:#2a2040;
+  --tier-s:#4a90d9; --tier-s-soft:#16304a; --tier-s-ink:#5c9bdd;
+  --tier-m:#3bb183; --tier-m-soft:#133227; --tier-m-ink:#3bb183;
+  --tier-l:#d99b3e; --tier-l-soft:#332713; --tier-l-ink:#d99b3e;
+  --tier-xl:#e07a4e; --tier-xl-soft:#3a2016; --tier-xl-ink:#e07a4e;
+  --on-tier:#0b1420;
+  --edit-row-bg:#1a3a5c;
+  --shadow:0 1px 2px rgba(0,0,0,.3); --shadow-pop:0 12px 40px rgba(0,0,0,.6); --scrim:rgba(0,0,0,.6);
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:"Noto Sans Thai","Segoe UI",system-ui,sans-serif;font-size:14px;line-height:1.55;overflow-x:hidden}
+h1,h2,h3,h4,p{margin:0}
+.topbar{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:12px;padding:6px 20px;background:var(--surface);border-bottom:1px solid var(--border);box-shadow:var(--shadow)}
+.logo{flex:none;font-weight:700;font-size:15px;letter-spacing:.5px;color:var(--accent-fg);background:var(--accent);border-radius:8px;padding:6px 10px}
+.topbar .ttl{font-weight:600;font-size:15px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.spacer{flex:1}
+.mock-badge{font-size:12px;background:var(--warn-soft);color:var(--warn);border-radius:999px;padding:3px 10px;white-space:nowrap}
+.theme-btn{font-family:inherit;border:1px solid var(--border-strong);background:var(--surface-2);color:var(--fg);border-radius:9px;min-width:44px;min-height:44px;font-size:13px;cursor:pointer;padding:0 12px}
+main{max-width:1400px;margin:0 auto;padding:14px 20px 60px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);padding:12px 16px}
+.intro h1{font-size:18px;font-weight:700;margin-bottom:4px}
+.intro p{font-size:13.5px;color:var(--fg-muted);max-width:110ch}
+.intro ul{margin:6px 0 0;padding-left:20px;font-size:13.5px}
+.intro li{margin:2px 0}
+.ctrls{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin:12px 0 8px}
+.seg{display:inline-flex;border:1px solid var(--border-strong);border-radius:9px;overflow:hidden;max-width:100%;flex-wrap:wrap}
+.seg button{font-family:inherit;font-size:13px;padding:8px 16px;min-height:44px;border:0;background:var(--surface);color:var(--fg-muted);cursor:pointer}
+.seg button+button{border-left:1px solid var(--border-strong)}
+.seg button[aria-checked="true"]{background:var(--accent);color:var(--accent-fg);font-weight:600}
+.lbl{font-size:12.5px;font-weight:600;color:var(--fg-muted)}
+.modehint{font-size:12.5px;color:var(--fg-muted);margin-bottom:8px}
+
+.tw{overflow-x:auto;border:1px solid var(--border);border-radius:10px;background:var(--surface);max-width:100%}
+table.xl{border-collapse:separate;border-spacing:0;width:100%;min-width:1300px;font-size:13px}
+table.xl th{background:var(--surface-3);text-align:left;font-weight:600;font-size:12px;padding:8px;border-bottom:1px solid var(--border-strong);white-space:nowrap}
+table.xl td{padding:6px 8px;border-bottom:1px solid var(--border);vertical-align:middle}
+table.xl tr:last-child td{border-bottom:0}
+table.xl tr.editing td{background:var(--accent-soft)}
+table.xl tr.flash td{background:var(--ok-soft)}
+td.nm{min-width:150px;font-weight:600}
+td.ct{white-space:nowrap}
+.hint{font-size:12px;color:var(--fg-muted)}
+
+.chip{display:inline-flex;align-items:center;gap:5px;font-size:12px;padding:2px 9px;border-radius:999px;white-space:nowrap;max-width:100%}
+.chip.ok{background:var(--ok-soft);color:var(--ok)}
+.chip.new{background:var(--new-soft);color:var(--new)}
+.chip.renew{background:var(--accent-soft);color:var(--accent)}
+.chip.state{background:var(--surface-3);color:var(--fg)}
+button.chip.wait{font-family:inherit;font-weight:600;background:var(--warn-soft);color:var(--warn);border:1px solid var(--warn);min-height:44px;padding:0 12px;cursor:pointer;font-size:12.5px}
+button.chip.wait .ic{font-size:14px;line-height:1}
+button.chip.wait:hover{background:var(--surface);box-shadow:0 0 0 2px var(--warn)}
+button.chip.wait[aria-expanded="true"]{box-shadow:0 0 0 2px var(--warn);background:var(--surface)}
+.chip.wait.plain{background:var(--warn-soft);color:var(--warn);border:1px dashed var(--warn);min-height:30px;padding:2px 10px;font-weight:600}
+.datecell{font-weight:500;white-space:nowrap}
+
+.tier{display:inline-block;font-size:12px;font-weight:700;border-radius:6px;padding:1px 8px;min-width:34px;text-align:center}
+.tier.s1{background:var(--tier-s-soft);color:var(--tier-s-ink)}
+.tier.s3{background:var(--tier-s);color:var(--on-tier)}
+.tier.m1{background:var(--tier-m-soft);color:var(--tier-m-ink)}
+.tier.m3{background:var(--tier-m);color:var(--on-tier)}
+.tier.l1{background:var(--tier-l-soft);color:var(--tier-l-ink)}
+.tier.l3{background:var(--tier-l);color:var(--on-tier)}
+.tier.xl1{background:var(--tier-xl-soft);color:var(--tier-xl-ink)}
+.tier.xl3{background:var(--tier-xl);color:var(--on-tier)}
+
+.btn{font-family:inherit;font-size:13px;min-height:44px;padding:0 16px;border-radius:9px;border:1px solid var(--border-strong);background:var(--surface);color:var(--fg);cursor:pointer;font-weight:500;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.btn:hover:not(:disabled){background:var(--surface-2)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-fg);font-weight:600}
+.btn.primary:hover:not(:disabled){background:var(--accent-strong)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.sm{padding:0 12px;min-width:44px}
+.acts{display:flex;gap:4px;align-items:center;white-space:nowrap}
+.x{font-family:inherit;border:0;background:transparent;color:var(--fg-muted);font-size:18px;min-width:44px;min-height:44px;border-radius:8px;cursor:pointer;line-height:1}
+.x:hover{background:var(--surface-3);color:var(--danger)}
+
+input,select{font-family:inherit;font-size:13px;color:var(--fg);background:var(--surface);border:1px solid var(--border-strong);border-radius:6px;padding:8px 9px;min-height:44px;width:100%;min-width:0}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.bad{border-color:var(--danger) !important;box-shadow:0 0 0 1px var(--danger)}
+.dwrap{display:flex;gap:6px;align-items:stretch}
+.dwrap input.dt{flex:1;min-width:0}
+.dwrap .cal{flex:none;min-width:44px;min-height:44px;padding:0;font-size:17px}
+.dwrap .native{position:absolute;opacity:0;pointer-events:none;width:1px;height:1px;min-height:0;padding:0;border:0}
+.dwrap{position:relative}
+.err[hidden]{display:none}
+.err{display:block;font-size:12px;color:var(--danger);margin-top:4px;font-weight:500}
+
+/* ป๊อปโอเวอร์ */
+.scrim{display:none}
+.pov{position:fixed;z-index:50;width:340px;max-width:calc(100vw - 16px);background:var(--surface);border:1px solid var(--border-strong);border-radius:14px;box-shadow:var(--shadow-pop);display:none;flex-direction:column;overflow:hidden}
+.pov.open{display:flex}
+.pov-head{display:flex;align-items:flex-start;gap:8px;padding:12px 8px 10px 14px;border-bottom:1px solid var(--border)}
+.pov-head h2{font-size:14.5px;font-weight:700;line-height:1.4}
+.pov-head h2 small{display:block;font-weight:400;font-size:12px;color:var(--fg-muted)}
+.pov-x{margin-left:auto;border:0;background:transparent;color:var(--fg-muted);font-size:18px;min-width:44px;min-height:44px;border-radius:8px;cursor:pointer;flex:none;margin-top:-6px}
+.pov-body{padding:12px 14px;display:grid;gap:10px}
+.pov-body label>span{display:block;font-size:12.5px;font-weight:600;margin-bottom:3px}
+.pov-body .opt{font-weight:400;color:var(--fg-muted)}
+.pov-foot{padding:10px 14px 12px;border-top:1px solid var(--border);background:var(--surface-2);display:grid;gap:8px}
+.pov-btns{display:flex;gap:8px;justify-content:flex-end}
+.pov-note{font-size:12px;color:var(--fg-muted)}
+.pov.saving .pov-body,.pov.saving .pov-head{opacity:.6;pointer-events:none}
+.spin{display:inline-block;width:14px;height:14px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:sp .8s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.spin{animation:none}}
+
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:70;background:var(--ok);color:var(--accent-fg);border-radius:10px;padding:10px 18px;font-weight:600;font-size:14px;box-shadow:var(--shadow-pop);display:none;max-width:calc(100vw - 32px)}
+.toast.show{display:block}
+:root[data-theme="dark"] .toast{color:var(--accent-fg)}
+
+
+/* ไฮไลต์แถวที่กำลังแก้ (แบบเข้ม) */
+.edbadge{display:inline-block;font-size:11.5px;font-weight:700;background:var(--accent);color:var(--accent-fg);border-radius:999px;padding:1px 9px;margin-bottom:2px}
+#tw[data-hl="strong"] tr.editing td{background:var(--edit-row-bg);color:var(--fg);box-shadow:inset 0 2px 0 var(--accent),inset 0 -2px 0 var(--accent)}
+#tw[data-hl="strong"] tr.editing td:first-child{box-shadow:inset 5px 0 0 var(--accent),inset 0 2px 0 var(--accent),inset 0 -2px 0 var(--accent)}
+#tw[data-hl="strong"] tr.editing td:last-child{box-shadow:inset -2px 0 0 var(--accent),inset 0 2px 0 var(--accent),inset 0 -2px 0 var(--accent)}
+#tw[data-hl="strong"] tbody.has-edit tr:not(.editing){opacity:.6}
+#tw[data-hl="old"] .edbadge{display:none}
+
+/* แถบเดโม */
+.demo{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:12px;font-size:12.5px;color:var(--fg-muted)}
+.demo .seg button{padding:6px 12px}
+.q{margin-top:14px}
+.q h2{font-size:15px;margin-bottom:6px}
+.q ul{margin:0;padding-left:20px;font-size:13.5px}
+.q li{margin:3px 0}
+
+@media (max-width:640px){
+  .topbar{padding:6px 12px;gap:8px}
+  .topbar .ttl{font-size:13px}
+  main{padding:12px 16px 48px}
+  .mock-badge{display:none}
+  .scrim.open{display:block;position:fixed;inset:0;z-index:49;background:var(--scrim)}
+  .pov{left:0 !important;right:0;top:auto !important;bottom:0;width:100vw;max-width:100vw;border-radius:16px 16px 0 0;border-bottom:0;max-height:90dvh;overflow-y:auto}
+  .toast{bottom:auto;top:64px}
+}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <span class="logo">AGA</span>
+  <span class="ttl">Advance Group Asia · Mockup นัดบริการด่วน</span>
+  <span class="spacer"></span>
+  <span class="mock-badge">ข้อมูลสมมติ</span>
+  <button class="theme-btn" id="themeBtn" type="button" aria-label="สลับธีมสว่าง/มืด">ธีม</button>
+</header>
+
+<main>
+  <section class="card intro">
+    <h1>นัดบริการจากหน้าเปิดงาน โดยกดที่ชิป "รอนัด"</h1>
+    <p>หน้า <b>เปิดงาน (/customers/new)</b> ตารางสัญญาที่บันทึกแล้ว ช่อง <b>วันที่บริการ</b> ที่ยังไม่มีวัน จะมีชิปสีเหลือง "รอนัด" อยู่ — ข้อมูลในตารางนี้เป็นข้อมูลสมมติ</p>
+    <ul>
+      <li><b>ข้อ 1 · โหมดนัดด่วน (ใหม่):</b> กดชิป "รอนัด" แล้วเลือกวัน เวลา ทีม ในป๊อปอัปเล็กๆ ตรงนั้นเลย กด "บันทึกนัด" ได้ทันที ไม่ต้องกด "แก้" ทั้งแถว</li>
+      <li><b>ข้อ 2 · แก้ทีละแถว:</b> ถ้ากด "แก้" แล้ว แถวอื่นจะกด "แก้" ไม่ได้ จนกว่าจะบันทึกหรือยกเลิกแถวนั้น (กันแก้ค้างหลายแถวพร้อมกัน)</li>
+    </ul>
+  </section>
+
+  <div class="ctrls">
+    <span class="lbl">สลับดูแบบ</span>
+    <div class="seg" role="radiogroup" aria-label="สลับโหมด" id="modeSeg">
+      <button type="button" role="radio" aria-checked="true" data-mode="quick">โหมดนัดด่วน</button>
+      <button type="button" role="radio" aria-checked="false" data-mode="row">โหมดแก้ทีละแถว</button>
+    </div>
+    <button class="btn" type="button" id="resetBtn">เริ่มใหม่</button>
+    <span class="lbl">ไฮไลต์แถวที่แก้</span>
+    <div class="seg" role="radiogroup" aria-label="สลับแบบไฮไลต์" id="hlSeg">
+      <button type="button" role="radio" aria-checked="true" data-hl="strong">แบบเข้ม (แนะนำ)</button>
+      <button type="button" role="radio" aria-checked="false" data-hl="old">แบบเดิม</button>
+    </div>
+  </div>
+  <p class="modehint" id="modeHint"></p>
+
+  <div class="tw" id="tw" data-hl="strong">
+    <table class="xl" id="tbl">
+      <thead>
+        <tr>
+          <th>ลำดับ</th><th>เลขที่สัญญา</th><th>รายชื่อ</th><th>ประเภทงาน</th><th>ผู้ขาย</th><th>สาขา</th>
+          <th>วันที่บริการ</th><th>เวลาบริการ</th><th>ทีม</th><th>Tier</th><th>สถานะ</th><th></th>
+        </tr>
+      </thead>
+      <tbody id="tbody"></tbody>
+    </table>
+  </div>
+
+  <div class="demo">
+    <span class="lbl">ดูสถานะของป๊อปอัป (สำหรับเดโม):</span>
+    <div class="seg" id="stateSeg" role="group" aria-label="สถานะป๊อปอัป">
+      <button type="button" data-st="normal">ปกติ</button>
+      <button type="button" data-st="error">ยังไม่เลือกวัน</button>
+      <button type="button" data-st="saving">กำลังบันทึก</button>
+    </div>
+    <span>(สถานะ "สำเร็จ" ดูได้โดยเลือกวันแล้วกด "บันทึกนัด" จริง)</span>
+  </div>
+
+  <section class="card q">
+    <h2>ข้อที่อยากให้เจ้าของตัดสิน</h2>
+    <ul>
+      <li><b>ช่อง "ทีม" ต้องมีในป๊อปอัปไหม?</b> ถ้าส่วนใหญ่ยังไม่รู้ทีมตอนนัด ตัดออกได้ ป๊อปอัปจะสั้นลง (วัน + เวลา เท่านั้น)</li>
+      <li><b>เวลาบริการ:</b> ตอนนี้เป็นช่วงครึ่งชั่วโมง 08:00–17:00 + "ไม่ระบุ" — ต้องการให้เป็นช่วงอื่นไหม</li>
+      <li><b>โหมดแก้ทีละแถว:</b> ให้ใช้ควบคู่กับนัดด่วนเลยไหม (แนะนำ: ใช้ทั้งคู่)</li>
+    </ul>
+  </section>
+</main>
+
+<div class="scrim" id="scrim"></div>
+<div class="pov" id="pov" role="dialog" aria-modal="false" aria-labelledby="povTitle">
+  <div class="pov-head">
+    <h2 id="povTitle">นัดบริการ</h2>
+    <button class="pov-x" type="button" id="povX" aria-label="ปิด">✕</button>
+  </div>
+  <div class="pov-body">
+    <label>
+      <span>วันที่บริการ <b style="color:var(--danger)">*</b></span>
+      <div class="dwrap">
+        <input class="dt" id="fDate" type="text" inputmode="numeric" placeholder="วว/ดด/ปปปป" maxlength="10" autocomplete="off" aria-describedby="fErr">
+        <button class="btn cal" type="button" id="calBtn" aria-label="เปิดปฏิทิน">📅</button>
+        <input class="native" id="fNative" type="date" tabindex="-1" aria-hidden="true">
+      </div>
+      <span class="err" id="fErr" hidden>กรุณาเลือกวันที่บริการ</span>
+    </label>
+    <label>
+      <span>เวลาบริการ</span>
+      <select id="fTime"></select>
+    </label>
+    <label>
+      <span>ทีม <b class="opt">(ไม่บังคับ)</b></span>
+      <select id="fTeam"></select>
+    </label>
+  </div>
+  <div class="pov-foot">
+    <div class="pov-btns">
+      <button class="btn" type="button" id="cancelBtn">ยกเลิก</button>
+      <button class="btn primary" type="button" id="saveBtn">บันทึกนัด</button>
+    </div>
+    <p class="pov-note">บันทึกทันที · ไม่ต้องกดแก้ทั้งแถว</p>
+  </div>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite">นัดบริการแล้ว</div>
+
+<script>
+(function(){
+  var TIMES=[];for(var h=8;h<=17;h++){TIMES.push(pad(h)+':00');if(h<17)TIMES.push(pad(h)+':30');}
+  var TEAMS=['ทีม A','ทีม B','ทีม C','ทีม D'];
+  function pad(n){return (n<10?'0':'')+n;}
+  var SEED=[
+    {id:1,no:1,ct:'CT26-0412',name:'คุณสมชาย ใจดี (สมมติ)',type:'ใหม่',seller:'ปอ',branch:'นครปฐม',date:'',time:'',team:'',tier:'s1',status:'รอนัด'},
+    {id:2,no:2,ct:'CT26-0413',name:'บริษัท ตัวอย่าง จำกัด (สมมติ)',type:'ใหม่',seller:'เจน',branch:'หัวหิน',date:'09/12/2026',time:'09:30',team:'ทีม A',tier:'m3',status:'นัดแล้ว'},
+    {id:3,no:3,ct:'CT26-0398',name:'ร้านอาหารสมมติ',type:'Renew',seller:'ต้น',branch:'นครปฐม',date:'',time:'',team:'',tier:'l1',status:'รอนัดบริการ'},
+    {id:4,no:4,ct:'CT26-0399',name:'โรงแรมตัวอย่าง (สมมติ)',type:'Renew',seller:'แนน',branch:'หัวหิน',date:'11/12/2026',time:'13:00',team:'ทีม B',tier:'xl3',status:'นัดแล้ว'},
+    {id:5,no:5,ct:'CT26-0420',name:'คุณวิภา ทดสอบ (สมมติ)',type:'ใหม่',seller:'ปอ',branch:'นครปฐม',date:'15/12/2026',time:'',team:'',tier:'s3',status:'นัดแล้ว'}
+  ];
+  var rows=JSON.parse(JSON.stringify(SEED));
+  var mode='quick', editId=null, popId=null, popAnchor=null, popState='normal';
+  var $=function(id){return document.getElementById(id);};
+  function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+
+  function opts(list,empty,sel){
+    return '<option value="">'+empty+'</option>'+list.map(function(v){return '<option'+(v===sel?' selected':'')+'>'+v+'</option>';}).join('');
+  }
+  $('fTime').innerHTML=opts(TIMES,'— ไม่ระบุ','');
+  $('fTeam').innerHTML=opts(TEAMS,'— ยังไม่กำหนด','');
+
+  function typeChip(t){return '<span class="chip '+(t==='Renew'?'renew':'new')+'">'+t+'</span>';}
+  function dateCell(r){
+    if(r.date) return '<span class="datecell">'+r.date+'</span>';
+    if(mode==='quick' && editId===null){
+      return '<button type="button" class="chip wait" data-pop="'+r.id+'" title="คลิกเพื่อนัดบริการ" aria-haspopup="dialog" aria-expanded="'+(popId===r.id)+'"><span class="ic">📅</span>'+esc(r.status)+'</button>';
+    }
+    return '<span class="chip wait plain">'+esc(r.status)+'</span>';
+  }
+  function render(){
+    var html='';
+    rows.forEach(function(r){
+      var isEd=(editId===r.id);
+      var locked=(mode==='row' && editId!==null && !isEd);
+      var cls=(isEd?'editing':'')+(r._flash?' flash':'');
+      var d,t,tm;
+      if(isEd){
+        d='<input type="text" inputmode="numeric" placeholder="วว/ดด/ปปปป" maxlength="10" id="eDate" value="'+r.date+'" aria-label="วันที่บริการ" style="min-width:130px">';
+        t='<select id="eTime" aria-label="เวลาบริการ" style="min-width:110px">'+opts(TIMES,'— ไม่ระบุ',r.time)+'</select>';
+        tm='<select id="eTeam" aria-label="ทีม" style="min-width:130px">'+opts(TEAMS,'— ยังไม่กำหนด',r.team)+'</select>';
+      }else{
+        d=dateCell(r);
+        t=r.time?r.time:'<span class="hint">—</span>';
+        tm=r.team?r.team:'<span class="hint">—</span>';
+      }
+      var act;
+      if(isEd){
+        act='<div class="acts"><button class="btn primary sm" type="button" data-save-row="'+r.id+'">บันทึก</button><button class="btn sm" type="button" data-cancel-row="1">ยกเลิก</button></div>';
+      }else{
+        act='<div class="acts"><button class="btn sm" type="button" data-edit="'+r.id+'"'+(locked?' disabled title="บันทึกหรือยกเลิกแถวที่กำลังแก้ก่อน"':' title="แก้ทั้งแถว"')+'>แก้</button><button class="x" type="button" aria-label="ลบแถว" title="ลบแถว"'+(locked?' disabled style="opacity:.45;cursor:not-allowed"':'')+'>✕</button></div>';
+      }
+      html+='<tr class="'+cls+'" data-row="'+r.id+'">'
+        +'<td>'+r.no+'</td><td class="ct">'+(isEd?'<span class="edbadge">● กำลังแก้</span><br>':'')+r.ct+'</td><td class="nm">'+esc(r.name)+'</td><td>'+typeChip(r.type)+'</td>'
+        +'<td>'+r.seller+'</td><td>'+r.branch+'</td><td>'+d+'</td><td>'+t+'</td><td>'+tm+'</td>'
+        +'<td><span class="tier '+r.tier+'">'+r.tier.toUpperCase()+'</span></td>'
+        +'<td><span class="chip state">'+(r.date?'นัดแล้ว':'รอนัด')+'</span></td><td>'+act+'</td></tr>';
+    });
+    $('tbody').innerHTML=html;
+    $('tbody').className=(editId!==null)?'has-edit':'';
+    $('modeHint').textContent = mode==='quick'
+      ? 'โหมดนัดด่วน: ลองกดชิปสีเหลือง "รอนัด" ในแถวที่ 1 หรือ 3 · หรือกด "แก้" เพื่อแก้ทั้งแถวแบบเดิมก็ได้'
+      : 'โหมดแก้ทีละแถว: แถวที่ 2 กำลังแก้อยู่ (สีฟ้า) ปุ่ม "แก้" ของแถวอื่นกดไม่ได้ · เอาเมาส์ไปชี้ที่ปุ่มจะเห็นคำอธิบาย';
+  }
+
+  /* ป๊อปโอเวอร์ */
+  function mobile(){return window.matchMedia('(max-width:640px)').matches;}
+  function place(){
+    var p=$('pov'); if(!popAnchor) return;
+    if(mobile()){p.style.left='';p.style.top='';return;}
+    var rc=popAnchor.getBoundingClientRect(), vw=window.innerWidth, vh=window.innerHeight;
+    var w=p.offsetWidth, h=p.offsetHeight;
+    var left=Math.max(8,Math.min(rc.left,vw-w-8));
+    var top=rc.bottom+6;
+    if(top+h>vh-8){ top=rc.top-h-6; if(top<8) top=Math.max(8,vh-h-8); }
+    p.style.left=left+'px'; p.style.top=top+'px';
+  }
+  function openPop(id,anchor){
+    var r=rows.filter(function(x){return x.id===id;})[0]; if(!r) return;
+    popId=id; popAnchor=anchor; popState='normal';
+    $('povTitle').innerHTML='นัดบริการ · '+r.ct+' · '+esc(r.name);
+    $('fDate').value=''; $('fTime').value=''; $('fTeam').value='';
+    setState('normal');
+    $('pov').classList.add('open'); $('scrim').classList.add('open');
+    render(); // อัปเดต aria-expanded
+    popAnchor=document.querySelector('[data-pop="'+id+'"]');
+    if(!mobile()){var q=popAnchor.getBoundingClientRect(); if(q.bottom+$('pov').offsetHeight+16>window.innerHeight){window.scrollBy(0,q.top-90);}}
+    place();
+    if(!mobile()) $('fDate').focus({preventScroll:true});
+  }
+  function closePop(){
+    var prev=popId; popId=null;
+    $('pov').classList.remove('open'); $('scrim').classList.remove('open');
+    render();
+    var b=document.querySelector('[data-pop="'+prev+'"]'); if(b) b.focus({preventScroll:true});
+  }
+  function setState(st){
+    popState=st;
+    var err=(st==='error');
+    $('fErr').hidden=!err; $('fDate').classList.toggle('bad',err);
+    $('pov').classList.toggle('saving',st==='saving');
+    var sb=$('saveBtn');
+    sb.disabled=(st==='saving');
+    sb.innerHTML = st==='saving' ? '<span class="spin" aria-hidden="true"></span> กำลังบันทึก…' : 'บันทึกนัด';
+    $('cancelBtn').disabled=(st==='saving');
+    var segs=document.querySelectorAll('#stateSeg button');
+    for(var i=0;i<segs.length;i++) segs[i].setAttribute('aria-pressed',segs[i].dataset.st===st);
+    place();
+  }
+  function validDate(v){
+    var m=/^(\d{2})\/(\d{2})\/(\d{4})$/.exec(v); if(!m) return false;
+    var d=new Date(+m[3],+m[2]-1,+m[1]); return d.getDate()===+m[1]&&d.getMonth()===+m[2]-1;
+  }
+  function toast(msg){
+    var t=$('toast'); t.textContent=msg; t.classList.add('show');
+    clearTimeout(toast._t); toast._t=setTimeout(function(){t.classList.remove('show');},2600);
+  }
+  function save(){
+    var v=$('fDate').value.trim();
+    if(!validDate(v)){ setState('error'); $('fDate').focus(); return; }
+    setState('saving');
+    setTimeout(function(){
+      var r=rows.filter(function(x){return x.id===popId;})[0];
+      r.date=v; r.time=$('fTime').value; r.team=$('fTeam').value; r.status='นัดแล้ว'; r._flash=true;
+      var id=popId; popId=null;
+      $('pov').classList.remove('open'); $('scrim').classList.remove('open');
+      render(); toast('นัดบริการแล้ว');
+      setTimeout(function(){r._flash=false;render();},1800);
+    },900);
+  }
+
+  /* events */
+  document.addEventListener('click',function(e){
+    var t=e.target.closest('[data-pop]');
+    if(t){ if(popId===+t.dataset.pop){closePop();} else openPop(+t.dataset.pop,t); return; }
+    var ed=e.target.closest('[data-edit]');
+    if(ed && !ed.disabled){ editId=+ed.dataset.edit; if(popId!==null){popId=null;$('pov').classList.remove('open');$('scrim').classList.remove('open');} render(); return; }
+    if(e.target.closest('[data-cancel-row]')){ editId=null; render(); return; }
+    var sv=e.target.closest('[data-save-row]');
+    if(sv){
+      var r=rows.filter(function(x){return x.id===+sv.dataset.saveRow;})[0];
+      r.date=$('eDate').value.trim(); r.time=$('eTime').value; r.team=$('eTeam').value;
+      r.status=r.date?'นัดแล้ว':'รอนัด'; editId=null; render(); toast('บันทึกแล้ว'); return;
+    }
+    var sg=e.target.closest('#stateSeg button');
+    if(sg){ if(popId===null){var b=document.querySelector('[data-pop]'); if(b) openPop(+b.dataset.pop,b);} setState(sg.dataset.st); return; }
+    var hl=e.target.closest('#hlSeg button');
+    if(hl){ $('tw').dataset.hl=hl.dataset.hl; var hb=document.querySelectorAll('#hlSeg button'); for(var j=0;j<hb.length;j++) hb[j].setAttribute('aria-checked',hb[j]===hl); return; }
+    var md=e.target.closest('#modeSeg button');
+    if(md){ setMode(md.dataset.mode); return; }
+    if(popId!==null && !e.target.closest('#pov') && !e.target.closest('.theme-btn')){ closePop(); }
+  });
+  function setMode(m){
+    mode=m;
+    if(popId!==null){popId=null;$('pov').classList.remove('open');$('scrim').classList.remove('open');}
+    editId=(m==='row')?2:null;
+    var b=document.querySelectorAll('#modeSeg button');
+    for(var i=0;i<b.length;i++) b[i].setAttribute('aria-checked',b[i].dataset.mode===m);
+    render();
+  }
+  $('povX').addEventListener('click',closePop);
+  $('cancelBtn').addEventListener('click',closePop);
+  $('saveBtn').addEventListener('click',save);
+  $('fDate').addEventListener('input',function(){
+    var v=this.value.replace(/[^\d]/g,'').slice(0,8), o=v;
+    if(v.length>4) o=v.slice(0,2)+'/'+v.slice(2,4)+'/'+v.slice(4);
+    else if(v.length>2) o=v.slice(0,2)+'/'+v.slice(2);
+    this.value=o;
+    if(popState==='error'&&o) setState('normal');
+  });
+  $('fDate').addEventListener('keydown',function(e){ if(e.key==='Enter') save(); });
+  $('calBtn').addEventListener('click',function(){
+    var n=$('fNative'); try{ n.showPicker(); }catch(_){ n.focus(); }
+  });
+  $('fNative').addEventListener('change',function(){
+    var p=this.value.split('-'); if(p.length===3){ $('fDate').value=p[2]+'/'+p[1]+'/'+p[0]; if(popState==='error') setState('normal'); }
+  });
+  document.addEventListener('keydown',function(e){ if(e.key==='Escape'&&popId!==null&&popState!=='saving') closePop(); });
+  window.addEventListener('resize',place);
+  $('tw').addEventListener('scroll',function(){ if(popId!==null) place(); });
+  $('resetBtn').addEventListener('click',function(){ rows=JSON.parse(JSON.stringify(SEED)); popId=null; $('pov').classList.remove('open'); $('scrim').classList.remove('open'); setMode(mode); });
+  $('scrim').addEventListener('click',function(){ if(popState!=='saving') closePop(); });
+
+  /* ธีม */
+  var root=document.documentElement;
+  $('themeBtn').addEventListener('click',function(){
+    var dark=root.getAttribute('data-theme')==='dark' || (!root.getAttribute('data-theme') && matchMedia('(prefers-color-scheme:dark)').matches);
+    root.setAttribute('data-theme',dark?'light':'dark');
+  });
+  window.__mock={openFirst:function(){var b=document.querySelector('[data-pop]');openPop(+b.dataset.pop,b);},setState:setState,setMode:setMode,fill:function(v){$('fDate').value=v;}};
+  render();
+})();
+</script>
+</body>
+</html>

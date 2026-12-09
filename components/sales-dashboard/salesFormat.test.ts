@@ -18,8 +18,8 @@ describe("รูปแบบแสดงผล", () => {
     expect(monthShort("2027-01")).toBe("ม.ค. 2027");
   });
   it("วันที่ · ว่าง/ผิดรูปแบบ = '-'", () => {
-    expect(formatDate("2026-11-16")).toBe("16 พ.ย. 2026");
-    expect(formatDate("2026-11-05")).toBe("5 พ.ย. 2026");
+    expect(formatDate("2026-11-16")).toBe("16/11/2026");
+    expect(formatDate("2026-11-05")).toBe("05/11/2026");
     expect(formatDate(null)).toBe("-");
     expect(formatDate("16/11/2026")).toBe("-");
   });

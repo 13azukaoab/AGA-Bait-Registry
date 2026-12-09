@@ -16,6 +16,7 @@ import Link from "next/link";
 import { useState } from "react";
 
 import { TierBadge } from "@/components/ui";
+import { formatDmy } from "@/lib/dates/dmy";
 import { serviceMonthsForTerm } from "@/lib/rules";
 import { createClient } from "@/lib/supabase/client";
 
@@ -195,7 +196,7 @@ function ContractDetail({
         )}
         {item("มูลค่าสัญญา", <span>{fmtNum(k.valueTotal)} บาท · {termText(k.termMonths)}</span>)}
         {item("Site plan", <span>อยู่ในไฟล์สัญญา · {sitePlans.length ? `อัปเดต ${sitePlans.length} ครั้ง` : "ยังไม่มีอัปเดต"}</span>)}
-        {item("ปิดสัญญา / ยกเลิก", k.closedAt ? `ปิดเมื่อ ${fmtDate(k.closedAt.slice(0, 10))}` : k.cancelledAt ? `ยกเลิก ${fmtDate(k.cancelledAt.slice(0, 10))}` : "—")}
+        {item("ปิดสัญญา / ยกเลิก", k.closedAt ? `ปิดเมื่อ ${formatDmy(k.closedAt)}` : k.cancelledAt ? `ยกเลิก ${formatDmy(k.cancelledAt)}` : "—")}
         {item("สถานี", <span>{sc.total} จุด ({sc.IG} IG · {sc.IC} IC · {sc.AG} AG)</span>)}
         {item(
           "บริการประจำเดือน",
@@ -264,7 +265,7 @@ function ContractDetail({
       {k.status === "cancelled" ? (
         <div className="mt-3 flex flex-wrap items-center gap-1.5 text-xs">
           <span className="rounded-full bg-danger-soft px-2.5 py-1 font-semibold text-danger">ยกเลิก</span>
-          {k.cancelledAt ? <span className="text-fg-muted">เมื่อ {fmtDate(k.cancelledAt)}</span> : null}
+          {k.cancelledAt ? <span className="text-fg-muted">เมื่อ {formatDmy(k.cancelledAt)}</span> : null}
           {isCancelReasonCode(k.cancelReasonCode) ? (
             <span className="rounded-full bg-surface-3 px-2.5 py-1 text-fg">เหตุผล: {CANCEL_REASON_LABEL[k.cancelReasonCode]}</span>
           ) : null}

@@ -51,7 +51,16 @@ function isTab(v: string | undefined): v is TabKey {
   return !!v && TAB_ORDER.some(([k]) => k === v);
 }
 
-export function CustomerDetailClient({ data, initial }: { data: CustomerDetailData; initial: InitialView }) {
+export function CustomerDetailClient({
+  data,
+  initial,
+  backToService,
+}: {
+  data: CustomerDetailData;
+  initial: InitialView;
+  /** ลิงก์กลับหน้ากรอกผล (มีเมื่อเปิดมาจาก /service) */
+  backToService?: string | null;
+}) {
   const router = useRouter();
   const perm = customerPermissions(data.role);
   const contractIds = new Set(data.contracts.map((c) => c.id));
@@ -144,6 +153,17 @@ export function CustomerDetailClient({ data, initial }: { data: CustomerDetailDa
 
   return (
     <div className="p-4 max-[640px]:p-3">
+      {backToService ? (
+        <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1">
+          <Link
+            href={backToService}
+            className="inline-flex min-h-11 items-center rounded-md border border-accent bg-accent-soft px-4 text-[13.5px] font-semibold text-accent-strong no-underline focus-visible:outline-2 focus-visible:outline-accent"
+          >
+            ← กลับไปกรอกรายนี้
+          </Link>
+          <span className="text-[12px] text-fg-muted">ถ้ากรอกค้างไว้ที่แท็บเดิม ให้ปิดแท็บนี้แล้วกลับไปกรอกต่อที่แท็บเดิม</span>
+        </div>
+      ) : null}
       <nav aria-label="เส้นทาง" className="mb-2 text-xs text-fg-muted">
         <Link href="/customers" className="text-accent-strong underline">
           ทะเบียนลูกค้า/สัญญา

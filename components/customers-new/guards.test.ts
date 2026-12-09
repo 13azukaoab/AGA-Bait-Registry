@@ -10,7 +10,7 @@ import {
   describeShortfall,
   removalShortfall,
 } from "./deleteRules";
-import { loadAuditCounts, loadContractNos } from "./data";
+import { loadContractNos } from "./data";
 import { removeObjects } from "./files";
 import { PDF_TOO_LARGE_MESSAGE } from "./fileRules";
 import { findLinkedRenewals } from "./save";
@@ -159,20 +159,7 @@ describe("findLinkedRenewals (ข้อ 6)", () => {
 });
 
 // ---------- data.ts (ข้อ 5) ----------
-describe("loadAuditCounts / loadContractNos — error ไม่กลายเป็น 0 / —", () => {
-  it("ชุดที่ query ล้ม → อยู่ใน failedIds ไม่มีใน counts", async () => {
-    const ids = Array.from({ length: 100 }, (_, i) => `id${i}`);
-    let n = 0;
-    const f = fakeSupabase(() => {
-      n += 1;
-      return n === 1 ? { data: [{ contract_id: "id0" }, { contract_id: "id0" }] } : { error: { message: "x" } };
-    });
-    const { counts, failedIds } = await loadAuditCounts(f.client, ids);
-    expect(counts.get("id0")).toBe(2);
-    expect(failedIds.has("id0")).toBe(false);
-    expect(failedIds.size).toBe(20); // ชุดที่ 2 (id80–id99)
-    expect(failedIds.has("id99")).toBe(true);
-  });
+describe("loadContractNos — error ไม่กลายเป็น 0 / —", () => {
   it("อ่านเลขสัญญาเก่าไม่ได้ → ไม่มี id นั้นในผลลัพธ์ (หน้าจอแสดงโหลดไม่ได้)", async () => {
     const f = fakeSupabase(() => ({ error: { message: "x" } }));
     expect((await loadContractNos(f.client, ["a"])).size).toBe(0);

@@ -127,8 +127,6 @@ function saved(over: Partial<SavedContract> = {}): SavedContract {
     teamIds: [],
     updatedAt: "2026-01-01T00:00:00Z",
     files: [],
-    auditCount: null,
-    auditCountFailed: false,
     customerTypeCode: null,
     ...over,
   } as SavedContract;

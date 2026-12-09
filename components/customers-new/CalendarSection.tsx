@@ -8,12 +8,16 @@
  *   * ช่องวัน = ปุ่ม (aria-label "วันที่ · N งาน") · พื้นไล่เฉดตามจำนวนงาน (heat) · แต่ละงาน 1 บรรทัด "เวลา + ชื่อ" แถบสี Tier
  *   * กดวัน → popup (`Modal`) แสดงงานทั้งวัน · Esc/✕/กดฉากหลังปิด · โฟกัสกลับที่ช่องวันเดิม (<dialog> คืนให้เอง)
  *   * จอแคบ (<=620px): ช่องย่อเหลือวันที่ + จำนวน + จุดสี (ไม่โชว์ชื่อ) กันเลื่อนแนวนอน — ดูชื่อทั้งหมดใน popup
- *   * ตัวกรอง ประเภทงาน (New/Renew) + ขนาด (Tier) กรองเฉพาะที่แสดง — ยอดรวมในหัวคือทั้งเดือน
+ *   * ตัวกรองทุกตัว (ประเภทงาน · ขนาด Tier · เขต/สาขา/ทีม) มีผลเท่ากัน: ช่องวัน ยอดรวม แบนเนอร์รอนัด (HQ 2 ธ.ค. 2026)
+ *   * ตัวกรอง เขต/สาขา/ทีม (`calendarFilters.ts`) อยู่ใน URL (`?zone&branch&team`) — หน้าหลักเป็นคนเขียน URL ส่งค่ามาทาง `urlFilter`
+ *     ยอดรวม/แบนเนอร์รอนัด/จำนวนต่อวัน ตามตัวกรองกลุ่มนี้ทั้งหมด
  *   * สีทั้งหมดอ้าง CSS variable (heat ผสมจาก --accent กับ --surface ด้วย color-mix · ไม่มี hex)
  */
-import { useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { useCallback, useMemo, useRef, useState } from "react";
 
-import { Chip, TierBadge, cx } from "@/components/ui";
+import { Button, Chip, Field, TierBadge, Toast, cx } from "@/components/ui";
+import { formatDmy } from "@/lib/dates/dmy";
 import { monthLabel } from "@/lib/service/months";
 
 import {
@@ -26,7 +30,25 @@ import {
   type CalendarJob,
   type TierGroup,
 } from "./calendar";
+import {
+  applyLocationChange,
+  branchChoicesForZone,
+  filterJobsByLocation,
+  normalizeLocationFilter,
+  teamFilterOptions,
+  type LocationFilter,
+} from "./calendarFilters";
+import { CalendarImageView } from "./CalendarImageView";
+import {
+  calendarImageFileName,
+  calendarImageTitle,
+  captureCalendarPng,
+  deliverCalendarImage,
+  downloadBlob,
+  writeImageToClipboard,
+} from "./calendarImage";
 import { Modal } from "./Modal";
+import type { MasterData } from "./types";
 
 const WEEKDAYS = ["อา", "จ", "อ", "พ", "พฤ", "ศ", "ส"] as const;
 /** ชื่อวันเต็มสำหรับ aria-label / หัว popup */
@@ -56,8 +78,26 @@ function dayInfo(iso: string) {
 }
 
 function dayLabel(iso: string): string {
-  const { day, weekday } = dayInfo(iso);
-  return `วัน${WEEKDAYS_FULL[weekday]}ที่ ${day} ${monthLabel(iso.slice(0, 7))}`;
+  const { weekday } = dayInfo(iso);
+  return `วัน${WEEKDAYS_FULL[weekday]}ที่ ${formatDmy(iso)}`;
+}
+
+/** ไอคอนคัดลอก (กระดาษซ้อน 2 แผ่น · เส้นแบบเดียวกับไอคอนอื่นของระบบ) */
+function CopyIcon({ className }: { className?: string }) {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className={className}>
+      <rect x="2.5" y="5" width="8" height="8.5" rx="1.5" />
+      <path d="M5.5 5V3.5A1.5 1.5 0 0 1 7 2h5.5A1.5 1.5 0 0 1 14 3.5V9a1.5 1.5 0 0 1-1.5 1.5H11" />
+    </svg>
+  );
+}
+
+function DownloadIcon() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M8 2.5v8M4.5 7.5 8 11l3.5-3.5M3 13.5h10" />
+    </svg>
+  );
 }
 
 function SaleChip({ type }: { type: CalendarJob["saleType"] }) {
@@ -131,16 +171,162 @@ function SegGroup<T extends string>({
   );
 }
 
-export function CalendarSection({ month, jobs }: { month: string; jobs: CalendarJob[] }) {
+/** เลือก เขต / สาขา / ทีม — หน้าตาเดียวกับ FilterBar ของตาราง · สูง 44px+ บนจอแคบ */
+export function LocationFilters({
+  value,
+  master,
+  jobs,
+  onChange,
+}: {
+  value: LocationFilter;
+  master: Pick<MasterData, "zones" | "branches" | "teams">;
+  jobs: readonly Pick<CalendarJob, "teamIds">[];
+  onChange: (next: LocationFilter) => void;
+}) {
+  const branches = branchChoicesForZone(master.branches, value.zoneId);
+  const teams = teamFilterOptions(master.teams, jobs);
+  // บนจอแคบ (<md) ช่องสูง ≥ 44px และกว้างเต็มแถว/ครึ่งแถว
+  const selectClass = "max-md:min-h-11";
+  return (
+    <div className="flex flex-wrap items-end gap-3" role="group" aria-label="ตัวกรองเขต สาขา ทีม">
+      <Field label="เขต" className="w-[120px] max-md:min-w-[140px] max-md:flex-1">
+        {(c) => (
+          <select
+            {...c}
+            className={cx(c.className, selectClass)}
+            value={value.zoneId}
+            onChange={(e) => onChange(applyLocationChange(value, { zoneId: e.target.value }))}
+          >
+            <option value="">ทั้งหมด</option>
+            {master.zones.map((z) => (
+              <option key={z.id} value={z.id}>
+                {z.name}
+              </option>
+            ))}
+          </select>
+        )}
+      </Field>
+      <Field label="สาขา" className="w-[150px] max-md:min-w-[140px] max-md:flex-1">
+        {(c) => (
+          <select
+            {...c}
+            className={cx(c.className, selectClass)}
+            value={value.branchId}
+            onChange={(e) => onChange(applyLocationChange(value, { branchId: e.target.value }))}
+          >
+            <option value="">ทั้งหมด</option>
+            {branches.map((b) => (
+              <option key={b.id} value={b.id}>
+                {b.name}
+              </option>
+            ))}
+          </select>
+        )}
+      </Field>
+      <Field label="ทีม" className="w-[170px] max-md:min-w-[140px] max-md:flex-1">
+        {(c) => (
+          <select
+            {...c}
+            className={cx(c.className, selectClass)}
+            value={value.teamId}
+            onChange={(e) => onChange(applyLocationChange(value, { teamId: e.target.value }))}
+          >
+            <option value="">ทั้งหมด</option>
+            {teams.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.label}
+              </option>
+            ))}
+          </select>
+        )}
+      </Field>
+    </div>
+  );
+}
+
+export function CalendarSection({
+  month,
+  jobs,
+  master,
+  urlFilter,
+  onFilterChange,
+}: {
+  month: string;
+  jobs: CalendarJob[];
+  master: Pick<MasterData, "zones" | "branches" | "teams">;
+  /** ค่าดิบจาก URL (?zone&branch&team) — id ที่ไม่รู้จัก = ทั้งหมด */
+  urlFilter: LocationFilter;
+  /** หน้าหลักเขียนค่าใหม่ลง URL แล้วส่งกลับมาทาง `urlFilter` */
+  onFilterChange: (next: LocationFilter) => void;
+}) {
   const [filter, setFilter] = useState<CalendarFilter>({ sale: "all", tier: "all" });
   const [openDay, setOpenDay] = useState<string | null>(null);
   const openerRef = useRef<HTMLElement | null>(null);
 
-  // ยอดรวม/รอนัด/นอกเดือน ไม่เปลี่ยนตามตัวกรอง · ตัวกรองมีผลกับช่องวันเท่านั้น
-  const totals = useMemo(() => groupJobsByDay(jobs, month), [jobs, month]);
-  const shown = useMemo(() => groupJobsByDay(filterJobs(jobs, filter), month), [jobs, filter, month]);
+  const { zoneId: urlZone, branchId: urlBranch, teamId: urlTeam } = urlFilter;
+  const teamOptions = useMemo(() => teamFilterOptions(master.teams, jobs), [master.teams, jobs]);
+  const location = useMemo(() => {
+    const n = normalizeLocationFilter({ zoneId: urlZone, branchId: urlBranch, teamId: urlTeam }, master);
+    // ทีมที่ไม่อยู่ในรายการให้เลือก (เช่น ทีมปิดแล้วที่ไม่มีงานในเดือนนี้) = ทั้งหมด — ให้ตรงกับที่ช่องเลือกแสดง
+    return teamOptions.some((t) => t.id === n.teamId) ? n : { ...n, teamId: "" };
+  }, [urlZone, urlBranch, urlTeam, master, teamOptions]);
+  // ทุกตัวกรองมีผลเท่ากัน — ยอดรวม/รอนัด/นอกเดือน/ช่องวัน คิดจากรายการเดียวกัน
+  const shown = useMemo(
+    () => groupJobsByDay(filterJobs(filterJobsByLocation(jobs, location), filter), month),
+    [jobs, location, filter, month],
+  );
+  const totals = shown;
   const weeks = useMemo(() => buildMonthWeeks(month), [month]);
   const filtering = filter.sale !== "all" || filter.tier !== "all";
+
+  // ---- คัดลอกรูปปฏิทิน (ดู calendarImage.ts) ----
+  const imageRef = useRef<HTMLDivElement | null>(null);
+  const [capturing, setCapturing] = useState(false);
+  const [toast, setToast] = useState("");
+  const [toastIcon, setToastIcon] = useState<"copy" | "download" | "warn">("copy");
+  const closeToast = useCallback(() => setToast(""), []);
+  const imageTitle = useMemo(
+    () =>
+      calendarImageTitle(month, {
+        zoneName: master.zones.find((z) => z.id === location.zoneId)?.name,
+        branchName: master.branches.find((b) => b.id === location.branchId)?.name,
+        teamLabel: teamOptions.find((t) => t.id === location.teamId)?.label,
+        sale: filter.sale,
+        tier: filter.tier,
+      }),
+    [month, master, teamOptions, location, filter],
+  );
+
+  const copyImage = () => {
+    if (capturing) return;
+    setCapturing(true);
+    setToast("");
+    // เรียก makeBlob ทันทีใน click (ให้ ClipboardItem ได้ Promise ตั้งแต่ต้น — Safari ต้องการ)
+    deliverCalendarImage({
+      makeBlob: async () => {
+        // รอ 2 เฟรมให้ภาพนอกจอ render ครบก่อนถ่าย
+        await new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
+        const node = imageRef.current;
+        if (!node) throw new Error("capture-node-missing");
+        return captureCalendarPng(node);
+      },
+      writeClipboard: writeImageToClipboard,
+      download: (blob) => downloadBlob(blob, calendarImageFileName(month)),
+    })
+      .then((result) => {
+        setToastIcon(result === "copied" ? "copy" : "download");
+        setToast(
+          result === "copied"
+            ? "คัดลอกรูปปฏิทินแล้ว — เปิดไลน์แล้วกด Ctrl+V วางได้เลย"
+            : `คัดลอกลงคลิปบอร์ดไม่ได้ จึงบันทึกเป็นไฟล์ ${calendarImageFileName(month)} แทน`,
+        );
+      })
+      .catch(() => {
+        setToastIcon("warn");
+        setToast("สร้างรูปปฏิทินไม่สำเร็จ — ลองกดอีกครั้ง");
+      })
+      .finally(() => setCapturing(false));
+  };
 
   const dayJobs = openDay ? (shown.byDay.get(openDay) ?? []) : [];
 
@@ -158,8 +344,17 @@ export function CalendarSection({ month, jobs }: { month: string; jobs: Calendar
         </h2>
         <span className="ml-auto text-[12px] text-fg-muted" aria-live="polite">
           รวม {totals.inMonth} งานในเดือนนี้
-          {filtering ? ` · ตามตัวกรอง ${shown.inMonth} งาน` : ""}
         </span>
+        <Button variant="secondary" size="sm" loading={capturing} onClick={copyImage} className="gap-1.5">
+          {capturing ? (
+            "กำลังสร้างรูป…"
+          ) : (
+            <>
+              <CopyIcon />
+              คัดลอกหน้าตารางปฏิทิน
+            </>
+          )}
+        </Button>
       </div>
 
       <div className="px-4 py-3 max-[640px]:px-3">
@@ -176,7 +371,7 @@ export function CalendarSection({ month, jobs }: { month: string; jobs: Calendar
           </div>
         ) : null}
 
-        <div className="mb-3 flex flex-wrap items-center gap-x-5 gap-y-2">
+        <div className="mb-3 flex flex-wrap items-end gap-x-5 gap-y-2">
           <SegGroup label="ประเภทงาน" value={filter.sale} options={SALE_OPTIONS} onChange={(sale) => setFilter((f) => ({ ...f, sale }))} />
           <SegGroup
             label="ขนาด (Tier)"
@@ -185,6 +380,7 @@ export function CalendarSection({ month, jobs }: { month: string; jobs: Calendar
             tierColor
             onChange={(tier) => setFilter((f) => ({ ...f, tier }))}
           />
+          <LocationFilters value={location} master={master} jobs={jobs} onChange={onFilterChange} />
         </div>
 
         <div className="mb-3 flex flex-wrap items-center gap-2.5 text-[12px] text-fg-muted">
@@ -271,6 +467,20 @@ export function CalendarSection({ month, jobs }: { month: string; jobs: Calendar
           ))}
         </div>
       </div>
+
+      {/* วางที่ body ผ่าน portal — ถ้าผู้ใช้สลับไปแท็บตารางระหว่างสร้างรูป กล่องที่ถ่ายจะไม่ถูกซ่อนตามแท็บ */}
+      {capturing && typeof document !== "undefined"
+        ? createPortal(
+            <CalendarImageView ref={imageRef} title={imageTitle} total={totals.inMonth} weeks={weeks} byDay={shown.byDay} />,
+            document.body,
+          )
+        : null}
+
+      <Toast
+        message={toast}
+        icon={toastIcon === "copy" ? <CopyIcon /> : toastIcon === "download" ? <DownloadIcon /> : undefined}
+        onClose={closeToast}
+      />
 
       {openDay ? (
         <Modal

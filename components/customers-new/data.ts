@@ -7,14 +7,13 @@
  *   * master (สาขา/เขต/ทีม/ประเภทลูกค้า/เกณฑ์ Tier) อ่านจากตารางจริง · เกณฑ์ Tier มาจาก `tier_rules`
  *   * สัญญาของเดือน = สัญญาที่ "วันเริ่ม" อยู่ในเดือนนั้น
  *   * `updatedAt` (M12) ถูกอ่านมากับสัญญาทุกใบ — ส่งกลับเป็น `p_expected_updated_at` ตอนแก้ · `loadContractById` ใช้โหลดแถวใหม่หลัง AG008
- *   * `auditCount` นับจาก audit_log เฉพาะ host (RLS ให้ host อ่านได้คนเดียว) — role อื่นได้ null
+ *   * ไม่นับจำนวนประวัติรายแถวอีกแล้ว (v0.13.0) — ประวัติของสัญญาโหลดเฉพาะตอนเปิดหน้าต่าง (HistoryDialog)
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { TierRule } from "@/lib/rules";
 import { termMonthsOf } from "@/lib/service/termMonths";
 import { TIER_RULE_COLUMNS, toTierRules, type TierRuleRow } from "@/lib/tierRules";
-import type { UserRole } from "@/lib/db/types";
 
 import type { BranchOption } from "./branchMatch";
 import type { ContractFileKind } from "./fileRules";
@@ -22,6 +21,7 @@ import { parseRenewPolicy } from "./renewRules";
 import { monthRange } from "@/lib/service/months";
 import { sortTeamsByKind, type TeamKind } from "@/lib/service/teamKind";
 import type { ContractFileRow, ContractStatus, MasterData, SaleType, SavedContract } from "./types";
+import { keptAmNameOf } from "./savePayload";
 
 /** ขอบบนของจำนวนสัญญาต่อเดือนที่ดึง (ไฟล์จริง ~133/เดือน) */
 export const MONTH_ROW_LIMIT = 1000;
@@ -178,11 +178,10 @@ type ContractRowDb = {
   contract_files: FileRowDb[] | null;
 };
 
-/** สัญญาที่เริ่มในเดือนนี้ พร้อมลูกค้า ทีม ไฟล์แนบ (และจำนวนประวัติถ้าเป็น host) */
+/** สัญญาที่เริ่มในเดือนนี้ พร้อมลูกค้า ทีม ไฟล์แนบ */
 export async function loadMonthContracts(
   supabase: SupabaseClient,
   month: string,
-  role: UserRole,
 ): Promise<{ rows: SavedContract[]; truncated: boolean; error: string | null }> {
   const { from, toExclusive } = monthRange(month);
   const { data, error } = await supabase
@@ -198,7 +197,7 @@ export async function loadMonthContracts(
   if (error) return { rows: [], truncated: false, error: error.message };
 
   const raw = (data ?? []) as unknown as ContractRowDb[];
-  const rows = await toSavedContracts(supabase, raw, role);
+  const rows = await toSavedContracts(supabase, raw);
   return { rows, truncated: raw.length >= MONTH_ROW_LIMIT, error: null };
 }
 
@@ -209,7 +208,6 @@ export async function loadMonthContracts(
 export async function loadContractById(
   supabase: SupabaseClient,
   contractId: string,
-  role: UserRole,
 ): Promise<{ row: SavedContract | null; error: string | null }> {
   const { data, error } = await supabase
     .from("contracts")
@@ -218,17 +216,15 @@ export async function loadContractById(
     .maybeSingle();
   if (error) return { row: null, error: error.message };
   if (!data) return { row: null, error: null };
-  const [row] = await toSavedContracts(supabase, [data as unknown as ContractRowDb], role);
+  const [row] = await toSavedContracts(supabase, [data as unknown as ContractRowDb]);
   return { row: row ?? null, error: null };
 }
 
-/** แปลงแถวจากฐานข้อมูลเป็น `SavedContract` (อ่านจำนวนประวัติ/เลขที่สัญญาเก่าเพิ่มตามที่ต้องใช้) */
+/** แปลงแถวจากฐานข้อมูลเป็น `SavedContract` (อ่านเลขที่สัญญาเก่าเพิ่มตามที่ต้องใช้) */
 async function toSavedContracts(
   supabase: SupabaseClient,
   raw: ContractRowDb[],
-  role: UserRole,
 ): Promise<SavedContract[]> {
-  const audit = role === "host" ? await loadAuditCounts(supabase, raw.map((r) => r.id)) : null;
 
   // เลขที่สัญญาเก่าของแถว Renew (สัญญาเก่าอาจอยู่คนละเดือน จึงอ่านแยก) · อ่านไม่ได้ = null (หน้าจอแสดง "โหลดไม่ได้")
   const oldIds = [...new Set(raw.map((r) => r.renewed_from_contract_id).filter((v): v is string => !!v))];
@@ -247,6 +243,7 @@ async function toSavedContracts(
       status: r.status,
       sellerName: r.sale_name?.trim() ? r.sale_name : (r.am_name ?? ""),
       sellerRole: r.sale_name?.trim() || !r.am_name?.trim() ? "sale" : "am",
+      keptAmName: keptAmNameOf(r.sale_name, r.am_name),
       isUrgent: r.is_urgent,
       renewedFrom: r.renewed_from_contract_id
         ? { contractId: r.renewed_from_contract_id, contractNo: oldNo.get(r.renewed_from_contract_id) ?? null }
@@ -268,9 +265,6 @@ async function toSavedContracts(
       files: (r.contract_files ?? [])
         .map(toFileRow)
         .sort((a, b) => a.kind.localeCompare(b.kind) || a.version - b.version),
-      // นับไม่ได้ (query ล้ม) = null + auditCountFailed → หน้าจอแสดง "โหลดไม่ได้" ไม่ใช่ 0
-      auditCount: audit && !audit.failedIds.has(r.id) ? (audit.counts.get(r.id) ?? 0) : null,
-      auditCountFailed: audit ? audit.failedIds.has(r.id) : false,
     }));
 }
 
@@ -289,29 +283,4 @@ export async function loadContractNos(
     for (const o of (data ?? []) as { id: string; contract_no: string }[]) result.set(o.id, o.contract_no);
   }
   return result;
-}
-
-/**
- * นับแถว audit_log ต่อสัญญา (host เท่านั้น) — แบ่งชุดกัน URL ยาวเกิน
- * ชุดที่ query ล้ม → เก็บ id ไว้ใน `failedIds` (ไม่ปล่อยให้กลายเป็น 0 เงียบๆ)
- */
-export async function loadAuditCounts(
-  supabase: SupabaseClient,
-  contractIds: string[],
-): Promise<{ counts: Map<string, number>; failedIds: Set<string> }> {
-  const counts = new Map<string, number>();
-  const failedIds = new Set<string>();
-  const CHUNK = 80;
-  for (let i = 0; i < contractIds.length; i += CHUNK) {
-    const ids = contractIds.slice(i, i + CHUNK);
-    const { data, error } = await supabase.from("audit_log").select("contract_id").in("contract_id", ids);
-    if (error) {
-      for (const id of ids) failedIds.add(id);
-      continue;
-    }
-    for (const r of (data ?? []) as { contract_id: string | null }[]) {
-      if (r.contract_id) counts.set(r.contract_id, (counts.get(r.contract_id) ?? 0) + 1);
-    }
-  }
-  return { counts, failedIds };
 }

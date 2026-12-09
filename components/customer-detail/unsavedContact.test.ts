@@ -31,6 +31,18 @@ describe("isContactDraftDirty", () => {
   });
 });
 
+describe("ที่อยู่", () => {
+  const addr = { value: "", phone: "", label: "", address: "99/9" };
+  it("แก้ที่อยู่ → ค้าง · ไม่แก้/ต่างแค่ช่องว่างหัวท้าย → ไม่ค้าง", () => {
+    expect(isContactDraftDirty(addr, { ...addr, address: "88/8" })).toBe(true);
+    expect(isContactDraftDirty(addr, { ...addr })).toBe(false);
+    expect(isContactDraftDirty(addr, { ...addr, address: " 99/9 " })).toBe(false);
+  });
+  it("ไม่ระบุ address (ช่องอื่น) ไม่ทำให้ค้าง", () => {
+    expect(isContactDraftDirty(base, { ...base })).toBe(false);
+  });
+});
+
 describe("ต่อกับตัวเก็บงานค้างของแถบ M34", () => {
   it("setUnsavedWork(id,true/false) สะท้อนใน hasUnsavedWork", () => {
     expect(hasUnsavedWork()).toBe(false);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { bangkokDay, describeAudit, diffRecord, formatThaiDateTime, formatValue, type FormatCtx } from "./historyDiff";
+import { bangkokDay, describeAudit, diffRecord, formatValue, type FormatCtx } from "./historyDiff";
 import type { AuditRow } from "./historyTypes";
 
 const BR = "11111111-1111-4111-8111-111111111111";
@@ -30,19 +30,23 @@ function row(p: Partial<AuditRow>): AuditRow {
 
 describe("เวลาไทย", () => {
   it("แปลง UTC เป็นเวลาไทย (+7) และข้ามวันได้", () => {
-    expect(formatThaiDateTime("2026-11-05T07:20:00+00:00")).toBe("5 พ.ย. 14:20");
+    expect(formatValue("changed_at", "2026-11-05T07:20:00+00:00", ctx).text).toBe("05/11/2026 14:20");
     expect(bangkokDay("2026-11-05T18:30:00+00:00")).toBe("2026-11-06");
   });
 });
 
 describe("formatValue", () => {
+  it("วันที่/เวลาเป็น DD/MM/YYYY (ค.ศ.) ไม่ใช่ ISO หรือ พ.ศ.", () => {
+    expect(formatValue("visit_date", "2026-11-05", ctx).text).toBe("05/11/2026");
+    expect(formatValue("uploaded_at", "2026-11-30T20:00:00+00:00", ctx).text).toBe("01/12/2026 03:00");
+  });
   it("ตัวเลขใส่จุลภาค boolean เป็นใช่/ไม่ใช่ ว่างเป็น 'ว่าง'", () => {
     expect(formatValue("value_total", 55000, ctx).text).toBe("55,000");
     expect(formatValue("is_urgent", true, ctx).text).toBe("ใช่");
     expect(formatValue("note", null, ctx).text).toBe("ว่าง");
   });
   it("วันที่/เดือน/enum", () => {
-    expect(formatValue("start_date", "2026-01-15", ctx).text).toBe("15 ม.ค. 2026");
+    expect(formatValue("start_date", "2026-01-15", ctx).text).toBe("15/01/2026");
     expect(formatValue("month_key", "2026-10", ctx).text).toBe("ต.ค. 2026");
     expect(formatValue("sale_type", "renew", ctx).text).toBe("ต่อสัญญา");
   });

@@ -10,6 +10,7 @@
  *   * ข้อความ error แปลงจาก errorCode ของ route เป็นภาษาไทยทุกตัว ไม่แสดงข้อความดิบจาก DB
  */
 import type { MonthCloseErrorCode } from "@/lib/dashboard/monthClose";
+import { formatDmyDateTime } from "@/lib/dates/dmy";
 import { monthKey } from "@/lib/rules/monthKey";
 import { shiftMonth } from "@/lib/service/months";
 
@@ -379,20 +380,7 @@ export function groupMissedByBranch(items: readonly MissedItem[], branchNames: R
 
 /** ISO → 'dd/MM/yyyy HH:mm' เวลาไทย (ค่าว่าง/ผิดรูปแบบ = '—') */
 export function formatBangkok(iso: string | null | undefined): string {
-  if (!iso) return "—";
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return "—";
-  const parts = new Intl.DateTimeFormat("en-GB", {
-    timeZone: "Asia/Bangkok",
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  }).formatToParts(d);
-  const get = (t: string) => parts.find((p) => p.type === t)?.value ?? "";
-  return `${get("day")}/${get("month")}/${get("year")} ${get("hour")}:${get("minute")}`;
+  return formatDmyDateTime(iso) || "—";
 }
 
 // ---------------------------------------------------------------------------

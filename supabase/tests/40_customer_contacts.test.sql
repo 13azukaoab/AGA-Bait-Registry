@@ -146,13 +146,13 @@ SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000019a3
 SELECT lives_ok($$SELECT public.save_customer_contact(jsonb_build_object(
                     'customer_id', '00000000-0000-0000-0000-0000000019c1',
                     'contact_name', ' คุณใหม่ ', 'note', 'สะดวกวันจันทร์',
-                    'name', 'Hacked', 'address', 'Hacked'))$$,
+                    'name', 'Hacked', 'phone', 'Hacked'))$$,
   'same-team recorder saves contact name + note');
 RESET ROLE;
 SELECT is((SELECT contact_name FROM customers WHERE id = '00000000-0000-0000-0000-0000000019c1'), 'คุณใหม่', 'contact_name saved (trimmed)');
 SELECT is((SELECT note FROM customers WHERE id = '00000000-0000-0000-0000-0000000019c1'), 'สะดวกวันจันทร์', 'note saved');
 SELECT is((SELECT name FROM customers WHERE id = '00000000-0000-0000-0000-0000000019c1'), 'C1', 'RPC ignores other customer columns (name)');
-SELECT is((SELECT address FROM customers WHERE id = '00000000-0000-0000-0000-0000000019c1'), NULL, 'RPC ignores other customer columns (address)');
+SELECT is((SELECT phone FROM customers WHERE id = '00000000-0000-0000-0000-0000000019c1'), NULL, 'RPC ignores other customer columns (legacy phone column) — address is an accepted key since M49');
 SELECT is((SELECT contact_cross_team FROM customers WHERE id = '00000000-0000-0000-0000-0000000019c1'), false, 'same team = not cross-team');
 SELECT is((SELECT contact_updated_by FROM customers WHERE id = '00000000-0000-0000-0000-0000000019c1'),
   '00000000-0000-0000-0000-0000000019a3'::uuid, 'contact_updated_by = the recorder');

@@ -22,6 +22,9 @@ import {
   dashDistinctStations,
   describeAudit,
   describeContactError,
+  validateAddress,
+  ADDRESS_CLEAR_MESSAGE,
+  ADDRESS_MAX,
   filterStations,
   fmtDate,
   icHanded,
@@ -344,7 +347,7 @@ describe("ผลตรวจ / กราฟ", () => {
     const rows = termiteByMonth({ contract: c, stations, checks, visits, timber, currentMonth: "2026-03" });
     expect(rows.map((r) => r.month)).toEqual(["2026-01", "2026-02", "2026-03", "2026-04"]);
     expect(rows[0]).toMatchObject({ ig: 1, ic: 0, ag: 0, ext: 1, t: 3 });
-    expect(rows[0]?.tL).toEqual(["IG-3", "IG-5", "IC-2"]);
+    expect(rows[0]?.tL).toEqual(["จุด 2 (IC)", "จุด 3 (IG)", "จุด 5 (IG)"]); // เลขจุดตามการ์ดงาน (เรียงตามเลขจุด)
     expect(rows[1]).toMatchObject({ ig: 1, ag: 1, ext: 1 });
     expect(rows[3]?.state).toBe("fut");
   });
@@ -474,5 +477,43 @@ describe("อื่นๆ", () => {
     const r = paginate([1, 2, 3, 4, 5], 9, 2);
     expect(r).toEqual({ slice: [5], pages: 3, page: 3 });
     expect(paginate([], 1, 10).pages).toBe(1);
+  });
+});
+
+describe("ที่อยู่ลูกค้า (2.142/2.144)", () => {
+  const cur = { contactName: null, note: null, address: "99/9 กรุงเทพฯ", phones: [] };
+  it("validateAddress: มีที่อยู่แล้วล้างเป็นว่าง/ช่องว่างไม่ได้", () => {
+    expect(validateAddress("", "99/9")).toBe(ADDRESS_CLEAR_MESSAGE);
+    expect(validateAddress("   ", "99/9")).toBe("ล้างที่อยู่ไม่ได้ — แก้เป็นที่อยู่ใหม่แทน");
+  });
+  it("validateAddress: ที่อยู่ว่างอยู่เดิมปล่อยว่างได้", () => {
+    expect(validateAddress("", null)).toBeNull();
+    expect(validateAddress("  ", "")).toBeNull();
+  });
+  it("validateAddress: เพดาน 300 หลัง trim", () => {
+    expect(validateAddress("ก".repeat(ADDRESS_MAX), "x")).toBeNull();
+    expect(validateAddress(`  ${"ก".repeat(ADDRESS_MAX)}  `, "x")).toBeNull();
+    expect(validateAddress("ก".repeat(ADDRESS_MAX + 1), "x")).toContain("300");
+  });
+  it("buildContactPayload: ส่ง address เฉพาะที่เปลี่ยน (trim) · ไม่เปลี่ยน = null", () => {
+    expect(buildContactPayload("cu", { field: "address", value: " 99/9 กรุงเทพฯ " }, cur, false)).toBeNull();
+    expect(buildContactPayload("cu", { field: "address", value: " ที่อยู่ใหม่ " }, cur, true)).toEqual({
+      customer_id: "cu",
+      address: "ที่อยู่ใหม่",
+      confirm_cross_team: true,
+    });
+    expect(buildContactPayload("cu", { field: "address", value: "ใหม่" }, { ...cur, address: null }, false)).toEqual({ customer_id: "cu", address: "ใหม่" });
+  });
+  it("buildContactPayload: ไม่ส่งว่างทับที่อยู่เดิม · ว่างต่อว่าง = null", () => {
+    expect(buildContactPayload("cu", { field: "address", value: "" }, cur, false)).toBeNull();
+    expect(buildContactPayload("cu", { field: "address", value: "" }, { ...cur, address: null }, false)).toBeNull();
+  });
+  it("ช่องอื่นไม่พก address ไปด้วย", () => {
+    expect(buildContactPayload("cu", { field: "note", value: "x" }, cur, false)).toEqual({ customer_id: "cu", note: "x" });
+  });
+  it("describeContactError: CC007 และ CC002 เป็นไทย", () => {
+    expect(describeContactError({ code: "CC007" }).message).toContain("ลบที่อยู่ไม่ได้");
+    expect(describeContactError({ code: "CC007" }).isBug).toBe(false);
+    expect(describeContactError({ code: "CC002" }).message).toContain("300");
   });
 });

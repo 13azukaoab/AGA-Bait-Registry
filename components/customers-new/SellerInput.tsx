@@ -18,7 +18,7 @@
  * เปิดขึ้นด้านบนของช่องเมื่อพื้นที่ด้านล่างไม่พอ
  */
 
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 import { cx } from "@/components/ui";
@@ -30,6 +30,7 @@ import {
   type SellerMatch,
   type SellerOption,
 } from "@/lib/sellers/match";
+import { useAnchoredBox } from "./useAnchoredBox";
 
 /** ความยาวชื่อสูงสุด (ตรงกับกฎ SL001 ของฐานข้อมูล) */
 export const SELLER_NAME_MAX = 80;
@@ -60,8 +61,6 @@ export type SellerInputProps = {
   "aria-label"?: string;
 };
 
-type Box = { left: number; width: number; top?: number; bottom?: number };
-
 export function SellerInput({
   value,
   onChange,
@@ -84,7 +83,6 @@ export function SellerInput({
   const [focused, setFocused] = useState(false);
   const [dismissed, setDismissed] = useState(false);
   const [active, setActive] = useState(-1);
-  const [box, setBox] = useState<Box | null>(null);
 
   const matches = useMemo<SellerMatch[]>(
     () => matchSellers(value, options, { branch: branchId, limit: LIMIT, minChars: MIN_CHARS }),
@@ -93,31 +91,7 @@ export function SellerInput({
   const open = focused && !dismissed && !disabled && matches.length > 0;
   const isNew = options.length > 0 && isNewSellerName(value, options);
 
-  // ตำแหน่ง dropdown (fixed) — คำนวณตอนเปิด และตามการเลื่อน/ย่อขยายจอ
-  useLayoutEffect(() => {
-    if (!open) return;
-    function place() {
-      const el = inputRef.current;
-      if (!el) return;
-      const r = el.getBoundingClientRect();
-      const width = Math.min(Math.max(r.width, 280), window.innerWidth - 16);
-      const left = Math.max(8, Math.min(r.left, window.innerWidth - width - 8));
-      const below = window.innerHeight - r.bottom;
-      const flipUp = below < 260 && r.top > below;
-      setBox(
-        flipUp
-          ? { left, width, bottom: window.innerHeight - r.top + 2 }
-          : { left, width, top: r.bottom + 2 },
-      );
-    }
-    place();
-    window.addEventListener("scroll", place, true);
-    window.addEventListener("resize", place);
-    return () => {
-      window.removeEventListener("scroll", place, true);
-      window.removeEventListener("resize", place);
-    };
-  }, [open]);
+  const box = useAnchoredBox(inputRef, open);
 
   // ไฮไลต์ที่ค้างอยู่ต้องไม่เกินจำนวนรายการ
   useEffect(() => {

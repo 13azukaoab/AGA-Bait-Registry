@@ -6,8 +6,9 @@
  * ค่าที่ส่งต่อให้ระบบยังเป็น ISO `YYYY-MM-DD` เหมือนเดิม
  *
  * ข้อตกลง:
- *  - ปี 2 หลัก (yy) → 2000 + yy  (งานสัญญาใช้ปีปัจจุบัน/อนาคตเท่านั้น: 26 → 2026)
- *  - ปี 4 หลักที่ >= 2400 ถือเป็น พ.ศ. → ลบ 543 (2569 → 2026) กันแอดมินพิมพ์ปีไทย
+ *  - รับเฉพาะปี ค.ศ. 4 หลัก ช่วง 2000–2100 (DECISIONS 2.145 "บังคับทุกอย่างเป็น ค.ศ. สี่หลัก")
+ *  - ปี 2 หลัก (17/11/26) ไม่ขยายให้ → invalid "ใส่ปี ค.ศ. ให้ครบ 4 หลัก"
+ *  - ปี 4 หลักที่ >= 2400 ถือเป็น พ.ศ. → ไม่แปลงให้ → invalid บอกปี ค.ศ. ที่ถูก (ปี − 543)
  *  - ตัวคั่นรับ "/" "-" "." · ตัดช่องว่างหัวท้าย
  *  - ตรวจวันที่ที่ไม่มีจริงด้วยคณิตศาสตร์ล้วน (ไม่ใช้ new Date) กัน timezone เพี้ยน
  */
@@ -15,10 +16,15 @@
 export type ParseDmyResult =
   | { ok: true; iso: string }
   | { ok: false; reason: "empty" | "format" }
-  /** field: "year" = ปีอยู่นอกช่วง 2000–2100 · "date" = วัน/เดือนไม่มีจริง */
-  | { ok: false; reason: "invalid"; field: "year" | "date" };
+  /**
+   * field: "year" = ปีอยู่นอกช่วง 2000–2100 · "date" = วัน/เดือนไม่มีจริง
+   *   · "shortYear" = ปีไม่ครบ 4 หลัก · "buddhist" = ปี พ.ศ. (>= 2400) — `ceYear` = ปี ค.ศ. ที่ควรใช้
+   */
+  | { ok: false; reason: "invalid"; field: "year" | "date" | "shortYear" | "buddhist"; ceYear?: number };
 
-const DMY_RE = /^(\d{1,2})[/\-.](\d{1,2})[/\-.](\d{2}|\d{4})$/;
+const DMY_RE = /^(\d{1,2})[/\-.](\d{1,2})[/\-.](\d{1,4})$/;
+/** พิมพ์ครบรูปแบบ (ปี 4 หลัก) */
+const DMY_FULL_RE = /^\d{1,2}[/\-.]\d{1,2}[/\-.]\d{4}$/;
 const ISO_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 
 const pad = (n: number, len: number) => String(n).padStart(len, "0");
@@ -32,14 +38,9 @@ export function daysInMonth(y: number, m: number): number {
   return [4, 6, 9, 11].includes(m) ? 30 : 31;
 }
 
-/** ช่วงปี ค.ศ. ที่รับ (หลังแปลง พ.ศ. แล้ว) — นอกช่วงถือว่าพิมพ์ผิด เช่น 1026 / 2399 */
+/** ช่วงปี ค.ศ. ที่รับ — นอกช่วงถือว่าพิมพ์ผิด เช่น 1999 / 2101 */
 export const MIN_YEAR = 2000;
 export const MAX_YEAR = 2100;
-
-/** กติกาปี 2 หลัก (จุดเดียวที่ต้องแก้ถ้าเจ้าของเปลี่ยนกติกา): yy → 2000 + yy */
-export function expandTwoDigitYear(yy: number): number {
-  return 2000 + yy;
-}
 
 /** แปลงเลขไทย ๐–๙ และเลขเต็มความกว้าง ０–９ เป็นเลข ASCII */
 export function normalizeDigits(s: string): string {
@@ -58,9 +59,9 @@ export function parseDmy(text: string): ParseDmyResult {
   const day = Number(m[1]);
   const month = Number(m[2]);
   const yearText = m[3] ?? "";
-  let year = Number(yearText);
-  if (yearText.length === 2) year = expandTwoDigitYear(year);
-  else if (year >= 2400) year -= 543;
+  const year = Number(yearText);
+  if (yearText.length !== 4) return { ok: false, reason: "invalid", field: "shortYear" };
+  if (year >= 2400) return { ok: false, reason: "invalid", field: "buddhist", ceYear: year - 543 };
   if (year < MIN_YEAR || year > MAX_YEAR) return { ok: false, reason: "invalid", field: "year" };
   if (month < 1 || month > 12 || day < 1 || day > daysInMonth(year, month)) {
     return { ok: false, reason: "invalid", field: "date" };
@@ -68,15 +69,79 @@ export function parseDmy(text: string): ParseDmyResult {
   return { ok: true, iso: `${pad(year, 4)}-${pad(month, 2)}-${pad(day, 2)}` };
 }
 
-/** ISO → วว/ดด/ปปปป · ค่าว่างหรือไม่ใช่ ISO ที่ถูกต้อง → "" */
-export function formatDmy(iso: string): string {
-  const m = ISO_RE.exec((iso ?? "").trim());
+const BANGKOK_OFFSET_MS = 7 * 3_600_000;
+/** 'YYYY-MM-DDTHH:mm…' หรือ 'YYYY-MM-DD HH:mm…' (ผลจาก timestamptz ของ Postgres) */
+const TS_RE = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}):(\d{2})/;
+/** ส่วนเวลามี Z หรือ ±hh[:mm] ต่อท้าย = ระบุ timezone ชัดเจน */
+const TZ_TAIL_RE = /(?:[zZ]|[+-]\d{2}(?::?\d{2})?)$/;
+
+type Parts = { date: string; hh: string; mm: string };
+
+/**
+ * แยก ISO date หรือ timestamp เป็น วันที่ (เวลาไทย) + ชั่วโมง:นาที · อ่านไม่ได้ → null
+ * - ISO date ล้วน (คอลัมน์ `date`) → ไม่เลื่อน timezone · ไม่มีเวลา
+ * - timestamp มี Z/offset (คอลัมน์ `timestamptz`) → แปลงเป็นเวลา Asia/Bangkok (+7) ก่อนเสมอ
+ * - timestamp ไม่มี offset → ถือเป็นเวลาไทยอยู่แล้ว ไม่เลื่อน
+ */
+function bangkokParts(input: string | number | Date | null | undefined): (Parts & { hasTime: boolean }) | null {
+  if (input === null || input === undefined) return null;
+  if (typeof input === "string") {
+    const t = input.trim();
+    const dm = ISO_RE.exec(t);
+    if (dm) return { date: t, hh: "00", mm: "00", hasTime: false };
+    const tm = TS_RE.exec(t);
+    if (!tm) return null;
+    if (!TZ_TAIL_RE.test(t.slice(11))) return { date: tm[1] ?? "", hh: tm[2] ?? "00", mm: tm[3] ?? "00", hasTime: true };
+  }
+  const ms = input instanceof Date ? input.getTime() : typeof input === "number" ? input : Date.parse(input.trim());
+  if (!Number.isFinite(ms)) return null;
+  const d = new Date(ms + BANGKOK_OFFSET_MS);
+  return {
+    date: `${pad(d.getUTCFullYear(), 4)}-${pad(d.getUTCMonth() + 1, 2)}-${pad(d.getUTCDate(), 2)}`,
+    hh: pad(d.getUTCHours(), 2),
+    mm: pad(d.getUTCMinutes(), 2),
+    hasTime: true,
+  };
+}
+
+/**
+ * ใช้เลือกฟังก์ชัน (กฎของทั้งแอป — ข้อความที่ผู้ใช้อ่านต้องเป็น วว/ดด/ปปปป ค.ศ. เสมอ):
+ *  - คอลัมน์ `date` (visit_date, start_date, end_date …) → `formatDmy("2026-12-01")` ไม่เลื่อน timezone
+ *  - คอลัมน์ `timestamptz` (created_at, changed_at, uploaded_at …) → `formatDmy(ts)` ได้วันที่ไทย
+ *    หรือ `formatDmyDateTime(ts)` ได้ วว/ดด/ปปปป ชช:นน เวลาไทย
+ */
+
+/**
+ * ISO date หรือ timestamp → วว/ดด/ปปปป · ค่าว่างหรืออ่านไม่ได้ → ""
+ * timestamp ที่มี offset ถูกแปลงเป็นวันที่ไทยก่อน (2026-11-30T20:00:00Z → 01/12/2026)
+ */
+export function formatDmy(iso: string | null | undefined): string {
+  const p = bangkokParts(iso);
+  if (!p) return "";
+  const m = ISO_RE.exec(p.date);
   if (!m) return "";
   const y = Number(m[1]);
   const mo = Number(m[2]);
   const d = Number(m[3]);
   if (mo < 1 || mo > 12 || d < 1 || d > daysInMonth(y, mo)) return "";
   return `${m[3]}/${m[2]}/${m[1]}`;
+}
+
+/**
+ * timestamp (ISO string / Date / epoch ms) → "วว/ดด/ปปปป ชช:นน" เวลาไทย (Asia/Bangkok)
+ * อ่านไม่ได้ → "" · ส่ง ISO date ล้วนมา → ได้เฉพาะวันที่ (ไม่ใส่ 00:00 ปลอม)
+ */
+export function formatDmyDateTime(ts: string | number | Date | null | undefined): string {
+  const p = bangkokParts(ts);
+  if (!p) return "";
+  const date = formatDmy(p.date);
+  if (!date) return "";
+  return p.hasTime ? `${date} ${p.hh}:${p.mm}` : date;
+}
+
+/** timestamp → วันที่ไทย 'YYYY-MM-DD' (ใช้จัดกลุ่ม/เทียบวัน ไม่ใช่แสดงผล) · อ่านไม่ได้ → "" */
+export function bangkokDateIso(ts: string | number | Date | null | undefined): string {
+  return bangkokParts(ts)?.date ?? "";
 }
 
 /**
@@ -140,7 +205,7 @@ export function evaluateDmyText(
 ): EvaluateDmyResult {
   const t = normalizeDigits(text).trim();
   if (t === "") return { iso: "", error: null, complete: false };
-  const complete = DMY_RE.test(t);
+  const complete = DMY_FULL_RE.test(t);
   const r = parseDmy(t);
   if (r.ok) {
     if (opts.min && r.iso < opts.min) {
@@ -151,8 +216,14 @@ export function evaluateDmyText(
     }
     return { iso: r.iso, error: null, complete };
   }
+  if (r.reason === "invalid" && r.field === "shortYear") {
+    return { iso: "", error: "ใส่ปี ค.ศ. ให้ครบ 4 หลัก เช่น 2026", complete };
+  }
+  if (r.reason === "invalid" && r.field === "buddhist") {
+    return { iso: "", error: `ใช้ปี ค.ศ. — ${r.ceYear === undefined ? "" : r.ceYear + 543} คือ ${r.ceYear}`, complete };
+  }
   if (r.reason === "invalid" && r.field === "year") {
-    return { iso: "", error: `ปีไม่ถูกต้อง (รับปี ${MIN_YEAR}–${MAX_YEAR} หรือ พ.ศ. ${MIN_YEAR + 543}–${MAX_YEAR + 543})`, complete };
+    return { iso: "", error: `ปีต้องอยู่ระหว่าง ${MIN_YEAR}–${MAX_YEAR}`, complete };
   }
   if (r.reason === "invalid") {
     const m = DMY_RE.exec(t);

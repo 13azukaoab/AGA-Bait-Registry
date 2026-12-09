@@ -13,6 +13,7 @@
  *   * ผลตอบกลับของ POST ถูกแปลงด้วย `interpretSyncResponse` (ไม่ใช้ `message` ดิบจาก API)
  *   * เวลาแสดงเป็นเวลาไทย (UTC+7 คงที่ ไม่มี DST) รูป dd/mm/yyyy HH:mm
  */
+import { formatDmyDateTime } from "@/lib/dates/dmy";
 
 export type SyncSource = "auto" | "manual" | "close" | "resync" | "export";
 export type SyncResult = "success" | "skipped" | "failed";
@@ -281,10 +282,7 @@ function bkkParts(ms: number) {
 
 /** dd/mm/yyyy HH:mm (เวลาไทย) · ค่าไม่ถูกต้อง = "-" */
 export function formatThaiDateTime(iso: string | null | undefined): string {
-  const ms = iso ? Date.parse(iso) : NaN;
-  if (!Number.isFinite(ms)) return "-";
-  const p = bkkParts(ms);
-  return `${pad(p.d)}/${pad(p.mo)}/${p.y} ${pad(p.h)}:${pad(p.mi)}`;
+  return formatDmyDateTime(iso) || "-";
 }
 
 /** dd/mm (เวลาไทย) */

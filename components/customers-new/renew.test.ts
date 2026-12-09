@@ -37,6 +37,8 @@ function renewDraft(over: Partial<DraftRow> = {}): DraftRow {
     endDate: "2028-02-29",
     value1y: "50,000.00",
     saleType: "renew",
+    address: "99/1 ถ.สมมติ",
+    phones: [{ phone: "081-234-5678", label: "" }],
     ...over,
   };
 }
@@ -168,8 +170,8 @@ describe("ข้อความ error ภาษาไทย AG010–AG014", () =
     expect(describeDbError({ code: "AG012" })).toContain("เหตุผล");
     expect(describeDbError({ code: "AG014" })).toContain("ยังไม่ได้ผูก");
   });
-  it("AG013: ใส่วันจาก DETAIL (2027-04-01 → 1 เมษายน 2027)", () => {
-    expect(describeDbError({ code: "AG013", details: "2027-04-01" })).toContain("1 เมษายน 2027");
+  it("AG013: ใส่วันจาก DETAIL (2027-04-01 → 01/04/2027)", () => {
+    expect(describeDbError({ code: "AG013", details: "2027-04-01" })).toContain("01/04/2027");
     expect(describeDbError({ code: "AG013", details: "x" })).toContain("ผูกสัญญาเก่า");
   });
 });
@@ -189,6 +191,7 @@ describe("แก้แถวเดิม — AG009 ต้องยังทำ�
       status: "active",
       sellerName: "ขาย",
       sellerRole: "sale",
+      keptAmName: "",
       isUrgent: false,
       renewedFrom: null,
       renewUnlinkedReason: null,
@@ -202,10 +205,8 @@ describe("แก้แถวเดิม — AG009 ต้องยังทำ�
       valueTotal: 50000,
       teamIds: [],
       files: [],
-      auditCount: null,
       createdAt: "2026-11-01T00:00:00+00:00",
       updatedAt: EXPECTED,
-      auditCountFailed: false,
       ...over,
     };
   }

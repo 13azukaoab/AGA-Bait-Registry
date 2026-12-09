@@ -8,6 +8,7 @@
  *   * server โหลดข้อมูลทั้งหมดด้วย Supabase client ของผู้ใช้จริง (RLS · ไม่ใช้ service role) ผ่าน components/customer-detail/data.ts
  *   * ไม่พบ/ไม่มีสิทธิ์อ่านลูกค้ารายนี้ = 404 · อ่านพลาด = แสดงข้อความชัดเจน ไม่แสดงตัวเลขสมมติ · ไม่ log ข้อมูลลูกค้า
  *   * ลิงก์เจาะจงจากหน้าอื่น: ?tab=&contract=&station=&status=&type= (ไม่ใส่ข้อมูลลูกค้าใน URL)
+ *   * มาจากหน้ากรอกผล (?from=service&zone=&month=&contract=) → ปุ่ม "← กลับไปกรอกรายนี้"
  */
 import { notFound, redirect } from "next/navigation";
 
@@ -16,6 +17,7 @@ import { loadCustomerDetail } from "@/components/customer-detail/data";
 import { Alert } from "@/components/ui";
 import { canAccessPath, homeForRole } from "@/lib/auth/access";
 import { requireProfile } from "@/lib/auth/session";
+import { serviceReturnHref } from "@/lib/links/customerLink";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -30,7 +32,7 @@ export default async function CustomerDetailPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ tab?: Param; contract?: Param; station?: Param; status?: Param; type?: Param }>;
+  searchParams: Promise<{ tab?: Param; contract?: Param; station?: Param; status?: Param; type?: Param; from?: Param; zone?: Param; month?: Param }>;
 }) {
   const profile = await requireProfile();
   if (!canAccessPath(profile.role, "/customers")) redirect(homeForRole(profile.role));
@@ -61,5 +63,8 @@ export default async function CustomerDetailPage({
     status: first(sp.status),
     type: first(sp.type),
   };
-  return <CustomerDetailClient data={data} initial={initial} />;
+  const backToService = canAccessPath(profile.role, "/service")
+    ? serviceReturnHref({ from: first(sp.from), zone: first(sp.zone), month: first(sp.month), contract: first(sp.contract) })
+    : null;
+  return <CustomerDetailClient data={data} initial={initial} backToService={backToService} />;
 }

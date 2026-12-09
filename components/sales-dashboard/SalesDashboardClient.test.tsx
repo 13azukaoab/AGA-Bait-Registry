@@ -58,6 +58,11 @@ describe("SalesDashboardClient (render ฝั่ง server)", () => {
     expect(out).toContain(`href="/customers/${UUID(1002)}?tab=contracts&amp;contract=${UUID(2)}"`);
     expect(out).not.toMatch(/href="[^"]*ลูกค้าทดสอบ/);
   });
+  it("วันที่ในรายชื่อแสดงเป็น DD/MM/YYYY (ไม่ใช่ ISO หรือชื่อเดือน)", () => {
+    expect(out).toContain("16/11/2026");
+    expect(out).not.toContain("2026-11-16");
+    expect(out).not.toContain("16 พ.ย. 2026");
+  });
   it("ต่อสัญญาล่าช้า: ป้ายตัวหนังสือ + tooltip · หมายเหตุไม่มีวันที่รับ Mail", () => {
     expect(out).toContain("ล่าช้า");
     expect(out).toContain('title="ต่อสัญญาล่าช้า"');

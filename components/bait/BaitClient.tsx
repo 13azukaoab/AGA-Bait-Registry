@@ -19,6 +19,7 @@ import { ConfirmDialog } from "@/components/service/ConfirmDialog";
 import { ContractList, type ListView } from "@/components/service/ContractList";
 import { loadContractCounts, loadContractDetail, loadVisit, type ServiceMaster } from "@/components/service/data";
 import { defaultVisitDate, formFromVisit, newId } from "@/components/service/formState";
+import { formatDmy } from "@/lib/dates/dmy";
 import { monthLabel, todayBangkok } from "@/lib/service/months";
 import { assignableTeamIds, isTeamAssignableToVisit } from "@/lib/service/teamKind";
 import type { ContractDetail, ContractListItem, FormState, LoadedVisit } from "@/components/service/types";
@@ -185,7 +186,7 @@ export function BaitClient({
     const item = itemsRef.current.find((c) => c.contractId === current);
     if (!item) return;
     setToast(
-      `บันทึกงานกล่องของ “${item.customerName}” วันที่ ${date.slice(8)}/${date.slice(5, 7)}/${date.slice(0, 4)} แล้ว${
+      `บันทึกงานกล่องของ “${item.customerName}” วันที่ ${formatDmy(date)} แล้ว${
         info.more ? " · กรอกวันถัดไปได้เลย" : ""
       }`,
     );

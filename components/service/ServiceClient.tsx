@@ -13,6 +13,8 @@
  *   * เตือนก่อนออกจากรายที่ยังไม่บันทึก (ค่าเริ่มต้น = "กลับไปกรอกต่อ")
  *   * บันทึกสำเร็จ → ไปรายถัดไปที่ยังไม่กรอก (วนรอบรายชื่อ) · ไม่มีรายถัดไป = ข้อความ "กรอกครบทุกรายแล้ว"
  *   * ไม่มีข้อมูล = หน้าว่างที่บอกชัด (ไม่มีตัวเลขสมมติ)
+ *   * ค้นทุกเขต (v0.13.3): พิมพ์ในช่องค้นหา → ค้นที่ฐานข้อมูลด้วย (หน่วง 300 มิลลิวินาที) · กดผลของเขตอื่น = เปลี่ยน URL เป็น
+ *     `?zone=<เขตของรายนั้น>&month=&open=<สัญญา>` แล้วเปิดรายนั้น (มีกล่องยืนยันก่อนถ้ายังไม่บันทึก)
  *   * โหมดชดเชย (`makeup` · DECISIONS 2.96 · มาจาก /service?contract=&makeup=): มีรายเดียว (สัญญานั้น) · เปิดฟอร์มการเข้าใหม่เสมอ (ไม่โหลดการเข้าเดิม)
  *     มีแถบบอก "บันทึกบริการชดเชยของเดือน … (ลูกค้า …)" · ซ่อนรายชื่อ/ตัวกรอง · บันทึกด้วย RPC ชดเชย · สำเร็จแล้วกลับหน้า /todo
  *     ไม่ส่ง `makeup` = ทำงานเหมือนเดิมทุกอย่าง
@@ -33,6 +35,7 @@ import { assignableTeamIds, isTeamAssignableToVisit } from "@/lib/service/teamKi
 import { searchContracts } from "./search";
 import { ServiceForm, type SavedInfo } from "./ServiceForm";
 import type { ContractDetail, ContractListItem, FormState, LoadedVisit } from "./types";
+import { ilikePattern, searchAllZones, type ZoneSearchHit, type ZoneSearchResult } from "./zoneSearch";
 
 interface OpenState {
   itemId: string;
@@ -60,6 +63,7 @@ export function ServiceClient({
   initialItems,
   truncated,
   makeup,
+  initialOpenId = "",
 }: {
   master: ServiceMaster;
   zoneId: string;
@@ -69,13 +73,19 @@ export function ServiceClient({
   initialItems: ContractListItem[];
   truncated: boolean;
   makeup?: MakeupMode;
+  /** id สัญญาที่ให้เปิดทันที (`?open=`) */
+  initialOpenId?: string;
 }) {
   const router = useRouter();
   const supabase = useMemo(() => createClient(), []);
 
   const [items, setItems] = useState<ContractListItem[]>(initialItems);
   const [query, setQuery] = useState("");
-  const [view, setView] = useState<ListView>("todo");
+  const [view, setView] = useState<ListView>(() =>
+    initialItems.some((c) => c.contractId === initialOpenId && c.routineCountInMonth > 0) ? "done" : "todo",
+  );
+  /** ผลค้นทุกเขต คู่กับคำค้นที่ใช้ (กันโชว์ผลของคำเก่า) */
+  const [found, setFound] = useState<{ query: string; result: ZoneSearchResult } | null>(null);
   const [open, setOpen] = useState<OpenState | null>(null);
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -158,12 +168,28 @@ export function ServiceClient({
     [supabase, month, openVisit, makeup],
   );
 
-  // เปิดรายแรกที่ยังไม่กรอกเมื่อเข้าหน้า
+  // เปิดรายที่ระบุมา (?open=) ถ้าไม่มี เปิดรายแรกที่ยังไม่กรอก
   useEffect(() => {
-    const first = initialItems.find((c) => c.routineCountInMonth === 0) ?? initialItems[0];
+    const wanted = initialItems.find((c) => c.contractId === initialOpenId);
+    if (initialOpenId && !wanted) setToast("ไม่พบรายที่ต้องการในรายชื่อของเดือนนี้");
+    const first = wanted ?? initialItems.find((c) => c.routineCountInMonth === 0) ?? initialItems[0];
     if (first) void select(first.contractId);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => {
+    if (makeup || ilikePattern(query) === null) return;
+    let stale = false;
+    const timer = setTimeout(() => {
+      void searchAllZones(supabase, query, month).then((result) => {
+        if (!stale) setFound({ query, result });
+      });
+    }, 300);
+    return () => {
+      stale = true;
+      clearTimeout(timer);
+    };
+  }, [supabase, query, month, makeup]);
 
   const guard = (go: () => void) => {
     if (dirty) setPending(() => go);
@@ -172,7 +198,8 @@ export function ServiceClient({
 
   const visibleOrder = useMemo(() => {
     const s = searchContracts(items, query);
-    return s.searching ? s.items : items;
+    // ค้นแล้วไม่มีในรายชื่อนี้ (พบแค่เขตอื่น) = ใช้รายชื่อเต็ม ไม่ให้ขึ้น "จาก 0"
+    return s.searching && s.items.length > 0 ? s.items : items;
   }, [items, query]);
 
   const nextUndone = (fromId: string, list: readonly ContractListItem[]): ContractListItem | null => {
@@ -257,6 +284,13 @@ export function ServiceClient({
     guard(() => router.replace(`/service?${params.toString()}`));
   };
 
+  const pickElsewhere = (hit: ZoneSearchHit) => {
+    const zone = master.branches.find((b) => b.id === hit.branchId)?.zoneId;
+    if (!zone) return;
+    const params = new URLSearchParams({ zone, month, open: hit.contractId });
+    guard(() => router.replace(`/service?${params.toString()}`));
+  };
+
   const openItem = open ? items.find((c) => c.contractId === open.itemId) : undefined;
   const position = openItem
     ? { index: Math.max(1, visibleOrder.findIndex((c) => c.contractId === openItem.contractId) + 1), total: visibleOrder.length }
@@ -331,6 +365,7 @@ export function ServiceClient({
           selectedId={open?.itemId ?? null}
           query={query}
           view={view}
+          allZones={{ result: found?.query === query ? found.result : null, onPick: pickElsewhere }}
           onFilter={navigate}
           onQuery={setQuery}
           onView={setView}
@@ -359,6 +394,7 @@ export function ServiceClient({
               form={open.form}
               teams={master.teams}
               month={month}
+              linkFrom={makeup ? undefined : { zoneId, month }}
               position={position}
               visitChoices={makeup ? [] : open.detail.visitsInMonth}
               chosenVisitId={open.chosenVisitId}
@@ -383,7 +419,6 @@ export function ServiceClient({
               onDeleted={() => void handleDeleted()}
               onPrev={goPrev}
               onSkip={goSkip}
-              guardLeave={guard}
               makeupMonth={makeup?.missedMonth ?? null}
             />
           ) : (

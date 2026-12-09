@@ -86,6 +86,7 @@ export function draftFromSaved(s: SavedContract, master: Pick<MasterData, "branc
     saleType: s.saleType,
     sellerRole: s.sellerRole,
     saleName: s.sellerName,
+    keptAmName: s.keptAmName,
     isUrgent: s.isUrgent,
     renewal,
     renewUnlinkedReason: s.renewUnlinkedReason ?? "",
@@ -105,6 +106,10 @@ export function draftFromSaved(s: SavedContract, master: Pick<MasterData, "branc
     customTermMonths,
     pendingPdf: null,
     saveError: null,
+    // แถวแก้ไม่แสดง/ไม่ส่งข้อมูลติดต่อ (แก้ที่หน้ารายละเอียดลูกค้า)
+    address: "",
+    contactName: "",
+    phones: [],
   };
 }
 

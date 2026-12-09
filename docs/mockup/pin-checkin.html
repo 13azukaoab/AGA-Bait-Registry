@@ -1,0 +1,620 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup — ปักหมุด Check-in งาน (AGA)</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* ข้อมูลทั้งหมดในหน้านี้เป็นข้อมูลสมมติ · ชุดสีคัดจาก app/globals.css ของ Registry */
+:root{
+  --bg:#eef2f7;--surface:#fff;--surface-2:#f4f7fb;--surface-3:#e9eff6;
+  --fg:#17212e;--fg-muted:#5a6b7e;--fg-faint:#8a98a8;
+  --border:#d8e0ea;--border-strong:#c3cedb;
+  --accent:#1f5fa8;--accent-strong:#164a85;--accent-fg:#fff;--accent-soft:#e6f0fb;
+  --ok:#1a8a5c;--ok-soft:#e3f4ec;--warn:#b4740a;--warn-soft:#fbf0db;--danger:#c23b2e;--danger-soft:#fbe8e5;
+  --map-land:#e8efe4;--map-road:#ffffff;--map-water:#cfe0f0;--map-block:#dde6d8;
+  --radius:10px;--shadow:0 1px 2px rgba(20,40,70,.06),0 1px 3px rgba(20,40,70,.05);
+  /* ภาพดาวเทียม (จำลองหน้าตา Google Maps hybrid) — ภาพถ่ายจริงไม่เปลี่ยนตามธีม จึงใช้ค่าเดียวกันทั้ง light/dark */
+  --sat-ground:#3b4a3a;--sat-ground-2:#4a5745;--sat-tree:#24361f;--sat-road:#8d8f88;--sat-road-line:rgba(255,236,160,.55);
+  --sat-roof:#9a8f82;--sat-roof-2:#b5544a;--sat-roof-3:#c9c7c0;--sat-water:#1f3a4a;
+  --sat-label:rgba(255,255,255,.92);--sat-label-bg:rgba(0,0,0,.55);
+  --sat-acc-fill:rgba(120,190,255,.22);--sat-acc-line:rgba(190,225,255,.95);--sat-shadow:rgba(0,0,0,.35);
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#0e1621;--surface:#16202c;--surface-2:#1b2733;--surface-3:#222f3d;
+  --fg:#e7eef5;--fg-muted:#9fb0c1;--fg-faint:#718394;--border:#2a3744;--border-strong:#36485a;
+  --accent:#4a90d9;--accent-strong:#6aa6e3;--accent-fg:#0b1420;--accent-soft:#16304a;
+  --ok:#3bb183;--ok-soft:#133227;--warn:#d99b3e;--warn-soft:#332713;--danger:#e2675b;--danger-soft:#3a1d1a;
+  --map-land:#1d2a22;--map-road:#33424f;--map-water:#16304a;--map-block:#243329;
+  --sat-ground:#3b4a3a;--sat-ground-2:#4a5745;--sat-tree:#24361f;--sat-road:#8d8f88;--sat-road-line:rgba(255,236,160,.55);
+  --sat-roof:#9a8f82;--sat-roof-2:#b5544a;--sat-roof-3:#c9c7c0;--sat-water:#1f3a4a;
+  --sat-label:rgba(255,255,255,.92);--sat-label-bg:rgba(0,0,0,.55);
+  --sat-acc-fill:rgba(120,190,255,.22);--sat-acc-line:rgba(190,225,255,.95);--sat-shadow:rgba(0,0,0,.35);
+}}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Noto Sans Thai","Segoe UI",system-ui,sans-serif;background:var(--bg);color:var(--fg);line-height:1.55}
+header.top{background:var(--surface);border-bottom:1px solid var(--border);padding:14px 24px;display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:5}
+header.top b{font-size:17px}
+.badge{font-size:12px;padding:2px 8px;border-radius:99px;background:var(--warn-soft);color:var(--warn);font-weight:600}
+nav.tabs{display:flex;gap:6px;margin-left:auto}
+nav.tabs button{border:1px solid var(--border);background:var(--surface-2);color:var(--fg);padding:7px 14px;border-radius:8px;font:inherit;cursor:pointer}
+nav.tabs button.on{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
+main{max-width:1180px;margin:0 auto;padding:24px}
+section.part{display:none}section.part.on{display:block}
+h2{font-size:20px;margin:0 0 6px}
+p.lead{color:var(--fg-muted);margin:0 0 18px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);padding:18px}
+/* ---------- เปรียบเทียบ ---------- */
+table.cmp{width:100%;border-collapse:separate;border-spacing:0;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden}
+table.cmp th,table.cmp td{padding:12px 14px;border-bottom:1px solid var(--border);vertical-align:top;text-align:left;font-size:14.5px}
+table.cmp thead th{background:var(--surface-2);font-size:15px}
+table.cmp thead th small{display:block;font-weight:400;color:var(--fg-muted)}
+table.cmp tbody th{width:190px;color:var(--fg-muted);font-weight:600;background:var(--surface-2)}
+table.cmp tr:last-child td,table.cmp tr:last-child th{border-bottom:0}
+.rec{outline:3px solid var(--accent);outline-offset:-3px}
+.g{color:var(--ok);font-weight:600}.w{color:var(--warn);font-weight:600}.b{color:var(--danger);font-weight:600}
+.pill{display:inline-block;font-size:12px;padding:1px 8px;border-radius:99px;background:var(--accent-soft);color:var(--accent);font-weight:600;margin-left:6px}
+.diagram{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:18px}
+.diagram .card h3{margin:0 0 10px;font-size:15px}
+.box{border:1.5px solid var(--border-strong);border-radius:8px;padding:6px 10px;margin:6px 0;font-size:13.5px;background:var(--surface-2)}
+.box.new{border-color:var(--accent);background:var(--accent-soft)}
+.box.risk{border-color:var(--warn);background:var(--warn-soft)}
+.arrow{text-align:center;color:var(--fg-faint);font-size:13px}
+/* ---------- มือถือ ---------- */
+.phones{display:flex;gap:22px;flex-wrap:wrap;align-items:flex-start}
+.phone{width:330px;height:660px;border:10px solid #1b2430;border-radius:36px;background:var(--bg);overflow:hidden;position:relative;box-shadow:0 10px 30px rgba(0,0,0,.18);flex:none}
+.phone .scr{position:absolute;inset:0;display:none;flex-direction:column}
+.phone .scr.on{display:flex}
+.sb{height:26px;font-size:11.5px;display:flex;justify-content:space-between;padding:4px 16px;color:var(--fg-muted)}
+.ph-h{background:var(--surface);border-bottom:1px solid var(--border);padding:10px 14px;display:flex;align-items:center;gap:8px}
+.ph-h b{font-size:15px}.ph-h .who{margin-left:auto;font-size:11.5px;color:var(--fg-muted);text-align:right;line-height:1.3}
+.ph-b{flex:1;overflow:auto;padding:14px}
+.ph-f{padding:12px 14px;background:var(--surface);border-top:1px solid var(--border)}
+.btn{display:block;width:100%;border:0;border-radius:12px;padding:14px;font:inherit;font-size:16px;font-weight:600;cursor:pointer;background:var(--accent);color:var(--accent-fg)}
+.btn.sec{background:var(--surface-2);color:var(--fg);border:1px solid var(--border)}
+.btn.ok{background:var(--ok);color:#fff}
+.btn + .btn{margin-top:8px}
+label.f{display:block;font-size:13px;color:var(--fg-muted);margin:10px 0 4px}
+.in{width:100%;padding:11px 12px;border:1px solid var(--border-strong);border-radius:10px;font:inherit;font-size:15px;background:var(--surface);color:var(--fg)}
+.in.ai{border-color:var(--ok);background:var(--ok-soft)}
+.in.low{border-color:var(--warn);background:var(--warn-soft)}
+.hint{font-size:13px;color:var(--fg-muted);margin-top:3px}
+.hint.w{color:var(--warn)}
+.big-cam{border:2px dashed var(--accent);border-radius:16px;background:var(--accent-soft);color:var(--accent);text-align:center;padding:30px 10px;font-weight:600;cursor:pointer}
+.big-cam .ic{font-size:40px;line-height:1}
+.q{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:9px 11px;margin-top:8px;font-size:13.5px;display:flex;gap:8px;align-items:center}
+.q .st{margin-left:auto;font-size:12px;font-weight:600}
+.cardimg{height:150px;border-radius:10px;background:repeating-linear-gradient(0deg,var(--surface) 0 18px,var(--surface-3) 18px 19px);border:1px solid var(--border);position:relative;display:flex;align-items:center;justify-content:center;color:var(--fg-faint);font-size:13px}
+.cardimg .scan{position:absolute;left:8%;right:8%;height:2px;background:var(--ok);top:20%;animation:scan 1.6s ease-in-out infinite alternate}
+@keyframes scan{to{top:80%}}
+@media (prefers-reduced-motion:reduce){.cardimg .scan{animation:none}}
+.map{position:relative;height:330px;border-radius:12px;overflow:hidden;background:var(--map-land);border:1px solid var(--border)}
+.map .road{position:absolute;background:var(--map-road)}
+.map .water{position:absolute;background:var(--map-water);border-radius:40%}
+.map .blk{position:absolute;background:var(--map-block);border-radius:4px}
+.map .acc{position:absolute;border-radius:50%;background:rgba(31,95,168,.15);border:1.5px solid rgba(31,95,168,.55);transform:translate(-50%,-50%)}
+.map .pin{position:absolute;transform:translate(-50%,-100%);font-size:34px;cursor:grab;user-select:none;filter:drop-shadow(0 2px 2px rgba(0,0,0,.3))}
+.map .me{position:absolute;width:14px;height:14px;border-radius:50%;background:var(--accent);border:3px solid #fff;transform:translate(-50%,-50%)}
+.map .lbl{position:absolute;left:8px;bottom:8px;font-size:11px;background:var(--surface);padding:2px 6px;border-radius:6px;color:var(--fg-muted)}
+/* แผนที่แบบดาวเทียม (จำลอง Google Maps hybrid · ไม่โหลดแผนที่จริง) */
+.map.sat{background:
+  radial-gradient(circle at 18% 22%,var(--sat-tree) 0 22px,transparent 23px),
+  radial-gradient(circle at 82% 70%,var(--sat-tree) 0 28px,transparent 29px),
+  radial-gradient(circle at 60% 12%,var(--sat-tree) 0 16px,transparent 17px),
+  radial-gradient(circle at 35% 88%,var(--sat-tree) 0 20px,transparent 21px),
+  repeating-linear-gradient(35deg,var(--sat-ground) 0 9px,var(--sat-ground-2) 9px 13px);border-color:var(--border-strong)}
+.map.sat .road{background:var(--sat-road);box-shadow:0 0 0 1px var(--sat-shadow)}
+.map.sat .road::after{content:"";position:absolute;inset:0;margin:auto;background:var(--sat-road-line)}
+.map.sat .road.h::after{height:1px;left:0;right:0}
+.map.sat .road.v::after{width:1px;top:0;bottom:0}
+.map.sat .water{background:var(--sat-water)}
+.map.sat .blk{background:transparent;border-radius:2px}
+.map.sat .roof{position:absolute;background:var(--sat-roof);border-radius:1px;box-shadow:2px 2px 0 var(--sat-shadow);background-image:linear-gradient(90deg,transparent 49%,var(--sat-shadow) 50%,transparent 51%)}
+.map.sat .roof.r2{background-color:var(--sat-roof-2)}
+.map.sat .roof.r3{background-color:var(--sat-roof-3)}
+.map.sat .acc{background:var(--sat-acc-fill);border:2px solid var(--sat-acc-line)}
+.map.sat .lbl{background:var(--sat-label-bg);color:var(--sat-label)}
+.map.sat .rname{position:absolute;font-size:10.5px;color:var(--sat-label);text-shadow:0 0 3px var(--sat-label-bg),0 0 2px var(--sat-label-bg);white-space:nowrap;pointer-events:none}
+.map .gbrand{position:absolute;right:6px;top:6px;font-size:10.5px;background:var(--sat-label-bg);color:var(--sat-label);padding:1px 6px;border-radius:5px;pointer-events:none}
+.map .acc,.map .me{z-index:2}.map .pin{z-index:3;touch-action:none}
+.map .me[hidden],.map .acc[hidden]{display:none}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+/* ส่งแล้วจากเครื่องนี้ */
+.sent-h{margin-top:16px;font-size:13px;font-weight:600;display:flex;justify-content:space-between}
+.sent{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:8px 11px;margin-top:6px;font-size:13px;display:flex;gap:8px;align-items:center}
+.sent small{display:block;color:var(--fg-muted);font-size:11.5px}
+.sent .chip{margin-left:auto;flex:none}
+/* bulk bar หน้าตรวจ */
+.bulk{display:flex;align-items:center;gap:10px;padding:8px 14px;background:var(--surface-2);border-bottom:1px solid var(--border);font-size:13px;position:sticky;top:0;z-index:1}
+.bulk .btn{width:auto;padding:6px 10px;font-size:12.5px;border-radius:8px;margin-left:auto;white-space:nowrap}
+.bulk label{white-space:nowrap}
+.bulk small{color:var(--fg-muted)}
+.rv .list .row{display:flex;gap:10px;align-items:flex-start}
+.rv .list .row .rbody{flex:1;min-width:0}
+.rv .list .row .ck{padding-top:2px;flex:none}
+.rv .list .row .ck input{width:20px;height:20px;cursor:pointer}
+.rv .list .row .ck.dis{cursor:not-allowed}.rv .list .row .ck.dis input{pointer-events:none}
+.rv .list .row .flags{display:flex;gap:4px;flex-wrap:wrap;margin-top:3px}
+.gps{border-radius:10px;padding:9px 11px;font-size:13.5px;margin-bottom:10px;display:flex;gap:8px;align-items:flex-start}
+.gps.good{background:var(--ok-soft);color:var(--ok)}
+.gps.bad{background:var(--warn-soft);color:var(--warn)}
+.toggle{display:flex;gap:6px;margin-bottom:8px}
+.toggle button{flex:1;font:inherit;font-size:12.5px;padding:6px;border-radius:8px;border:1px solid var(--border);background:var(--surface);color:var(--fg);cursor:pointer}
+.toggle button.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent);font-weight:600}
+.sum{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:10px 12px;font-size:13.5px}
+.sum div{display:flex;justify-content:space-between;padding:3px 0}
+.sum div span:first-child{color:var(--fg-muted)}
+.done{text-align:center;padding-top:40px}
+.done .ic{font-size:64px}
+.steps{flex:1;min-width:260px}
+.steps ol{padding-left:20px;margin:0}
+.steps li{margin:6px 0;cursor:pointer}
+.steps li.on{font-weight:700;color:var(--accent)}
+.house{height:200px;border-radius:12px;background:linear-gradient(var(--accent-soft) 0 55%,var(--map-land) 55%);position:relative;overflow:hidden;border:1px solid var(--border)}
+.house .wall{position:absolute;left:70px;right:70px;bottom:30px;height:90px;background:var(--surface);border:2px solid var(--border-strong)}
+.house .roof{position:absolute;left:55px;right:55px;bottom:118px;height:0;border-bottom:45px solid var(--warn);border-left:20px solid transparent;border-right:20px solid transparent;opacity:.75}
+.house .door{position:absolute;left:50%;bottom:0;width:34px;height:55px;margin-left:-17px;background:var(--surface-3);border:2px solid var(--border-strong)}
+.house .no{position:absolute;right:8px;top:8px;font-size:12px;font-weight:700;background:var(--accent);color:var(--accent-fg);padding:1px 6px;border-radius:4px}
+.house .gate{position:absolute;left:20px;right:20px;bottom:10px;height:30px;background:repeating-linear-gradient(90deg,var(--border-strong) 0 3px,transparent 3px 14px)}
+.sec-h{display:flex;align-items:center;gap:8px;font-weight:700;font-size:14px;margin:18px 0 6px;padding-top:12px;border-top:1px solid var(--border)}
+.sec-h:first-child{margin-top:0;padding-top:0;border-top:0}
+.sec-h .no{width:22px;height:22px;border-radius:50%;background:var(--accent);color:var(--accent-fg);font-size:12.5px;display:inline-flex;align-items:center;justify-content:center;flex:none}
+.sec-h .okmark{color:var(--ok);margin-left:auto}
+.minor{display:flex;gap:8px;margin-top:6px}
+.minor button{flex:1;min-height:44px;font:inherit;font-size:13.5px;border-radius:10px;border:1px solid var(--border-strong);background:var(--surface);color:var(--fg);cursor:pointer}
+.xbtn{width:44px;height:44px;margin:-10px 0 -10px -10px;display:inline-flex;align-items:center;justify-content:center;font-size:20px;cursor:pointer;color:var(--fg-muted);background:none;border:0}
+.mapx{position:absolute;right:6px;bottom:6px;z-index:4;min-width:44px;min-height:44px;border-radius:10px;border:0;background:var(--sat-label-bg);color:var(--sat-label);font:inherit;font-size:13px;padding:0 10px;cursor:pointer}
+.camfab{display:flex;align-items:center;justify-content:center;gap:10px;min-height:64px;font-size:18px}
+.sentok small,.sent small{font-size:12.5px!important}
+.abtog{display:flex;gap:6px;margin-bottom:10px;width:330px}
+.abtog button{flex:1;min-height:40px;font:inherit;font-size:13px;border-radius:10px;border:1px solid var(--border);background:var(--surface);color:var(--fg);cursor:pointer;line-height:1.25}
+.abtog button.on{background:var(--accent);color:var(--accent-fg);border-color:var(--accent);font-weight:600}
+#maptop{display:none;position:relative;flex:none}
+.vB #maptop{display:block}
+.vB #maptop .map{height:250px!important;border-radius:0;border:0}
+.vB #maptop .gps{position:absolute;left:8px;right:8px;top:8px;z-index:5;margin:0;box-shadow:0 2px 6px var(--sat-shadow)}
+.vB .ph-b.sheet{margin-top:-14px;border-radius:16px 16px 0 0;background:var(--bg);position:relative;z-index:6;box-shadow:0 -4px 12px var(--sat-shadow);padding-top:8px}
+.vB .ph-b.sheet::before{content:"";display:block;width:40px;height:4px;border-radius:4px;background:var(--border-strong);margin:0 auto 10px}
+.vB #pinsec{display:none}
+/* B-เล็ก: แผนที่ ~35% ของจอ · ปักหมุดในโหมดเต็มจอ */
+.vBs #maptop .map{height:200px!important}
+.vBs #maptop .gps{font-size:12.5px;padding:6px 9px}
+.vBs #maptop .gps span{display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
+#fsbar{display:none}
+.vBs.fs #maptop{position:absolute;top:26px;left:0;right:0;bottom:0;z-index:30;background:var(--bg);display:flex;flex-direction:column}
+.vBs.fs #maptop .map{flex:1;height:auto!important}
+.vBs.fs #maptop .gps span{-webkit-line-clamp:3}
+.vBs.fs #fsbar{display:block;padding:10px 12px;background:var(--surface);border-top:1px solid var(--border)}
+.vBs.fs #fsbar .row2{display:flex;gap:8px}
+.vBs.fs #fsbar .row2 .btn{margin:0}
+.vBs.fs #mapx{display:none}
+.kbd{display:inline-block;border:1px solid var(--border-strong);border-bottom-width:2px;border-radius:5px;padding:0 6px;font-size:12px;background:var(--surface);color:var(--fg)}
+.sec-h .okmark[hidden]{display:none}
+.housetile{border:2px dashed var(--accent);border-radius:12px;background:var(--accent-soft);color:var(--accent);padding:14px;display:flex;gap:10px;align-items:center;font-size:22px;cursor:pointer}
+.housetile span{font-size:14px}.housetile small{display:block;font-size:12px;font-weight:400}
+.housetile[hidden],.house[hidden],.sentok[hidden],[hidden]{display:none!important}
+.gpschip{color:var(--warn)!important;font-weight:600}.gpschip.good{color:var(--ok)!important}
+.sentok{display:flex;gap:10px;align-items:center;background:var(--ok-soft);color:var(--ok);border:1.5px solid var(--ok);border-radius:12px;padding:10px 12px;margin-bottom:12px}
+.sentok .ic{font-size:26px}.sentok b{font-size:15.5px}.sentok small{display:block;color:var(--fg-muted);font-size:11.5px}
+.sentok.q-off{background:var(--warn-soft);color:var(--warn);border-color:var(--warn)}
+.teamgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.teamgrid button{font:inherit;font-weight:600;min-height:44px;padding:0;border-radius:10px;border:1px solid var(--border);background:var(--surface);color:var(--fg-muted);cursor:pointer}
+.teamgrid button.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+.prog{margin-top:16px;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:10px 12px}
+.bar{height:8px;border-radius:99px;background:var(--surface-3);margin:6px 0 2px;overflow:hidden}.bar i{display:block;height:100%;background:var(--ok)}
+.match{margin-top:6px;font-size:12.5px;border-radius:8px;padding:7px 9px;background:var(--ok-soft);color:var(--ok);display:flex;gap:6px}
+.wait{font-size:12px;color:var(--fg-muted);margin:-4px 0 8px}
+.note{background:var(--warn-soft);color:var(--fg);border-left:4px solid var(--warn);padding:10px 12px;border-radius:6px;font-size:13.5px;margin-top:14px}
+select.in{appearance:auto}
+/* ---------- หน้าตรวจ ---------- */
+.rv{display:grid;grid-template-columns:330px 1fr;gap:14px;height:600px}
+.rv .list{overflow:auto;padding:0}
+.rv .list .row{padding:10px 14px;border-bottom:1px solid var(--border);cursor:pointer;font-size:13.5px}
+.rv .list .row.on{background:var(--accent-soft)}
+.rv .list .row small{display:block;color:var(--fg-muted)}
+.chip{display:inline-block;font-size:11.5px;padding:1px 7px;border-radius:99px;font-weight:600}
+.chip.ok{background:var(--ok-soft);color:var(--ok)}.chip.w{background:var(--warn-soft);color:var(--warn)}.chip.b{background:var(--danger-soft);color:var(--danger)}.chip.n{background:var(--surface-3);color:var(--fg-muted)}
+.rv .det{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-content:start}
+.filters{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.filters button{font:inherit;font-size:13px;padding:5px 12px;border-radius:99px;border:1px solid var(--border);background:var(--surface);color:var(--fg);cursor:pointer}
+.filters button.on{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
+</style>
+</head>
+<body>
+<header class="top">
+  <b>AGA · ปักหมุด Check-in งาน</b><span class="badge">Mockup · ข้อมูลสมมติ</span>
+  <nav class="tabs">
+    <button data-p="p0" class="on">0. เทียบกับ Bait Check-In เดิม</button>
+    <button data-p="p1">1. เปรียบเทียบวิธีสร้าง</button>
+    <button data-p="p2">2. หน้าจอช่าง (มือถือ)</button>
+    <button data-p="p3">3. หน้าตรวจหมุด (ออฟฟิศ)</button>
+  </nav>
+</header>
+<main>
+
+<!-- ================= PART 0 ================= -->
+<section class="part on" id="p0">
+  <h2>เทียบกับแอป Bait Check-In เดิม (bait-check-in-webapp) — ของใหม่เก่งกว่าตรงไหน</h2>
+  <p class="lead">ศึกษาจาก repo <code>13azukaoab/Bait-Team-Check-in</code> · ช่างคุ้นกับแอปเดิมอยู่แล้ว ของใหม่จึงคงสิ่งที่ดี (เลือกทีมแบบตาราง A–O, Z · ช่องเลขสัญญา CTyy- + 7 หลัก · ถ่ายรูปหน้างาน) แล้วแก้จุดอ่อน</p>
+  <table class="cmp">
+    <thead><tr><th>เรื่อง</th><th>แอปเดิม</th><th class="rec">เครื่องมือปักหมุดใหม่<span class="pill">เก่งกว่า</span></th></tr></thead>
+    <tbody>
+      <tr><th>กรอกข้อมูลลูกค้า</th><td>ช่างพิมพ์ชื่อลูกค้า + เลขสัญญาเอง (พิมพ์ผิดได้)</td>
+        <td class="rec"><span class="g">ถ่ายรูปการ์ด → AI อ่านให้</span> · ช่องที่ AI ไม่แน่ใจขึ้นสีเหลืองให้แก้ · <b>เทียบกับทะเบียนทันที</b> ว่าเลขสัญญานี้มีจริง (จับพิมพ์ผิดได้ที่หน้างาน)</td></tr>
+      <tr><th>ความแม่นของพิกัด</th><td>อ่าน GPS ครั้งเดียว รอสูงสุด 10 วินาที ได้เท่าไหร่เอาเท่านั้น · ไม่บอกช่างว่าแม่นแค่ไหน</td>
+        <td class="rec"><span class="g">รอจน GPS นิ่ง</span> (เป้า ≤ 20 ม.) พร้อมวงความคลาดเคลื่อนบนแผนที่ · ไม่แม่นก็ <b>ลากหมุดไปวางบนตัวอาคาร</b> ได้ · ระบบจำว่าลากหรือไม่</td></tr>
+      <tr><th>ตรวจหมุดผิดสัญญา</th><td>ไม่มี</td>
+        <td class="rec"><span class="g">เตือนทันที</span> ถ้าหมุดห่างจากที่อยู่ในทะเบียนมากผิดปกติ (เช่น เกิน 3 กม. = อาจสลับการ์ด) · เลขสัญญานี้เคยปักแล้ว → ถามก่อนแทนที่</td></tr>
+      <tr><th>สัญญาณอ่อน / ไม่มีเน็ต</th><td>เก็บประวัติข้อความใน localStorage · รูปไม่ถูกเก็บรอส่ง</td>
+        <td class="rec"><span class="g">เก็บทั้งข้อมูลและรูปไว้ในเครื่อง</span> แล้วส่งเองเมื่อมีเน็ต · เห็นสถานะ "รอส่ง N" ชัดเจน</td></tr>
+      <tr><th>ความปลอดภัย / PDPA</th><td><span class="b">ใครมีลิงก์ก็เขียนได้ · ข้อมูลเช็คอิน (ชื่อลูกค้า เลขสัญญา) และรูปเปิดอ่านได้สาธารณะ</span></td>
+        <td class="rec"><span class="g">รหัสพื้นที่</span> ก่อนเข้าใช้ · ช่างส่งได้อย่างเดียว อ่านข้อมูลคนอื่นไม่ได้ · รูปการ์ดเก็บแบบส่วนตัว เปิดด้วยลิงก์ชั่วคราว · หน้าตรวจต้อง login</td></tr>
+      <tr><th>ติดตามความคืบหน้า</th><td>นับจำนวนเช็คอินวันนี้</td>
+        <td class="rec"><span class="g">"สาขาปักแล้ว 120 / 310 ราย"</span> ช่างและหัวหน้าเห็นว่าเหลืออีกเท่าไหร่ (นับอย่างเดียว ไม่โชว์รายชื่อ)</td></tr>
+      <tr><th>ติดตั้งบนมือถือ</th><td>เว็บธรรมดา</td>
+        <td class="rec">ติดตั้งเป็นแอปบนหน้าจอได้ (PWA) เปิดไวแม้สัญญาณอ่อน</td></tr>
+      <tr><th>หน้าออฟฟิศ</th><td>แดชบอร์ดแผนที่ + ตาราง + รูป</td>
+        <td class="rec"><b>หน้าตรวจหมุด</b> รูปการ์ดคู่หมุด กด "ถูกต้อง" · กรองหมุดที่ GPS ไม่แม่น / ถูกลาก / ซ้ำ / อ่านไม่ครบ · หมุดที่ตรวจแล้วเท่านั้นที่ไปต่อ</td></tr>
+    </tbody>
+  </table>
+  <div class="note"><b>ยังไม่ทำในรอบแรก (วันปล่อย: เลื่อน — กำหนดใหม่หลังตั้งระบบ) (แอปเดิมมี):</b> ปุ่มเริ่มงาน/เลิกงาน/ถึงที่พัก · ตารางงานล่วงหน้า · วัดเวลาทำงาน (workload) — รอเจ้าของตัดสินว่าจะรวมแอปเดิมเข้ามาทีหลังหรือใช้คู่กัน</div>
+</section>
+
+<!-- ================= PART 1 ================= -->
+<section class="part" id="p1">
+  <h2>เปรียบเทียบ 3 วิธีสร้าง — โดยคิดเรื่อง "เชื่อมพิกัดเข้า Bait Registry ภายหลัง" ด้วย</h2>
+  <p class="lead">ทั้ง 3 แบบ หน้าจอช่างเหมือนกันทุกอย่าง ต่างกันแค่ "เก็บข้อมูลไว้ที่ไหน" และ "อยู่บ้านเดียวกับ Registry แค่ไหน"</p>
+  <table class="cmp">
+    <thead><tr><th></th>
+      <th class="rec">ก. แยกขาด<span class="pill">แนะนำ</span><small>repo ใหม่ · ฐานข้อมูลใหม่ · เว็บใหม่</small></th>
+      <th>ข. โฟลเดอร์แยกใน repo เดิม<small>โค้ดอยู่บ้านเดียวกัน · ฐานข้อมูลใหม่</small></th>
+      <th>ค. เว็บแยก แต่ใช้ฐานข้อมูลเดิม<small>ตารางพิกัดแยกห้อง ในฐานข้อมูล Registry</small></th></tr></thead>
+    <tbody>
+      <tr><th>กระทบ Registry ไหม</th>
+        <td class="rec"><span class="g">ไม่กระทบเลย</span> — พัง/แก้กี่รอบ Registry ไม่รู้เรื่อง</td>
+        <td><span class="w">กระทบนิดหน่อย</span> — push แล้ว Registry build ใหม่ทุกครั้ง · ตัวตรวจโค้ดใช้ร่วมกัน</td>
+        <td><span class="b">กระทบระดับข้อมูล</span> — ต้องเพิ่มตารางในฐานข้อมูลจริงที่แอดมินใช้อยู่ (migration production)</td></tr>
+      <tr><th>เชื่อมเข้า Registry ภายหลัง</th>
+        <td class="rec"><span class="w">ต้องทำขั้นเชื่อม 1 ครั้ง</span> — สคริปต์จับคู่ "เลขที่สัญญา" แล้วนำพิกัดที่ตรวจแล้วเข้าตารางลูกค้า (หรือดึงอัตโนมัติรายวัน) · ข้อมูลที่ไม่ตรงสัญญาจะไม่หลุดเข้าไป</td>
+        <td><span class="w">เหมือนแบบ ก</span></td>
+        <td><span class="g">ง่ายสุด</span> — จับคู่กับสัญญาได้ทันที แสดงบนแผนที่ใน Registry ได้เลย</td></tr>
+      <tr><th>พื้นที่เก็บรูปการ์ด</th>
+        <td class="rec"><span class="g">1 GB ของตัวเอง</span> — ไม่แย่งที่ PDF สัญญา</td>
+        <td><span class="g">1 GB ของตัวเอง</span></td>
+        <td><span class="b">ใช้ 1 GB ร่วมกับ PDF สัญญา</span> — เร่งให้ต้องอัปเกรดเร็วกว่าแผน ก.พ.</td></tr>
+      <tr><th>HUB.ภูเก็ต / HUB.ขอนแก่น (ยังไม่อยู่ใน Registry)</th>
+        <td class="rec"><span class="g">เก็บได้เลย</span> ไม่ต้องรอ</td>
+        <td><span class="g">เก็บได้เลย</span></td>
+        <td><span class="w">เก็บได้</span> แต่จับคู่กับสัญญาไม่ได้จนกว่าจะนำเข้าทะเบียนต่างจังหวัด</td></tr>
+      <tr><th>ทันวันปล่อย (เลื่อน — กำหนดใหม่หลังตั้งระบบ)</th>
+        <td class="rec"><span class="g">ทัน</span> (เจ้าของสร้าง Supabase + Vercel ใหม่ ~15 นาที)</td>
+        <td><span class="g">ทัน</span></td>
+        <td><span class="w">เสี่ยง</span> — ต้องผ่านหมวด 2 ตรวจสิทธิ์ + ส่ง migration ขึ้นฐานข้อมูลจริง</td></tr>
+      <tr><th>ค่าใช้จ่ายเพิ่ม</th>
+        <td class="rec">Supabase ฟรี + Vercel (ใช้ทีมเดิม) + AI อ่านรูป ~0.1 บาท/รูป</td>
+        <td>เหมือนแบบ ก</td>
+        <td>AI อ่านรูป · พื้นที่อาจต้องอัปเกรดเร็วขึ้น ($25/เดือน)</td></tr>
+      <tr><th>ความเสี่ยงข้อมูลลูกค้า (PDPA)</th>
+        <td class="rec">ฐานข้อมูลแยก มีแค่ เลขสัญญา·ชื่อ·ที่อยู่ จากการ์ด + รูป · ล็อกสิทธิ์ของตัวเอง</td>
+        <td>เหมือนแบบ ก</td>
+        <td>อยู่ห้องเดียวกับข้อมูลลูกค้าทั้งหมด — พลาดเรื่องสิทธิ์ทีเดียวกระทบทั้งระบบ</td></tr>
+    </tbody>
+  </table>
+
+  <div class="diagram">
+    <div class="card rec"><h3>ก. แยกขาด (แนะนำ)</h3>
+      <div class="box new">มือถือช่าง → เว็บปักหมุด (Vercel ใหม่)</div><div class="arrow">↓</div>
+      <div class="box new">ฐานข้อมูลปักหมุด + รูปการ์ด (Supabase ใหม่)</div><div class="arrow">↓ ขั้นเชื่อม (หลังตรวจแล้ว · จับคู่เลขสัญญา)</div>
+      <div class="box">Bait Registry (ไม่แตะจนถึงขั้นนี้)</div></div>
+    <div class="card"><h3>ข. โฟลเดอร์ใน repo เดิม</h3>
+      <div class="box risk">repo Registry (มีโฟลเดอร์ปักหมุด) → push = Registry build ใหม่</div><div class="arrow">↓</div>
+      <div class="box new">ฐานข้อมูลปักหมุด (Supabase ใหม่)</div><div class="arrow">↓ ขั้นเชื่อม</div>
+      <div class="box">Bait Registry</div></div>
+    <div class="card"><h3>ค. ฐานข้อมูลเดิม</h3>
+      <div class="box new">มือถือช่าง → เว็บปักหมุด (Vercel ใหม่)</div><div class="arrow">↓ เขียนตรงเข้า</div>
+      <div class="box risk">ฐานข้อมูล Registry (production) + Storage 1 GB ร่วม</div><div class="arrow">↓ ทันที</div>
+      <div class="box">Bait Registry</div></div>
+  </div>
+  <div class="note"><b>สรุปคำแนะนำ:</b> แบบ ก — ช่วงเก็บพิกัด (เดือนแรกๆ) ข้อมูลยังไม่นิ่ง มีหมุดผิด/เลขสัญญาพิมพ์ผิดปนอยู่ เก็บแยกไว้แล้วให้ออฟฟิศตรวจก่อน พอตรวจแล้วค่อย "เชื่อม" เข้า Registry ทีละชุด — Registry ได้เฉพาะพิกัดที่ถูกต้อง และถ้าวันหนึ่งอยากให้ดึงอัตโนมัติทุกคืนก็ทำเพิ่มได้</div>
+</section>
+
+<!-- ================= PART 2 ================= -->
+<section class="part" id="p2">
+  <h2>หน้าจอช่าง — 3 หน้า (ใช้จริงต่องานแค่ 2 หน้า)</h2>
+  <p class="lead">กดปุ่มในมือถือ หรือกดรายการด้านขวา · ข้อมูลในฟอร์มเป็นตัวอย่างสมมติ</p>
+  <div class="phones">
+    <div>
+    <div class="abtog" id="abtog"><button class="on" data-v="A">แบบ A<br><small>เลื่อนลง</small></button><button data-v="B">แบบ B<br><small>แผนที่ครึ่งบน</small></button><button data-v="Bs">แบบ B-เล็ก<br><small>แผนที่เล็ก + เต็มจอตอนปัก</small></button></div>
+    <div class="phone" id="ph">
+      <!-- หน้า 1: เริ่มใช้งาน = รหัสพื้นที่ + สาขา/ทีม/ชื่อ ในหน้าเดียว (ครั้งแรกครั้งเดียว) -->
+      <div class="scr on" data-s="start">
+        <div class="sb"><span>09:41</span><span>4G ▮▮▮</span></div>
+        <div class="ph-b">
+          <div style="text-align:center;margin:6px 0 10px"><div style="font-size:34px;line-height:1.1">📍</div><b style="font-size:18px">ปักหมุด Check-in งาน</b><div style="color:var(--fg-muted);font-size:12.5px">AGA · ลิงก์ <b>HUB</b> (HUB.ภูเก็ต + HUB.ขอนแก่น)</div></div>
+          <div class="gps bad" id="codewarn" hidden style="margin:0 0 4px">⚠ <span><b>รหัสพื้นที่เปลี่ยนแล้ว</b> — มีงานรอส่ง 2 งาน ใส่รหัสใหม่แล้วระบบส่งต่อให้ (งานไม่หาย)</span></div>
+          <label class="f" style="margin-top:4px">รหัสพื้นที่ (ได้จากหัวหน้างาน)</label>
+          <input class="in" id="codein" value="••••••" style="letter-spacing:4px;text-align:center">
+          <div id="setupfields">
+            <label class="f">สาขา</label><select class="in"><optgroup label="HUB.ภูเก็ต"><option>ภูเก็ต</option><option>กระบี่</option><option>พังงา</option></optgroup><optgroup label="HUB.ขอนแก่น"><option>ขอนแก่น</option><option>โคราช</option><option>อุดรธานี</option></optgroup></select>
+            <label class="f">ทีม</label>
+            <div class="teamgrid"><button>A</button><button class="on">B</button><button>C</button><button>D</button><button>E</button><button>F</button><button>G</button><button>H</button><button>I</button><button>J</button><button>K</button><button>L</button><button>M</button><button>N</button><button>O</button><button>Z</button></div>
+            <label class="f">ชื่อเล่น / ชื่อช่าง</label><input class="in" value="ช่างเอก (สมมติ)">
+          </div>
+          <div class="hint" id="setuphint">ทำครั้งเดียว เครื่องจำไว้ · เปลี่ยนสาขา/ทีม/ชื่อได้ที่มุมขวาบนของหน้าหลัก</div>
+        </div>
+        <div class="ph-f"><button class="btn" data-go="home" id="startbtn">เริ่มใช้งาน</button></div>
+      </div>
+      <!-- หน้า 2: หน้าหลัก (แทนหน้า "บันทึกแล้ว" ด้วย — ส่งเสร็จกลับมาที่นี่ พร้อมแถบเขียว) -->
+      <div class="scr" data-s="home">
+        <div class="sb"><span>09:42</span><span>4G ▮▮▯</span></div>
+        <div class="ph-h"><b>📍 ปักหมุดงาน</b><div class="who">ภูเก็ต · ทีม B<br>ช่างเอก ✎</div></div>
+        <div class="ph-b">
+          <div class="sentok" id="sentok" hidden><div class="ic">✅</div><div><b>ส่งแล้ว ✓ ล็อกเครื่องได้</b><small>CT26-0001234 · ±8 ม. · 09:44 · ข้อมูลถึงระบบแล้ว</small></div></div>
+          <div class="sentok q-off" id="queued" hidden><div class="ic">💾</div><div><b>บันทึกในเครื่องแล้ว · ล็อกเครื่องได้</b><small>ยังไม่มีสัญญาณ — จะส่งให้เองเมื่อเปิดแอปครั้งหน้า · ห้ามล้างข้อมูลเบราว์เซอร์</small></div></div>
+          <div class="prog" style="margin-top:0"><div style="display:flex;justify-content:space-between;font-size:13px"><b>สาขาภูเก็ต ปักแล้ว</b><span><b>120</b> / 310 ราย</span></div><div class="bar"><i style="width:39%"></i></div><div class="hint">ทีม B ปักแล้ว 34 ราย · นับอย่างเดียว ไม่แสดงรายชื่อ</div></div>
+          <div style="margin-top:14px;font-size:13px;color:var(--fg-muted)">วันนี้ส่งแล้ว 3 งาน · <b style="color:var(--warn)">รอส่ง 1</b></div>
+          <div class="q">⏳ <span>สัญญา CT26-0001190</span><span class="st" style="color:var(--warn)">รอสัญญาณ</span></div>
+          <div class="sent-h"><span>ส่งแล้วจากเครื่องนี้</span><span style="font-weight:400;color:var(--fg-muted)">ล่าสุดก่อน</span></div>
+          <div class="sent">✅ <span>CT26-0001234 · บจก. ตัวอย่างสมมติ<small>3 ธ.ค. 09:44</small></span><span class="chip n">รอตรวจ</span></div>
+          <div class="sent">✅ <span>CT26-0001102 · คุณตัวอย่าง ข.<small>3 ธ.ค. 09:15</small></span><span class="chip n">รอตรวจ</span></div>
+          <div class="sent">✅ <span>CT25-0009876 · คุณตัวอย่าง ค.<small>2 ธ.ค. 16:20</small></span><span class="chip ok">ถูกต้อง</span></div>
+          <div class="hint" style="margin-top:6px">เก็บ 50 รายการล่าสุดในเครื่องนี้</div>
+        </div>
+        <div class="ph-f"><button class="btn camfab" data-go="job">📷 ถ่ายรูปการ์ดบริการ</button><div class="hint" style="text-align:center">ปุ่มอยู่ล่างจอ กดได้ด้วยนิ้วโป้งมือเดียว · กดแล้วเปิดกล้องทันที</div></div>
+      </div>
+      <!-- หน้า 3: งานนี้ = การ์ด + หน้าบ้าน + หมุด ในหน้าเดียว เลื่อนลง · GPS จับตั้งแต่เปิดหน้านี้ -->
+      <div class="scr" data-s="job">
+        <div class="sb"><span>09:43</span><span>4G ▮▮▯</span></div>
+        <div class="ph-h"><button class="xbtn" id="closejob" aria-label="ปิดงานนี้">✕</button><b>งานนี้</b><div class="who gpschip" id="gpschip">📍 GPS ±45 ม.<br><small>กำลังจับ…</small></div></div>
+        <div id="maptop"><div id="fsbar"><div class="hint" style="margin:0 0 8px">ลากหมุดไปวางบนหลังคาบ้านลูกค้า · วงกลม = ความคลาดเคลื่อน GPS</div><div class="row2"><button class="btn sec" id="fsback" style="flex:0 0 96px">← กลับ</button><button class="btn ok" id="fsconfirm" style="flex:1">ยืนยันหมุดนี้ + ส่ง</button></div></div></div>
+        <div class="ph-b" id="jobbody">
+          <!-- ① การ์ด -->
+          <div class="sec-h"><span class="no">1</span> การ์ดบริการ <span class="okmark">✓</span></div>
+          <div class="cardimg" id="cimg" style="height:110px"><div class="scan"></div><span id="ctext">กำลังอ่านการ์ด…</span></div>
+          <div class="hint">ถ่าย <b>ครึ่งบนของการ์ด</b> ให้เห็นเลขสัญญาชัด</div>
+          <div class="minor"><button>↻ ถ่ายการ์ดใหม่</button></div>
+          <label class="f">เลขที่สัญญา *</label>
+          <div style="display:flex;gap:6px"><select class="in ai" style="width:96px"><option>CT25-</option><option selected>CT26-</option></select><input class="in ai" value="0001234" inputmode="numeric" style="letter-spacing:2px"></div>
+          <div class="match">✓ <span><b>พบในทะเบียน</b> · สาขาภูเก็ต · บจก. ตัวอย่างสมมติ · Tier S · ยังไม่เคยปักหมุด</span></div>
+          <label class="f">สถานที่ทำบริการ</label><input class="in low" value="88/1 หมู่บ้าน… ต.คอหงส์ อ.ภูเก็ต">
+          <div class="hint w">⚠ AI ไม่แน่ใจ (สีเหลือง) แตะเพื่อแก้</div>
+          <!-- ② หน้าบ้าน -->
+          <div class="sec-h"><span class="no">2</span> รูปหน้าบ้าน <span class="okmark" id="houseok" hidden>✓</span></div>
+          <div class="housetile" id="housetile">📷 <span><b>แตะเพื่อถ่ายหน้าบ้าน</b><small>ให้เห็นประตู/รั้ว + เลขที่บ้าน</small></span></div>
+          <div class="house" id="housepic" hidden style="height:120px"><div class="roof"></div><div class="wall"><div class="door"></div><div class="no">88/1</div></div><div class="gate"></div></div>
+          <div class="minor"><button id="houseskip">ถ่ายไม่ได้ → เลือกเหตุผล</button></div>
+          <!-- ③ หมุด -->
+          <div id="pinsec"><div class="sec-h"><span class="no">3</span> ปักหมุด</div></div>
+          <div id="pinmove">
+          <div class="toggle"><button class="on" data-gps="good">GPS ดี</button><button data-gps="bad">ไม่แม่น</button><button data-gps="far">ห่างที่อยู่</button><button data-gps="none">ไม่มี GPS</button></div>
+          <div class="wait" id="waitline">จับตั้งแต่ถ่ายการ์ด: ±45 (ในบ้าน) → ±18 → <b>±8 ม.</b> (หน้าบ้าน) ใช้ค่าดีที่สุด</div>
+          <div class="gps good" id="gpsbox">✅ <span>ตำแหน่งแม่นยำ ±8 เมตร · หมุดพร้อม กดยืนยันได้เลย</span></div>
+          <div class="map sat" id="map" style="height:230px">
+            <div class="water" style="left:-40px;top:170px;width:150px;height:120px"></div>
+            <div class="road h" style="left:0;right:0;top:90px;height:14px"></div>
+            <div class="road v" style="left:170px;top:0;bottom:0;width:12px"></div>
+            <div class="road h" style="left:110px;right:0;top:186px;height:8px"></div>
+            <div class="roof" style="left:34px;top:24px;width:44px;height:30px"></div>
+            <div class="roof r3" style="left:88px;top:28px;width:40px;height:46px"></div>
+            <div class="roof r2" style="left:206px;top:20px;width:34px;height:40px"></div>
+            <div class="roof" style="left:246px;top:44px;width:30px;height:40px"></div>
+            <div class="roof r3" style="left:206px;top:118px;width:56px;height:34px"></div>
+            <div class="roof" style="left:34px;top:118px;width:40px;height:34px"></div>
+            <div class="roof r2" style="left:118px;top:114px;width:40px;height:32px"></div>
+            <span class="rname" style="left:8px;top:74px">ซ.ตัวอย่าง 3</span>
+            <div class="acc" id="acc" style="left:150px;top:140px;width:34px;height:34px"></div>
+            <div class="me" id="me" style="left:150px;top:140px"></div>
+            <div class="pin" id="pin" style="left:150px;top:140px">📍</div>
+            <div class="gbrand">Google · ภาพดาวเทียม (ตัวอย่าง)</div>
+            <div class="lbl">ภาพจำลอง · ลากหมุดได้</div>
+            <button class="mapx" id="mapx">⤢ ขยาย</button>
+          </div>
+          <div class="hint" id="pinhint">หมุดอยู่ตรงตำแหน่งที่แม่นที่สุด · ถ้าไม่ตรง ลากไปวางบนหลังคาบ้านลูกค้า</div>
+          <div class="hint">นิ้วเดียวบนแผนที่ = ลากหมุด · เลื่อนหน้าให้ปัดนอกแผนที่ · อยากเห็นชัด กด ⤢ ขยาย</div>
+          </div>
+        </div>
+        <div class="ph-f"><button class="btn ok" id="confirmbtn" data-go="home" data-sent="ok">ยืนยันปักหมุด + ส่ง</button>
+          <div class="hint" id="confirmwhy" hidden style="text-align:center;color:var(--warn)">ยังกดไม่ได้: ลากหมุดไปวางบนบ้านลูกค้าก่อน</div>
+          <div class="hint" style="text-align:center;margin-top:6px"><a href="#" data-go="home" data-sent="queued" style="color:var(--fg-muted)">ตัวอย่าง: กดส่งตอนไม่มีสัญญาณ</a></div></div>
+      </div>
+    </div>
+    </div>
+    <div class="steps card">
+      <b>หน้าจอทั้งหมด (กดเพื่อดู)</b>
+      <ol id="steplist">
+        <li data-go="start" class="on">เริ่มใช้งาน: รหัสพื้นที่ + สาขา/ทีม/ชื่อ <small>(ครั้งแรกครั้งเดียว)</small></li>
+        <li data-go="start" data-code="changed" style="display:block;font-size:13px;color:var(--warn)">↳ หน้าเดียวกัน ตอนรหัสพื้นที่เปลี่ยน (งานรอส่งไม่หาย)</li>
+        <li data-go="home">หน้าหลัก: ปุ่มถ่ายการ์ด + ส่งแล้ว/รอส่ง</li>
+        <li data-go="job">งานนี้: การ์ด → หน้าบ้าน → หมุด (เลื่อนลงหน้าเดียว)</li>
+        <li data-go="home" data-sent="ok" style="display:block;font-size:13px;color:var(--ok)">↳ กดส่งแล้ว กลับหน้าหลัก "ส่งแล้ว ✓ ล็อกเครื่องได้"</li>
+      </ol>
+      <div class="note"><b>ช่างทำต่อ 1 งาน (2 หน้า):</b> หน้าหลัก กดถ่ายการ์ด → กล้องเปิด → หน้า "งานนี้" ตรวจเลขสัญญา · แตะถ่ายหน้าบ้าน · เลื่อนลงกดยืนยัน → กลับหน้าหลัก แล้วล็อกเครื่อง</div>
+      <div class="note" style="background:var(--ok-soft);border-color:var(--ok)"><b>GPS (เจ้าของตัดสิน 5 ธ.ค.):</b> เริ่มจับตั้งแต่เปิดหน้า "งานนี้" (ตอนถ่ายการ์ด) จับต่อเนื่อง เก็บค่าที่แม่นที่สุด (ค่าในบ้าน ±45 ถูกแทนด้วยค่าหน้าบ้าน ±8) → ถึงหมุดแทบไม่ต้องรอ · หยุดทันทีที่กดยืนยัน (เพดาน 5 นาที) · <b>ล็อกจอ = GPS หยุด</b> ไม่ติดตามตำแหน่งเบื้องหลัง</div>
+      <div class="note" style="background:var(--accent-soft);border-color:var(--accent)"><b>ถ้าเลขสัญญานี้เคยปักแล้ว</b> (1 สัญญา = 1 หมุด): แถบผลค้นใต้เลขสัญญาเปลี่ยนเป็น "เคยปักแล้ว เมื่อ …" ให้เลือก <i>ปักใหม่แทนที่</i> หรือ <i>ยกเลิก</i> — หมุดเดิมไม่หาย</div>
+      <div class="note" style="background:var(--accent-soft);border-color:var(--accent)"><b>เทียบหน้า "งานนี้" (สลับปุ่มเหนือมือถือ):</b><br><b>A เลื่อนลง</b> — ทำตามลำดับ 1→2→3 ชัด · ข้อมูลการ์ดมีที่กว้าง · แต่ต้องเลื่อนลงไปถึงแผนที่<br><b>B แผนที่บน</b> (แนวแอปคนขับ DoorDash Dasher) — เห็นแผนที่+หมุดทันทีตั้งแต่เปิดงาน ลากแก้ได้เลย · ข้อมูลการ์ด/หน้าบ้านอยู่ในแผ่นล่างที่เลื่อนได้ · แต่ที่สำหรับตรวจเลขสัญญาเหลือน้อยลง</div>
+      <div class="note" style="background:var(--surface-2);border-color:var(--border-strong)"><b>ตัดออกจากแบบเดิม 8 หน้า:</b> รวมรหัส+ตั้งค่า เป็นหน้าเดียว · รวมการ์ด+หน้าบ้าน+หมุด เป็นหน้าเดียว · ยุบหน้า "บันทึกแล้ว" เป็นแถบเขียวบนหน้าหลัก · หน้า "รหัสเปลี่ยน" ใช้หน้าเริ่มใช้งานแทน</div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= PART 3 ================= -->
+<section class="part" id="p3">
+  <h2>หน้าตรวจหมุด — สำหรับ PM / OM (อยู่ในเครื่องมือใหม่ ไม่ใช่ใน Registry)</h2>
+  <p class="lead">ดูรูปการ์ดคู่กับหมุด แล้วกด "ถูกต้อง" หรือแก้ · เฉพาะหมุดที่ "ถูกต้อง" จะถูกเชื่อมเข้า Registry · <b>ออฟฟิศมี 2 หน้า:</b> หน้าเข้าสู่ระบบ + หน้านี้ (ปุ่ม "เปลี่ยนรหัสพื้นที่" ย้ายมาอยู่ที่นี่ เห็นเฉพาะเจ้าของ แทนหน้าเจ้าของแยก)</p>
+  <div class="filters">
+    <button class="on">รอตรวจ 42</button><button>GPS ไม่แม่น / ถูกลาก 9</button><button>เลขสัญญาซ้ำ 3</button><button>ไม่อยู่ในรายการอ้างอิง 4</button><button>ถูกต้องแล้ว 318</button>
+    <span style="margin-left:auto;font-size:13px;color:var(--fg-muted);align-self:center">พื้นที่: <b>HUB.ภูเก็ต</b> ▾ · สาขา: ทั้งหมด ▾ · <a href="#" style="color:var(--accent)" title="เห็นเฉพาะเจ้าของ">🔑 เปลี่ยนรหัสพื้นที่</a></span>
+  </div>
+  <div class="rv">
+    <div class="card list" id="rvlist">
+      <div class="bulk">
+        <label style="display:flex;gap:6px;align-items:center;cursor:pointer" title="เลือกทุกหมุดที่ไม่มีป้ายเตือน"><input type="checkbox" id="bulkall"> เลือกทั้งหมด</label>
+        <button class="btn ok" id="bulkbtn" disabled>✓ ถูกต้องทั้งหมดที่เลือก (<span id="bulkn">0</span>)</button>
+      </div>
+      <div style="padding:4px 14px;font-size:11.5px;color:var(--fg-muted);border-bottom:1px solid var(--border)">เลือกได้เฉพาะหมุดที่ไม่มีป้ายเตือน · สูงสุด 50 หมุดต่อครั้ง</div>
+      <div class="row on"><label class="ck"><input type="checkbox" class="bk"></label><div class="rbody">CT26-0001234 <span class="chip n">รอตรวจ</span><small>ภูเก็ต · ทีม A · ช่างเอก · 09:44 · ±8 ม.</small></div></div>
+      <div class="row"><label class="ck dis" title="หมุดที่มีป้ายเตือนต้องดูทีละหมุด"><input type="checkbox" disabled></label><div class="rbody">CT26-0001190 <span class="chip n">รอตรวจ</span><small>ภูเก็ต · ทีม A · ช่างเอก · 09:52 · ±62 ม.</small><div class="flags"><span class="chip w">GPS ไม่แม่น</span><span class="chip w">ถูกลาก 35 ม.</span></div></div></div>
+      <div class="row"><label class="ck dis" title="หมุดที่มีป้ายเตือนต้องดูทีละหมุด"><input type="checkbox" disabled></label><div class="rbody">CT25-0008811 <span class="chip n">รอตรวจ</span><small>ภูเก็ต · ทีม B · ช่างโอ๊ต · 10:10 · ±9 ม.</small><div class="flags"><span class="chip b">เลขสัญญาซ้ำ (2 หมุด)</span></div></div></div>
+      <div class="row"><label class="ck"><input type="checkbox" class="bk"></label><div class="rbody">CT26-0001245 <span class="chip n">รอตรวจ</span><small>ขอนแก่น · ทีม A · ช่างนัท · 10:31 · ±5 ม.</small></div></div>
+      <div class="row"><label class="ck dis" title="หมุดที่มีป้ายเตือนต้องดูทีละหมุด"><input type="checkbox" disabled></label><div class="rbody">CT26-0001301 <span class="chip n">รอตรวจ</span><small>ภูเก็ต · ทีม C · ช่างบี · 10:40 · ±12 ม.</small><div class="flags"><span class="chip b">ไม่อยู่ในรายการอ้างอิง</span><span class="chip w">ข้ามรูปหน้าบ้าน</span></div></div></div>
+      <div class="row"><label class="ck dis" title="หมุดที่มีป้ายเตือนต้องดูทีละหมุด"><input type="checkbox" disabled></label><div class="rbody">CT2?-00012?? <span class="chip n">รอตรวจ</span><small>ภูเก็ต · ทีม B · ช่างบี · 10:52 · ±11 ม.</small><div class="flags"><span class="chip w">AI อ่านไม่ครบ</span></div></div></div>
+      <div class="row"><label class="ck"><input type="checkbox" class="bk"></label><div class="rbody">CT26-0001310 <span class="chip n">รอตรวจ</span><small>ขอนแก่น · ทีม D · ช่างโอ๊ต · 11:05 · ±7 ม.</small></div></div>
+    </div>
+    <div class="det">
+      <div class="card"><b>รูปการ์ด · รูปหน้าบ้าน</b><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px"><div class="cardimg" style="height:200px">[รูปการ์ด]</div><div class="cardimg" style="height:200px">[รูปหน้าบ้าน]</div></div>
+        <div class="sum" style="margin-top:10px">
+          <div><span>เลขที่สัญญา (AI / ช่างแก้)</span><b>CT26-0001234</b></div>
+          <div><span>ชื่อลูกค้า</span><span>บจก. ตัวอย่างสมมติ</span></div>
+          <div><span>ที่อยู่</span><span>88/1 ต.คอหงส์ อ.ภูเก็ต</span></div>
+        </div></div>
+      <div class="card"><b>หมุด</b>
+        <div class="map sat" style="height:260px;margin-top:8px">
+          <div class="road h" style="left:0;right:0;top:110px;height:14px"></div><div class="road v" style="left:150px;top:0;bottom:0;width:12px"></div>
+          <div class="roof" style="left:30px;top:30px;width:46px;height:34px"></div><div class="roof r3" style="left:84px;top:36px;width:40px;height:50px"></div>
+          <div class="roof r2" style="left:186px;top:146px;width:56px;height:36px"></div><div class="roof r3" style="left:250px;top:150px;width:34px;height:44px"></div>
+          <div class="roof" style="left:186px;top:30px;width:40px;height:40px"></div><div class="roof" style="left:40px;top:150px;width:60px;height:38px"></div>
+          <span class="rname" style="left:8px;top:94px">ซ.ตัวอย่าง 3</span>
+          <div class="pin" style="left:215px;top:165px;cursor:default">📍</div>
+          <div class="pin" style="left:80px;top:200px;cursor:default;opacity:.85;font-size:26px">📌</div>
+          <div class="gbrand">Google · ภาพดาวเทียม (ตัวอย่าง)</div>
+          <div class="lbl">📍 หมุดช่าง (บนหลังคา) · 📌 พิกัดเดิม (ระดับตำบล) ห่าง 1.4 กม.</div>
+        </div>
+        <div class="sum" style="margin-top:10px">
+          <div><span>ความแม่นยำ</span><span>±8 ม. · ไม่ได้ลาก</span></div>
+          <div><span>ผู้ปักหมุด</span><span>ช่างเอก · ภูเก็ต ทีม A · 3 ธ.ค. 09:44</span></div>
+        </div>
+        <div style="display:flex;gap:8px;margin-top:12px"><button class="btn ok" style="padding:10px">✓ ถูกต้อง <span class="kbd">A</span></button><button class="btn sec" style="padding:10px">แก้ / ย้ายหมุด <span class="kbd">E</span></button><button class="btn sec" style="padding:10px;color:var(--danger)">ปฏิเสธ <span class="kbd">R</span></button></div>
+        <div class="hint" style="margin-top:6px">คีย์ลัด: <span class="kbd">J</span>/<span class="kbd">K</span> หมุดถัดไป/ก่อนหน้า · ตรวจ ~2,500 หมุดได้โดยไม่ต้องจับเมาส์ · กดถูกต้องแล้วเลื่อนไปหมุดถัดไปเอง</div>
+      </div>
+    </div>
+  </div>
+</section>
+</main>
+
+<script>
+// สลับแท็บ
+document.querySelectorAll('nav.tabs button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('nav.tabs button').forEach(x=>x.classList.toggle('on',x===b));
+  document.querySelectorAll('section.part').forEach(s=>s.classList.toggle('on',s.id===b.dataset.p));
+});
+// สลับหน้าจอมือถือ · start / home / job
+let gpsTimers=[];
+function go(n,opt={}){
+  document.querySelectorAll('#ph .scr').forEach(s=>s.classList.toggle('on',s.dataset.s==n));
+  document.querySelectorAll('#steplist li').forEach(l=>l.classList.toggle('on',l.dataset.go==n&&(l.dataset.code||'')==(opt.code||'')&&(l.dataset.sent||'')==(opt.sent||'')));
+  // หน้าเริ่มใช้งาน: ปกติ vs รหัสเปลี่ยน (สาขา/ทีม/ชื่อ เครื่องจำไว้แล้ว → ซ่อน)
+  if(n==='start'){const ch=opt.code==='changed';
+    document.getElementById('codewarn').hidden=!ch;document.getElementById('setupfields').hidden=ch;
+    document.getElementById('codein').value=ch?'':'••••••';document.getElementById('codein').placeholder='ใส่รหัสใหม่';
+    document.getElementById('setuphint').textContent=ch?'สาขา / ทีม / ชื่อ เครื่องยังจำไว้ ไม่ต้องตั้งค่าใหม่':'ทำครั้งเดียว เครื่องจำไว้ · เปลี่ยนสาขา/ทีม/ชื่อได้ที่มุมขวาบนของหน้าหลัก';
+    document.getElementById('startbtn').textContent=ch?'เข้าใช้งาน + ส่งงานที่ค้าง':'เริ่มใช้งาน';}
+  jobScr().classList.remove('fs');
+  if(n==='home'){document.getElementById('sentok').hidden=opt.sent!=='ok';document.getElementById('queued').hidden=opt.sent!=='queued';
+    gpsTimers.forEach(clearTimeout);gpsTimers=[];} // ออกจากหน้างาน = หยุด GPS
+  if(n==='job'){
+    document.getElementById('housetile').hidden=false;document.getElementById('housepic').hidden=true;document.getElementById('houseok').hidden=true;
+    document.querySelector('#ph .scr[data-s="job"] .ph-b').scrollTop=0;
+    setGps('good');
+    const t=document.getElementById('ctext');t.textContent='กำลังอ่านการ์ด…';gpsTimers.push(setTimeout(()=>t.textContent='[รูปการ์ดที่ถ่าย]',1400));
+    // จำลอง GPS ดีขึ้นเรื่อยๆ ระหว่างถ่ายการ์ด → หน้าบ้าน
+    const chip=document.getElementById('gpschip');chip.className='who gpschip';chip.innerHTML='📍 GPS ±45 ม.<br><small>กำลังจับ…</small>';
+    gpsTimers.push(setTimeout(()=>chip.innerHTML='📍 GPS ±18 ม.<br><small>กำลังจับ…</small>',1500));
+    gpsTimers.push(setTimeout(()=>{chip.className='who gpschip good';chip.innerHTML='📍 GPS ±8 ม.<br><small>พร้อมแล้ว</small>';},3000));
+  }
+}
+document.addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(!g)return;if(g.tagName==='A')e.preventDefault();
+  if(g.id==='confirmbtn'&&jobScr().classList.contains('vBs')){openFull();return;}
+  if(g.id==='confirmbtn'&&g.disabled)return;go(g.dataset.go,{code:g.dataset.code,sent:g.dataset.sent});});
+// รูปหน้าบ้าน: แตะ = ถ่ายแล้ว (จำพิกัดที่ดีที่สุดตอนนั้นไว้ด้วย)
+document.getElementById('housetile').onclick=()=>{document.getElementById('housetile').hidden=true;document.getElementById('housepic').hidden=false;document.getElementById('houseok').hidden=false;};
+function setVariant(v){
+  document.querySelectorAll('#abtog button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
+  const job=document.querySelector('#ph .scr[data-s="job"]'),top=document.getElementById('maptop'),body=document.getElementById('jobbody'),move=document.getElementById('pinmove');
+  const isB=v!=='A';
+  job.classList.toggle('vB',isB);job.classList.toggle('vBs',v==='Bs');job.classList.remove('fs');body.classList.toggle('sheet',isB);
+  const m=document.getElementById('map'),g=document.getElementById('gpsbox'),bar=document.getElementById('fsbar');
+  confirmBtn.textContent=v==='Bs'?'📍 ไปปักหมุด (แผนที่เต็มจอ)':'ยืนยันปักหมุด + ส่ง';
+  if(isB){top.insertBefore(m,bar);top.insertBefore(g,bar);}else{move.insertBefore(g,move.querySelector('#map')||move.children[2]);move.insertBefore(m,document.getElementById('pinhint'));}
+  go('job');
+}
+document.querySelectorAll('#abtog button').forEach(b=>b.onclick=()=>setVariant(b.dataset.v));
+document.getElementById('closejob').onclick=()=>{if(confirm('ทิ้งงานนี้? รูปการ์ดและหมุดที่ยังไม่ส่งจะหายไป'))go('home');};
+const jobScr=()=>document.querySelector('#ph .scr[data-s="job"]');
+function openFull(){jobScr().classList.add('fs');document.getElementById('fsconfirm').disabled=confirmBtn.disabled;}
+document.getElementById('mapx').onclick=()=>{if(jobScr().classList.contains('vBs'))openFull();else alert('ตัวอย่าง: แผนที่ขยายเต็มจอ ลากหมุดได้ละเอียดขึ้น · กด "เสร็จ" กลับมาหน้านี้');};
+document.getElementById('fsback').onclick=()=>jobScr().classList.remove('fs');
+document.getElementById('fsconfirm').onclick=()=>{jobScr().classList.remove('fs');go('home',{sent:'ok'});};
+document.getElementById('houseskip').onclick=e=>{e.preventDefault();alert('ตัวอย่าง: เลือกเหตุผล — ลูกค้าไม่อนุญาต / ไม่มีหน้าบ้าน-อยู่ในอาคาร / อื่นๆ');};
+// ตัวอย่างสถานะ GPS: good = แม่น · bad = > 50 ม. · far = ห่างที่อยู่ในทะเบียน > 3 กม. · none = ไม่ได้รับตำแหน่งจากมือถือ
+const acc=document.getElementById('acc'),me=document.getElementById('me'),box=document.getElementById('gpsbox'),hint=document.getElementById('pinhint'),waitline=document.getElementById('waitline'),confirmBtn=document.getElementById('confirmbtn');
+const pin=document.getElementById('pin'),map=document.getElementById('map');
+const HINT_DEFAULT='หมุดอยู่ตรงตำแหน่งที่แม่นที่สุด · ถ้าไม่ตรง ลากไปวางบนหลังคาบ้านลูกค้า';
+const WAIT_GOOD='จับตั้งแต่ถ่ายการ์ด: ±45 (ในบ้าน) → ±18 → <b>±8 ม.</b> (หน้าบ้าน) ใช้ค่าดีที่สุด';
+let gpsState='good',dragged=false;
+function setGps(state){
+  gpsState=state;dragged=false;
+  document.querySelectorAll('[data-gps]').forEach(x=>x.classList.toggle('on',x.dataset.gps===state));
+  const none=state==='none';
+  acc.hidden=me.hidden=none;
+  acc.style.width=acc.style.height=state==='bad'?'150px':'34px';
+  if(none){pin.style.left='50%';pin.style.top='50%';}else{pin.style.left='150px';pin.style.top='140px';}
+  hint.textContent=none?'ลากหมุดไปวางบนหลังคาบ้านลูกค้า แล้วกดยืนยัน':HINT_DEFAULT;
+  const bs=jobScr().classList.contains('vBs');
+  confirmBtn.disabled=none&&!bs; // ไม่มี GPS → ต้องลากหมุดก่อนถึงกดยืนยันได้ (B-เล็ก: ปุ่มล่างพาไปเต็มจอ ปุ่มยืนยันในเต็มจอถูกล็อกแทน)
+  document.getElementById('fsconfirm').disabled=none;
+  document.getElementById('confirmwhy').hidden=!none||bs;
+  const chip=document.getElementById('gpschip');gpsTimers.forEach(clearTimeout);gpsTimers=[];
+  if(none){chip.className='who gpschip';chip.innerHTML='📍 ไม่มี GPS<br><small>ลากหมุดเอง</small>';}
+  else if(state==='bad'){chip.className='who gpschip';chip.innerHTML='📍 GPS ±62 ม.<br><small>ไม่แม่น</small>';}
+  else{chip.className='who gpschip good';chip.innerHTML='📍 GPS ±8 ม.<br><small>พร้อมแล้ว</small>';}
+  switch(state){
+    case 'bad':
+      box.className='gps bad';
+      waitline.textContent='จับมาตั้งแต่ถ่ายการ์ด + รอเพิ่ม 20 วินาทีแล้ว ดีที่สุด ±62 ม. (เกิน 50 ม.)';
+      box.innerHTML='⚠ <span>ลองออกไปที่โล่ง หรือลากหมุดไปวางบนตัวอาคาร</span>';
+      break;
+    case 'far':
+      box.className='gps bad';
+      waitline.innerHTML=WAIT_GOOD;
+      box.innerHTML='⚠ <span>หมุดห่างจากที่อยู่ในทะเบียน (ต.ตัวอย่าง) <b>4.2 กม.</b> · ตรวจว่าถ่ายการ์ดถูกใบไหม — ถ้าถูกแล้ว กดยืนยันได้</span>';
+      break;
+    case 'none':
+      box.className='gps bad';
+      waitline.textContent='ไม่ได้รับตำแหน่งเลยตั้งแต่ถ่ายการ์ด (ปิด GPS หรือไม่อนุญาตตำแหน่ง)';
+      box.innerHTML='⚠ <span>ไม่ได้รับตำแหน่งจากมือถือ — ลากหมุดไปวางบนบ้านลูกค้า</span>';
+      break;
+    default:
+      box.className='gps good';
+      waitline.innerHTML=WAIT_GOOD;
+      box.innerHTML='✅ <span>ตำแหน่งแม่นยำ ±8 เมตร · หมุดพร้อม กดยืนยันได้เลย</span>';
+  }
+}
+document.querySelectorAll('[data-gps]').forEach(b=>b.onclick=()=>setGps(b.dataset.gps));
+// ลากหมุด (pointer events · ใช้ได้ทั้งเมาส์และนิ้ว)
+let drag=false;
+pin.addEventListener('pointerdown',e=>{drag=true;pin.setPointerCapture(e.pointerId);e.preventDefault();});
+pin.addEventListener('pointermove',e=>{if(!drag)return;const r=map.getBoundingClientRect();
+  pin.style.left=Math.max(10,Math.min(r.width-10,e.clientX-r.left))+'px';pin.style.top=Math.max(30,Math.min(r.height,e.clientY-r.top+16))+'px';
+  dragged=true;confirmBtn.disabled=false;document.getElementById('fsconfirm').disabled=false;document.getElementById('confirmwhy').hidden=true;
+  hint.innerHTML='<b style="color:var(--warn)">ย้ายหมุดเองแล้ว</b> — วางบนหลังคาบ้านลูกค้า · ระบบบันทึกว่าหมุดนี้ถูกลาก (ออฟฟิศตรวจได้)';});
+const endDrag=()=>drag=false;
+pin.addEventListener('pointerup',endDrag);pin.addEventListener('pointercancel',endDrag);
+// หน้าตรวจ: ถูกต้องทีละหลายหมุด — เลือกได้เฉพาะหมุดที่ไม่มีป้ายเตือน · สูงสุด 50
+const BULK_MAX=50,bulkBoxes=[...document.querySelectorAll('#rvlist input.bk')],bulkAll=document.getElementById('bulkall'),bulkBtn=document.getElementById('bulkbtn'),bulkN=document.getElementById('bulkn');
+function refreshBulk(){
+  const n=bulkBoxes.filter(c=>c.checked).length;
+  bulkN.textContent=n;bulkBtn.disabled=n===0;
+  bulkAll.checked=n>0&&n===Math.min(bulkBoxes.length,BULK_MAX);bulkAll.indeterminate=n>0&&!bulkAll.checked;
+  bulkBoxes.forEach(c=>{if(!c.checked)c.disabled=n>=BULK_MAX;});
+}
+bulkBoxes.forEach(c=>c.addEventListener('change',refreshBulk));
+bulkAll.addEventListener('change',()=>{let left=BULK_MAX;bulkBoxes.forEach(c=>{c.checked=bulkAll.checked&&left-->0;});refreshBulk();});
+bulkBtn.addEventListener('click',()=>{
+  bulkBoxes.filter(c=>c.checked).forEach(c=>{const row=c.closest('.row');const chip=row.querySelector('.rbody > .chip');chip.className='chip ok';chip.textContent='ถูกต้อง';c.checked=false;c.disabled=true;c.classList.remove('bk');});
+  bulkBoxes.splice(0,bulkBoxes.length,...bulkBoxes.filter(c=>c.classList.contains('bk')));
+  refreshBulk();
+});
+</script>
+</body>
+</html>
