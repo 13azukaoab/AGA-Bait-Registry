@@ -25,6 +25,7 @@ import { BranchInput } from "../BranchInput";
 import { SellerInput } from "../SellerInput";
 import { TeamPicker } from "../TeamPicker";
 import type { CustomerTypeOption, DraftRow, MasterData } from "../types";
+import { isRenamed } from "../rename";
 import { INPUT, TD, border } from "./columns";
 import { FileChip } from "./FileChip";
 import { TrashIcon } from "./icons";
@@ -54,7 +55,10 @@ export function DraftTableRow({
   onFile,
   onRenewal,
   onRemove,
+  canRename = false,
 }: {
+  /** host/admin: แก้ชื่อลูกค้าของ Renew ที่ผูกสัญญาเก่าได้ (v0.14.6 · rename.ts) */
+  canRename?: boolean;
   /** draft = แถวใหม่ที่กำลังกรอก · edit = แถวที่บันทึกแล้วที่กำลังแก้ (ล็อกสาขา/ชื่อลูกค้า/ประเภทลูกค้า) */
   mode?: "draft" | "edit";
   /** แถวที่กำลังแก้ใช้ไฟล์ที่แนบไว้จริงในฐานข้อมูลแทนไฟล์รออัปโหลด */
@@ -82,6 +86,9 @@ export function DraftTableRow({
   const [noTouched, setNoTouched] = useState(false);
   const noErrorId = useId();
   const isEdit = mode === "edit";
+  // Renew ที่ผูกสัญญาเก่า: host/admin แก้ชื่อลูกค้าได้ (ทั้งแถวใหม่และแถวแก้) · แถวอื่น: ล็อกตามเดิม (แถวแก้ล็อก)
+  const nameLocked = d.renewal ? !canRename : isEdit;
+  const renamedFrom = d.renewal && canRename && isRenamed(d.renewal.customerName, d.customerName) ? d.renewal.customerName : null;
   const showNoError =
     (noTouched || showErrors || isEdit) && d.contractNo.trim() !== "" && Boolean(c.errors.contractNo);
   const termLocked1 = d.value3y.trim() !== "";
@@ -192,21 +199,28 @@ export function DraftTableRow({
             aria-label="ชื่อลูกค้า"
             value={d.customerName}
             autoComplete="off"
-            readOnly={isEdit || d.renewal !== null}
+            readOnly={nameLocked}
             title={
-              isEdit
-                ? EDIT_LOCK_REASONS.customerName
-                : d.renewal
-                  ? "ลูกค้าเดิมตามสัญญาที่ผูกไว้ — แก้ชื่อไม่ได้"
+              d.renewal
+                ? canRename
+                  ? "ชื่อลูกค้าเดิมตามสัญญาที่ผูกไว้ — แก้ได้ (จะเปลี่ยนชื่อลูกค้ารายนี้ทุกสัญญา ชื่อเดิมยังค้นหาได้)"
+                  : "ลูกค้าเดิมตามสัญญาที่ผูกไว้ — แก้ชื่อไม่ได้ (แก้ได้เฉพาะ Host/แอดมิน)"
+                : isEdit
+                  ? EDIT_LOCK_REASONS.customerName
                   : ""
             }
             onChange={(e) => onPatch({ customerName: e.target.value })}
             className={cx(
               INPUT,
               border(err("customerName")),
-              (isEdit || d.renewal) && "bg-surface-2 text-fg-muted",
+              nameLocked && "bg-surface-2 text-fg-muted",
             )}
           />
+          {renamedFrom ? (
+            <p className="m-0 mt-0.5 max-w-[230px] whitespace-normal text-[11px] leading-tight text-warn">
+              จะเปลี่ยนชื่อลูกค้ารายนี้ทุกสัญญา (ชื่อเดิม: {renamedFrom}) · ชื่อเดิมยังค้นหาได้
+            </p>
+          ) : null}
           {isEdit ? null : (
             <ContactToggle d={d} c={c} onToggle={() => onPatch({ contactOpen: !d.contactOpen })} />
           )}

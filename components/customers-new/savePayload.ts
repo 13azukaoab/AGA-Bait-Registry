@@ -32,6 +32,8 @@ export interface ValidDraftValues {
 }
 
 export interface SaveOptions {
+  /** ชื่อลูกค้าที่ส่งเข้า RPC แทนชื่อในแถว (Renew ที่แก้ชื่อ: ส่งชื่อเดิมก่อน แล้วแก้ชื่อด้วย rename_customer_for_renewal) */
+  customerName?: string;
   /** แก้สัญญาที่บันทึกแล้ว (ว่าง/null = เปิดงานใหม่) */
   contractId?: string | null;
   /** ใช้ลูกค้ารายเดิมที่ผู้ใช้เลือกจากกล่อง AG001 */
@@ -102,7 +104,7 @@ export function buildSaveParams(
 
   const params: SaveJobOpeningParams = {
     p_branch_id: values.branchId,
-    p_customer_name: draft.customerName.trim(),
+    p_customer_name: (options.customerName ?? draft.customerName).trim(),
     p_customer_type: draft.customerTypeCode,
     p_contract_no: normalizeContractNo(draft.contractNo),
     p_start_date: draft.startDate,

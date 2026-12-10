@@ -122,6 +122,8 @@ function editableSnapshot(d: DraftRow): string {
     d.saleName.trim(),
     d.isUrgent,
     d.renewal?.contractId ?? null,
+    // Renew ที่ผูกสัญญาเก่าแก้ชื่อลูกค้าได้ (v0.14.6) — นับชื่อเป็นช่องที่แก้ (แถวอื่นล็อก ไม่นับ)
+    d.renewal ? d.customerName.trim() : null,
     d.mailReceivedDate,
     d.firstServiceDate,
     d.firstServiceTime,
