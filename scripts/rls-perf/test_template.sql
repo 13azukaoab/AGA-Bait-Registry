@@ -82,8 +82,8 @@ DECLARE
   r     record;
   u     text;
   g     text;
-  n_old bigint;
-  n_new bigint;
+  n_old text;
+  n_new text;
   v_new text;
   bad   text[] := '{}';
 BEGIN
@@ -92,14 +92,17 @@ BEGIN
                        CASE WHEN u = '' THEN '' ELSE '00000000-0000-0000-0000-0000000000' || u END, true);
     FOREACH g IN ARRAY ARRAY['', (SELECT min(id::text) FROM visits WHERE id::text LIKE '00000000-0000-0000-0000-0000000004%')] LOOP
       PERFORM set_config('aga.offstation_visit', g, true);
-      FOR r IN SELECT * FROM _cases LOOP
+      -- M66 (20261210160000) ตั้งใจเปลี่ยน: เขียน profiles / positions / tier_rules = owner/om เท่านั้น → เทสใน 83
+      FOR r IN SELECT * FROM _cases
+                WHERE NOT (t IN ('profiles', 'positions', 'tier_rules') AND cmd <> 'SELECT') LOOP
         v_new := pg_temp.live_expr(r.t, r.cmd, r.kind);
         IF v_new IS NULL THEN
           bad := bad || format('%s %s %s: policy หาย', r.t, r.cmd, r.kind);
           CONTINUE;
         END IF;
-        EXECUTE format('SELECT count(*) FILTER (WHERE (%s) IS TRUE) FROM public.%I', r.old_expr, r.t) INTO n_old;
-        EXECUTE format('SELECT count(*) FILTER (WHERE (%s) IS TRUE) FROM public.%I', v_new, r.t) INTO n_new;
+        -- ชุดแถวที่ผ่าน (ctid เรียงแล้ว) ไม่ใช่แค่จำนวน
+        EXECUTE format('SELECT count(*) || '':'' || md5(coalesce(string_agg(ctid::text, '','' ORDER BY ctid), '''')) FROM public.%I WHERE (%s) IS TRUE', r.t, r.old_expr) INTO n_old;
+        EXECUTE format('SELECT count(*) || '':'' || md5(coalesce(string_agg(ctid::text, '','' ORDER BY ctid), '''')) FROM public.%I WHERE (%s) IS TRUE', r.t, v_new) INTO n_new;
         IF n_old <> n_new THEN
           bad := bad || format('%s %s %s user=%s guc=%s old=%s new=%s', r.t, r.cmd, r.kind, u, g, n_old, n_new);
         END IF;
