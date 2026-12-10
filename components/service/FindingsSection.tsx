@@ -160,7 +160,7 @@ export function FindingsSection({
             const count = findingRowCount(f);
             const off = isOffstation(f);
             return (
-              <div key={f.key} className={cx("rounded-lg border bg-surface-2 p-2.5", off ? "border-dashed border-border-strong" : "border-border")}>
+              <div key={f.key} data-row="finding" className={cx("rounded-lg border bg-surface-2 p-2.5", off ? "border-dashed border-border-strong" : "border-border")}>
                 <LocationPicker
                   value={kindOf(f)}
                   onSelect={(k) => updateWhole(f.key, changeLocationKind(f, k))}
