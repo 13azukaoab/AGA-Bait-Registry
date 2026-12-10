@@ -273,7 +273,7 @@ export function UsersClient({
           <p className="mt-1 text-[13px] text-fg-muted">
             สร้างบัญชีให้ทีมงานและกำหนดตำแหน่ง — ไม่มีหน้าสมัครเอง ·{" "}
             <Chip tone="pend">
-              <LockIcon /> เฉพาะผู้ดูแลระบบ (PM / OM / เจ้าของ)
+              <LockIcon /> เฉพาะเจ้าของ / OM
             </Chip>
           </p>
         </div>
@@ -511,7 +511,8 @@ export function UsersClient({
       <div className="mt-4 rounded-lg border border-border bg-surface shadow-[var(--shadow)]">
         <h3 className="m-0 border-b border-border px-4 py-3 text-sm font-semibold">แต่ละตำแหน่งทำอะไรได้</h3>
         <div className="grid grid-cols-[repeat(auto-fit,minmax(230px,1fr))] gap-3.5 px-4 py-3.5 text-[12.5px]">
-          <PermBlock title="PM · OM · เจ้าของ" tone="info" items={["จัดการผู้ใช้", "ตั้งค่าเกณฑ์ Tier / ประเภทลูกค้า / ทีม", "ปิดเดือน และแก้เดือนที่ปิดแล้ว", "ลงข้อมูล Port ต่างจังหวัด", "ดูประวัติการแก้ไข · Dashboard Sync", "สามตำแหน่งนี้สิทธิ์เท่ากัน ต่างแค่ชื่อที่แสดง"]} />
+          <PermBlock title="เจ้าของ · OM" tone="info" items={["จัดการผู้ใช้ (สร้างบัญชี · รีเซ็ตรหัส · เปลี่ยนตำแหน่ง · ปิดบัญชี)", "บันทึกเกณฑ์ Tier", "ทุกอย่างที่ PM ทำได้"]} />
+          <PermBlock title="PM" tone="info" items={["ตั้งค่าประเภทลูกค้า / ทีม · ดูเกณฑ์ Tier และผลกระทบ (บันทึกเกณฑ์ไม่ได้)", "ปิดเดือน และแก้เดือนที่ปิดแล้ว", "ลงข้อมูล Port ต่างจังหวัด", "ดูประวัติการแก้ไข · Dashboard Sync", "จัดการผู้ใช้ไม่ได้"]} />
           <PermBlock title="แอดมิน (Admin)" tone="ok" items={["ดูทุกเขต", "เพิ่ม/แก้ลูกค้า สัญญา สถานี และแนบไฟล์สัญญา", "ลบได้เฉพาะรายการที่ยังไม่มีผลบริการ", "ไม่แก้ผลบริการ · ไม่ปิดเดือน"]} />
           <PermBlock title="หัวหน้างาน (Supervisor)" tone="pend" items={["ดูทุกเขต", "กรอก/แก้/ลบผลบริการประจำเดือน (รวมกล่อง AG)", "ปิดเดือน และแก้เดือนที่ปิดแล้ว (ส่วนกลาง)", "ไม่เพิ่ม/แก้ลูกค้าและสัญญา"]} />
         </div>
