@@ -127,8 +127,10 @@ export interface VisitSummary {
 
 /** การเข้าที่โหลดมาแก้ (พร้อมทีม/ผลตรวจ/งานซ่อม) */
 export interface LoadedVisit extends VisitSummary {
-  /** visits.internal_inspection (null/ไม่มี = ไม่เคยระบุ → แสดงเป็นไม่ติ๊ก) */
+  /** visits.internal_inspection (null/ไม่มี = ไม่เคยระบุ) */
   internalInspection?: boolean | null;
+  /** visits.internal_inspection_skip_reason (M62) — สาเหตุที่ไม่ได้เข้าตรวจภายใน (null/ไม่มี = ไม่มี) */
+  internalInspectionSkipReason?: string | null;
   teamIds: string[];
   checks: CheckRow[];
   works: WorkRowDb[];
@@ -262,8 +264,15 @@ export interface FormState {
   timeIn: string;
   timeOut: string;
   visitType: VisitType;
-  /** ตรวจภายใน (DECISIONS 2.93) — ติ๊กได้เฉพาะ routine · ไม่มี/undefined = ไม่ติ๊ก (ส่งออกผ่าน internalInspectionToSend) */
-  internalInspection?: boolean;
+  /**
+   * ตรวจภายใน (DECISIONS 2.93 + M62 · v0.14.3) — เฉพาะ routine · บังคับเลือก: true = เข้าตรวจ · false = ไม่ได้เข้าตรวจ (ต้องมีสาเหตุ)
+   * null/undefined = ยังไม่เลือก (การเข้าใหม่บันทึกไม่ได้) · ส่งออกผ่าน internalInspectionToSend
+   */
+  internalInspection?: boolean | null;
+  /** สาเหตุที่ไม่ได้เข้าตรวจภายใน (≤ 200 · ใช้เมื่อ internalInspection = false) */
+  internalInspectionReason?: string;
+  /** ค่าตรวจภายในที่โหลดจากการเข้าเดิม (ไว้ตัดสินว่า "ผู้ใช้เปลี่ยนช่องนี้ไหม" — บังคับสาเหตุเฉพาะตอนเปลี่ยน · M62) */
+  savedInspection?: { value: boolean | null; reason: string };
   normal: boolean;
   findings: FindingRow[];
   timbers: TimberRow[];

@@ -18,7 +18,9 @@
  *   * ป้ายจุดส่งเฉพาะจุดที่เปลี่ยน
  *   * เวลาส่ง HH:MM
  *   * ถอดกล่อง AG + ผลตรวจส่งครั้งเดียวได้ (M13 แก้ SV001) · กล่อง AG ใหม่ (S) ส่ง `installs` ใน works (M13)
- *   * `internal_inspection` (ช่องติ๊ก "ตรวจภายใน" · DECISIONS 2.93): ส่งทุกครั้ง · ติ๊กได้เฉพาะ routine — visit_type อื่นส่ง false เสมอ
+ *   * `internal_inspection` (ตัวเลือก "ตรวจภายใน" 2 ปุ่ม · DECISIONS 2.93 + M62): ส่งทุกครั้ง · เฉพาะ routine — visit_type อื่นส่ง false เสมอ
+ *     + `internal_inspection_skip_reason` ส่งทุกครั้ง (เฉพาะ routine + ไม่ได้เข้าตรวจ มีค่า · อื่น null)
+ *   * (เดิม) `internal_inspection`: 
  *     (ไม่ส่งค่าค้างจากตอนเป็น routine) · ชื่อ key อยู่ที่ค่าคงที่ INTERNAL_INSPECTION_KEY จุดเดียว (เผื่อ BE M43 เปลี่ยน)
  *   * `visit_type` มาจาก `form.visitType` — ผู้เรียกกำหนดเอง (/service = routine · /bait = follow_up · แก้การเข้าเดิมคงชนิดเดิม)
  */
@@ -39,8 +41,19 @@ export function showsInternalInspection(visitType: string): boolean {
 }
 
 /** ค่าที่ส่ง: routine = ตามที่ติ๊ก · อื่นๆ = false เสมอ */
-export function internalInspectionToSend(form: Pick<FormState, "visitType" | "internalInspection">): boolean {
-  return showsInternalInspection(form.visitType) && form.internalInspection === true;
+export function internalInspectionToSend(form: Pick<FormState, "visitType" | "internalInspection">): boolean | null {
+  if (!showsInternalInspection(form.visitType)) return false;
+  // routine: true/false ตามที่เลือก · ยังไม่เลือก (เฉพาะการเข้าเก่าที่ไม่เคยระบุ) = null — การเข้าใหม่ validate บังคับให้เลือกก่อนถึงตรงนี้
+  return form.internalInspection === true ? true : form.internalInspection === false ? false : null;
+}
+
+/** สาเหตุที่ไม่ได้เข้าตรวจภายใน ที่จะส่ง: เฉพาะ routine + ไม่ได้เข้าตรวจ (ตัดช่องว่าง · ว่าง = null) */
+export function internalInspectionReasonToSend(
+  form: Pick<FormState, "visitType" | "internalInspection" | "internalInspectionReason">,
+): string | null {
+  if (!showsInternalInspection(form.visitType) || form.internalInspection !== false) return null;
+  const t = (form.internalInspectionReason ?? "").trim();
+  return t === "" ? null : t;
 }
 
 export interface CheckPayload {
@@ -59,7 +72,9 @@ export interface SavePayload {
   contract_id: string;
   visit_date: string;
   visit_type: string;
-  [INTERNAL_INSPECTION_KEY]: boolean;
+  [INTERNAL_INSPECTION_KEY]: boolean | null;
+  /** M62: สาเหตุที่ไม่ได้เข้าตรวจภายใน (ส่งทุกครั้ง · null = ไม่มี/ไม่ใช่ routine/เข้าตรวจ) */
+  internal_inspection_skip_reason: string | null;
   start_time: string;
   end_time: string;
   team_ids: string[];
@@ -200,6 +215,7 @@ export function buildPayload(
       visit_date: form.visitDate,
       visit_type: form.visitType,
       [INTERNAL_INSPECTION_KEY]: internalInspectionToSend(form),
+      internal_inspection_skip_reason: internalInspectionReasonToSend(form),
       start_time: form.timeIn,
       end_time: form.timeOut,
       team_ids: [...new Set(form.teamIds)],

@@ -35,7 +35,7 @@ export function hasIgIcData(form: FormState): boolean {
     (parseTimberUnknown(form.timberUnknownIg) ?? 1) > 0 ||
     (parseTimberUnknown(form.timberUnknownIc) ?? 1) > 0 ||
     form.works.some((w) => w.type !== "AG") ||
-    form.internalInspection === true
+    (form.internalInspection ?? null) !== null
   );
 }
 
@@ -48,7 +48,8 @@ export function toFollowUpPatch(form: FormState): Partial<FormState> {
     findings: [],
     timbers: [],
     works,
-    internalInspection: false,
+    internalInspection: null,
+    internalInspectionReason: "",
     timberUnknownIg: form.timberUnknownIg === undefined ? undefined : "",
     timberUnknownIc: form.timberUnknownIc === undefined ? undefined : "",
   };

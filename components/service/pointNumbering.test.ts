@@ -52,6 +52,7 @@ function baseForm(over: Partial<FormState> = {}): FormState {
     timeIn: "09:00",
     timeOut: "10:00",
     visitType: "routine",
+    internalInspection: true,
     normal: false,
     findings: [],
     timbers: [],

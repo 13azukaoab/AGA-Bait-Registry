@@ -231,6 +231,7 @@ function form(over: Partial<FormState> = {}): FormState {
     timeIn: "09:30",
     timeOut: "10:30",
     visitType: "routine",
+    internalInspection: true,
     normal: true,
     findings: [],
     timbers: [],

@@ -5,10 +5,17 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { INTERNAL_INSPECTION_KEY, buildPayload, internalInspectionToSend, showsInternalInspection } from "./buildPayload";
+import {
+  INTERNAL_INSPECTION_KEY,
+  buildPayload,
+  internalInspectionReasonToSend,
+  internalInspectionToSend,
+  showsInternalInspection,
+} from "./buildPayload";
 import { formFromVisit, newVisitForm } from "./formState";
 import { emptySetup } from "./setup";
 import type { ContractDetail, FormState, LoadedVisit } from "./types";
+import { validateInspection } from "./validate";
 import { VisitHeader } from "./VisitHeader";
 
 const detail: ContractDetail = {
@@ -66,9 +73,15 @@ describe("ช่องติ๊ก 'ตรวจภายใน' แสดงต
     expect(html(form({ visitType: "problem" }))).not.toContain("sv-internal-inspection");
     expect(html(form({ visitType: "follow_up" }))).not.toContain("sv-internal-inspection");
   });
-  it("ติ๊กอยู่ = checked", () => {
-    expect(html(form({ internalInspection: true }))).toMatch(/checked/);
-    expect(html(form({ internalInspection: false }))).not.toMatch(/checked/);
+  it("2 ปุ่ม [เข้าตรวจ] [ไม่ได้เข้าตรวจ] · เลือกอยู่ = aria-checked · ไม่ได้เข้าตรวจ → มีช่องสาเหตุ", () => {
+    const none = html(form({ internalInspection: null }));
+    expect(none).toContain("เข้าตรวจ");
+    expect(none).toContain("ไม่ได้เข้าตรวจ");
+    expect(none).not.toContain("sv-inspection-reason");
+    expect(none).not.toContain('aria-checked="true"');
+    expect(html(form({ internalInspection: true }))).toContain('aria-checked="true"');
+    expect(html(form({ internalInspection: true }))).not.toContain("sv-inspection-reason");
+    expect(html(form({ internalInspection: false }))).toContain("sv-inspection-reason");
   });
 });
 
@@ -81,10 +94,17 @@ describe("payload save_service_visit", () => {
   it("ชื่อ key เป็นค่าคงที่ internal_inspection", () => {
     expect(INTERNAL_INSPECTION_KEY).toBe("internal_inspection");
   });
-  it("routine: ส่ง true / false ตามที่ติ๊ก (ไม่ติ๊ก/ไม่มีค่า = false)", () => {
+  it("routine: ส่ง true / false ตามที่เลือก · ยังไม่เลือก (การเข้าเก่าที่ไม่เคยระบุ) = null", () => {
     expect(build(form({ internalInspection: true }))[INTERNAL_INSPECTION_KEY]).toBe(true);
     expect(build(form({ internalInspection: false }))[INTERNAL_INSPECTION_KEY]).toBe(false);
-    expect(build(form())[INTERNAL_INSPECTION_KEY]).toBe(false);
+    expect(build(form())[INTERNAL_INSPECTION_KEY]).toBeNull();
+  });
+  it("สาเหตุ (M62): ส่งทุกครั้ง · เฉพาะ routine + ไม่ได้เข้าตรวจ มีค่า (ตัดช่องว่าง) · อื่น null", () => {
+    expect(build(form({ internalInspection: false, internalInspectionReason: "  ลูกค้าไม่อยู่บ้าน " })).internal_inspection_skip_reason).toBe("ลูกค้าไม่อยู่บ้าน");
+    expect(build(form({ internalInspection: false, internalInspectionReason: "  " })).internal_inspection_skip_reason).toBeNull();
+    expect(build(form({ internalInspection: true, internalInspectionReason: "ค้างจากตอนเลือกไม่ตรวจ" })).internal_inspection_skip_reason).toBeNull();
+    expect(build(form({ visitType: "follow_up", internalInspection: false, internalInspectionReason: "x" })).internal_inspection_skip_reason).toBeNull();
+    expect(internalInspectionReasonToSend({ visitType: "routine", internalInspection: false, internalInspectionReason: "x" })).toBe("x");
   });
   it("สลับจาก routine เป็นแบบอื่น: ส่ง false ไม่ส่งค่าค้าง", () => {
     expect(build(form({ visitType: "problem", internalInspection: true }))[INTERNAL_INSPECTION_KEY]).toBe(false);
@@ -95,20 +115,48 @@ describe("payload save_service_visit", () => {
     const { internal_inspection: _omit, ...rest } = build(form({ internalInspection: true }));
     void _omit;
     expect(Object.keys(rest).sort()).toEqual(
-      ["checks", "contract_id", "end_time", "skip_all_ag", "start_time", "station_labels", "station_statuses", "team_ids", "visit_date", "visit_id", "visit_type", "works"].sort(),
+      ["checks", "contract_id", "end_time", "internal_inspection_skip_reason", "skip_all_ag", "start_time", "station_labels", "station_statuses", "team_ids", "visit_date", "visit_id", "visit_type", "works"].sort(),
     );
   });
 });
 
 describe("ค่าเริ่มต้น / โหลดค่าเดิมตอนแก้", () => {
-  it("การเข้าใหม่ = ไม่ติ๊ก", () => {
-    expect(newVisitForm(detail, "2026-11", "2026-11-12").internalInspection).toBe(false);
+  it("การเข้าใหม่ = ยังไม่เลือก (บังคับเลือก)", () => {
+    expect(newVisitForm(detail, "2026-11", "2026-11-12").internalInspection).toBeNull();
   });
-  it("แก้การเข้าเดิม: โหลดค่าเดิม (true → ติ๊ก · false/null/ไม่มี → ไม่ติ๊ก)", () => {
+  it("แก้การเข้าเดิม: โหลดค่าเดิม + สาเหตุ (true = เข้าตรวจ · false = ไม่ได้เข้าตรวจ · null/ไม่มี = ไม่เคยระบุ)", () => {
     expect(formFromVisit(detail, visit({ internalInspection: true })).internalInspection).toBe(true);
-    expect(formFromVisit(detail, visit({ internalInspection: false })).internalInspection).toBe(false);
-    expect(formFromVisit(detail, visit({ internalInspection: null })).internalInspection).toBe(false);
-    expect(formFromVisit(detail, visit()).internalInspection).toBe(false);
+    const no = formFromVisit(detail, visit({ internalInspection: false, internalInspectionSkipReason: "ฝนตกหนัก" }));
+    expect([no.internalInspection, no.internalInspectionReason, no.savedInspection]).toEqual([false, "ฝนตกหนัก", { value: false, reason: "ฝนตกหนัก" }]);
+    expect(formFromVisit(detail, visit({ internalInspection: null })).internalInspection).toBeNull();
+    expect(formFromVisit(detail, visit()).internalInspection).toBeNull();
+  });
+});
+
+describe("บังคับเลือกตรวจภายใน (v0.14.3 · M62)", () => {
+  const v = (over: Partial<FormState>) => validateInspection({ ...form(), ...over });
+  it("การเข้าใหม่: ยังไม่เลือก = บล็อก · เข้าตรวจ = ผ่าน · ไม่ได้เข้าตรวจต้องมีสาเหตุ (≤ 200)", () => {
+    expect(v({ internalInspection: null })?.choice).toBeTruthy();
+    expect(v({ internalInspection: true })).toBeNull();
+    expect(v({ internalInspection: false })?.reason).toBeTruthy();
+    expect(v({ internalInspection: false, internalInspectionReason: "ลูกค้าไม่อยู่" })).toBeNull();
+    expect(v({ internalInspection: false, internalInspectionReason: "ก".repeat(201) })?.reason).toMatch(/200/);
+  });
+  it("ไม่ใช่ routine ไม่ตรวจ", () => {
+    expect(v({ visitType: "follow_up", internalInspection: null })).toBeNull();
+    expect(v({ visitType: "problem", internalInspection: null })).toBeNull();
+  });
+  it("การเข้าเก่า: ไม่ได้เข้าตรวจ + ไม่มีสาเหตุเดิม แก้เรื่องอื่นได้ · เปลี่ยนค่า/ลบสาเหตุเดิม = บังคับ", () => {
+    const old = { isExisting: true, internalInspection: false as const, internalInspectionReason: "" };
+    expect(v({ ...old, savedInspection: { value: false, reason: "" } })).toBeNull();
+    expect(v({ ...old, internalInspection: false, internalInspectionReason: "", savedInspection: { value: false, reason: "ฝนตก" } })?.reason).toBeTruthy();
+    expect(v({ ...old, savedInspection: { value: true, reason: "" } })?.reason).toBeTruthy();
+    expect(v({ ...old, savedInspection: { value: null, reason: "" } })?.reason).toBeTruthy();
+  });
+  it("การเข้าเก่าที่ไม่เคยระบุ (null) และยังไม่เลือก = ผ่าน (ไม่ใช่การเปลี่ยนค่า) · ส่ง null", () => {
+    const f = { isExisting: true, internalInspection: null, savedInspection: { value: null, reason: "" } };
+    expect(v(f)).toBeNull();
+    expect(internalInspectionToSend({ visitType: "routine", internalInspection: null })).toBeNull();
   });
 });
 

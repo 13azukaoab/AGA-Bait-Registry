@@ -87,6 +87,35 @@ export interface FormIssues {
   warnings: string[];
   /** ช่องหัวฟอร์มที่ผิด (ไว้ใส่กรอบแดง) */
   header: { date: boolean; teams: boolean; timeIn: boolean; timeOut: boolean };
+  /** ตรวจภายใน (บริการประจำเดือน): ข้อความที่ผิด (ไม่มี = ถูก/ไม่แสดงช่อง) */
+  inspection?: { choice?: string; reason?: string };
+}
+
+export const INSPECTION_REASON_MAX = 200;
+
+/**
+ * ตรวจช่อง "ตรวจภายใน" (v0.14.3 · เจ้าของสั่ง 10 ธ.ค. 2026 · DB M62): เฉพาะ routine
+ *   * การเข้าใหม่: ต้องเลือก · ไม่ได้เข้าตรวจ ต้องมีสาเหตุ (≤ 200)
+ *   * การเข้าเก่า: บังคับเฉพาะเมื่อผู้ใช้เปลี่ยนค่าช่องนี้ (เทียบ savedInspection) — ที่ยังไม่เคยระบุ/ไม่มีสาเหตุ แก้เรื่องอื่นได้
+ */
+export function validateInspection(
+  form: Pick<FormState, "visitType" | "isExisting" | "internalInspection" | "internalInspectionReason" | "savedInspection">,
+): { choice?: string; reason?: string } | null {
+  if (form.visitType !== "routine") return null;
+  const sel = form.internalInspection ?? null;
+  const saved = form.isExisting ? (form.savedInspection ?? null) : null;
+  if (sel === true) return null;
+  if (sel === null) {
+    // การเข้าเก่าที่ไม่เคยระบุและยังไม่ได้เลือก = ไม่บังคับ (ไม่ใช่การเปลี่ยนค่า)
+    if (saved && saved.value === null) return null;
+    return { choice: "เลือกตรวจภายใน: เข้าตรวจ หรือ ไม่ได้เข้าตรวจ" };
+  }
+  const reason = (form.internalInspectionReason ?? "").trim();
+  if (reason.length > INSPECTION_REASON_MAX) return { reason: `สาเหตุยาวเกิน ${INSPECTION_REASON_MAX} ตัวอักษร` };
+  if (reason !== "") return null;
+  // ไม่ได้เข้าตรวจ + ไม่มีสาเหตุ: การเข้าเก่าที่ "ไม่ได้เข้าตรวจ ไม่มีสาเหตุ" อยู่แล้วและไม่ได้เปลี่ยนค่า = ผ่าน
+  if (saved && saved.value === false && saved.reason.trim() === "") return null;
+  return { reason: "ระบุสาเหตุที่ไม่ได้เข้าตรวจภายใน" };
 }
 
 /** เลขสถานีเดี่ยว (พบปลวก) — จำนวนเต็มบวก */
@@ -149,6 +178,13 @@ export function validateForm(form: FormState, ctx: ValidationContext): FormIssue
   } else {
     if (form.timeIn && !isValidTime(form.timeIn)) out.header.timeIn = true;
     if (form.timeOut && !isValidTime(form.timeOut)) out.header.timeOut = true;
+  }
+
+  // ---------- ตรวจภายใน (เฉพาะบริการประจำเดือน) ----------
+  const inspection = validateInspection(form);
+  if (inspection) {
+    out.inspection = inspection;
+    add(inspection.choice ?? inspection.reason ?? "ตรวจภายใน", "inspection");
   }
 
   // ---------- ตั้งสถานีครั้งแรก ----------
