@@ -47,6 +47,7 @@ export function AgSection({
   showIssues,
   mode = "round",
   renderPointLabel,
+  onAddPreExisting,
   onChange,
 }: {
   form: FormState;
@@ -58,6 +59,8 @@ export function AgSection({
   mode?: "round" | "offround";
   /** ไม่ส่ง = ปุ่ม "ป้ายกำกับ" เดิม (/service) · ส่ง = ใช้ตัวนี้แสดง/แก้ชื่อจุดแทน (/bait · M37) */
   renderPointLabel?: (p: AgPointState) => ReactNode;
+  /** ส่ง = แสดงปุ่ม "+ เพิ่มกล่อง AG เดิม (ติดตั้งก่อนเข้าระบบ)" (/service · v0.14.5) */
+  onAddPreExisting?: () => void;
   onChange: (patch: Partial<FormState>) => void;
 }) {
   const round = mode === "round";
@@ -87,9 +90,16 @@ export function AgSection({
       <div className="flex flex-wrap items-center gap-2">
         <h3 className={SECTION_TITLE}>กล่องเหยื่อ AG</h3>
         {pendingCount > 0 ? <Chip tone="pend">ค้างติดตาม {pendingCount} จุด</Chip> : <Chip tone="na">ยังไม่มีกล่องค้างติดตาม</Chip>}
-        <Button variant="add" className="ml-auto" onClick={addBox}>
-          ติดกล่องใหม่ (S)
-        </Button>
+        <div className="ml-auto flex flex-wrap gap-2">
+          {onAddPreExisting ? (
+            <Button variant="add" onClick={onAddPreExisting} title="กล่องที่ติดอยู่หน้างานแล้วแต่ยังไม่มีในระบบ (เช่น รับงานต่อมา) — ไม่ใช่ติดกล่องใหม่">
+              + เพิ่มกล่อง AG เดิม (ติดตั้งก่อนเข้าระบบ)
+            </Button>
+          ) : null}
+          <Button variant="add" onClick={addBox}>
+            ติดกล่องใหม่ (S)
+          </Button>
+        </div>
       </div>
       <p className={HINT}>
         เลขรอบ F ระบบนับให้เอง · เหยื่อเลือกจากรายการ (เกิน 200 ก. เลือก “มากกว่า 200” แล้วพิมพ์เอง ต้องหาร 50 ลงตัว) ·
@@ -106,7 +116,22 @@ export function AgSection({
             <div key={p.stationId} className={cx("rounded-lg border border-border bg-surface-2 p-2.5", off && "opacity-80")}>
               <div className="flex flex-wrap items-center gap-2">
                 <span className={STATION_TYPE_TAG}>AG</span>
-                <b className="text-[13px]">จุดที่ {p.no}</b>
+                {p.preExisting ? (
+                  <>
+                    <b className="text-[13px]">กล่องเดิม</b>
+                    <Chip tone="info">ติดตั้งก่อนเข้าระบบ · ระบบให้เลขกล่องตอนบันทึก</Chip>
+                    <Button
+                      variant="danger"
+                      size="sm"
+                      className="ml-auto"
+                      onClick={() => onChange({ ag: form.ag.filter((x) => x.stationId !== p.stationId) })}
+                    >
+                      เอากล่องเดิมออก
+                    </Button>
+                  </>
+                ) : (
+                  <b className="text-[13px]">จุดที่ {p.no}</b>
+                )}
                 {renderPointLabel ? (
                   // M37: /bait ส่งตัวแก้ชื่อจุดแบบดินสอ (บันทึกทันที ไม่ผ่านการเข้าบริการ) มาแทนปุ่มป้ายกำกับ
                   renderPointLabel(p)

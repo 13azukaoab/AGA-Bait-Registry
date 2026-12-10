@@ -78,6 +78,27 @@ export function agPointFromStation(station: StationRow): AgPointState {
   };
 }
 
+/** กล่อง AG เดิมใหม่ในฟอร์ม (ติดตั้งก่อนเข้าระบบ · id สร้างที่หน้าจอ · ยังไม่มีเลขกล่อง ระบบให้ตอนบันทึก) */
+export function newPreExistingPoint(stationId: string): AgPointState {
+  return {
+    stationId,
+    preExisting: true,
+    no: null,
+    statusDb: "active",
+    statusChoice: "active",
+    label: "",
+    labelDb: "",
+    skip: false,
+    baitSelect: "",
+    baitCustom: "",
+    eaten: "",
+    caste: "",
+    savedFollowUpNo: null,
+    removedHere: false,
+    removedNoCheck: false,
+  };
+}
+
 function byNo(a: { no: number | null }, b: { no: number | null }): number {
   return (a.no ?? 0) - (b.no ?? 0);
 }
@@ -180,6 +201,8 @@ export function formFromVisit(detail: ContractDetail, visit: LoadedVisit): FormS
     )
     .map((s) => {
       const point = agPointFromStation(s);
+      // กล่องเดิมที่การเข้านี้ลงเข้าระบบ → ส่ง pre_existing_ag กลับตอนบันทึก (ไม่ส่ง = ฐานข้อมูลลบกล่องนี้)
+      if (s.preExisting === true && s.registeredVisitId === visit.id) point.preExisting = true;
       const c = checkByStation.get(s.id);
       if (s.status === "removed" && removedHere.has(s.id)) {
         point.statusChoice = "removed";
@@ -271,5 +294,7 @@ export function statusLabel(choice: AgPointState["statusChoice"], db: AgPointSta
 
 /** จุด AG ที่ฟอร์มไม่ต้องกรอกผล: ข้ามทั้งหมด / ไม่ได้ตรวจจุดนี้ / ถอดไว้ในการเข้านี้โดยไม่มีผลตรวจและยังเป็น "ถอดแล้ว" */
 export function isAgPointOff(p: AgPointState, skipAllAg: boolean): boolean {
+  // กล่อง AG เดิมต้องมีผลตรวจรอบนี้เสมอ (SV004) — ไม่ข้ามได้
+  if (p.preExisting) return false;
   return skipAllAg || p.skip || (p.removedNoCheck && p.statusChoice === "removed");
 }

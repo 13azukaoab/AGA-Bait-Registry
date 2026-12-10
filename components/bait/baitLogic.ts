@@ -29,6 +29,8 @@ export function initialStatusChoice(p: AgPointState): AgPointState["statusChoice
 
 /** จุดติดตามผล (F) ที่ผู้ใช้แตะแล้ว */
 export function isBaitPointTouched(p: AgPointState): boolean {
+  // กล่อง AG เดิม (ลงเข้าระบบในครั้งนี้) ต้องมีผลตรวจเสมอ — นับเป็น "แตะแล้ว" เพื่อบังคับกรอกเหยื่อ + สัดส่วนปลวก
+  if (p.preExisting) return true;
   return (
     p.baitSelect !== "" ||
     p.caste !== "" ||
@@ -113,7 +115,7 @@ export function validateBait(
   const incomplete = touched.filter((p) => base.ag[p.stationId]);
   if (incomplete.length > 0) {
     missing.push({
-      message: `กล่อง AG จุดที่ ${incomplete.map((p) => p.no ?? "?").join(", ")} ยังไม่ครบ (ต้องมีปริมาณเหยื่อ + สัดส่วนปลวก)`,
+      message: `กล่อง AG ${incomplete.map((p) => (p.preExisting ? "(กล่องเดิม)" : `จุดที่ ${p.no ?? "?"}`)).join(", ")} ยังไม่ครบ (ต้องมีปริมาณเหยื่อ + สัดส่วนปลวก)`,
       field: "ag",
     });
   }

@@ -73,6 +73,8 @@ export interface SavePayload {
   visit_date: string;
   visit_type: string;
   [INTERNAL_INSPECTION_KEY]: boolean | null;
+  /** กล่อง AG เดิม (ติดตั้งก่อนเข้าระบบ) — ส่งเมื่อมี หรือแก้การเข้าเดิม (มีคีย์ = ชุดทั้งหมดของการเข้านี้ · ไม่มีคีย์ = ไม่แตะ) */
+  pre_existing_ag?: { id: string }[];
   /** M62: สาเหตุที่ไม่ได้เข้าตรวจภายใน (ส่งทุกครั้ง · null = ไม่มี/ไม่ใช่ routine/เข้าตรวจ) */
   internal_inspection_skip_reason: string | null;
   start_time: string;
@@ -224,8 +226,15 @@ export function buildPayload(
       station_labels: labels,
       station_statuses: statuses,
       skip_all_ag: form.skipAllAg,
+      ...preExistingKey(form),
     },
   };
+}
+
+/** `pre_existing_ag` ของฟอร์ม: ส่งเมื่อมีกล่องเดิม หรือเป็นการแก้การเข้าเดิม (ส่ง [] = เอากล่องเดิมของการเข้านี้ออก) */
+function preExistingKey(form: Pick<FormState, "ag" | "isExisting">): { pre_existing_ag?: { id: string }[] } {
+  const ids = form.ag.filter((p) => p.preExisting).map((p) => ({ id: p.stationId }));
+  return ids.length > 0 || form.isExisting ? { pre_existing_ag: ids } : {};
 }
 
 /** ช่องผลตรวจที่ "พบปลวก" เติม (ใช้ร่วมกับ point_checks ของ pointPayload.ts) */

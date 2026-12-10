@@ -89,6 +89,10 @@ export interface StationRow {
    * `no` (station_no) ของ IG/IC เป็นเลขภายใน ห้ามแสดงให้ผู้ใช้เห็น (เจ้าของตัดสิน 9 ธ.ค. 2026)
    */
   pointNo?: number | null;
+  /** กล่อง AG เดิม (ติดตั้งก่อนเข้าระบบ · M63 `stations.pre_existing`) — ไม่นับเป็นติดตั้งใหม่ (S) · ไม่มีวันติดตั้ง */
+  preExisting?: boolean;
+  /** การเข้าที่ลงกล่องเดิมนี้เข้าระบบ (`stations.registered_visit_id`) */
+  registeredVisitId?: string | null;
 }
 
 export interface CheckRow {
@@ -249,6 +253,11 @@ export type CasteChoice = "" | "none" | string;
 
 export interface AgPointState {
   stationId: string;
+  /**
+   * กล่อง AG เดิม (ติดตั้งก่อนเข้าระบบ · v0.14.5): ใหม่ในฟอร์ม (id สร้างที่หน้าจอ ยังไม่มีในฐานข้อมูล) หรือที่การเข้านี้ลงไว้แล้ว (แก้การเข้าเดิม)
+   * → ส่ง `pre_existing_ag` + ต้องมีผลตรวจรอบนี้เสมอ (ไม่ข้าม/ไม่ติ๊กไม่ได้ตรวจ) · ระบบนับ F1 · ไม่ใช่ติดกล่องใหม่ (S)
+   */
+  preExisting?: boolean;
   no: number | null;
   /** สถานะเดิมในฐานข้อมูล */
   statusDb: StationStatus;

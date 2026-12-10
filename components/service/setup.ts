@@ -57,6 +57,8 @@ export function buildInitPlan(
   setup: SetupState,
   isRenew: boolean,
   oldStations: readonly StationRow[],
+  /** true = ยอมให้ IG/IC = 0 (ลูกค้ารับงานต่อที่มีแต่กล่อง AG เดิม · ติดตามผลอย่างเดียว) */
+  allowNoStations = false,
 ): InitPlan {
   const errors: string[] = [];
   const index = emptyIndex();
@@ -83,7 +85,7 @@ export function buildInitPlan(
   for (const n of icNos) index.IC.add(n);
 
   const total = index.IG.size + index.IC.size + index.AG.size;
-  if (errors.length === 0 && total < 1) {
+  if (errors.length === 0 && total < 1 && !allowNoStations) {
     errors.push(
       isRenew
         ? "ยังไม่มีสถานีเลย — ติ๊กย้ายสถานีจากสัญญาเก่า หรือระบุจำนวนสถานีใหม่"
