@@ -478,8 +478,8 @@ export function NewContractsClient({
       setEditError(s.contractId, `ข้อมูลไม่ครบ ตรวจช่องที่ขึ้นขอบแดง (${missingLabel(check)})`);
       return;
     }
-    // Renew ที่ผูกสัญญาเก่า + host/admin แก้ชื่อลูกค้า → ส่งชื่อเดิมให้ save_job_opening แล้วแก้ชื่อด้วย rename (หลังบันทึกสำเร็จ)
-    const renameTo = s.renewedFrom && canRename && isRenamed(s.customerName, edit.draft.customerName) ? edit.draft.customerName.trim() : null;
+    // host/admin แก้ชื่อลูกค้า (ทุกสัญญา · v0.14.7) → ส่งชื่อเดิมให้ save_job_opening แล้วแก้ชื่อด้วย rename (หลังบันทึกสำเร็จ)
+    const renameTo = canRename && isRenamed(s.customerName, edit.draft.customerName) ? edit.draft.customerName.trim() : null;
     setSavingEditId(s.contractId);
     const res = await saveDraft(supabase, edit.draft, check, {
       ...(renameTo === null ? {} : { customerName: s.customerName }),
@@ -784,6 +784,7 @@ export function NewContractsClient({
                     canRename={canRename}
                       key={s.contractId}
                       mode="edit"
+                      originalName={s.customerName}
                       rowNo={idx + 1}
                       d={ed}
                       c={editCheck}

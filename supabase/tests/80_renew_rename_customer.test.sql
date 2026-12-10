@@ -66,8 +66,8 @@ SELECT throws_ok($$SELECT public.rename_customer_for_renewal(pg_temp.sid('d2'), 
   'CN003', 'กรุณาใส่ชื่อลูกค้า', 'blank name refused');
 SELECT throws_ok($$SELECT public.rename_customer_for_renewal(pg_temp.sid('d2'), repeat('ก', 201))$$,
   'CN003', NULL, 'name over 200 characters refused');
-SELECT throws_ok($$SELECT public.rename_customer_for_renewal(pg_temp.sid('d3'), 'ชื่ออื่น สมมติ')$$,
-  'CN001', NULL, 'a contract that is not a linked Renew cannot rename');
+SELECT is((SELECT (public.rename_customer_for_renewal(pg_temp.sid('d3'), 'ชื่อใหม่  สมมติ') ->> 'changed')::boolean),
+  false, 'M64b: a non-linked contract is accepted too (CN001 retired) — same name, no change');
 SELECT throws_ok($$SELECT public.rename_customer_for_renewal(pg_temp.sid('d2'), 'ชื่อชน  สมมติ')$$,
   'CN002', NULL, 'name clashing with another customer in the branch needs confirmation');
 SELECT lives_ok($$SELECT public.rename_customer_for_renewal(pg_temp.sid('d2'), 'ชื่อชน สมมติ', true)$$,

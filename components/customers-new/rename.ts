@@ -1,13 +1,14 @@
 /**
- * แก้ชื่อลูกค้าตอนเปิดงาน Renew ที่ผูกสัญญาเก่า (v0.14.6 · เจ้าของเลือกแนวทาง ก 10 ธ.ค. 2026)
- * contract `docs/2026-12-10_renew-rename-customer-contract.md` · RPC `rename_customer_for_renewal`
+ * แก้ชื่อลูกค้า (v0.14.6 Renew ที่ผูกสัญญาเก่า → v0.14.7 "แก้ได้ทุกสัญญา" · เจ้าของตัดสิน 10 ธ.ค. 2026)
+ * contract `docs/2026-12-10_renew-rename-customer-contract.md` §2–6 · RPC `rename_customer_for_contract` (ใช้ได้ทุกสัญญา: New · Renew ผูก · Renew ไม่ผูก)
  *
  * Logic summary:
- *   * Renew ที่ผูกสัญญาเก่า = ลูกค้ารายเดิมเสมอ → แก้ชื่อ = เปลี่ยนชื่อของลูกค้ารายเดิมทุกสัญญา (ชื่อเดิมค้นหาได้ — customer_name_history)
- *   * หน้าจอ: ช่องชื่อเติมชื่อเดิมให้แต่แก้ได้ · ปุ่มบันทึก = `save_job_opening` (ส่งชื่อเดิมกลับ ไม่ปนกับการแก้ชื่อ) แล้วค่อยเรียก RPC นี้
+ *   * ชื่อเป็นของลูกค้า → แก้ชื่อ = เปลี่ยนชื่อลูกค้ารายนี้ทุกสัญญา (ชื่อเดิมค้นหาได้ — customer_name_history)
+ *   * หน้าจอ: แถวแก้ของทุกสัญญา + แถวเปิดงานใหม่ของ Renew ที่ผูกสัญญาเก่า แก้ชื่อได้ (host/admin) · แถวร่างที่เลือก "ใช้รายเดิม" ล็อก (แก้หลังบันทึกที่ปุ่มดินสอ)
+ *     ปุ่มบันทึก = `save_job_opening` (ส่งชื่อเดิมกลับ ไม่ปนกับการแก้ชื่อ) แล้วค่อยเรียก RPC นี้
  *     2 ขั้นไม่อยู่ใน transaction เดียว: ขั้นแก้ชื่อล้ม = สัญญาบันทึกแล้วด้วยชื่อเดิม → แจ้งให้แก้ที่ปุ่ม "แก้" ของแถว
  *   * CN002 (ชื่อชนลูกค้าอื่นในสาขา · details = JSON เหมือน AG001) → ถามยืนยัน แล้วเรียกซ้ำด้วย `p_confirm_duplicate: true`
- *   * สิทธิ์: host ทุกสาขา · admin เฉพาะสาขาในขอบเขต · recorder/viewer แก้ไม่ได้ (หน้าจอซ่อนช่อง — `canRenameCustomer`)
+ *   * สิทธิ์: host ทุกสาขา · admin เฉพาะสาขาในขอบเขต (สัญญาปิด/ยกเลิก = host เท่านั้น → AG007) · recorder/viewer แก้ไม่ได้ (`canRenameCustomer`)
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -35,7 +36,7 @@ export async function renameCustomerForRenewal(
   name: string,
   confirmDuplicate = false,
 ): Promise<RenameResult> {
-  const { data, error } = await supabase.rpc("rename_customer_for_renewal", {
+  const { data, error } = await supabase.rpc("rename_customer_for_contract", {
     p_contract_id: contractId,
     p_name: name,
     p_confirm_duplicate: confirmDuplicate,

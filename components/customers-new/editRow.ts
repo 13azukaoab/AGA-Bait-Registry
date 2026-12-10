@@ -50,8 +50,9 @@ export function contractFileBlockReason(status: ContractStatus, role: UserRole):
 /** ข้อความอธิบายช่องที่ล็อกตอนแก้ (ใช้เป็น tooltip) */
 export const EDIT_LOCK_REASONS = {
   branch: "แก้สาขาไม่ได้ — ถ้าลงผิดสาขาให้ลบสัญญานี้แล้วเปิดงานใหม่",
+  // v0.14.7: host/admin แก้ชื่อได้ทุกสัญญา (rename.ts) — ข้อความนี้ขึ้นเฉพาะบัญชีที่แก้ไม่ได้
   customerName:
-    "แก้ชื่อลูกค้าในหน้านี้ไม่ได้ — ลูกค้า 1 คนมีได้หลายสัญญา การแก้ชื่อจะกระทบทุกสัญญาของลูกค้าคนนี้",
+    "แก้ชื่อลูกค้าได้เฉพาะ Host/แอดมิน — ชื่อเป็นของลูกค้า การแก้จะเปลี่ยนชื่อทุกสัญญาของลูกค้าคนนี้",
   customerType: "ประเภทลูกค้าเป็นของลูกค้า ไม่ใช่ของสัญญา — แก้ในหน้านี้ไม่ได้",
   saleType:
     "สลับ New/Renew ไม่ได้หลังบันทึก — ถ้าลงผิดประเภท ให้ลบสัญญานี้แล้วเปิดงานใหม่ (หรือแจ้งผู้ดูแลระบบ)",
@@ -122,8 +123,8 @@ function editableSnapshot(d: DraftRow): string {
     d.saleName.trim(),
     d.isUrgent,
     d.renewal?.contractId ?? null,
-    // Renew ที่ผูกสัญญาเก่าแก้ชื่อลูกค้าได้ (v0.14.6) — นับชื่อเป็นช่องที่แก้ (แถวอื่นล็อก ไม่นับ)
-    d.renewal ? d.customerName.trim() : null,
+    // host/admin แก้ชื่อลูกค้าได้ทุกสัญญา (v0.14.7) — นับชื่อเป็นช่องที่แก้
+    d.customerName.trim(),
     d.mailReceivedDate,
     d.firstServiceDate,
     d.firstServiceTime,

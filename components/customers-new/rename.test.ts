@@ -27,7 +27,7 @@ describe("renameCustomerForRenewal", () => {
   it("เรียก RPC ด้วยพารามิเตอร์ตาม contract · คืน changed/ชื่อ", async () => {
     const c = client({ data: { customer_id: "k1", name: "บริษัท ข", changed: true } });
     const r = await renameCustomerForRenewal(c, "ct1", "บริษัท ข");
-    expect((c as unknown as { rpc: ReturnType<typeof vi.fn> }).rpc).toHaveBeenCalledWith("rename_customer_for_renewal", {
+    expect((c as unknown as { rpc: ReturnType<typeof vi.fn> }).rpc).toHaveBeenCalledWith("rename_customer_for_contract", {
       p_contract_id: "ct1",
       p_name: "บริษัท ข",
       p_confirm_duplicate: false,
@@ -45,10 +45,10 @@ describe("renameCustomerForRenewal", () => {
     expect(buildRenameDuplicateText("บริษัท ข", r.duplicates ?? [])).toContain("CT26-0000001");
     const c = client({ data: { name: "บริษัท ข", changed: true } });
     await renameCustomerForRenewal(c, "ct1", "บริษัท ข", true);
-    expect((c as unknown as { rpc: ReturnType<typeof vi.fn> }).rpc).toHaveBeenCalledWith("rename_customer_for_renewal", expect.objectContaining({ p_confirm_duplicate: true }));
+    expect((c as unknown as { rpc: ReturnType<typeof vi.fn> }).rpc).toHaveBeenCalledWith("rename_customer_for_contract", expect.objectContaining({ p_confirm_duplicate: true }));
   });
-  it("CN001 / CN003 / 42501 แปลเป็นไทย", async () => {
-    expect((await renameCustomerForRenewal(client({ error: { code: "CN001" } }), "ct1", "x") as { error: string }).error).toMatch(/Renew/);
+  it("CN003 / AG007 (สัญญาปิด/ยกเลิก admin แก้ไม่ได้) แปลเป็นไทย", async () => {
     expect(describeDbError({ code: "CN003" })).toMatch(/ชื่อลูกค้า/);
+    expect(describeDbError({ code: "AG007" })).toMatch(/Host/);
   });
 });

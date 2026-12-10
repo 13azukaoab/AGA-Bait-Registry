@@ -36,8 +36,7 @@ export type ErrorContext = "save" | "file" | "delete" | "link" | "close";
 
 /** error code ของ RPC `save_job_opening` / `delete_job_opening` (ดูหัว migration 20261112110000) */
 const RPC_ERRORS: Record<string, string> = {
-  // แก้ชื่อลูกค้าตอน Renew (rename_customer_for_renewal · migration 20261210130000)
-  CN001: "แก้ชื่อลูกค้าได้เฉพาะสัญญา Renew ที่ผูกสัญญาเก่า",
+  // แก้ชื่อลูกค้า (rename_customer_for_contract · migration 20261210140000 · AG007 สัญญาปิด/ยกเลิก = host เท่านั้น ใช้ข้อความเดิม)
   CN002: "มีลูกค้าชื่อนี้อยู่แล้วในสาขานี้",
   CN003: "กรุณาใส่ชื่อลูกค้า (ไม่เกิน 200 ตัวอักษร)",
   AG001: "มีลูกค้าชื่อนี้ในสาขานี้อยู่แล้ว — เลือกว่าใช้ลูกค้ารายเดิม หรือเป็นคนละราย",
