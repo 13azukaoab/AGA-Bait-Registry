@@ -127,8 +127,10 @@ export interface VisitSummary {
 
 /** การเข้าที่โหลดมาแก้ (พร้อมทีม/ผลตรวจ/งานซ่อม) */
 export interface LoadedVisit extends VisitSummary {
-  /** visits.internal_inspection (null/ไม่มี = ไม่เคยระบุ → แสดงเป็นไม่ติ๊ก) */
+  /** visits.internal_inspection (null/ไม่มี = ไม่เคยระบุ) */
   internalInspection?: boolean | null;
+  /** visits.internal_inspection_skip_reason (M62) — สาเหตุที่ไม่ได้เข้าตรวจภายใน (null/ไม่มี = ไม่มี) */
+  internalInspectionSkipReason?: string | null;
   teamIds: string[];
   checks: CheckRow[];
   works: WorkRowDb[];
@@ -137,6 +139,19 @@ export interface LoadedVisit extends VisitSummary {
   /** เปลี่ยนไม้ "ไม่ทราบจุด" ที่บันทึกไว้ เป็นชิ้น (visits.timber_unknown_ig_pcs/ic_pcs · ไม่มี = 0) */
   timberUnknownIg?: number;
   timberUnknownIc?: number;
+  /** พบปลวกนอกสถานีที่บันทึกไว้ (visit_offstation_findings) */
+  offstationFindings?: OffstationDb[];
+}
+
+/** แถว visit_offstation_findings ที่โหลดมา */
+export interface OffstationDb {
+  id: string;
+  locationKind: "indoor" | "outdoor";
+  locationSpot: "tree" | "fence_wood" | "wall_frame" | "other";
+  locationNote: string | null;
+  termiteGroup: TermiteGroup;
+  powderPoints: number | null;
+  agWorkId: string | null;
 }
 
 /** รอบก่อนของกล่อง AG: เลข F ล่าสุดที่ตรวจจริงก่อนวันที่เข้า (ไว้แสดง "F ถัดไป") */
@@ -176,6 +191,16 @@ export interface FindingRow {
   baitCustom: string;
   eaten: EatenSelect;
   powderText: string;
+  /** จุดที่พบ (offstation.ts): ไม่มี/"station" = สถานี IG/IC (เดิม) · "indoor"/"outdoor" = นอกสถานี (ไม่มีเลขจุด/เหยื่อ) */
+  locationKind?: "station" | "indoor" | "outdoor";
+  /** นอกสถานี: ตำแหน่ง tree | fence_wood | wall_frame | other ("" = ยังไม่เลือก) */
+  locationSpot?: "tree" | "fence_wood" | "wall_frame" | "other" | "";
+  /** นอกสถานี: หมายเหตุสั้น ≤ 80 (ไม่บังคับ) */
+  locationNote?: string;
+  /** นอกสถานี + ปลวกใต้ดิน: id งานติดกล่อง AG ใหม่ (S) ที่ผูกไว้ (ปุ่ม "ติดตั้งกล่อง AG ที่จุดนี้") */
+  agWorkId?: string | null;
+  /** นอกสถานีที่โหลดจากฐานข้อมูล: id ของแถว visit_offstation_findings (ส่งกลับตอนแก้การเข้าเดิม) */
+  dbId?: string;
 }
 
 /** เปลี่ยนไม้ล่อ — 1 แถวใส่ได้หลายเลขจุด ("3, 5, 8-12") */
@@ -262,8 +287,15 @@ export interface FormState {
   timeIn: string;
   timeOut: string;
   visitType: VisitType;
-  /** ตรวจภายใน (DECISIONS 2.93) — ติ๊กได้เฉพาะ routine · ไม่มี/undefined = ไม่ติ๊ก (ส่งออกผ่าน internalInspectionToSend) */
-  internalInspection?: boolean;
+  /**
+   * ตรวจภายใน (DECISIONS 2.93 + M62 · v0.14.3) — เฉพาะ routine · บังคับเลือก: true = เข้าตรวจ · false = ไม่ได้เข้าตรวจ (ต้องมีสาเหตุ)
+   * null/undefined = ยังไม่เลือก (การเข้าใหม่บันทึกไม่ได้) · ส่งออกผ่าน internalInspectionToSend
+   */
+  internalInspection?: boolean | null;
+  /** สาเหตุที่ไม่ได้เข้าตรวจภายใน (≤ 200 · ใช้เมื่อ internalInspection = false) */
+  internalInspectionReason?: string;
+  /** ค่าตรวจภายในที่โหลดจากการเข้าเดิม (ไว้ตัดสินว่า "ผู้ใช้เปลี่ยนช่องนี้ไหม" — บังคับสาเหตุเฉพาะตอนเปลี่ยน · M62) */
+  savedInspection?: { value: boolean | null; reason: string };
   normal: boolean;
   findings: FindingRow[];
   timbers: TimberRow[];

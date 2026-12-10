@@ -52,6 +52,7 @@ function baseForm(over: Partial<FormState> = {}): FormState {
     timeIn: "09:00",
     timeOut: "10:00",
     visitType: "routine",
+    internalInspection: true,
     normal: false,
     findings: [],
     timbers: [],
@@ -276,8 +277,9 @@ describe("buildServicePayload — contract §4", () => {
     const b = buildPayload(form, "k1", CARD);
     expect(a.ok && b.ok).toBe(true);
     if (!a.ok || !b.ok) return;
-    const { point_checks, timber_unknown, ...rest } = a.payload;
+    const { point_checks, timber_unknown, offstation_findings, ...rest } = a.payload;
     expect(point_checks).toEqual([]);
+    expect(offstation_findings).toEqual([]);
     expect(timber_unknown).toEqual({ ig_pcs: 0, ic_pcs: 0 });
     expect(rest).toEqual(b.payload);
   });
@@ -444,5 +446,48 @@ describe("ฝังเพิ่มเดิมของการเข้าน�
       month: "2026-12",
     });
     expect(v.missing.some((m) => m.field === "works")).toBe(true);
+  });
+});
+
+// ───────────────────────── พบปลวกหลายจุดในแถวเดียว (v0.14.x) ─────────────────────────
+
+describe("พบปลวกหลายจุดในแถวเดียว (1 แถว = ชนิดเดียว · ทุกจุดได้ค่าเดียวกัน)", () => {
+  const ctx = { stations: CARD, savedWorks: [], needsSetup: false, plan: null, month: "2026-12" };
+  const v = (findings: FindingRow[]) => validateForm(baseForm({ findings }), ctx);
+
+  it("'1, 3-5' ผ่านตรวจ และแตกเป็นผลตรวจแถวต่อจุด ค่าเดียวกันทุกจุด (ชนิดเดียวกัน)", () => {
+    const form = baseForm({ findings: [finding({ noText: "1, 3-5", type: "IC", baitSelect: "100", eaten: "" })] });
+    expect(validateForm(form, ctx).missing).toEqual([]);
+    const r = buildServicePayload(form, "k1", CARD);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.payload.point_checks.map((c) => [c.point_no, c.type, c.termite_group, c.bait_added_g])).toEqual([
+      [1, "IC", "subterranean", 100],
+      [3, "IC", "subterranean", 100],
+      [4, "IC", "subterranean", 100],
+      [5, "IC", "subterranean", 100],
+    ]);
+  });
+  it("ปลวกสวนหลายจุด: เคมีผงต่อจุดเท่ากันทุกจุด", () => {
+    const r = buildServicePayload(
+      baseForm({ findings: [finding({ noText: "2, 4", group: "garden", powderText: "3", baitSelect: "", eaten: "" })] }),
+      "k1",
+      CARD,
+    );
+    expect(r.ok && r.payload.point_checks.map((c) => [c.point_no, c.powder_points, c.bait_added_g])).toEqual([
+      [2, 3, null],
+      [4, 3, null],
+    ]);
+  });
+  it("แถวเดียวหลายจุดชนกับจุดในแถวอื่น/จุดเกินการ์ด/รูปแบบผิด → บล็อกพร้อมข้อความไทยระบุจุด", () => {
+    expect(v([finding({ key: "a", noText: "1-3" }), finding({ key: "b", noText: "3, 6" })]).findings.b?.no).toBe("จุด 3 อยู่ในรายการแล้ว");
+    expect(v([finding({ noText: "6-9" })]).findings.f1?.no).toMatch(/จุด 8: เลขจุดเกินจำนวนจุดบนการ์ด \(มี 7 จุด\)/);
+    expect(v([finding({ noText: "1, a" })]).findings.f1?.no).toBeTruthy();
+    expect(v([finding({ noText: "" })]).findings.f1?.no).toMatch(/หลายจุด/);
+    expect(v([finding({ noText: "5" })]).missing).toEqual([]);
+  });
+  it("จุดเดียวกันคนละชนิดระหว่างแถวพบปลวกกับเปลี่ยนไม้ ยังบล็อก", () => {
+    const f = baseForm({ findings: [finding({ noText: "1-2", type: "IG" })], timbers: [{ key: "t", type: "IC", noText: "2" }] });
+    expect(validateForm(f, ctx).timbers.t).toMatch(/จุด 2/);
   });
 });

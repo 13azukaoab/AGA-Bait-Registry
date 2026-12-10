@@ -15,11 +15,11 @@ import { cx } from "@/components/ui/cx";
 import { DateInput } from "@/components/ui/DateInput";
 
 import { showsInternalInspection } from "./buildPayload";
-import { INPUT, INVALID, LABEL } from "./styles";
+import { INPUT, INVALID, LABEL, ERROR_TEXT } from "./styles";
 import { TeamSelect } from "./TeamSelect";
 import { formatDuration, formatTimeInput, isValidTime, workTime } from "./timeInput";
 import type { FormState, TeamOption, VisitType } from "./types";
-import type { FormIssues } from "./validate";
+import { INSPECTION_REASON_MAX, type FormIssues } from "./validate";
 
 const VISIT_TYPE_LABEL: Record<VisitType, string> = {
   routine: "บริการประจำเดือน",
@@ -153,21 +153,65 @@ export function VisitHeader({
       </div>
 
       {showsInternalInspection(form.visitType) ? (
-        <label
-          htmlFor="sv-internal-inspection"
-          className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-lg border border-border bg-surface-2 px-3 py-2 text-[13px] sm:col-span-2 xl:col-span-4"
+        <div
+          id="sv-internal-inspection"
+          data-field="inspection"
+          className={cx(
+            "flex flex-col gap-2 rounded-lg border bg-surface-2 px-3 py-2.5 text-[13px] sm:col-span-2 xl:col-span-4",
+            showIssues && issues.inspection ? "border-danger" : "border-border",
+          )}
         >
-          <input
-            id="sv-internal-inspection"
-            type="checkbox"
-            checked={form.internalInspection === true}
-            onChange={(e) => onChange({ internalInspection: e.target.checked })}
-            className="size-5 flex-none"
-          />
-          <span>
-            <b>ตรวจภายใน</b> <span className="text-fg-muted">· ติ๊กเมื่อการเข้าครั้งนี้มีการตรวจภายในอาคาร</span>
+          <span id="sv-inspection-title" className="font-semibold">
+            ตรวจภายใน <span className="font-normal text-danger">*</span>{" "}
+            <span className="font-normal text-fg-muted">· บังคับเลือก (เข้าตรวจ = ปกติตามระบบการทำงาน)</span>
           </span>
-        </label>
+          <div role="radiogroup" aria-labelledby="sv-inspection-title" className="flex flex-col gap-2 sm:flex-row">
+            {(
+              [
+                { value: true, label: "เข้าตรวจ", sub: "ตรวจภายในอาคารตามปกติ" },
+                { value: false, label: "ไม่ได้เข้าตรวจ", sub: "ต้องระบุสาเหตุ" },
+              ] as const
+            ).map((o) => {
+              const on = form.internalInspection === o.value;
+              return (
+                <button
+                  key={o.label}
+                  type="button"
+                  role="radio"
+                  aria-checked={on}
+                  onClick={() => onChange({ internalInspection: o.value })}
+                  className={cx(
+                    "min-h-11 flex-1 cursor-pointer rounded-lg border px-3 py-2 text-left text-[13.5px] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent",
+                    on ? "border-accent bg-accent-soft font-semibold text-accent-strong" : "border-border-strong bg-surface text-fg hover:bg-surface-2",
+                  )}
+                >
+                  <span className="block">{o.label}</span>
+                  <small className="block font-normal text-fg-muted">{o.sub}</small>
+                </button>
+              );
+            })}
+          </div>
+          {showIssues && issues.inspection?.choice ? <p className={ERROR_TEXT}>{issues.inspection.choice}</p> : null}
+          {form.internalInspection === false ? (
+            <div className="flex flex-col gap-1">
+              <label htmlFor="sv-inspection-reason" className={LABEL}>
+                สาเหตุที่ไม่ได้เข้าตรวจภายใน <span className="text-danger">*</span>
+              </label>
+              <input
+                id="sv-inspection-reason"
+                type="text"
+                maxLength={INSPECTION_REASON_MAX}
+                autoComplete="off"
+                placeholder="เช่น ลูกค้าไม่อยู่บ้าน / ไม่สะดวกให้เข้า"
+                value={form.internalInspectionReason ?? ""}
+                onChange={(e) => onChange({ internalInspectionReason: e.target.value })}
+                className={cx(INPUT, showIssues && issues.inspection?.reason && INVALID)}
+                aria-invalid={showIssues && issues.inspection?.reason ? true : undefined}
+              />
+              {showIssues && issues.inspection?.reason ? <p className={ERROR_TEXT}>{issues.inspection.reason}</p> : null}
+            </div>
+          ) : null}
+        </div>
       ) : null}
     </div>
   );

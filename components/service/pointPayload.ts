@@ -19,10 +19,10 @@
 import { parseStationNumbers } from "@/lib/service/stationNumbers";
 
 import { buildPayload, fillFindingResult, type SavePayload } from "./buildPayload";
+import { buildOffstationPayload, stationFindings, type OffstationPayloadItem } from "./offstation";
 import { nextAddedPoints } from "./pointIndex";
 import { parseAddedCount, parseTimberUnknown, pointLabel, type PointType } from "./pointText";
 import type { FormState, StationRow, WorkRow, WorkRowDb } from "./types";
-import { parseSingleNumber } from "./validate";
 
 export interface PointCheckPayload {
   point_no: number;
@@ -45,6 +45,8 @@ export interface PointSavePayload extends Omit<SavePayload, "works"> {
   works: PointWorkPayload[];
   point_checks: PointCheckPayload[];
   timber_unknown?: { ig_pcs: number; ic_pcs: number };
+  /** พบปลวกนอกสถานี (M61) — ส่งทุกครั้ง: มีคีย์ = ชุดทั้งหมดของการเข้านี้ · [] = ไม่มี/ลบทั้งหมด */
+  offstation_findings: OffstationPayloadItem[];
 }
 
 export type PointBuildResult = { ok: true; payload: PointSavePayload } | { ok: false; error: string };
@@ -129,13 +131,17 @@ export function buildServicePayload(
     return c;
   };
 
-  for (const f of form.findings) {
-    const p = parseSingleNumber(f.noText);
-    if (p === null) return { ok: false, error: `เลขจุด "${f.noText}" ไม่ถูกต้อง` };
-    const c = ensurePoint(p, f.type);
-    if (typeof c === "string") return { ok: false, error: c };
-    const err = fillFindingResult(c, f, pointLabel(p, f.type));
-    if (err) return { ok: false, error: err };
+  for (const f of stationFindings(form)) {
+    // 1 แถวพบปลวก = ชนิดเดียว ใส่ได้หลายจุด ("12, 14, 20-22") ทุกจุดได้ค่าเดียวกัน → แตกเป็นผลตรวจแถวต่อจุด
+    const parsed = parseStationNumbers(f.noText);
+    if (!parsed.ok) return { ok: false, error: parsed.error };
+    if (parsed.numbers.length === 0) return { ok: false, error: `เลขจุด "${f.noText}" ไม่ถูกต้อง` };
+    for (const p of parsed.numbers) {
+      const c = ensurePoint(p, f.type);
+      if (typeof c === "string") return { ok: false, error: c };
+      const err = fillFindingResult(c, f, pointLabel(p, f.type));
+      if (err) return { ok: false, error: err };
+    }
   }
 
   for (const t of form.timbers) {
@@ -210,6 +216,10 @@ export function buildServicePayload(
     ...base.payload,
     works,
     point_checks: [...points.values()].sort((a, b) => a.point_no - b.point_no),
+    offstation_findings: buildOffstationPayload(
+      form,
+      new Set(works.filter((w) => w.kind === "added" && w.station_type === "AG").map((w) => w.id)),
+    ),
   };
   if (timberUnknown) payload.timber_unknown = timberUnknown;
   return { ok: true, payload };

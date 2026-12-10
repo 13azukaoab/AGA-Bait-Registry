@@ -6,6 +6,8 @@
  *   * ไม่บังคับระบุผล IG/IC (เจ้าของตัดสิน 10 พ.ย. — บันทึกได้แม้ไม่พบอะไร) แต่แถวที่เพิ่มต้องครบถูกต้อง
  *   * IG/IC ใช้ "เลขจุดตามการ์ดงาน" = ตัวระบุสถานี (แบบง่าย · เจ้าของตัดสิน 9 ธ.ค. 2026):
  *       - พบปลวก/เปลี่ยนไม้/งานซ่อม: เลขจุดต้องอยู่ใน 1..รวม และสถานีของจุดนั้นยังใช้งาน (pointIndex.ts)
+ *       - พบปลวก: 1 แถว = ชนิดเดียว (IG หรือ IC) แต่ใส่ได้หลายจุด "12, 14, 20-22" — ทุกจุดในแถวได้ค่าเดียวกัน
+ *         (ชนิดปลวก/เหยื่อ/เคมีผง) · ตอนบันทึกแตกเป็นผลตรวจแถวต่อจุด (pointPayload.ts)
  *       - ชนิด IG/IC ตามที่เลือกในแถว ไม่ตรวจกับข้อมูลเดิม · จุดเดียวกันกรอกคนละชนิดในฟอร์มเดียว = บล็อก (รวมแถวไม่ได้)
  *       - ฝังเพิ่ม: กรอกแค่ "จำนวน" (ระบบให้เลขจุดต่อท้าย N+1 เอง)
  *       - งานเดิมที่ล็อก (เลขต่อชนิดเดิม / ฝังเพิ่มของการเข้านี้) ไม่ตรวจเลข — ส่งกลับเหมือนเดิม ฐานข้อมูลตรวจเอง
@@ -20,6 +22,7 @@ import { parseStationNumbers } from "@/lib/service/stationNumbers";
 
 import { BAIT_CUSTOM_HINT, resolveBait, resolvePowder } from "./bait";
 import { isAgPointOff } from "./formState";
+import { isOffstation, validateOffstationRow } from "./offstation";
 import { baselineStations, buildPointModel, type PointModel } from "./pointIndex";
 import { MAX_ADDED_PER_ROW, parseAddedCount, parseTimberUnknown, TIMBER_UNKNOWN_MAX, type PointType } from "./pointText";
 import type { InitPlan } from "./setup";
@@ -61,6 +64,9 @@ export interface FindingIssue {
   group?: string;
   bait?: string;
   powder?: string;
+  /** นอกสถานี: ตำแหน่ง / หมายเหตุ */
+  spot?: string;
+  note?: string;
 }
 export interface WorkIssue {
   no?: string;
@@ -85,6 +91,35 @@ export interface FormIssues {
   warnings: string[];
   /** ช่องหัวฟอร์มที่ผิด (ไว้ใส่กรอบแดง) */
   header: { date: boolean; teams: boolean; timeIn: boolean; timeOut: boolean };
+  /** ตรวจภายใน (บริการประจำเดือน): ข้อความที่ผิด (ไม่มี = ถูก/ไม่แสดงช่อง) */
+  inspection?: { choice?: string; reason?: string };
+}
+
+export const INSPECTION_REASON_MAX = 200;
+
+/**
+ * ตรวจช่อง "ตรวจภายใน" (v0.14.3 · เจ้าของสั่ง 10 ธ.ค. 2026 · DB M62): เฉพาะ routine
+ *   * การเข้าใหม่: ต้องเลือก · ไม่ได้เข้าตรวจ ต้องมีสาเหตุ (≤ 200)
+ *   * การเข้าเก่า: บังคับเฉพาะเมื่อผู้ใช้เปลี่ยนค่าช่องนี้ (เทียบ savedInspection) — ที่ยังไม่เคยระบุ/ไม่มีสาเหตุ แก้เรื่องอื่นได้
+ */
+export function validateInspection(
+  form: Pick<FormState, "visitType" | "isExisting" | "internalInspection" | "internalInspectionReason" | "savedInspection">,
+): { choice?: string; reason?: string } | null {
+  if (form.visitType !== "routine") return null;
+  const sel = form.internalInspection ?? null;
+  const saved = form.isExisting ? (form.savedInspection ?? null) : null;
+  if (sel === true) return null;
+  if (sel === null) {
+    // การเข้าเก่าที่ไม่เคยระบุและยังไม่ได้เลือก = ไม่บังคับ (ไม่ใช่การเปลี่ยนค่า)
+    if (saved && saved.value === null) return null;
+    return { choice: "เลือกตรวจภายใน: เข้าตรวจ หรือ ไม่ได้เข้าตรวจ" };
+  }
+  const reason = (form.internalInspectionReason ?? "").trim();
+  if (reason.length > INSPECTION_REASON_MAX) return { reason: `สาเหตุยาวเกิน ${INSPECTION_REASON_MAX} ตัวอักษร` };
+  if (reason !== "") return null;
+  // ไม่ได้เข้าตรวจ + ไม่มีสาเหตุ: การเข้าเก่าที่ "ไม่ได้เข้าตรวจ ไม่มีสาเหตุ" อยู่แล้วและไม่ได้เปลี่ยนค่า = ผ่าน
+  if (saved && saved.value === false && saved.reason.trim() === "") return null;
+  return { reason: "ระบุสาเหตุที่ไม่ได้เข้าตรวจภายใน" };
 }
 
 /** เลขสถานีเดี่ยว (พบปลวก) — จำนวนเต็มบวก */
@@ -147,6 +182,13 @@ export function validateForm(form: FormState, ctx: ValidationContext): FormIssue
   } else {
     if (form.timeIn && !isValidTime(form.timeIn)) out.header.timeIn = true;
     if (form.timeOut && !isValidTime(form.timeOut)) out.header.timeOut = true;
+  }
+
+  // ---------- ตรวจภายใน (เฉพาะบริการประจำเดือน) ----------
+  const inspection = validateInspection(form);
+  if (inspection) {
+    out.inspection = inspection;
+    add(inspection.choice ?? inspection.reason ?? "ตรวจภายใน", "inspection");
   }
 
   // ---------- ตั้งสถานีครั้งแรก ----------
@@ -250,14 +292,34 @@ export function validateForm(form: FormState, ctx: ValidationContext): FormIssue
   let findingsBad = 0;
   const seenFinding = new Set<number>();
   for (const f of form.findings) {
+    // นอกสถานี (ในอาคาร/นอกอาคาร): ไม่มีเลขจุด/เหยื่อ — ตรวจตำแหน่ง/ชนิดปลวก/เคมีผง (offstation.ts)
+    if (isOffstation(f)) {
+      const off = validateOffstationRow(f);
+      if (off) {
+        out.findings[f.key] = off;
+        findingsBad += 1;
+      }
+      continue;
+    }
     const issue: FindingIssue = {};
-    const n = parseSingleNumber(f.noText);
-    if (n === null) issue.no = "พิมพ์เลขจุดตามการ์ดงาน (ตัวเลขเดียว)";
+    const parsed = parseStationNumbers(f.noText);
+    if (f.noText.trim() === "" || (parsed.ok && parsed.numbers.length === 0)) {
+      issue.no = "พิมพ์เลขจุดตามการ์ดงาน (หลายจุดคั่นด้วย , หรือช่วงด้วย - เช่น 12, 14, 20-22)";
+    } else if (!parsed.ok) issue.no = parsed.error;
     else {
-      const b = blocked(n) ?? conflictOf(n, f.type);
-      if (b) issue.no = b;
-      else if (seenFinding.has(n)) issue.no = "จุดนี้อยู่ในรายการแล้ว";
-      seenFinding.add(n);
+      const many = parsed.numbers.length > 1;
+      for (const n of parsed.numbers) {
+        const b = blocked(n) ?? conflictOf(n, f.type);
+        if (b) {
+          issue.no = many ? `จุด ${n}: ${b}` : b;
+          break;
+        }
+        if (seenFinding.has(n)) {
+          issue.no = many ? `จุด ${n} อยู่ในรายการแล้ว` : "จุดนี้อยู่ในรายการแล้ว";
+          break;
+        }
+      }
+      for (const n of parsed.numbers) seenFinding.add(n);
     }
     if (f.group === "") issue.group = "เลือกชนิดปลวก";
     else if (f.group === "subterranean") {

@@ -387,10 +387,10 @@ export async function loadVisit(
   supabase: SupabaseClient,
   visitId: string,
 ): Promise<{ visit: LoadedVisit | null; error: string | null }> {
-  const [v, teams, checks, works, removals] = await Promise.all([
+  const [v, teams, checks, works, removals, offstation] = await Promise.all([
     supabase
       .from("visits")
-      .select("id, visit_date, visit_type, start_time, end_time, internal_inspection, timber_unknown_ig_pcs, timber_unknown_ic_pcs")
+      .select("id, visit_date, visit_type, start_time, end_time, internal_inspection, internal_inspection_skip_reason, timber_unknown_ig_pcs, timber_unknown_ic_pcs")
       .eq("id", visitId)
       .maybeSingle(),
     supabase.from("visit_teams").select("team_id").eq("visit_id", visitId),
@@ -403,8 +403,13 @@ export async function loadVisit(
       .limit(2000),
     supabase.from("station_works").select("id, kind, station_type, station_nos, detail, created_at, by_point").eq("visit_id", visitId).order("created_at"),
     supabase.from("station_ag_removals").select("station_id").eq("visit_id", visitId),
+    supabase
+      .from("visit_offstation_findings")
+      .select("id, location_kind, location_spot, location_note, termite_group, powder_points, ag_work_id")
+      .eq("visit_id", visitId)
+      .order("created_at"),
   ]);
-  const failed = [v, teams, checks, works, removals].find((r) => r.error);
+  const failed = [v, teams, checks, works, removals, offstation].find((r) => r.error);
   if (failed?.error) return { visit: null, error: failed.error.message };
   if (!v.data) return { visit: null, error: "ไม่พบการเข้าบริการนี้ (อาจถูกลบไปแล้ว)" };
 
@@ -412,8 +417,26 @@ export async function loadVisit(
     visit: {
       ...toVisit(v.data as unknown as VisitDb),
       internalInspection: (v.data as unknown as { internal_inspection: boolean | null }).internal_inspection ?? null,
+      internalInspectionSkipReason: (v.data as unknown as { internal_inspection_skip_reason: string | null }).internal_inspection_skip_reason ?? null,
       timberUnknownIg: (v.data as unknown as { timber_unknown_ig_pcs: number | null }).timber_unknown_ig_pcs ?? 0,
       timberUnknownIc: (v.data as unknown as { timber_unknown_ic_pcs: number | null }).timber_unknown_ic_pcs ?? 0,
+      offstationFindings: ((offstation.data ?? []) as unknown as {
+        id: string;
+        location_kind: "indoor" | "outdoor";
+        location_spot: "tree" | "fence_wood" | "wall_frame" | "other";
+        location_note: string | null;
+        termite_group: TermiteGroup;
+        powder_points: number | null;
+        ag_work_id: string | null;
+      }[]).map((r) => ({
+        id: r.id,
+        locationKind: r.location_kind,
+        locationSpot: r.location_spot,
+        locationNote: r.location_note,
+        termiteGroup: r.termite_group,
+        powderPoints: r.powder_points,
+        agWorkId: r.ag_work_id,
+      })),
       teamIds: ((teams.data ?? []) as { team_id: string }[]).map((t) => t.team_id),
       removedStationIds: ((removals.data ?? []) as { station_id: string }[]).map((r) => r.station_id),
       checks: ((checks.data ?? []) as unknown as {
