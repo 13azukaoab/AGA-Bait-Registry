@@ -4,7 +4,7 @@
  * Server action ของหน้า "จัดการผู้ใช้" (`/admin/users`) — M21b (ไฟล์อยู่ใน components/admin เพื่อให้ vitest รันเทสได้)
  *
  * Logic summary:
- *   * **ทุก action เริ่มด้วย `requireHostAction()`** (ตรวจ host ฝั่ง server ทุกคำขอ — ไม่พึ่งการซ่อนปุ่ม)
+ *   * **ทุก action เริ่มด้วย `requireUserManagerAction()`** (host + เจ้าของ/OM ฝั่ง server ทุกคำขอ — ไม่พึ่งการซ่อนปุ่ม · PM จัดการผู้ใช้ไม่ได้)
  *   * งานที่แตะ GoTrue (สร้างบัญชี / รีเซ็ตรหัส / ปิด-เปิด) ผ่าน `@/lib/admin/userAdmin` เท่านั้น
  *     (ห้ามใช้ service-role client ตรงจากไฟล์นี้ — เทส noAdminImportBypass กัน)
  *   * รหัสผ่านชั่วคราวส่งกลับครั้งเดียวใน response ของ action นี้ — ไม่เก็บ ไม่ log ไม่ใส่ URL
@@ -22,7 +22,7 @@ import {
   type ActionFailure,
   type ActionResult,
 } from "@/components/admin/adminErrors";
-import { UUID_PATTERN, requireHostAction, type HostContext } from "@/components/admin/hostGuard";
+import { UUID_PATTERN, requireUserManagerAction, type HostContext } from "@/components/admin/hostGuard";
 import { CONFIRM_PHRASE, DISPLAY_NAME_MAX } from "@/components/admin/userLogic";
 import { createUser, resetPassword, setBanned } from "@/lib/admin/userAdmin";
 
@@ -67,7 +67,7 @@ export async function createUserAction(input: {
   displayName: string;
   positionCode: string;
 }): Promise<ActionResult<{ userId: string; username: string; temporaryPassword: string }>> {
-  const guard = await requireHostAction();
+  const guard = await requireUserManagerAction();
   if (!guard.ok) return guard;
 
   // ส่งต่อเฉพาะ 3 ช่อง (ไม่ส่ง role / division_scope ที่อาจแอบมา) — userAdmin ตรวจซ้ำแบบ allowlist
@@ -89,7 +89,7 @@ export async function createUserAction(input: {
 export async function resetPasswordAction(
   userId: string,
 ): Promise<ActionResult<{ temporaryPassword: string }>> {
-  const guard = await requireHostAction();
+  const guard = await requireUserManagerAction();
   if (!guard.ok) return guard;
 
   const result = await resetPassword(userId);
@@ -99,7 +99,7 @@ export async function resetPasswordAction(
 }
 
 export async function setActiveAction(userId: string, active: boolean): Promise<ActionResult> {
-  const guard = await requireHostAction();
+  const guard = await requireUserManagerAction();
   if (!guard.ok) return guard;
   if (typeof userId !== "string" || !UUID_PATTERN.test(userId) || typeof active !== "boolean") {
     return failure("INVALID_INPUT");
@@ -141,7 +141,7 @@ export async function updateUserAction(input: {
   /** คำยืนยันที่ผู้ใช้พิมพ์ — ต้องตรง `CONFIRM_PHRASE` เมื่อเปลี่ยนตำแหน่ง */
   confirm: string;
 }): Promise<ActionResult> {
-  const guard = await requireHostAction();
+  const guard = await requireUserManagerAction();
   if (!guard.ok) return guard;
 
   const userId = input?.userId;

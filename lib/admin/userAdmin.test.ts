@@ -11,7 +11,11 @@ type Row = Record<string, unknown>;
 const state = {
   user: { id: CALLER } as { id: string } | null,
   isHost: true as boolean,
+  /** เจ้าของ/OM (RPC is_owner_or_om · v0.15.0) — PM = host แต่ false */
+  isOwnerOm: true as boolean,
   isHostError: false,
+  /** profiles.update ... .select() คืนกี่แถว (0 = RLS ไม่ให้แก้) */
+  updateRows: 1,
   profiles: new Map<string, Row>(),
   positions: new Map<string, Row>(),
   inserted: [] as Row[],
@@ -26,6 +30,7 @@ function callerClient() {
   return {
     auth: { getUser: async () => ({ data: { user: state.user } }) },
     rpc: async (name: string) => {
+      if (name === "is_owner_or_om") return { data: state.isOwnerOm, error: null };
       if (name !== "is_host") throw new Error("unexpected rpc " + name);
       return state.isHostError
         ? { data: null, error: { message: "boom" } }
@@ -45,9 +50,14 @@ function callerClient() {
         return { error: state.profileInsertError };
       },
       update: (values: Row) => ({
-        eq: async (_col: string, userId: unknown) => {
+        eq: (_col: string, userId: unknown) => {
           state.updates.push({ table, values, userId });
-          return { error: null };
+          const result = { error: null };
+          // supabase-js: awaitable ได้ทั้งแบบมี/ไม่มี .select()
+          return {
+            select: async () => ({ ...result, data: Array.from({ length: state.updateRows }, () => ({ user_id: userId })) }),
+            then: (res: (v: unknown) => unknown) => Promise.resolve(result).then(res),
+          };
         },
       }),
     }),
@@ -99,6 +109,8 @@ import {
 beforeEach(() => {
   state.user = { id: CALLER };
   state.isHost = true;
+  state.isOwnerOm = true;
+  state.updateRows = 1;
   state.isHostError = false;
   state.inserted = [];
   state.updates = [];
@@ -137,6 +149,21 @@ describe("ผู้เรียกไม่ใช่ host → ปฏิเสธ
   it.each(existingTargetActions)("%s: ไม่ได้ล็อกอิน → UNAUTHENTICATED", async (_n, run) => {
     state.user = null;
     expect(await run(NORMAL)).toMatchObject({ ok: false, code: "UNAUTHENTICATED" });
+    expect(adminCalls).toHaveLength(0);
+  });
+
+  it("PM (host แต่ is_owner_or_om=false) → FORBIDDEN ทุกทางที่ใช้ service role · ไม่เรียก admin", async () => {
+    state.isOwnerOm = false;
+    for (const [, run] of existingTargetActions) {
+      expect(await run(NORMAL)).toMatchObject({ ok: false, code: "FORBIDDEN" });
+    }
+    expect(await createUser({ username: "ag-00002", displayName: "ทดสอบ", positionCode: "pm" })).toMatchObject({ ok: false, code: "FORBIDDEN" });
+    expect(adminCalls).toHaveLength(0);
+  });
+
+  it("resetPassword: ตั้ง must_change_password ได้ 0 แถว → ล้มเหลว ไม่เรียก admin เปลี่ยนรหัส", async () => {
+    state.updateRows = 0;
+    expect(await resetPassword(NORMAL)).toMatchObject({ ok: false, code: "FORBIDDEN" });
     expect(adminCalls).toHaveLength(0);
   });
 

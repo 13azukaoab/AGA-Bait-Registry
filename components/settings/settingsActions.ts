@@ -21,7 +21,7 @@ import {
   type ActionFailure,
   type ActionResult,
 } from "@/components/admin/adminErrors";
-import { UUID_PATTERN, requireHostAction, type HostContext } from "@/components/admin/hostGuard";
+import { UUID_PATTERN, requireHostAction, requireUserManagerAction, type HostContext } from "@/components/admin/hostGuard";
 import { isTeamKind, type TeamKind } from "@/lib/service/teamKind";
 
 import {
@@ -87,7 +87,8 @@ export async function saveTierRuleSetAction(input: {
   reason: string;
   confirm: string;
 }): Promise<ActionResult> {
-  const guard = await requireHostAction();
+  // บันทึกเกณฑ์ Tier = เฉพาะเจ้าของ/OM (v0.15.0 · DB บังคับซ้ำ 42501) — PM ดู/ดูผลกระทบได้ บันทึกไม่ได้
+  const guard = await requireUserManagerAction();
   if (!guard.ok) return guard;
 
   const t = parseThresholdsInput(input);
@@ -107,7 +108,8 @@ export async function saveTierRuleSetAction(input: {
   const { error } = await guard.supabase.rpc("save_tier_rule_set", {
     p: buildSavePayload(t, input.effectiveMonth, reason),
   });
-  if (error) return dbFailure("save_tier_rule_set", error);
+  // 42501 = ไม่ใช่เจ้าของ/OM (DB ปฏิเสธ — M66) → ข้อความเฉพาะเจ้าของ/OM
+  if (error) return (error as { code?: string }).code === "42501" ? failure("FORBIDDEN") : dbFailure("save_tier_rule_set", error);
   revalidatePath(SETTINGS_PATH);
   return { ok: true };
 }

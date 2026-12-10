@@ -21,6 +21,8 @@ export type NavItem = {
   /** ตัวอักษรไอคอนแบบเดียวกับ mockup (ตกแต่งอย่างเดียว ไม่ถูกอ่านออกเสียง) */
   icon: string;
   roles: readonly Role[];
+  /** เห็นเฉพาะเจ้าของ/OM (v0.15.0) — ใช้กับ "จัดการผู้ใช้" · PM ไม่เห็น (ด่านจริง: หน้า + server action + DB) */
+  ownerOmOnly?: boolean;
 };
 
 export type NavGroup = {
@@ -66,7 +68,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
       { key: "port", label: "ลงข้อมูล Port ต่างจังหวัด", href: "/admin/port", icon: "⛰", roles: ["host"] },
       { key: "sync", label: "Dashboard Sync", href: "/admin/sync", icon: "⇅", roles: ["host"] },
       { key: "history", label: "ประวัติการแก้ไข", href: "/admin/history", icon: "⟲", roles: ["host"] },
-      { key: "users", label: "จัดการผู้ใช้", href: "/admin/users", icon: "☺", roles: ["host"] },
+      { key: "users", label: "จัดการผู้ใช้", href: "/admin/users", icon: "☺", roles: ["host"], ownerOmOnly: true },
       { key: "settings", label: "ตั้งค่า", href: "/admin/settings", icon: "⚙", roles: ["host"] },
     ],
   },
@@ -76,11 +78,13 @@ export const NAV_GROUPS: readonly NavGroup[] = [
 export function filterNavForRole(
   groups: readonly NavGroup[],
   role: Role,
+  /** true = บัญชีนี้เป็นเจ้าของ/OM (เห็นเมนู ownerOmOnly) · ไม่ส่ง = ซ่อน (ปลอดภัยไว้ก่อน) */
+  ownerOm: boolean = false,
 ): NavGroup[] {
   return groups
     .map((group) => ({
       ...group,
-      items: group.items.filter((item) => item.roles.includes(role)),
+      items: group.items.filter((item) => item.roles.includes(role) && (!item.ownerOmOnly || ownerOm)),
     }))
     .filter((group) => group.items.length > 0);
 }

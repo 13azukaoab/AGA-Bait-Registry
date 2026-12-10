@@ -21,7 +21,7 @@ INSERT INTO auth.users (id, instance_id, aud, role, email, created_at) VALUES
   (pg_temp.id('a7'), '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'a7@test.local', '2026-05-02 08:00+07');
 
 INSERT INTO profiles (user_id, display_name, username, role, position_code) VALUES
-  (pg_temp.id('a1'), 'PM',     'ag-00001', 'host',     'pm'),
+  (pg_temp.id('a1'), 'PM',     'ag-00001', 'host',     'om'),
   (pg_temp.id('a2'), 'Admin',  'ag-00002', 'admin',    'job_admin'),
   (pg_temp.id('a3'), 'Rec',    'ag-00003', 'recorder', 'supervisor'),
   (pg_temp.id('a4'), 'Viewer', 'ag-00004', 'viewer',   NULL);

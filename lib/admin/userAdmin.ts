@@ -48,7 +48,7 @@ export type UserAdminResult<T extends object = object> = ({ ok: true } & T) | Us
 /** ข้อความไทยสำหรับแสดงผู้ใช้ — FE ใช้ตรงๆ ได้ */
 export const USER_ADMIN_MESSAGES: Record<UserAdminErrorCode, string> = {
   UNAUTHENTICATED: "กรุณาเข้าสู่ระบบก่อน",
-  FORBIDDEN: "เฉพาะผู้ดูแลระบบเท่านั้นที่จัดการบัญชีผู้ใช้ได้",
+  FORBIDDEN: "เฉพาะเจ้าของหรือ OM เท่านั้นที่จัดการบัญชีผู้ใช้ได้",
   PS003: "บัญชีนี้เป็นตำแหน่งเจ้าของ แก้ไข รีเซ็ตรหัส ปิด หรือลบจากหน้านี้ไม่ได้",
   SELF_TARGET: "ปิดหรือลบบัญชีของตัวเองไม่ได้",
   NOT_FOUND: "ไม่พบบัญชีผู้ใช้หรือตำแหน่งที่ระบุ",
@@ -115,6 +115,11 @@ async function requireHostCaller(
   const profile = await fetchProfileByUserId(supabase, user.id);
   if (!profile || !profile.isActive) return fail("UNAUTHENTICATED");
   if (profile.role !== "host") return fail("FORBIDDEN");
+
+  // v0.15.0: จัดการบัญชีผู้ใช้ = เจ้าของ/OM เท่านั้น (PM ไม่ได้) — ด่านนี้อยู่หน้าทุกทางที่ใช้ service role (ข้าม RLS)
+  const { data: ownerOm, error: ownerOmError } = await supabase.rpc("is_owner_or_om");
+  if (ownerOmError) return fail("UPSTREAM_ERROR");
+  if (ownerOm !== true) return fail("FORBIDDEN");
 
   return { ok: true, callerId: user.id };
 }
@@ -282,11 +287,14 @@ export async function resetPassword(
   const guard = await guardExistingTarget(targetUserId);
   if (!guard.ok) return guard;
 
-  const { error: flagError } = await guard.supabase
+  const { data: flagged, error: flagError } = await guard.supabase
     .from("profiles")
     .update({ must_change_password: true })
-    .eq("user_id", guard.targetUserId);
+    .eq("user_id", guard.targetUserId)
+    .select("user_id");
   if (flagError) return fail("UPSTREAM_ERROR");
+  // อัปเดตได้ 0 แถว (RLS ไม่ให้แก้ / ไม่พบ) = ล้มเหลว ห้ามเงียบแล้วไปเรียก service role เปลี่ยนรหัสจริง
+  if (!flagged || flagged.length === 0) return fail("FORBIDDEN");
 
   const temporaryPassword = generateTempPassword();
   const { error } = await createAdminClient().auth.admin.updateUserById(guard.targetUserId, {

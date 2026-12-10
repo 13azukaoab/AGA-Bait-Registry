@@ -23,6 +23,8 @@ INSERT INTO profiles (user_id, display_name, username, role, division_scope) VAL
   ('00000000-0000-0000-0000-0000000000a1', 'host', 'user_a1',     'host',     '{central,province}'),
   ('00000000-0000-0000-0000-0000000000a2', 'admin', 'user_a2',    'admin',    '{central}'),
   ('00000000-0000-0000-0000-0000000000a3', 'recorder', 'user_a3', 'recorder', '{central}');
+-- M66: ผู้ทดสอบ host ใช้ตำแหน่ง om (จัดการผู้ใช้/Tier เฉพาะ owner/om)
+UPDATE profiles SET position_code = 'om' WHERE user_id = '00000000-0000-0000-0000-0000000000a1';
 
 CREATE TEMP TABLE _b AS
   SELECT (SELECT id FROM branches WHERE division = 'central'  ORDER BY name LIMIT 1) AS central_id,

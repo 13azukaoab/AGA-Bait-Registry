@@ -12,6 +12,8 @@ import { UserBadge } from "./UserBadge";
 
 type NavDrawerProps = {
   role: Role;
+  /** เจ้าของ/OM (v0.15.0) */
+  ownerOm?: boolean;
   currentPath: string;
   /** จอเล็ก: ลิ้นชักเปิดอยู่หรือไม่ (จอกว้างเมนูแสดงตลอด ไม่สนค่านี้) */
   open: boolean;
@@ -35,7 +37,7 @@ type NavDrawerProps = {
  */
 export const NavDrawer = forwardRef<HTMLElement, NavDrawerProps>(
   function NavDrawer(
-    { role, currentPath, open, onClose, userLabel = null, id, mini, onToggleMini },
+    { role, ownerOm = false, currentPath, open, onClose, userLabel = null, id, mini, onToggleMini },
     ref,
   ) {
     return (
@@ -71,7 +73,7 @@ export const NavDrawer = forwardRef<HTMLElement, NavDrawerProps>(
             onClick={onToggleMini}
             className="mb-2 max-[860px]:hidden"
           />
-          <NavLinks role={role} currentPath={currentPath} onNavigate={onClose} />
+          <NavLinks role={role} ownerOm={ownerOm} currentPath={currentPath} onNavigate={onClose} />
           <AppVersion className={cx(styles.navVersion, "px-2.5 pt-4 pb-1")} />
         </nav>
         {open ? (

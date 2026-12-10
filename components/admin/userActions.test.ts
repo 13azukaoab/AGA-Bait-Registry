@@ -12,6 +12,8 @@ type Row = Record<string, unknown>;
 const state = {
   user: { id: CALLER } as { id: string } | null,
   isHost: true,
+  /** เจ้าของ/OM (is_owner_or_om · v0.15.0) */
+  isOwnerOm: true,
   profile: { role: "host", isActive: true } as { role: string; isActive: boolean } | null,
   profiles: new Map<string, Row>(),
   positions: new Map<string, Row>(),
@@ -29,7 +31,7 @@ vi.mock("@/lib/db", () => ({
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({
     auth: { getUser: async () => ({ data: { user: state.user } }) },
-    rpc: async () => ({ data: state.isHost, error: null }),
+    rpc: async (name: string) => ({ data: name === "is_owner_or_om" ? state.isOwnerOm : state.isHost, error: null }),
     from: (table: string) => ({
       select: () => ({
         eq: (_c: string, v: string) => ({
@@ -80,6 +82,7 @@ import {
 beforeEach(() => {
   state.user = { id: CALLER };
   state.isHost = true;
+  state.isOwnerOm = true;
   state.profile = { role: "host", isActive: true };
   state.profiles = new Map([
     [TARGET, { user_id: TARGET, position_code: "supervisor", is_active: true }],
@@ -115,6 +118,14 @@ describe("ด่าน host ฝั่ง server (ทุก action)", () => {
       expect(calls).toEqual([]);
     });
   }
+
+  it("PM (host แต่ is_owner_or_om = false) → FORBIDDEN ทุก action และไม่แตะอะไรเลย (v0.15.0)", async () => {
+    state.isOwnerOm = false;
+    for (const [, run] of actions) {
+      expect(await run()).toMatchObject({ ok: false, code: "FORBIDDEN" });
+    }
+    expect(calls).toEqual([]);
+  });
 
   it("ไม่ได้ล็อกอิน → UNAUTHENTICATED", async () => {
     state.user = null;

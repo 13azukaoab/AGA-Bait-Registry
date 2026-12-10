@@ -13,6 +13,7 @@ import { SettingsClient } from "@/components/settings/SettingsClient";
 import { loadSettingsData } from "@/components/settings/settingsData";
 import { Alert } from "@/components/ui";
 import { canAccessPath, homeForRole } from "@/lib/auth/access";
+import { isOwnerOrOmProfile } from "@/lib/auth/ownerOm";
 import { requireProfile } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 
@@ -36,7 +37,7 @@ export default async function AdminSettingsPage() {
 
   return (
     <div className="p-4 max-[640px]:p-3">
-      <SettingsClient data={data} />
+      <SettingsClient data={data} canEditTier={isOwnerOrOmProfile(profile)} />
     </div>
   );
 }

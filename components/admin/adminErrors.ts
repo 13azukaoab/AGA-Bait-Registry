@@ -64,6 +64,8 @@ export function describeAdminError(
     case "UNAUTHENTICATED":
       return "กรุณาเข้าสู่ระบบก่อน";
     case "FORBIDDEN":
+      // ด่านจัดการผู้ใช้ / เกณฑ์ Tier (v0.15.0): เจ้าของ/OM เท่านั้น
+      return "เฉพาะเจ้าของหรือ OM เท่านั้นที่ทำรายการนี้ได้ (จัดการผู้ใช้ / ตำแหน่ง / เกณฑ์ Tier)";
     case "42501":
     case "TM006":
       return "เฉพาะผู้ดูแลระบบ (PM / OM / เจ้าของ) เท่านั้นที่ทำรายการนี้ได้";

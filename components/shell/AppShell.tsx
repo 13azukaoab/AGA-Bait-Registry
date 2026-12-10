@@ -53,6 +53,8 @@ const getMiniOnServer = () => false;
 export type AppShellProps = {
   /** ตำแหน่งของผู้ใช้ (ค่าจริงมาจากหมวด BE ผ่าน app/(app)/layout.tsx) */
   role: Role;
+  /** เจ้าของ/OM (v0.15.0) — เห็นเมนู "จัดการผู้ใช้" · PM ไม่เห็น */
+  ownerOm?: boolean;
   /** เปิดตัวสลับบทบาทชั่วคราวใน Topbar (ใช้ตอนยังไม่มีระบบ login จริง) */
   allowRoleSwitch?: boolean;
   months: readonly MonthOption[];
@@ -72,6 +74,7 @@ export type AppShellProps = {
 
 export function AppShell({
   role: roleFromProps,
+  ownerOm = false,
   allowRoleSwitch = false,
   months,
   defaultMonth,
@@ -191,6 +194,7 @@ export function AppShell({
           ref={navRef}
           id={NAV_ID}
           role={role}
+          ownerOm={ownerOm}
           currentPath={pathname}
           mini={mini}
           onToggleMini={() => setMiniByUser(!mini)}

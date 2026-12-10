@@ -18,6 +18,8 @@ import { createClient } from "@/lib/supabase/server";
 
 import { AppShell } from "./AppShell";
 import { ThemeScript } from "./ThemeScript";
+import { isOwnerOrOmProfile } from "@/lib/auth/ownerOm";
+
 import { userLabel } from "./userLabel";
 
 export async function AppShellFrame({ profile, children }: { profile: AppProfile; children: ReactNode }) {
@@ -28,6 +30,7 @@ export async function AppShellFrame({ profile, children }: { profile: AppProfile
       <ThemeScript />
       <AppShell
         role={profile.role}
+        ownerOm={isOwnerOrOmProfile(profile)}
         months={months}
         logoutHref={LOGOUT_PATH}
         userLabel={userLabel({

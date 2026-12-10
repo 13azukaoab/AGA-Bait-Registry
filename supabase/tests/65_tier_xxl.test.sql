@@ -14,7 +14,7 @@ INSERT INTO auth.users (id, instance_id, aud, role, email) VALUES
   ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'host@test.local'),
   ('00000000-0000-0000-0000-0000000000a2', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'admin@test.local');
 INSERT INTO profiles (user_id, display_name, username, role, division_scope, position_code) VALUES
-  ('00000000-0000-0000-0000-0000000000a1', 'host',  'user_a1', 'host',  '{central,province}', 'pm'),
+  ('00000000-0000-0000-0000-0000000000a1', 'host',  'user_a1', 'host',  '{central,province}', 'om'),
   ('00000000-0000-0000-0000-0000000000a2', 'admin', 'user_a2', 'admin', '{central}',          'job_admin');
 
 CREATE FUNCTION pg_temp.m(n int) RETURNS date LANGUAGE sql STABLE AS

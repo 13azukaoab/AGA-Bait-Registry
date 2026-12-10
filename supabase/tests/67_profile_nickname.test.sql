@@ -14,13 +14,15 @@ INSERT INTO auth.users (id, instance_id, aud, role, email) VALUES
   (pg_temp.id('a1'), '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'a1@test.local'),
   (pg_temp.id('a2'), '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'a2@test.local'),
   (pg_temp.id('a3'), '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'a3@test.local'),
-  (pg_temp.id('a4'), '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'a4@test.local');
+  (pg_temp.id('a4'), '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'a4@test.local'),
+  (pg_temp.id('a5'), '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'a5@test.local');
 
 INSERT INTO profiles (user_id, display_name, username, role, position_code, nickname) VALUES
   (pg_temp.id('a1'), 'PM',     'ag-00001', 'host',     'pm',         '  ต้น  '),
   (pg_temp.id('a2'), 'Admin',  'ag-00002', 'admin',    'job_admin',  '   '),
   (pg_temp.id('a3'), 'Rec',    'ag-00003', 'recorder', 'supervisor', NULL),
-  (pg_temp.id('a4'), 'Viewer', 'ag-00004', 'viewer',   NULL,         'วิว');
+  (pg_temp.id('a4'), 'Viewer', 'ag-00004', 'viewer',   NULL,         'วิว'),
+  (pg_temp.id('a5'), 'OM',     'ag-00005', 'host',     'om',         NULL);   -- M66: ผู้จัดการผู้ใช้ (owner/om)
 
 -- =====================================================================
 -- 1. โครงสร้าง + normalize
@@ -48,7 +50,7 @@ UPDATE profiles SET nickname = NULL WHERE user_id = pg_temp.id('a3');
 -- 2. host ตั้งได้ (คนอื่น + ตัวเอง) · audit เก็บ
 -- =====================================================================
 SET LOCAL ROLE authenticated;
-SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a1', true);
+SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a5', true);   -- M66: om จัดการผู้ใช้
 
 SELECT lives_ok($$UPDATE profiles SET nickname = ' หมู ' WHERE user_id = pg_temp.id('a3')$$, 'host sets another user''s nickname');
 SELECT lives_ok($$UPDATE profiles SET nickname = 'ต้นข้าว' WHERE user_id = pg_temp.id('a1')$$, 'host sets own nickname');

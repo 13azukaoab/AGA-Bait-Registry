@@ -47,7 +47,7 @@ SELECT is((SELECT role::text FROM profiles WHERE user_id = pg_temp.id('a3')), 'h
 -- 2. เจ้าของ: เส้นทาง API ตั้ง/ถอด/แก้ไม่ได้
 -- =====================================================================
 SET LOCAL ROLE authenticated;
-SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a1', true);  -- PM (host)
+SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a2', true);  -- M66: OM (host · จัดการผู้ใช้ได้)
 
 SELECT throws_ok($$UPDATE profiles SET position_code = 'owner' WHERE user_id = pg_temp.id('a4')$$,
   'PS001', NULL, 'host cannot assign the owner position');
@@ -149,7 +149,7 @@ SELECT is((SELECT changed_by FROM audit_log WHERE table_name = 'customers' AND n
 SELECT results_eq(
   $$SELECT old_data ->> 'position_code', new_data ->> 'position_code', changed_by, actor_position_code
       FROM audit_log WHERE table_name = 'profiles' AND row_id = pg_temp.id('a4') AND action = 'update'$$,
-  $$VALUES ('supervisor', 'job_admin', '00000000-0000-0000-0000-0000000000a1'::uuid, 'pm')$$,
+  $$VALUES ('supervisor', 'job_admin', '00000000-0000-0000-0000-0000000000a2'::uuid, 'om')$$,
   'profiles position change is audited with old → new and the actor position');
 SELECT is((SELECT count(*)::int FROM audit_log WHERE table_name = 'profiles' AND row_id = pg_temp.id('a3')
             AND action = 'update'), 0, 'touch_last_login is not audited');
@@ -175,7 +175,7 @@ SELECT results_eq(
   $$SELECT kind, payload ->> 'old_position_code', payload ->> 'new_position_code',
            payload ->> 'new_position_name', created_by
       FROM user_notifications WHERE user_id = pg_temp.id('a4')$$,
-  $$VALUES ('position_changed', 'supervisor', 'job_admin', 'แอดมิน (Admin)', '00000000-0000-0000-0000-0000000000a1'::uuid)$$,
+  $$VALUES ('position_changed', 'supervisor', 'job_admin', 'แอดมิน (Admin)', '00000000-0000-0000-0000-0000000000a2'::uuid)$$,
   'position change writes one notification for the user');
 SELECT is((SELECT count(*)::int FROM user_notifications WHERE user_id = pg_temp.id('a5')), 2,
   'owner assign + remove by SQL also notify');
@@ -193,7 +193,7 @@ UPDATE positions SET code = 'supervisor' WHERE code = 'supervisor_x';
 
 -- host เปลี่ยน code ตำแหน่งทาง API (cascade) ได้ และไม่แจ้งเตือน
 SET LOCAL ROLE authenticated;
-SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a1', true);
+SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a3', true);   -- M66: owner
 SELECT lives_ok($$UPDATE positions SET code = 'om_x' WHERE code = 'om'$$, 'host can re-code an assignable position');
 SELECT lives_ok($$UPDATE positions SET code = 'om' WHERE code = 'om_x'$$, 'host can re-code it back');
 RESET ROLE;

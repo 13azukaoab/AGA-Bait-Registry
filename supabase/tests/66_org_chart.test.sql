@@ -263,7 +263,7 @@ SELECT results_eq(
 -- 7. ด่านเปลี่ยนตำแหน่ง / ประเภททีม / ปิดบัญชี (ผ่านหน้าจัดการผู้ใช้ · host)
 -- =====================================================================
 SET LOCAL ROLE authenticated;
-SELECT pg_temp.login('a2');   -- PM (host) แก้ผู้ใช้
+SELECT pg_temp.login('a1');   -- M66: OM แก้ผู้ใช้ (PM จัดการผู้ใช้ไม่ได้แล้ว)
 SELECT throws_ok($$UPDATE profiles SET position_code = 'pm' WHERE user_id = pg_temp.id('aa')$$,
   'OR010', NULL, 'supervisor with a team cannot change level');
 SELECT throws_ok($$UPDATE profiles SET position_code = 'supervisor' WHERE user_id = pg_temp.id('a2')$$,
