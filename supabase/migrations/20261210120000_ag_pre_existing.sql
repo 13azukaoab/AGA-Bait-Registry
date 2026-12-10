@@ -20,8 +20,10 @@
 --      * ทำใน `service_pre_existing_ag_sync` (SECURITY DEFINER · หัวหน้างานลบสถานีตรงไม่ได้) — เรียกได้เฉพาะระหว่าง
 --        save_service_visit_points (ด่าน GUC aga.service_points = สัญญา · ผู้ใช้ตั้งเองผ่าน API ไม่ได้)
 --        ⚠ ห้ามมี function ที่ expose แล้วเรียก set_config ด้วยค่าจากผู้เรียก
---   3. ลบการเข้า (delete_service_visit) → กล่องเดิมที่การเข้านั้นลงไว้หายตาม (FK CASCADE)
---      · กล่องมีผลตรวจในการเข้าอื่นแล้ว → SV005 (ให้ลบ/แก้การเข้าครั้งหลังก่อน) — trigger visits_pre_existing_ag_guard
+--   3. ลบการเข้า (delete_service_visit) → กล่องเดิมที่การเข้านั้นลงไว้หายตาม (trigger visits_pre_existing_ag_guard ลบเอง)
+--      · กล่องถูกใช้ในการเข้าอื่นแล้ว (ผลตรวจ / ถอดกล่อง / งานซ่อม-หาย อ้างถึง) → SV005 (ลบ/แก้การเข้าครั้งหลังก่อน)
+--      · กล่องที่ย้ายไปสัญญาต่ออายุแล้ว (initialize_contract_stations) → ตัดลิงก์ ไม่ลบ · แก้การเข้าเก่าก็ไม่แตะกล่องที่ย้ายแล้ว
+--   * เลขกล่องเดิม = ถัดจากทั้งกล่อง AG ที่มี และเลขที่งานติดกล่องใหม่ (added AG) ใน payload เดียวกันใช้ → ไม่ชน SV002
 --   4. กันแก้ธงผ่าน REST: ตั้ง pre_existing / registered_visit_id ตอนสร้าง หรือเปลี่ยนภายหลัง ทำได้เฉพาะในฟังก์ชันระบบ → 42501
 --   5. สัญญาที่ยังไม่ตั้งสถานี + การเข้า follow_up: ไม่ต้องแก้ฐานข้อมูล — `initialize_contract_stations` ไม่จำกัดประเภทการเข้า
 --      (หน้าจอเรียกก่อนบันทึกเหมือนงานประจำเดือน · ตั้ง IG/IC = 0 ได้) → ไม่ติด SV003 · visit_type คงเป็น follow_up
@@ -39,7 +41,7 @@ ALTER TABLE public.stations
   ADD COLUMN registered_visit_id uuid
     REFERENCES public.visits (id) ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED,   -- การเข้าใหม่ถูกสร้างใน ③ หลังสร้างกล่อง
   ADD CONSTRAINT stations_pre_existing_ag_only
-    CHECK (NOT pre_existing OR (type = 'AG' AND registered_visit_id IS NOT NULL)),
+    CHECK (NOT pre_existing OR type = 'AG'),            -- ลิงก์การเข้าถูกล้างได้เมื่อกล่องย้ายไปสัญญาต่ออายุ
   ADD CONSTRAINT stations_registered_visit_pre_existing
     CHECK (registered_visit_id IS NULL OR pre_existing);
 
@@ -78,8 +80,25 @@ CREATE TRIGGER stations_pre_existing_guard
   FOR EACH ROW EXECUTE FUNCTION public.stations_pre_existing_guard();
 
 -- =====================================================================
--- 3. ลบการเข้าที่ลงกล่องเดิม: กล่องมีผลตรวจในการเข้าอื่นแล้ว → SV005
+-- 3. กล่องเดิมถูกใช้ในการเข้าอื่นแล้วหรือยัง (ผลตรวจ / งานซ่อม-ถอน-หาย / ถอดกล่อง)
 -- =====================================================================
+CREATE FUNCTION public.pre_existing_box_used_elsewhere(p_station_id uuid, p_visit_id uuid)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+  SELECT EXISTS (SELECT 1 FROM station_checks sc WHERE sc.station_id = p_station_id AND sc.visit_id <> p_visit_id)
+      OR EXISTS (SELECT 1 FROM station_ag_removals ar WHERE ar.station_id = p_station_id AND ar.visit_id <> p_visit_id)
+      OR EXISTS (SELECT 1 FROM station_works sw
+                  WHERE sw.visit_id <> p_visit_id
+                    AND sw.effects::text LIKE '%' || p_station_id::text || '%')   -- created / prev ของงานอื่น
+$$;
+REVOKE ALL ON FUNCTION public.pre_existing_box_used_elsewhere(uuid, uuid) FROM PUBLIC, anon, authenticated;
+
+-- ลบการเข้าที่ลงกล่องเดิม: ใช้ในการเข้าอื่นแล้ว → SV005 · ไม่ใช่ → ลบผลของการเข้านี้ + กล่อง (ไม่พึ่งลำดับ FK cascade)
+-- กล่องที่ย้ายไปสัญญาต่ออายุแล้ว (contract_id ต่างจากการเข้า) → ตัดลิงก์ ไม่ลบ
 CREATE FUNCTION public.visits_pre_existing_ag_guard()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -87,12 +106,17 @@ SECURITY DEFINER
 SET search_path = public, pg_temp
 AS $$
 BEGIN
+  UPDATE stations s SET registered_visit_id = NULL
+   WHERE s.registered_visit_id = OLD.id AND s.contract_id <> OLD.contract_id;
   IF EXISTS (SELECT 1 FROM stations s
-               JOIN station_checks sc ON sc.station_id = s.id AND sc.visit_id <> OLD.id
-              WHERE s.registered_visit_id = OLD.id) THEN
-    RAISE EXCEPTION 'กล่อง AG เดิมที่การเข้านี้ลงไว้ มีผลตรวจในการเข้าครั้งอื่นแล้ว — ลบ/แก้การเข้าครั้งหลังก่อน'
+              WHERE s.registered_visit_id = OLD.id
+                AND pre_existing_box_used_elsewhere(s.id, OLD.id)) THEN
+    RAISE EXCEPTION 'กล่อง AG เดิมที่การเข้านี้ลงไว้ ถูกใช้ในการเข้าครั้งอื่นแล้ว — ลบ/แก้การเข้าครั้งหลังก่อน'
       USING ERRCODE = 'SV005';
   END IF;
+  DELETE FROM station_checks sc USING stations s
+   WHERE sc.station_id = s.id AND sc.visit_id = OLD.id AND s.registered_visit_id = OLD.id;
+  DELETE FROM stations s WHERE s.registered_visit_id = OLD.id;
   RETURN OLD;
 END;
 $$;
@@ -104,8 +128,9 @@ CREATE TRIGGER visits_pre_existing_ag_guard
 
 -- =====================================================================
 -- 4. สร้าง/ลบกล่องเดิมของการเข้า (เรียกจาก save_service_visit_points เท่านั้น)
+--    p_reserved = เลข AG สูงสุดที่งานติดกล่องใหม่ (added AG) ใน payload เดียวกันจะใช้ → เลขกล่องเดิมเริ่มหลังจากนั้น
 -- =====================================================================
-CREATE FUNCTION public.service_pre_existing_ag_sync(p_visit uuid, p_contract uuid, p_ids uuid[])
+CREATE FUNCTION public.service_pre_existing_ag_sync(p_visit uuid, p_contract uuid, p_ids uuid[], p_reserved int DEFAULT 0)
 RETURNS void
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -128,27 +153,29 @@ BEGIN
     RAISE EXCEPTION 'this visit belongs to another contract' USING ERRCODE = '22023';
   END IF;
 
-  -- id ที่เป็นสถานีอื่นอยู่แล้ว (ไม่ใช่กล่องเดิมของการเข้านี้) → ไม่ยอม
+  -- id ที่เป็นสถานีอื่นอยู่แล้ว (ไม่ใช่กล่องเดิมที่การเข้านี้ลงไว้) → ไม่ยอม
+  -- (กล่องของการเข้านี้ที่ย้ายไปสัญญาต่ออายุแล้ว ส่งกลับมาได้ — ข้าม ไม่แตะ)
   IF EXISTS (SELECT 1 FROM stations s
-              WHERE s.id = ANY (v_ids)
-                AND (s.registered_visit_id IS DISTINCT FROM p_visit OR s.contract_id <> p_contract)) THEN
+              WHERE s.id = ANY (v_ids) AND s.registered_visit_id IS DISTINCT FROM p_visit) THEN
     RAISE EXCEPTION 'a pre-existing AG box id belongs to another station' USING ERRCODE = '22023';
   END IF;
 
-  -- เอาออกจากรายการ: มีผลตรวจในการเข้าอื่นแล้ว → SV005 · ไม่มี → ลบ (ผลตรวจของการเข้านี้หายตาม)
+  -- เอาออกจากรายการ (เฉพาะกล่องที่ยังอยู่สัญญานี้): ใช้ในการเข้าอื่นแล้ว → SV005 · ไม่ใช่ → ลบ (ผลของการเข้านี้หายตาม)
   IF EXISTS (SELECT 1 FROM stations s
-               JOIN station_checks sc ON sc.station_id = s.id AND sc.visit_id <> p_visit
-              WHERE s.registered_visit_id = p_visit AND NOT (s.id = ANY (v_ids))) THEN
-    RAISE EXCEPTION 'กล่อง AG เดิมนี้มีผลตรวจในการเข้าครั้งอื่นแล้ว — เอาออกไม่ได้' USING ERRCODE = 'SV005';
+              WHERE s.registered_visit_id = p_visit AND s.contract_id = p_contract AND NOT (s.id = ANY (v_ids))
+                AND pre_existing_box_used_elsewhere(s.id, p_visit)) THEN
+    RAISE EXCEPTION 'กล่อง AG เดิมนี้ถูกใช้ในการเข้าครั้งอื่นแล้ว — เอาออกไม่ได้' USING ERRCODE = 'SV005';
   END IF;
   DELETE FROM station_checks sc
    USING stations s
    WHERE sc.station_id = s.id AND sc.visit_id = p_visit
-     AND s.registered_visit_id = p_visit AND NOT (s.id = ANY (v_ids));   -- FK ผลตรวจไม่ cascade → ลบผลของการเข้านี้ก่อน
-  DELETE FROM stations s WHERE s.registered_visit_id = p_visit AND NOT (s.id = ANY (v_ids));
+     AND s.registered_visit_id = p_visit AND s.contract_id = p_contract
+     AND NOT (s.id = ANY (v_ids));                         -- FK ผลตรวจไม่ cascade → ลบผลของการเข้านี้ก่อน
+  DELETE FROM stations s
+   WHERE s.registered_visit_id = p_visit AND s.contract_id = p_contract AND NOT (s.id = ANY (v_ids));
 
-  -- ใหม่: กล่อง AG ใช้งาน เลขถัดไปของสัญญา (นับทุกกล่อง AG รวมที่ถอดแล้ว)
-  SELECT coalesce(max(s.station_no), 0) INTO v_next
+  -- ใหม่: กล่อง AG ใช้งาน เลขถัดไปของสัญญา (นับทุกกล่อง AG รวมที่ถอดแล้ว และเลขที่งานติดกล่องใหม่ใน payload จองไว้)
+  SELECT greatest(coalesce(max(s.station_no), 0), coalesce(p_reserved, 0)) INTO v_next
     FROM stations s WHERE s.contract_id = p_contract AND s.type = 'AG';
   INSERT INTO stations (id, contract_id, type, station_no, status, pre_existing, registered_visit_id)
   SELECT u.i, p_contract, 'AG'::public.station_type, v_next + row_number() OVER (ORDER BY u.ord),
@@ -157,8 +184,8 @@ BEGIN
    WHERE NOT EXISTS (SELECT 1 FROM stations s WHERE s.id = u.i);
 END;
 $$;
-REVOKE ALL ON FUNCTION public.service_pre_existing_ag_sync(uuid, uuid, uuid[]) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.service_pre_existing_ag_sync(uuid, uuid, uuid[]) TO authenticated;   -- ด่าน GUC ข้างใน
+REVOKE ALL ON FUNCTION public.service_pre_existing_ag_sync(uuid, uuid, uuid[], int) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.service_pre_existing_ag_sync(uuid, uuid, uuid[], int) TO authenticated;   -- ด่าน GUC ข้างใน
 
 -- =====================================================================
 -- 5. save_service_visit_points — เนื้อเดิม 20261210110000 (M62) · เพิ่มเฉพาะจุด "M63"
@@ -427,7 +454,12 @@ BEGIN
   -- ---------- M63: สร้าง/ลบกล่อง AG เดิมของการเข้านี้ ก่อน ③ → ③ ตรวจผลกล่องพวกนี้ได้เหมือนกล่องปกติ ----------
   -- (ไม่ใช่งานติดตั้ง S · ไม่อยู่ใน effects.created → ผลตรวจรอบนี้ได้ F1 เอง และ SV004 บังคับต้องมีแถวผล)
   IF v_pre IS NOT NULL THEN
-    PERFORM service_pre_existing_ag_sync(v_visit, v_contract, v_pre_ids);
+    PERFORM service_pre_existing_ag_sync(v_visit, v_contract, v_pre_ids, (
+      SELECT max(n::int)
+        FROM jsonb_array_elements(coalesce(p -> 'works', '[]')) x
+        CROSS JOIN LATERAL jsonb_array_elements_text(
+          CASE WHEN jsonb_typeof(x -> 'station_nos') = 'array' THEN x -> 'station_nos' ELSE '[]' END) n
+       WHERE x ->> 'kind' = 'added' AND x ->> 'station_type' = 'AG' AND n ~ '^[0-9]{1,6}$'));
   END IF;
 
   -- ---------- ③ บันทึกด้วย RPC เดิม (มี makeup_for_month = บันทึกชดเชย) ----------

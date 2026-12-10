@@ -5,7 +5,7 @@
 --   * ตั้ง/แก้ธงผ่าน REST ไม่ได้ · เรียก helper ตรงไม่ได้
 -- ข้อมูลสมมติทั้งหมด
 BEGIN;
-SELECT plan(28);
+SELECT plan(40);
 
 INSERT INTO auth.users (id, instance_id, aud, role, email) VALUES
   ('00000000-0000-0000-0000-0000000000a3', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',
@@ -104,6 +104,52 @@ SELECT lives_ok($$SELECT public.save_service_visit_points(pg_temp.f1(
 SELECT is((SELECT station_no FROM stations WHERE id = pg_temp.sid('e1')), 1, 'removed box left no trace, number 1 again');
 SELECT lives_ok($$SELECT public.delete_service_visit(pg_temp.sid('f1'))$$, 'deleting the registering visit');
 SELECT is((SELECT count(*)::int FROM stations WHERE id = pg_temp.sid('e1')), 0, 'its pre-existing box goes with it');
+
+-- ---------------------------------------------------------------- กล่องเดิม + ติดกล่องใหม่ในรอบเดียวกัน
+SELECT lives_ok($$SELECT public.save_service_visit_points(pg_temp.pl('f5', '2026-12-12', jsonb_build_object(
+    'pre_existing_ag', jsonb_build_array(jsonb_build_object('id', pg_temp.sid('e3'))),
+    'works', jsonb_build_array(jsonb_build_object('id', pg_temp.sid('71'), 'kind', 'added', 'station_type', 'AG',
+                                                  'station_nos', '[1]'::jsonb)),
+    'checks', jsonb_build_array(jsonb_build_object('station_id', pg_temp.sid('e3'), 'bait_added_g', 50)))))$$,
+  'old box + new AG install in the same save');
+SELECT lives_ok('SET CONSTRAINTS ALL IMMEDIATE', 'deferred visit link is valid');
+SET CONSTRAINTS ALL DEFERRED;   -- คืนค่าปกติของ transaction (PostgREST ไม่ตั้ง IMMEDIATE)
+SELECT results_eq($$SELECT pre_existing, station_no FROM stations WHERE contract_id = pg_temp.sid('d1') AND type = 'AG'
+                     ORDER BY station_no$$,
+  $$VALUES (false, 1), (true, 2)$$, 'new install keeps its number, old box takes the next one');
+-- การเข้าครั้งหลังถอดกล่องเดิม (ไม่มีแถวผล) → เอาออกจากการเข้าที่ลงไว้ไม่ได้
+SELECT lives_ok($$SELECT public.save_service_visit_points(pg_temp.pl('f6', '2027-01-12', jsonb_build_object(
+    'skip_all_ag', true,
+    'station_statuses', jsonb_build_array(jsonb_build_object('station_id', pg_temp.sid('e3'), 'status', 'removed')))))$$,
+  'later visit removes the old box');
+SELECT throws_ok($$SELECT public.save_service_visit_points(pg_temp.pl('f5', '2026-12-12', jsonb_build_object(
+    'pre_existing_ag', '[]'::jsonb,
+    'works', jsonb_build_array(jsonb_build_object('id', pg_temp.sid('71'), 'kind', 'added', 'station_type', 'AG',
+                                                  'station_nos', '[1]'::jsonb)))))$$,
+  'SV005', NULL, 'a box removed in a later visit cannot be dropped');
+SELECT throws_ok($$UPDATE stations SET pre_existing = false WHERE id = pg_temp.sid('e3')$$,
+  '42501', NULL, 'flag cannot be changed through REST');
+
+-- ---------------------------------------------------------------- กล่องย้ายไปสัญญาต่ออายุ
+SELECT lives_ok($$SELECT public.save_service_visit_points(pg_temp.pl('f7', '2027-02-10', jsonb_build_object(
+    'skip_all_ag', true,
+    'pre_existing_ag', jsonb_build_array(jsonb_build_object('id', pg_temp.sid('e4'))),
+    'checks', jsonb_build_array(jsonb_build_object('station_id', pg_temp.sid('e4'), 'bait_added_g', 50)))))$$,
+  'register another old box');
+RESET ROLE;
+UPDATE stations SET contract_id = pg_temp.sid('d2'), station_no = 7 WHERE id = pg_temp.sid('e4');   -- จำลองย้ายตอนต่ออายุ
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a3', true);
+SELECT lives_ok($$SELECT public.save_service_visit_points(pg_temp.pl('f7', '2027-02-10', jsonb_build_object(
+    'skip_all_ag', true, 'pre_existing_ag', jsonb_build_array(jsonb_build_object('id', pg_temp.sid('e4'))))))$$,
+  'old visit still saves with its original list after the box moved');
+SELECT lives_ok($$SELECT public.save_service_visit_points(pg_temp.pl('f7', '2027-02-10', jsonb_build_object(
+    'skip_all_ag', true, 'pre_existing_ag', '[]'::jsonb)))$$, 'dropping it from the old visit');
+SELECT is((SELECT contract_id FROM stations WHERE id = pg_temp.sid('e4')), pg_temp.sid('d2'),
+  'the moved box is not touched');
+SELECT lives_ok($$SELECT public.delete_service_visit(pg_temp.sid('f7'))$$, 'deleting the old visit');
+SELECT results_eq($$SELECT contract_id, registered_visit_id FROM stations WHERE id = pg_temp.sid('e4')$$,
+  $$VALUES ('00000000-0000-0000-0000-0000000000d2'::uuid, NULL::uuid)$$, 'moved box kept, link cleared');
 
 -- ---------------------------------------------------------------- กันทางอ้อม
 SELECT throws_ok($$SELECT public.save_service_visit_points(pg_temp.f1(
