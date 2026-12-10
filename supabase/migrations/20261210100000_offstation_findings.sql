@@ -282,7 +282,7 @@ DECLARE
   v_points      int[];
   v_own         int[];
   v_undo_ids    uuid[];                                   -- (แก้ 6) สถานีของงานฝังเพิ่มเดิมที่จะถูกย้อน
-  v_off         jsonb := p -> 'offstation_findings';      -- M61: พบปลวกนอกสถานี (ไม่มีคีย์ = ไม่แตะของเดิม)
+  v_off         jsonb := nullif(p -> 'offstation_findings', 'null'::jsonb);   -- M61: พบปลวกนอกสถานี (ไม่มีคีย์/null = ไม่แตะ)
   v_off_rows    jsonb := '[]'::jsonb;                     -- M61: รายการที่ตรวจแล้ว (มี id ครบ)
   v_i           int;                                      -- M61
   v_bad         int;                                      -- M61
@@ -348,6 +348,10 @@ BEGIN
          OR char_length(btrim(coalesce(e ->> 'location_note', ''))) > 80
          OR coalesce(jsonb_typeof(e -> 'id'), 'null') NOT IN ('string', 'null')
          OR coalesce(jsonb_typeof(e -> 'ag_work_id'), 'null') NOT IN ('string', 'null')
+         OR coalesce(nullif(e ->> 'id', ''), '00000000-0000-0000-0000-000000000000')
+              !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+         OR coalesce(nullif(e ->> 'ag_work_id', ''), '00000000-0000-0000-0000-000000000000')
+              !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
          OR coalesce(jsonb_typeof(e -> 'powder_points'), 'null') NOT IN ('number', 'null') THEN
         RAISE EXCEPTION 'รายการพบปลวกนอกสถานีที่ % ไม่ครบหรือไม่ถูกต้อง (ในอาคาร/นอกอาคาร · ตำแหน่ง · ชนิดปลวก · หมายเหตุไม่เกิน 80 ตัว)', v_i
           USING ERRCODE = 'OF001', DETAIL = v_i::text;
@@ -537,6 +541,10 @@ BEGIN
           IS DISTINCT FROM
           (EXCLUDED.location_kind, EXCLUDED.location_spot, EXCLUDED.location_note, EXCLUDED.termite_group,
            EXCLUDED.powder_points, EXCLUDED.ag_work_id);       -- แก้เฉพาะแถวที่เปลี่ยนจริง (audit ไม่พอง)
+    -- id ที่เป็นของการเข้านอกขอบเขต (RLS ซ่อนไว้จากด่านข้างบน) ถูก ON CONFLICT ข้ามเงียบ → ไม่ยอม
+    IF (SELECT count(*) FROM visit_offstation_findings f WHERE f.visit_id = v_visit) <> jsonb_array_length(v_off_rows) THEN
+      RAISE EXCEPTION 'an offstation finding id belongs to another visit' USING ERRCODE = '22023';
+    END IF;
     PERFORM set_config('aga.offstation_visit', '', true);
   END IF;
 

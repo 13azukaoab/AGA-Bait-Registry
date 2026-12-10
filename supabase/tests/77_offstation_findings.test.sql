@@ -7,7 +7,7 @@
 -- ผู้ใช้/ลูกค้า/สัญญา ทั้งหมดเป็นข้อมูลสมมติ
 -- a2 admin (central) · a3 recorder (central) · a4 recorder (province) · a5 viewer
 BEGIN;
-SELECT plan(46);
+SELECT plan(52);
 
 INSERT INTO auth.users (id, instance_id, aud, role, email)
 SELECT ('00000000-0000-0000-0000-0000000000' || s)::uuid, '00000000-0000-0000-0000-000000000000',
@@ -156,6 +156,12 @@ SELECT throws_ok($$SELECT public.save_service_visit_points(pg_temp.base(jsonb_bu
   'OF002', NULL, 'AG link must be an AG box added in this visit');
 SELECT throws_ok($$SELECT public.save_service_visit_points(pg_temp.base('{"x":1}'::jsonb))$$,
   '22023', NULL, 'offstation_findings must be an array');
+SELECT throws_ok($$SELECT public.save_service_visit_points(pg_temp.base(
+    '[{"id":"not-a-uuid","location_kind":"indoor","location_spot":"tree","termite_group":"garden"}]'::jsonb))$$,
+  'OF001', NULL, 'a malformed id → OF001 (not a raw cast error)');
+SELECT lives_ok($$SELECT public.save_service_visit_points(pg_temp.base('null'::jsonb))$$,
+  'offstation_findings: null = key not sent');
+SELECT is(pg_temp.rows(), 1, 'null keeps the existing findings');
 SELECT throws_ok($$SELECT public.save_service_visit_points(pg_temp.base(jsonb_build_array(
     jsonb_build_object('id', pg_temp.sid('14'), 'location_kind', 'indoor', 'location_spot', 'tree', 'termite_group', 'garden'),
     jsonb_build_object('id', pg_temp.sid('14'), 'location_kind', 'indoor', 'location_spot', 'tree', 'termite_group', 'garden'))))$$,
@@ -196,6 +202,11 @@ SELECT pg_temp.as_user('a3');
 SELECT lives_ok($$SELECT public.save_service_visit_points(pg_temp.base('[]'::jsonb))$$,
   'empty list clears the findings of the visit');
 SELECT is(pg_temp.rows(), 0, 'all findings of the visit removed');
+SELECT results_eq($$SELECT powder_points, powder_points_offstation FROM v_service_materials WHERE visit_id = pg_temp.sid('f1')$$,
+  $$VALUES (2, 0)$$, 'no offstation rows → powder = station only, offstation 0');
+SELECT lives_ok($$SELECT public.delete_service_visit(pg_temp.sid('f2'))$$, 'deleting a visit');
+SELECT is((SELECT count(*)::int FROM visit_offstation_findings WHERE visit_id = pg_temp.sid('f2')), 0,
+  'its offstation findings go with it');
 
 RESET ROLE;
 SET LOCAL ROLE anon;
