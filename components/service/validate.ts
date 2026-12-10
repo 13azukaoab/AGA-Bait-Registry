@@ -6,6 +6,8 @@
  *   * ไม่บังคับระบุผล IG/IC (เจ้าของตัดสิน 10 พ.ย. — บันทึกได้แม้ไม่พบอะไร) แต่แถวที่เพิ่มต้องครบถูกต้อง
  *   * IG/IC ใช้ "เลขจุดตามการ์ดงาน" = ตัวระบุสถานี (แบบง่าย · เจ้าของตัดสิน 9 ธ.ค. 2026):
  *       - พบปลวก/เปลี่ยนไม้/งานซ่อม: เลขจุดต้องอยู่ใน 1..รวม และสถานีของจุดนั้นยังใช้งาน (pointIndex.ts)
+ *       - พบปลวก: 1 แถว = ชนิดเดียว (IG หรือ IC) แต่ใส่ได้หลายจุด "12, 14, 20-22" — ทุกจุดในแถวได้ค่าเดียวกัน
+ *         (ชนิดปลวก/เหยื่อ/เคมีผง) · ตอนบันทึกแตกเป็นผลตรวจแถวต่อจุด (pointPayload.ts)
  *       - ชนิด IG/IC ตามที่เลือกในแถว ไม่ตรวจกับข้อมูลเดิม · จุดเดียวกันกรอกคนละชนิดในฟอร์มเดียว = บล็อก (รวมแถวไม่ได้)
  *       - ฝังเพิ่ม: กรอกแค่ "จำนวน" (ระบบให้เลขจุดต่อท้าย N+1 เอง)
  *       - งานเดิมที่ล็อก (เลขต่อชนิดเดิม / ฝังเพิ่มของการเข้านี้) ไม่ตรวจเลข — ส่งกลับเหมือนเดิม ฐานข้อมูลตรวจเอง
@@ -251,13 +253,24 @@ export function validateForm(form: FormState, ctx: ValidationContext): FormIssue
   const seenFinding = new Set<number>();
   for (const f of form.findings) {
     const issue: FindingIssue = {};
-    const n = parseSingleNumber(f.noText);
-    if (n === null) issue.no = "พิมพ์เลขจุดตามการ์ดงาน (ตัวเลขเดียว)";
+    const parsed = parseStationNumbers(f.noText);
+    if (f.noText.trim() === "" || (parsed.ok && parsed.numbers.length === 0)) {
+      issue.no = "พิมพ์เลขจุดตามการ์ดงาน (หลายจุดคั่นด้วย , หรือช่วงด้วย - เช่น 12, 14, 20-22)";
+    } else if (!parsed.ok) issue.no = parsed.error;
     else {
-      const b = blocked(n) ?? conflictOf(n, f.type);
-      if (b) issue.no = b;
-      else if (seenFinding.has(n)) issue.no = "จุดนี้อยู่ในรายการแล้ว";
-      seenFinding.add(n);
+      const many = parsed.numbers.length > 1;
+      for (const n of parsed.numbers) {
+        const b = blocked(n) ?? conflictOf(n, f.type);
+        if (b) {
+          issue.no = many ? `จุด ${n}: ${b}` : b;
+          break;
+        }
+        if (seenFinding.has(n)) {
+          issue.no = many ? `จุด ${n} อยู่ในรายการแล้ว` : "จุดนี้อยู่ในรายการแล้ว";
+          break;
+        }
+      }
+      for (const n of parsed.numbers) seenFinding.add(n);
     }
     if (f.group === "") issue.group = "เลือกชนิดปลวก";
     else if (f.group === "subterranean") {

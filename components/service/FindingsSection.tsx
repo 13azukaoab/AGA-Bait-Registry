@@ -4,7 +4,8 @@
  * FindingsSection — หมวด "พบปลวก" และ "เปลี่ยนไม้ล่อ" (IG/IC · กรอกแบบ exception ตั้งต้นว่าทุกจุดปกติ)
  *
  *   * เลขที่กรอก = "เลขจุดตามการ์ดงานระบบเหยื่อ" (การ์ดนับต่อกันทุกชนิด 1..รวม) + ชนิด IG/IC ตามที่เลือกในแถว
- *   * พบปลวก: ชนิด IG/IC + เลขจุด (ตัวเลขเดียว) + ชนิดปลวก
+ *   * พบปลวก: ชนิด IG/IC + เลขจุด + ชนิดปลวก · 1 แถว = ชนิดเดียว (IG หรือ IC ห้ามปน) ใส่ได้หลายจุด "12, 14, 20-22"
+ *       ทุกจุดในแถวได้ค่าเดียวกัน (ชนิดปลวก/เหยื่อ/เคมีผง) · แสดง "N จุด × X ก. = Y ก." (ตอนบันทึกแตกเป็นผลตรวจแถวต่อจุด)
  *       - ปลวกใต้ดิน (ชิปสีฟ้า) = ใส่เหยื่อ (0–200 หรือมากกว่า 200 พิมพ์เอง หาร 50) + % การกินเหยื่อ (ไม่บังคับ)
  *       - ปลวกสวน = เคมีผง จำนวนจุด ≥ 1 → แปลงกรัม 0.3 ก./จุด
  *   * เปลี่ยนไม้: ชนิด + เลขจุด (หลายเลข/ช่วง "3, 5, 8-12") → ไม้ IG ×2 · IC ×1 ชิ้น (คำนวณเอง)
@@ -64,14 +65,15 @@ export function FindingsSection({
   let baitTotal = 0;
   let points = 0;
   for (const f of form.findings) {
+    const n = findingRowCount(f);
     if (f.group === "garden") {
-      garden += 1;
+      garden += n;
       const p = resolvePowder(f.powderText);
-      if (p.status === "ok") points += p.points;
+      if (p.status === "ok") points += p.points * n;
     } else if (f.group === "subterranean") {
-      under += 1;
+      under += n;
       const b = resolveBait(f.baitSelect, f.baitCustom);
-      if (b.status === "ok") baitTotal += b.grams;
+      if (b.status === "ok") baitTotal += b.grams * n;
     }
   }
 
@@ -105,12 +107,14 @@ export function FindingsSection({
         </div>
         <p className={HINT}>
           ตั้งต้นว่าจุดอื่นปกติ — เพิ่มเฉพาะจุดที่พบ: พิมพ์<b>เลขจุดตามการ์ดงาน</b> (การ์ดนี้มี {total} จุด) + เลือก IG/IC ตามการ์ด แล้วเลือกชนิดปลวก ·{" "}
+          จุดที่พบเหมือนกัน (ชนิดเดียวกัน ค่าเดียวกัน) ใส่หลายจุดในแถวเดียวได้ เช่น <b>12, 14, 20-22</b> · IG กับ IC แยกคนละแถว ·{" "}
           <b>ใต้ดิน</b> = ใส่เหยื่อ · <b>สวน</b> = เคมีผง กรอกจำนวนจุด (0.3 ก./จุด)
         </p>
 
         <div className="mt-2.5 flex flex-col gap-2.5">
           {form.findings.map((f) => {
             const issue = (showIssues ? issues.findings[f.key] : undefined) ?? {};
+            const count = findingRowCount(f);
             return (
               <div key={f.key} className="rounded-lg border border-border bg-surface-2 p-2.5">
                 <div className="flex flex-wrap items-start gap-2.5">
@@ -131,10 +135,10 @@ export function FindingsSection({
                       <input
                         id={`${f.key}-no`}
                         inputMode="numeric"
-                        placeholder="เลขจุด"
+                        placeholder="เลขจุด เช่น 12, 14, 20-22"
                         value={f.noText}
                         onChange={(e) => updateFinding(f.key, { noText: e.target.value })}
-                        className={cx(INPUT, "num w-[100px]", issue.no && INVALID)}
+                        className={cx(INPUT, "num w-[190px]", issue.no && INVALID)}
                         aria-invalid={issue.no ? true : undefined}
                       />
                     </div>
@@ -226,6 +230,7 @@ export function FindingsSection({
                     ลบ
                   </Button>
                 </div>
+                {count > 1 ? <FindingMultiSummary row={f} count={count} /> : null}
                 {issue.no ? <p className={cx(ERROR_TEXT, "mt-1")}>{issue.no}</p> : null}
                 {issue.group ? <p className={cx(ERROR_TEXT, "mt-1")}>{issue.group}</p> : null}
                 {issue.powder ? <p className={cx(ERROR_TEXT, "mt-1")}>{issue.powder}</p> : null}
@@ -361,6 +366,31 @@ export function FindingsSection({
         ) : null}
       </section>
     </>
+  );
+}
+
+/** จำนวนจุดของแถวพบปลวก (อ่านไม่ได้/ว่าง = นับเป็น 1 แถวเหมือนเดิม) */
+function findingRowCount(f: FindingRow): number {
+  const parsed = parseStationNumbers(f.noText);
+  return parsed.ok && parsed.numbers.length > 0 ? parsed.numbers.length : 1;
+}
+
+/** แถวหลายจุด: "N จุด × X ก. = Y ก." (ใต้ดิน = เหยื่อ · สวน = เคมีผง) */
+function FindingMultiSummary({ row, count }: { row: FindingRow; count: number }) {
+  let text: string | null = null;
+  if (row.group === "subterranean") {
+    const b = resolveBait(row.baitSelect, row.baitCustom);
+    if (b.status === "ok") text = `${count} จุด × ${b.grams} ก. = ${Math.round(b.grams * count * 100) / 100} ก.`;
+  } else if (row.group === "garden") {
+    const p = resolvePowder(row.powderText);
+    if (p.status === "ok") {
+      text = `${count} จุด × เคมีผง ${p.points} จุด = ${count * p.points} จุด (${Math.round(count * p.grams * 100) / 100} ก.)`;
+    }
+  }
+  return (
+    <p className="m-0 mt-1.5 text-[12.5px] text-fg-muted num" aria-live="polite">
+      <span className={STATION_TYPE_TAG}>{row.type}</span> {text ?? `${count} จุด · ค่าเดียวกันทุกจุดในแถว`}
+    </p>
   );
 }
 

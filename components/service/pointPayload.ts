@@ -22,7 +22,6 @@ import { buildPayload, fillFindingResult, type SavePayload } from "./buildPayloa
 import { nextAddedPoints } from "./pointIndex";
 import { parseAddedCount, parseTimberUnknown, pointLabel, type PointType } from "./pointText";
 import type { FormState, StationRow, WorkRow, WorkRowDb } from "./types";
-import { parseSingleNumber } from "./validate";
 
 export interface PointCheckPayload {
   point_no: number;
@@ -130,12 +129,16 @@ export function buildServicePayload(
   };
 
   for (const f of form.findings) {
-    const p = parseSingleNumber(f.noText);
-    if (p === null) return { ok: false, error: `เลขจุด "${f.noText}" ไม่ถูกต้อง` };
-    const c = ensurePoint(p, f.type);
-    if (typeof c === "string") return { ok: false, error: c };
-    const err = fillFindingResult(c, f, pointLabel(p, f.type));
-    if (err) return { ok: false, error: err };
+    // 1 แถวพบปลวก = ชนิดเดียว ใส่ได้หลายจุด ("12, 14, 20-22") ทุกจุดได้ค่าเดียวกัน → แตกเป็นผลตรวจแถวต่อจุด
+    const parsed = parseStationNumbers(f.noText);
+    if (!parsed.ok) return { ok: false, error: parsed.error };
+    if (parsed.numbers.length === 0) return { ok: false, error: `เลขจุด "${f.noText}" ไม่ถูกต้อง` };
+    for (const p of parsed.numbers) {
+      const c = ensurePoint(p, f.type);
+      if (typeof c === "string") return { ok: false, error: c };
+      const err = fillFindingResult(c, f, pointLabel(p, f.type));
+      if (err) return { ok: false, error: err };
+    }
   }
 
   for (const t of form.timbers) {
