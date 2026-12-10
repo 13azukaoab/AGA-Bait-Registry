@@ -67,6 +67,7 @@ import { RenewalDialog } from "./RenewalDialog";
 import { UnlinkedReviewDialog } from "./UnlinkedReviewDialog";
 import { useLeaveGuard } from "./leaveGuard";
 import { countUnsavedCustomers } from "./unsavedWork";
+import { buildRenameDuplicateText, canRenameCustomer, isRenamed, renameCustomerForRenewal } from "./rename";
 import { deleteContract, findLinkedRenewals, saveDraft, type SaveResult } from "./save";
 import { describeTypeMismatch } from "./saveRules";
 import { countPendingFiles } from "./pendingFiles";
@@ -118,6 +119,8 @@ export function NewContractsClient({
 }: Props) {
   const router = useRouter();
   const supabase = useMemo(() => createClient(), []);
+  /** host/admin แก้ชื่อลูกค้าของ Renew ที่ผูกสัญญาเก่าได้ (rename.ts · DB บังคับสิทธิ์อีกชั้น) */
+  const canRename = canRenameCustomer(role);
 
   const [drafts, setDrafts] = useState<DraftRow[]>([]);
   const [filters, setFilters] = useState({
@@ -475,8 +478,11 @@ export function NewContractsClient({
       setEditError(s.contractId, `ข้อมูลไม่ครบ ตรวจช่องที่ขึ้นขอบแดง (${missingLabel(check)})`);
       return;
     }
+    // Renew ที่ผูกสัญญาเก่า + host/admin แก้ชื่อลูกค้า → ส่งชื่อเดิมให้ save_job_opening แล้วแก้ชื่อด้วย rename (หลังบันทึกสำเร็จ)
+    const renameTo = s.renewedFrom && canRename && isRenamed(s.customerName, edit.draft.customerName) ? edit.draft.customerName.trim() : null;
     setSavingEditId(s.contractId);
     const res = await saveDraft(supabase, edit.draft, check, {
+      ...(renameTo === null ? {} : { customerName: s.customerName }),
       contractId: s.contractId,
       expectedUpdatedAt: edit.expectedUpdatedAt,
       // M23 / AG009: ช่อง "ต่อมาจากสัญญาไหน" ล็อกหลังสร้าง — ส่งค่าเดิมจากฐานข้อมูลกลับเสมอ
@@ -487,9 +493,11 @@ export function NewContractsClient({
       setEditError(s.contractId, res.error, res.conflict === true);
       return;
     }
+    const renameWarn = renameTo === null ? null : await renameAfterSave(s.contractId, edit.draft.contractNo.trim(), renameTo);
     await refreshRow(s.contractId);
     setSavingEditId(null);
     cancelEdit(s.contractId);
+    if (renameWarn) setBanner({ variant: "warn", text: renameWarn });
     const no = edit.draft.contractNo.trim();
     const movedTo = monthOfDate(edit.draft.startDate);
     setToast(
@@ -517,9 +525,39 @@ export function NewContractsClient({
       }),
     );
 
-  /** บันทึก 1 แถว · ชื่อซ้ำ (AG001) → ถามผู้ใช้ แล้วส่งซ้ำตามที่เลือก */
+  /**
+   * แก้ชื่อลูกค้าหลังบันทึกสัญญา Renew สำเร็จ (rename.ts) · ชื่อชนลูกค้าอื่น (CN002) → ถามยืนยันแล้วเรียกซ้ำ
+   * คืนข้อความเตือน (null = สำเร็จ) — สัญญาบันทึกแล้วแน่นอน ไม่ว่าขั้นนี้จะผ่านหรือไม่
+   */
+  async function renameAfterSave(contractId: string, contractNo: string, newName: string): Promise<string | null> {
+    let res = await renameCustomerForRenewal(supabase, contractId, newName);
+    if (!res.ok && res.duplicates) {
+      if (!window.confirm(buildRenameDuplicateText(newName, res.duplicates))) {
+        return `${contractNo}: บันทึกสัญญาแล้วด้วยชื่อเดิม — ยังไม่ได้เปลี่ยนชื่อ (ชื่อซ้ำกับลูกค้าอื่น) แก้ชื่อได้ที่ปุ่ม แก้ ของแถวนี้`;
+      }
+      res = await renameCustomerForRenewal(supabase, contractId, newName, true);
+    }
+    return res.ok ? null : `${contractNo}: บันทึกสัญญาแล้ว แต่เปลี่ยนชื่อลูกค้าไม่สำเร็จ — ${res.error} (แก้ได้ที่ปุ่ม แก้ ของแถวนี้)`;
+  }
+
+  /** บันทึก 1 แถว · ชื่อซ้ำ (AG001) → ถามผู้ใช้ แล้วส่งซ้ำตามที่เลือก · Renew ที่แก้ชื่อ: บันทึกสัญญาด้วยชื่อเดิมก่อน แล้วแก้ชื่อ */
   async function saveRow(d: DraftRow, c: (typeof draftChecks)[number], notes: string[]): Promise<SaveResult> {
-    const first = await saveDraft(supabase, d, c);
+    const rename = d.renewal && canRename && isRenamed(d.renewal.customerName, d.customerName) ? d.renewal.customerName : null;
+    const res = await saveRowCore(d, c, notes, rename);
+    if (res.ok && rename !== null) {
+      const warn = await renameAfterSave(res.contractId, d.contractNo.trim(), d.customerName.trim());
+      if (warn) notes.push(warn);
+    }
+    return res;
+  }
+
+  async function saveRowCore(
+    d: DraftRow,
+    c: (typeof draftChecks)[number],
+    notes: string[],
+    nameOverride: string | null,
+  ): Promise<SaveResult> {
+    const first = await saveDraft(supabase, d, c, nameOverride === null ? {} : { customerName: nameOverride });
     if (first.ok || !first.duplicates) return first;
     const choice = await askDuplicate(d, first.duplicates);
     if (choice.kind === "cancel") {
@@ -743,6 +781,7 @@ export function NewContractsClient({
                     : null;
                   return (
                     <DraftTableRow
+                    canRename={canRename}
                       key={s.contractId}
                       mode="edit"
                       rowNo={idx + 1}
@@ -808,6 +847,7 @@ export function NewContractsClient({
                 const rowNo = visibleSaved.length + i + 1;
                 return (
                   <DraftTableRow
+                    canRename={canRename}
                     key={d.key}
                     rowNo={rowNo}
                     d={d}
