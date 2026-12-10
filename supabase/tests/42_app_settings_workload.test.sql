@@ -18,6 +18,8 @@ INSERT INTO profiles (user_id, display_name, username, role, division_scope) VAL
   ('00000000-0000-0000-0000-0000000000a2', 'admin',    'user_a2', 'admin',    '{central}'),
   ('00000000-0000-0000-0000-0000000000a3', 'recorder', 'user_a3', 'recorder', '{central}'),
   ('00000000-0000-0000-0000-0000000000a4', 'viewer',   'user_a4', 'viewer',   '{central}');
+-- M66: ผู้ทดสอบ host ใช้ตำแหน่ง om (จัดการผู้ใช้/Tier เฉพาะ owner/om)
+UPDATE profiles SET position_code = 'om' WHERE user_id = '00000000-0000-0000-0000-0000000000a1';
 
 CREATE FUNCTION pg_temp.m(n int) RETURNS date LANGUAGE sql STABLE AS
   $$ SELECT (date_trunc('month', (now() AT TIME ZONE 'Asia/Bangkok')) + make_interval(months => n))::date $$;

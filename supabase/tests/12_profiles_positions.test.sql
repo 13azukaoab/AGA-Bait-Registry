@@ -88,6 +88,7 @@ SELECT throws_ok(
 -- ---------- a host cannot disable their own account ----------
 INSERT INTO profiles (user_id, display_name, username, role)
   VALUES ('00000000-0000-0000-0000-0000000000a4', 'Host 3', 'host3', 'host');
+UPDATE profiles SET position_code = 'om' WHERE user_id IN ('00000000-0000-0000-0000-0000000000a2', '00000000-0000-0000-0000-0000000000a4');   -- M66: ผู้จัดการผู้ใช้ = owner/om
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a2', true);
 SELECT throws_ok(
