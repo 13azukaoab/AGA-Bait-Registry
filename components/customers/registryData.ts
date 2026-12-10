@@ -21,6 +21,8 @@ import { annualValueForTerm, effectiveEndDate, type TierRule } from "@/lib/rules
 import { monthOf } from "@/lib/rules/date";
 import { TIER_RULE_COLUMNS, contractTierForMonth, toTierRules, type TierRuleRow } from "@/lib/tierRules";
 
+import { findFormerNameMatches, mergeCustomerMatches } from "@/lib/customers/nameHistory";
+
 import { needsPostFilter } from "./registryFilters";
 import { applyRegistryFilters, PAGE_SIZE, SORTS, type FilterLike, type SearchSpec } from "./registryQuery";
 import { registryStatus } from "./registryStatus";
@@ -182,7 +184,10 @@ export function matchesPostFilter(row: Pick<RegistryRow, "tier" | "status">, f: 
  * คำค้น (ผ่าน sanitizeSearch แล้ว) → id ลูกค้าที่ชื่อตรง (ILIKE) · ดึง MAX_SEARCH_CUSTOMERS + 1 ราย เพื่อรู้ว่าเกินหรือไม่
  * (PostgREST ทำ OR ข้ามตารางไม่ได้ — ดู registryQuery.searchClause)
  */
-export async function resolveSearchCustomerIds(supabase: SupabaseClient, q: string): Promise<LoadResult<{ ids: string[]; tooBroad: boolean }>> {
+export async function resolveSearchCustomerIds(
+  supabase: SupabaseClient,
+  q: string,
+): Promise<LoadResult<{ ids: string[]; tooBroad: boolean; former: Map<string, string> }>> {
   const { data, error } = await supabase
     .from("customers")
     .select("id")
@@ -190,8 +195,14 @@ export async function resolveSearchCustomerIds(supabase: SupabaseClient, q: stri
     .order("id")
     .limit(MAX_SEARCH_CUSTOMERS + 1);
   if (error) return fail(error);
-  const ids = ((data ?? []) as { id: string }[]).map((r) => r.id);
-  return { ok: true, data: { ids: ids.slice(0, MAX_SEARCH_CUSTOMERS), tooBroad: ids.length > MAX_SEARCH_CUSTOMERS } };
+  // ค้นด้วยชื่อเดิม (customer_name_history · v0.14.8) — อ่านไม่ได้/ว่าง = ใช้ผลชื่อปัจจุบันอย่างเดียว
+  const formerMatches = await findFormerNameMatches(supabase, q, MAX_SEARCH_CUSTOMERS + 1);
+  const merged = mergeCustomerMatches(((data ?? []) as { id: string }[]).map((r) => r.id), formerMatches);
+  const ids = merged.ids;
+  return {
+    ok: true,
+    data: { ids: ids.slice(0, MAX_SEARCH_CUSTOMERS), tooBroad: ids.length > MAX_SEARCH_CUSTOMERS, former: merged.former },
+  };
 }
 
 // ---------- โหลดหนึ่งหน้า (keyset) ----------
@@ -217,11 +228,13 @@ export async function loadRegistryPage(
   const post = needsPostFilter(filters);
   let spec: SearchSpec | null = null;
   let searchTooBroad = false;
+  let former = new Map<string, string>();
   if (search) {
     const found = await resolveSearchCustomerIds(supabase, search);
     if (!found.ok) return found;
     spec = { q: search, customerIds: found.data.ids };
     searchTooBroad = found.data.tooBroad;
+    former = found.data.former;
   }
   const chunk = post ? POST_CHUNK : limit;
   const maxChunks = post ? MAX_POST_CHUNKS : 1;
@@ -252,6 +265,7 @@ export async function loadRegistryPage(
       const raw = used[k] as RegistryRowDb;
       scanned++;
       const row = toRegistryRow(raw, ctx.refs.tierRules, ctx.today, filters.sort);
+      if (row && former.has(row.customerId)) row.formerName = former.get(row.customerId);
       if (row && matchesPostFilter(row, filters)) rows.push(row);
       if (rows.length >= limit) {
         // ครบหน้า — cursor = แถวสุดท้ายที่เอามาแสดง · ถ้ายังมีแถวเหลือในก้อน/ก้อนถัดไป = ยังมีต่อ

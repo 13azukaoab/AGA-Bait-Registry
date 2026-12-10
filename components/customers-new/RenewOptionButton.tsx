@@ -38,7 +38,10 @@ export function RenewOptionButton({
     >
       <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <span className="num font-semibold">{v.contractNo}</span>
-        <span className="min-w-0 flex-1 break-words">{v.customerName}</span>
+        <span className="min-w-0 flex-1 break-words">
+          {v.customerName}
+          {link.formerName ? <small className="ml-1.5 rounded border border-border bg-surface-2 px-1.5 text-[11px] text-fg-muted">เดิมชื่อ {link.formerName}</small> : null}
+        </span>
         {v.tier && v.termMonths !== null ? <TierBadge tier={v.tier.tier} termMonths={v.termMonths} /> : null}
       </span>
       <span className="flex flex-wrap items-center gap-x-2 text-[12px] text-fg-muted">

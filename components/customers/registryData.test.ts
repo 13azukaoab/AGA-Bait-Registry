@@ -189,7 +189,7 @@ describe("loadRegistryPage (keyset)", () => {
 
 describe("ค้นหา (2 ขั้น: หา id ลูกค้าจากชื่อก่อน)", () => {
   /** client ที่ตอบ customers (ค้นชื่อ) แยกจาก contracts */
-  function searchClient(custIds: string[], contractRows: RegistryRowDb[]) {
+  function searchClient(custIds: string[], contractRows: RegistryRowDb[], formerRows: { customer_id: string; old_name: string }[] = []) {
     const orCalls: string[] = [];
     const mk = (data: unknown[]) => {
       const b: Record<string, unknown> = {};
@@ -202,7 +202,7 @@ describe("ค้นหา (2 ขั้น: หา id ลูกค้าจาก
       return b;
     };
     const client = {
-      from: (t: string) => ({ select: () => mk(t === "customers" ? custIds.map((id) => ({ id })) : contractRows) }),
+      from: (t: string) => ({ select: () => mk(t === "customers" ? custIds.map((id) => ({ id })) : t === "customer_name_history" ? formerRows : contractRows) }),
     } as unknown as SupabaseClient;
     return { client, orCalls };
   }
@@ -213,6 +213,16 @@ describe("ค้นหา (2 ขั้น: หา id ลูกค้าจาก
     expect(res.ok && res.data.rows).toHaveLength(1);
     expect(res.ok && res.data.searchTooBroad).toBe(false);
     expect(orCalls).toEqual(["contract_no.ilike.*สมชาย*,customer_id.in.(u1,u2)"]);
+  });
+
+  it("ค้นด้วยชื่อเดิม (customer_name_history): รวม id ลูกค้าที่เปลี่ยนชื่อ · แถวมีป้าย formerName เฉพาะที่เจอจากชื่อเดิมอย่างเดียว", async () => {
+    const { client, orCalls } = searchClient(["u1"], [raw(1, { customer_id: "u9" })], [
+      { customer_id: "u9", old_name: "ชื่อเก่า ก" },
+      { customer_id: "u1", old_name: "ชื่อเก่าของ u1" },
+    ]);
+    const res = await loadRegistryPage(client, ctx, defaultFilters(), "ชื่อเก่า", null);
+    expect(orCalls).toEqual(["contract_no.ilike.*ชื่อเก่า*,customer_id.in.(u1,u9)"]);
+    expect(res.ok && res.data.rows[0]?.formerName).toBe("ชื่อเก่า ก");
   });
 
   it("ลูกค้าที่ชื่อตรงเกิน MAX_SEARCH_CUSTOMERS = เตือน (ไม่ตัดเงียบ) และใช้เท่าที่เพดาน", async () => {

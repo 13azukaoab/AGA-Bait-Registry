@@ -25,6 +25,8 @@ export interface RenewalLink {
   contractNo: string;
   customerId: string;
   customerName: string;
+  /** เจอจากคำค้นที่ตรง "ชื่อเดิม" (ชื่อปัจจุบันไม่ตรง) → แสดงป้าย "เดิมชื่อ …" ในกล่องเลือกสัญญาเก่า (v0.14.8) */
+  formerName?: string;
   branchId: string;
   /**
    * วันที่ของสัญญาเก่า (M28) — ใช้ตรวจกฎช่องว่าง 2 เดือนฝั่งหน้าจอ · ไม่มี = ตรวจไม่ได้ (DB ตรวจซ้ำเสมอ: AG010)

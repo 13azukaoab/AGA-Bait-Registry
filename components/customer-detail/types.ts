@@ -40,9 +40,27 @@ export interface PhoneRow {
   sortOrder: number;
 }
 
+/** การเปลี่ยนชื่อลูกค้า 1 ครั้ง (customer_name_history · v0.14.8) */
+export interface NameChangeRow {
+  id: string;
+  oldName: string;
+  newName: string;
+  /** สัญญาที่ใช้แก้ชื่อ (null = แก้ทางอื่น) */
+  contractId: string | null;
+  /** เลขที่สัญญานั้น (หาจากสัญญาของลูกค้ารายนี้ · ไม่พบ = null) */
+  contractNo: string | null;
+  byName: string | null;
+  /** ISO timestamp */
+  at: string;
+}
+
 export interface ContractRow {
   id: string;
   no: string;
+  /** เวลาสร้างสัญญา (contracts.created_at ISO) — ใช้หา "ชื่อตอนเปิดสัญญา" */
+  createdAt?: string;
+  /** ชื่อลูกค้าตอนเปิดสัญญา ถ้าต่างจากชื่อปัจจุบัน (null/ไม่มี = ใช้ชื่อปัจจุบันมาตลอด) */
+  nameAtOpen?: string | null;
   startDate: string;
   /** end_date จากฐานข้อมูล (ว่างได้) */
   endDate: string | null;
@@ -185,6 +203,8 @@ export interface CustomerDetailData {
   timber: TimberMonth[];
   /** null = role นี้อ่านไม่ได้ (ไม่ใช่ host) */
   audit: AuditEntry[] | null;
+  /** ประวัติเปลี่ยนชื่อลูกค้า ใหม่→เก่า (host/admin/recorder · ว่าง = ไม่เคยเปลี่ยน/อ่านไม่ได้) */
+  nameChanges?: NameChangeRow[];
   today: string;
   currentMonth: string;
   /** เพดานชดเชย (เดือน) จากฐานข้อมูล missed_makeup_deadline_months() */

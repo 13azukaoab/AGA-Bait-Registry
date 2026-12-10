@@ -74,6 +74,11 @@ function CustomerName({ row, role }: { row: RegistryRow; role: UserRole }) {
       ) : (
         <b>{row.customerName}</b>
       )}
+      {row.formerName ? (
+        <small className="ml-1.5 rounded border border-border bg-surface-2 px-1.5 text-[11px] text-fg-muted" title="เจอจากชื่อเดิมของลูกค้ารายนี้ (เปลี่ยนชื่อภายหลัง)">
+          เดิมชื่อ {row.formerName}
+        </small>
+      ) : null}
       {role === "host" ? (
         <Link
           href={`/admin/history?c=${row.contractId}`}
