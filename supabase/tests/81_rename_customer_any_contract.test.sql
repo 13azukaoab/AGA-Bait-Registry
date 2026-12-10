@@ -5,7 +5,7 @@
 --   * recorder / viewer → 42501 · anon ไม่มีสิทธิ์เรียก
 -- ผู้ใช้/ลูกค้า/สัญญา ทั้งหมดเป็นข้อมูลสมมติ
 BEGIN;
-SELECT plan(14);
+SELECT plan(16);
 
 INSERT INTO auth.users (id, instance_id, aud, role, email)
 SELECT ('00000000-0000-0000-0000-0000000000' || s)::uuid, '00000000-0000-0000-0000-000000000000',
@@ -35,9 +35,13 @@ INSERT INTO contracts (id, customer_id, contract_no, start_date, term_months, va
   (pg_temp.sid('d1'), pg_temp.sid('c1'), 'ANY-NEW',      '2026-01-15', 12, 30000, 'new',   'active'),
   (pg_temp.sid('d2'), pg_temp.sid('c2'), 'ANY-RENEW-NL', '2026-01-15', 12, 30000, 'renew', 'active'),
   (pg_temp.sid('d3'), pg_temp.sid('c3'), 'ANY-CLOSED',   '2024-01-15', 12, 30000, 'new',   'closed');
+INSERT INTO contracts (id, customer_id, contract_no, start_date, term_months, value_total, sale_type, status, cancelled_at) VALUES
+  (pg_temp.sid('d4'), pg_temp.sid('c3'), 'ANY-CANCELLED', '2025-01-15', 12, 30000, 'new', 'cancelled', now());
 
 SELECT is(has_function_privilege('anon', 'public.rename_customer_for_contract(uuid, text, boolean)', 'EXECUTE'), false,
   'anon cannot call the new RPC');
+SELECT is(has_function_privilege('anon', 'public.rename_customer_for_renewal(uuid, text, boolean)', 'EXECUTE'), false,
+  'anon still cannot call the old RPC name');
 
 SET LOCAL ROLE authenticated;
 SELECT pg_temp.as_user('a2');
@@ -54,6 +58,8 @@ SELECT lives_ok($$SELECT public.rename_customer_for_renewal(pg_temp.sid('d1'), '
 SELECT is(pg_temp.cname('c1'), 'ลูกค้าใหม่ชื่อสาม สมมติ', 'old RPC name renamed through the new logic');
 SELECT throws_ok($$SELECT public.rename_customer_for_contract(pg_temp.sid('d3'), 'ปิดแล้วชื่อใหม่ สมมติ')$$,
   'AG007', NULL, 'admin cannot rename through a closed contract');
+SELECT throws_ok($$SELECT public.rename_customer_for_contract(pg_temp.sid('d4'), 'ยกเลิกแล้วชื่อใหม่ สมมติ')$$,
+  'AG007', NULL, 'admin cannot rename through a cancelled contract');
 SELECT throws_ok($$SELECT public.rename_customer_for_contract(pg_temp.sid('d1'), 'ลูกค้าต่อชื่อใหม่ สมมติ')$$,
   'CN002', NULL, 'name clash still needs confirmation');
 SELECT throws_ok($$SELECT public.rename_customer_for_contract(pg_temp.sid('d1'), '  ')$$,
