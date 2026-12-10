@@ -1,0 +1,677 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mockup · สลับ “ติดตามผล AG อย่างเดียว” ในฟอร์ม /service (แบบ ก) · AGA Bait Registry</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700&display=swap">
+<!--
+  Mockup แบบ ก — ให้ฟอร์ม /service สลับเป็น "ติดตามผล AG อย่างเดียว" ได้ ไม่ต้องย้ายไปหน้า /bait · 10 ธ.ค. 2026
+  อ้างอิงโค้ดบน main: components/service/ServiceForm.tsx · VisitHeader.tsx · AgSection.tsx · ServiceClient.tsx ·
+                     components/bait/BaitForm.tsx · BaitClient.tsx · app/(app)/bait/page.tsx · DECISIONS 2.38 (ง)
+
+  ปัญหา (แบบปัจจุบัน): /service ตั้ง visit_type = routine เสมอ · /bait = follow_up · ไม่มีช่องเลือกประเภทการเข้า (2.38 ง)
+    → กรอกหัวฟอร์ม (ทีม/วันที่/เวลา) ใน /service แล้วอ่านการ์ดงานระบบเหยื่อพบว่าเป็นแค่ติดตามผล AG = ต้องไป /bait หาลูกค้าใหม่ กรอกหัวฟอร์มซ้ำ
+
+  สรุป logic ของแบบใหม่ (ให้ทีมอ่านเร็ว):
+   * บนสุดของฟอร์ม: "การเข้าครั้งนี้" radiogroup 2 ทาง — บริการประจำเดือน (ค่าตั้งต้น · routine) / ติดตามผล AG อย่างเดียว (follow_up)
+   * เลือกติดตามผล AG → ซ่อน ตรวจภายใน · IG/IC ปกติทั้งหมด · พบปลวก · เปลี่ยนไม้ล่อ · งานซ่อม/ฝังเพิ่ม · เหลือกล่อง AG (แบบนอกรอบ)
+     หัวฟอร์ม (ทีม/วันที่/เวลา) คงค่าเดิม · บันทึกเหมือนหน้า /bait (follow_up) ข้อมูลเหมือนกัน 100%
+   * กันผิด: (1) มีข้อมูล IG/IC แล้วกดสลับ → dialog ยืนยัน (ค่าโฟกัสตั้งต้น = ยกเลิก · Esc = ยกเลิก)
+             (2) เดือนนี้ยังไม่มีบริการประจำเดือน (routineCountInMonth = 0) → แถบเตือนส้ม "เลือกผิด = ตกบริการ"
+             (3) ไม่มีกล่อง AG ค้าง → ปุ่มติดตามผล AG ปิด + เหตุผล + ลิงก์ (แนะนำ) · ตัวควบคุม mockup สลับดูอีกทางได้
+   * หน้า /bait ยังอยู่เหมือนเดิม
+   * แถบเส้นประ = ตัวควบคุมเฉพาะ mockup · ลิงก์ตรง #case=2&ver=compare (ver: current | new | compare · alt=open = ข้อ 3 แบบให้เลือกได้)
+   * ข้อมูลทั้งหมดสมมติ · ห้ามใส่ hex นอกบล็อก token
+-->
+<style>
+/* ===== token ชุดเดียวกับ app/globals.css (light / ตามเครื่อง dark / สั่ง dark) + token เสริมของ mockup ===== */
+:root{
+  --bg:#eef2f7; --surface:#ffffff; --surface-2:#f4f7fb; --surface-3:#e9eff6; --row-hover:#e2ebf5;
+  --fg:#17212e; --fg-muted:#5a6b7e; --fg-faint:#8a98a8;
+  --border:#d8e0ea; --border-strong:#c3cedb;
+  --accent:#1f5fa8; --accent-strong:#164a85; --accent-fg:#ffffff; --accent-soft:#e6f0fb; --edit-row-bg:#dfeafc;
+  --ok:#1a8a5c; --ok-soft:#e3f4ec; --warn:#b4740a; --warn-soft:#fbf0db; --danger:#c23b2e; --danger-soft:#fbe8e5;
+  --tier-s:#1f5fa8; --tier-m:#157a50; --tier-l:#a86c07; --tier-xl:#c2561f;
+  --tier-s-soft:#e6f0fb; --tier-m-soft:#e3f4ec; --tier-l-soft:#fbf0db; --tier-xl-soft:#fce6da;
+  --tier-s-ink:#1f5fa8; --tier-m-ink:#157a50; --tier-l-ink:#976106; --tier-xl-ink:#ab4c1b;
+  --on-tier:#ffffff;
+  --renew:#6d47b8; --renew-soft:#efe9fa;
+  --radius:10px; --shadow:0 1px 2px rgba(20,40,70,.06),0 1px 3px rgba(20,40,70,.05);
+  --ok-ink:#146c48; --warn-ink:#8a5a06; --shadow-pop:0 12px 40px rgba(20,40,70,.28);
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0e1621; --surface:#16202c; --surface-2:#1b2733; --surface-3:#222f3d; --row-hover:#263647;
+  --fg:#e7eef5; --fg-muted:#9fb0c1; --fg-faint:#718394;
+  --border:#2a3744; --border-strong:#36485a;
+  --accent:#4a90d9; --accent-strong:#5fa0e3; --accent-fg:#0b1420; --accent-soft:#16304a; --edit-row-bg:#1b3c61;
+  --ok:#3bb183; --ok-soft:#133227; --warn:#d99b3e; --warn-soft:#332713; --danger:#e26657; --danger-soft:#331a16;
+  --tier-s:#4a90d9; --tier-m:#3bb183; --tier-l:#d99b3e; --tier-xl:#e07a4e;
+  --tier-s-soft:#16304a; --tier-m-soft:#133227; --tier-l-soft:#332713; --tier-xl-soft:#3a2016;
+  --tier-s-ink:#5c9bdd; --tier-m-ink:#3bb183; --tier-l-ink:#d99b3e; --tier-xl-ink:#e07a4e;
+  --on-tier:#0b1420;
+  --renew:#a588e0; --renew-soft:#2a2240;
+  --shadow:0 1px 2px rgba(0,0,0,.3);
+  --ok-ink:#3bb183; --warn-ink:#d99b3e; --shadow-pop:0 12px 40px rgba(0,0,0,.6);
+  color-scheme:dark;
+}}
+:root[data-theme="dark"]{
+  --bg:#0e1621; --surface:#16202c; --surface-2:#1b2733; --surface-3:#222f3d; --row-hover:#263647;
+  --fg:#e7eef5; --fg-muted:#9fb0c1; --fg-faint:#718394;
+  --border:#2a3744; --border-strong:#36485a;
+  --accent:#4a90d9; --accent-strong:#5fa0e3; --accent-fg:#0b1420; --accent-soft:#16304a; --edit-row-bg:#1b3c61;
+  --ok:#3bb183; --ok-soft:#133227; --warn:#d99b3e; --warn-soft:#332713; --danger:#e26657; --danger-soft:#331a16;
+  --tier-s:#4a90d9; --tier-m:#3bb183; --tier-l:#d99b3e; --tier-xl:#e07a4e;
+  --tier-s-soft:#16304a; --tier-m-soft:#133227; --tier-l-soft:#332713; --tier-xl-soft:#3a2016;
+  --tier-s-ink:#5c9bdd; --tier-m-ink:#3bb183; --tier-l-ink:#d99b3e; --tier-xl-ink:#e07a4e;
+  --on-tier:#0b1420;
+  --renew:#a588e0; --renew-soft:#2a2240;
+  --shadow:0 1px 2px rgba(0,0,0,.3);
+  --ok-ink:#3bb183; --warn-ink:#d99b3e; --shadow-pop:0 12px 40px rgba(0,0,0,.6);
+  color-scheme:dark;
+}
+/* ===== /token — ห้ามมี hex ต่ำกว่านี้ ===== */
+
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:"Noto Sans Thai","Segoe UI",system-ui,sans-serif;font-size:14px;line-height:1.55;-webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums;overflow-x:hidden}
+h1,h2,h3,h4,p{margin:0}
+button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.num{font-variant-numeric:tabular-nums}
+.muted{color:var(--fg-muted)}
+small{font-size:max(12px,.85em)}
+.ixs{width:1em;height:1em;vertical-align:-.14em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+[hidden]{display:none !important}
+
+.topbar{display:flex;align-items:center;gap:10px;padding:10px 20px;background:var(--surface);border-bottom:1px solid var(--border)}
+.logo{display:flex;align-items:center;gap:8px;font-weight:700;font-size:14px}
+.logo .mark{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:8px;background:var(--accent);color:var(--accent-fg);font-size:11px;font-weight:700}
+.logo small{display:block;font-weight:500;color:var(--fg-muted);font-size:11.5px;line-height:1.2}
+.page{max-width:1080px;margin:0 auto;padding:16px 20px 90px}
+body.wide .page{max-width:1440px}
+.pagehead{margin-bottom:12px}
+.pagehead h1{font-size:20px;font-weight:700;line-height:1.3}
+.pagehead p{font-size:13px;color:var(--fg-muted)}
+
+/* แถบควบคุม mockup */
+.mockbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:0 0 14px;padding:10px 12px;border:1.5px dashed var(--warn);border-radius:var(--radius);background:var(--warn-soft)}
+.mockbar .tag{font-size:12px;font-weight:700;color:var(--warn-ink)}
+.mockbar .grp{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.mockbar .lbl{font-size:12px;color:var(--warn-ink);font-weight:600}
+.seg{display:inline-flex;flex-wrap:wrap;border:1px solid var(--border-strong);border-radius:9px;overflow:hidden;max-width:100%;background:var(--surface)}
+.seg button{border:0;background:transparent;color:var(--fg-muted);padding:6px 12px;min-height:34px;font-size:13px;cursor:pointer}
+.seg button+button{border-left:1px solid var(--border-strong)}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-fg);font-weight:600}
+
+/* ปุ่ม / ชิป */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--border-strong);background:var(--surface);color:var(--fg);border-radius:8px;padding:6px 12px;min-height:36px;font-size:13px;cursor:pointer;white-space:nowrap}
+.btn:hover{background:var(--surface-2)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-fg);font-weight:600}
+.btn.primary:hover{background:var(--accent-strong)}
+.btn.save{background:var(--ok);border-color:var(--ok);color:var(--accent-fg);font-weight:700;min-height:40px}
+.btn.dangerfill{background:var(--danger);border-color:var(--danger);color:var(--accent-fg);font-weight:600}
+.btn.add{border-color:var(--ok);color:var(--ok);font-weight:600}
+.btn.danger{border-color:transparent;background:transparent;color:var(--danger);font-size:12px;min-height:30px;padding:4px 10px}
+.btn.link{border:0;background:none;color:var(--accent-strong);text-decoration:underline;padding:0;min-height:0;font-size:12.5px;white-space:normal;text-align:left}
+.chip{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;border-radius:999px;padding:2px 10px;font-size:11.5px}
+.chip.ok{background:var(--ok-soft);color:var(--ok)} .chip.pend{background:var(--warn-soft);color:var(--warn)}
+.chip.na{background:var(--surface-3);color:var(--fg-muted)} .chip.info{background:var(--accent-soft);color:var(--accent-strong)}
+.chip.sel{box-shadow:inset 0 0 0 2px currentColor;font-weight:600}
+.tag{display:inline-block;border-radius:4px;background:var(--surface-3);padding:0 6px;font-size:11px;font-weight:600;color:var(--fg-muted)}
+.tier{display:inline-block;padding:2px 8px;border-radius:6px;font-size:.8rem;font-weight:600;line-height:1.4}
+.tier.m1{background:var(--tier-m-soft);color:var(--tier-m-ink)}
+
+/* ฟอร์ม */
+.form{border:1px solid var(--border);background:var(--surface);border-radius:12px;display:flex;flex-direction:column;min-width:0}
+.form-h{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;padding:12px 16px;border-bottom:1px solid var(--border)}
+.form-h b.cust{font-size:16px}
+.form-b{display:flex;flex-direction:column;gap:12px;padding:12px 16px}
+.section{border:1px solid var(--border);background:var(--surface);border-radius:12px;padding:12px 14px}
+.stitle{font-size:14px;font-weight:600}
+.hint{margin-top:6px;font-size:11.5px;color:var(--fg-muted)}
+.hgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.fld{display:flex;flex-direction:column;gap:4px;min-width:0}
+.fld > label,.fld > .lab{font-size:11px;color:var(--fg-muted)}
+.fld .sub{font-size:11px;color:var(--fg-muted)}
+.inp{width:100%;min-width:0;border:1px solid var(--border-strong);background:var(--surface);color:var(--fg);border-radius:8px;padding:6px 10px;font-size:13px;min-height:34px}
+.inp::placeholder{color:var(--fg-faint)}
+.inp.ro{background:var(--surface-2)}
+.wt{grid-column:span 2}
+.check{display:flex;align-items:center;gap:10px;border:1px solid var(--border);background:var(--surface-2);border-radius:9px;padding:8px 12px;font-size:13px;cursor:pointer;min-height:44px}
+.check input{width:20px;height:20px}
+.allok{display:flex;align-items:center;gap:12px;width:100%;border:2px solid var(--border-strong);background:var(--surface);border-radius:12px;padding:12px 16px;text-align:left;cursor:pointer}
+.allok[aria-pressed="true"]{border-color:var(--ok);background:var(--ok-soft)}
+.allok .box{display:grid;place-items:center;width:24px;height:24px;border-radius:6px;border:2px solid var(--border-strong);color:transparent;font-weight:700;flex:none}
+.allok[aria-pressed="true"] .box{border-color:var(--ok);background:var(--ok);color:var(--accent-fg)}
+.allok b{display:block;font-size:15px}
+.frow{border:1px solid var(--border);background:var(--surface-2);border-radius:9px;padding:8px 10px;display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px;font-size:13px}
+.agrow{border:1px solid var(--border);background:var(--surface-2);border-radius:9px;padding:10px;margin-top:10px}
+.agrow .top{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.agrow .flds{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:10px}
+.savebar{display:flex;flex-direction:column;gap:8px;padding:12px 16px;border-top:1px solid var(--border);background:var(--surface);border-radius:0 0 12px 12px}
+.savebar .row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+
+/* ===== "การเข้าครั้งนี้" — ส่วนใหม่ของแบบ ก ===== */
+.vtype{border:1.5px solid var(--accent);background:var(--accent-soft);border-radius:12px;padding:10px 12px}
+.vtype .vt-head{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
+.vtype .vt-head b{font-size:14px}
+.vt-group{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}
+.vt-opt{display:flex;align-items:flex-start;gap:10px;text-align:left;border:1.5px solid var(--border-strong);background:var(--surface);color:var(--fg);border-radius:10px;padding:10px 12px;min-height:56px;cursor:pointer}
+.vt-opt .dot{flex:none;width:20px;height:20px;border-radius:999px;border:2px solid var(--border-strong);margin-top:2px;display:grid;place-items:center}
+.vt-opt .dot::after{content:"";width:10px;height:10px;border-radius:999px;background:transparent}
+.vt-opt b{display:block;font-size:14px}
+.vt-opt small{display:block;color:var(--fg-muted);font-size:12px;line-height:1.4}
+.vt-opt[aria-checked="true"]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.vt-opt[aria-checked="true"] .dot{border-color:var(--accent)}
+.vt-opt[aria-checked="true"] .dot::after{background:var(--accent)}
+.vt-opt[aria-disabled="true"]{cursor:not-allowed;background:var(--surface-2);color:var(--fg-muted);border-style:dashed}
+.vt-opt[aria-disabled="true"] b{color:var(--fg-muted)}
+.vt-why{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:baseline;margin-top:8px;font-size:12.5px;color:var(--fg-muted)}
+.vt-note{margin-top:8px;font-size:12px;color:var(--fg-muted)}
+.warnbar{display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px 10px;border:1.5px solid var(--warn);background:var(--warn-soft);color:var(--warn-ink);border-radius:10px;padding:10px 12px;font-size:13px}
+.warnbar .ixs{font-size:18px;margin-top:1px}
+.warnbar .txt{flex:1 1 240px;min-width:0}
+.infobar{display:flex;align-items:flex-start;gap:8px;border-radius:9px;background:var(--surface-3);color:var(--fg-muted);padding:8px 10px;font-size:12.5px}
+.infobar b{color:var(--fg)}
+
+/* dialog ยืนยัน */
+dialog{border:1px solid var(--border);border-radius:12px;background:var(--surface);color:var(--fg);padding:0;max-width:min(440px,calc(100vw - 24px));box-shadow:var(--shadow-pop)}
+dialog::backdrop{background:rgba(10,20,35,.45)}
+.dlg{padding:16px}
+.dlg h2{font-size:16px;display:flex;align-items:center;gap:8px}
+.dlg p{font-size:13.5px;margin-top:8px}
+.dlg ul{font-size:13px;margin:6px 0 0;padding-left:20px}
+.dlg .acts{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin-top:14px}
+
+/* แบบปัจจุบัน — ขั้นตอน (ลำดับจริง จึงใส่เลข) */
+.flow{display:flex;flex-direction:column;gap:10px}
+.step{border:1px solid var(--border);background:var(--surface);border-radius:12px;overflow:hidden}
+.step-h{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:8px 12px;background:var(--surface-2);border-bottom:1px solid var(--border)}
+.step-n{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:999px;background:var(--fg-muted);color:var(--surface);font-size:12px;font-weight:700;flex:none}
+.step-h b{font-size:13.5px}
+.step-h .route{font-size:11.5px;color:var(--fg-muted)}
+.step-b{padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+.lost{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:700;color:var(--danger)}
+.redo{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;color:var(--warn-ink);background:var(--warn-soft);border:1px solid var(--warn);border-radius:999px;padding:0 7px}
+.inp.again{border-color:var(--warn);border-style:dashed}
+.costs{border-left:3px solid var(--danger);padding:6px 10px;background:var(--danger-soft);border-radius:0 8px 8px 0;font-size:12.5px}
+.costs ul{margin:4px 0 0;padding-left:18px}
+.arrow{display:flex;align-items:center;gap:6px;color:var(--fg-muted);font-size:12px;padding-left:12px}
+
+/* เทียบ */
+.cmp{display:block}
+.cmp.both{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
+.colhead{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:0 0 8px;padding:8px 12px;border-radius:var(--radius);border:1px solid var(--border);background:var(--surface)}
+.colhead b{font-size:14px} .colhead .muted{font-size:12px}
+.colhead.cur{border-left:4px solid var(--fg-faint)} .colhead.new{border-left:4px solid var(--accent)}
+.verdict{border-radius:var(--radius);padding:10px 12px;margin-bottom:12px;border:1px solid var(--border)}
+.verdict .vh{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;font-weight:700;font-size:14px}
+.verdict .vh .ixs{font-size:18px;stroke-width:2.4}
+.verdict .vh .case{flex-basis:100%;font-weight:400;font-size:12px;color:var(--fg-muted)}
+.verdict ul{margin:6px 0 0;padding-left:20px;font-size:12.5px}
+.verdict p{font-size:12.5px;margin-top:4px}
+.v-ok{background:var(--ok-soft);border-color:var(--ok)} .v-ok .vh{color:var(--ok-ink)}
+.v-warn{background:var(--warn-soft);border-color:var(--warn)} .v-warn .vh{color:var(--warn-ink)}
+.v-no{background:var(--danger-soft);border-color:var(--danger)} .v-no .vh{color:var(--danger)}
+.badge{display:inline-flex;align-items:center;gap:5px;white-space:nowrap;font-weight:700;font-size:12px;border-radius:999px;padding:2px 9px;border:1px solid}
+.badge .ixs{stroke-width:2.6}
+.badge.ok{color:var(--ok-ink);background:var(--ok-soft);border-color:var(--ok)}
+.badge.warn{color:var(--warn-ink);background:var(--warn-soft);border-color:var(--warn)}
+.badge.no{color:var(--danger);background:var(--danger-soft);border-color:var(--danger)}
+
+/* ตารางสรุป */
+.difftable{width:100%;border-collapse:collapse;font-size:13px}
+.difftable th,.difftable td{border-top:1px solid var(--border);padding:8px 10px;text-align:left;vertical-align:top}
+.difftable thead th{background:var(--surface-2);font-size:12px;color:var(--fg-muted);font-weight:600;border-top:0}
+.difftable td .small{display:block;font-size:12px;color:var(--fg-muted);margin-top:3px}
+.difftable tr.clicks td{background:var(--surface-2)}
+.sumgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;margin-top:12px}
+.sumbox{border:1px solid var(--border);border-radius:9px;background:var(--surface-2);padding:10px 12px}
+.sumbox h4{font-size:13px;margin-bottom:4px}
+.sumbox ul{margin:0;padding-left:18px;font-size:12.5px}
+.sumbox.risk{border-color:var(--warn)}
+
+@media (max-width:1023px){ .cmp.both{grid-template-columns:minmax(0,1fr)} }
+@media (max-width:767px){
+  .page{padding:12px 12px 80px} .topbar{padding:8px 12px}
+  input:not([type=checkbox]),select{font-size:16px !important}
+  .btn,.seg button,select,.inp{min-height:44px}
+  .mockbar .seg{width:100%} .mockbar .seg button{flex:1 1 auto}
+  .hgrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .agrow .flds{grid-template-columns:minmax(0,1fr)}
+  .vt-group{grid-template-columns:minmax(0,1fr)}
+  .form-h,.form-b,.savebar{padding-left:12px;padding-right:12px}
+  .difftable thead{display:none}
+  .difftable tr{display:block;border-top:1px solid var(--border);padding:6px 0}
+  .difftable td{display:block;border:0;padding:4px 2px}
+  .difftable td[data-h]::before{content:attr(data-h);display:block;font-size:11px;color:var(--fg-muted);font-weight:600}
+}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto !important}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 3l10 18H2z"/><path d="M12 10v5"/><path d="M12 18v.5"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 9l6 6M15 9l-6 6"/></symbol>
+  <symbol id="i-ok" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><path d="M12 7.5v.5"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 5v14"/><path d="M6 13l6 6 6-6"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+</svg>
+
+<header class="topbar"><div class="logo"><span class="mark" aria-hidden="true">AGA</span><span>Advance Group Asia<small>ทะเบียนบริการ Bait</small></span></div></header>
+
+<main class="page">
+  <div class="pagehead">
+    <h1>ลงข้อมูลทำบริการประจำเดือน</h1>
+    <p>Mockup แบบ ก — เลือก “ติดตามผล AG อย่างเดียว” ได้ในฟอร์มนี้ ไม่ต้องย้ายไปหน้ากล่อง AG นอกรอบ · ข้อมูลสมมติทั้งหมด</p>
+  </div>
+
+  <div class="mockbar" role="group" aria-label="ตัวควบคุมเฉพาะ mockup">
+    <span class="tag">ตัวควบคุม mockup</span>
+    <div class="grp"><span class="lbl" id="lblCase">เคส</span>
+      <div class="seg" id="caseSeg" role="group" aria-labelledby="lblCase">
+        <button type="button" data-case="1" aria-pressed="true">1 บริการปกติ</button>
+        <button type="button" data-case="2" aria-pressed="false">2 ติดตามผล AG</button>
+        <button type="button" data-case="3" aria-pressed="false">3 กรอก IG/IC ไปแล้ว</button>
+        <button type="button" data-case="4" aria-pressed="false">4 เดือนนี้ยังไม่มีบริการ</button>
+        <button type="button" data-case="5" aria-pressed="false">5 ไม่มีกล่อง AG ค้าง</button>
+      </div>
+    </div>
+    <div class="grp"><span class="lbl" id="lblVer">แบบ</span>
+      <div class="seg" id="verSeg" role="group" aria-labelledby="lblVer">
+        <button type="button" data-ver="current" aria-pressed="false">ปัจจุบัน</button>
+        <button type="button" data-ver="new" aria-pressed="true">ใหม่</button>
+        <button type="button" data-ver="compare" aria-pressed="false">เทียบข้างกัน</button>
+      </div>
+    </div>
+    <div class="grp"><span class="lbl" id="lblAlt">เคส 5: ไม่มีกล่องค้าง</span>
+      <div class="seg" id="altSeg" role="group" aria-labelledby="lblAlt">
+        <button type="button" data-alt="lock" aria-pressed="true">ปิดปุ่ม (แนะนำ)</button>
+        <button type="button" data-alt="open" aria-pressed="false">ให้เลือกได้</button>
+      </div>
+    </div>
+    <div class="grp"><span class="lbl" id="lblTheme">ธีม</span>
+      <div class="seg" id="themeSeg" role="group" aria-labelledby="lblTheme">
+        <button type="button" data-theme-set="auto" aria-pressed="true">ตามเครื่อง</button>
+        <button type="button" data-theme-set="light" aria-pressed="false">สว่าง</button>
+        <button type="button" data-theme-set="dark" aria-pressed="false">มืด</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="cmp" id="cmp">
+    <!-- ===== แบบปัจจุบัน ===== -->
+    <div class="col" id="colCur" aria-label="แบบปัจจุบัน">
+      <div class="colhead cur"><b>แบบปัจจุบัน</b><span class="muted">/service = บริการประจำเดือนเสมอ · ติดตามผล AG ต้องไปหน้า “กล่อง AG นอกรอบประจำเดือน” (จำลอง ไม่ต่อระบบ)</span></div>
+      <div id="curVerdict"></div>
+      <div class="flow" id="curFlow"></div>
+    </div>
+
+    <!-- ===== แบบใหม่ ===== -->
+    <div class="col" id="colNew" aria-label="แบบใหม่">
+      <div class="colhead new"><b>แบบใหม่ (แบบ ก)</b><span class="muted">เลือก “การเข้าครั้งนี้” บนสุดของฟอร์ม</span></div>
+      <div id="newVerdict"></div>
+      <div class="form" id="newForm"></div>
+    </div>
+  </div>
+
+  <!-- ===== ตารางสรุป ===== -->
+  <section class="section" aria-labelledby="diffTitle" style="margin-top:14px">
+    <h3 class="stitle" id="diffTitle">สรุปความต่าง: แบบปัจจุบัน เทียบ แบบ ก</h3>
+    <div style="overflow-x:auto;margin-top:8px"><table class="difftable" id="diffTable">
+      <thead><tr><th scope="col">เคส</th><th scope="col">แบบปัจจุบัน</th><th scope="col">แบบใหม่ (แบบ ก)</th><th scope="col">ต่างจากเดิมแค่ไหน</th></tr></thead>
+      <tbody></tbody></table></div>
+    <div class="sumgrid">
+      <div class="sumbox"><h4>ของใหม่</h4><ul>
+        <li>ตัวเลือก “การเข้าครั้งนี้” 2 ทาง บนสุดของฟอร์ม (ค่าตั้งต้น = บริการประจำเดือน)</li>
+        <li>กล่องยืนยันเมื่อสลับแล้วมีข้อมูล IG/IC</li>
+        <li>แถบเตือนส้มเมื่อเดือนนี้ยังไม่มีบริการประจำเดือน</li>
+        <li>ปุ่มติดตามผล AG ปิดพร้อมเหตุผล เมื่อไม่มีกล่องค้าง</li>
+      </ul></div>
+      <div class="sumbox"><h4>สิ่งที่หัวหน้างานต้องเรียนใหม่</h4><ul>
+        <li>อ่านการ์ดงานแล้วเป็นงานกล่องอย่างเดียว → แตะ “ติดตามผล AG อย่างเดียว” (ไม่ต้องย้ายหน้า)</li>
+        <li>โหมดนี้ไม่มี “ไม่ได้ตรวจจุดนี้” (เหมือนหน้า /bait) — จุดที่ไม่กรอกถือว่าไม่ได้ตรวจ</li>
+        <li>บันทึกแล้วรายนี้ยังอยู่ในแท็บ “ยังไม่กรอก” (เพราะยังไม่มีบริการประจำเดือน) — เหมือนตอนบันทึกที่ /bait</li>
+      </ul></div>
+      <div class="sumbox"><h4>ของเดิมที่ไม่เปลี่ยน</h4><ul>
+        <li>บริการประจำเดือน: ทุกช่อง/ทุกส่วนเหมือนเดิม (ค่าตั้งต้นเดิม ไม่ต้องแตะตัวเลือกใหม่)</li>
+        <li>หน้า “กล่อง AG นอกรอบประจำเดือน” (/bait) ยังอยู่และใช้ได้เหมือนเดิม</li>
+        <li>ข้อมูลที่บันทึกเหมือน /bait 100% (visit_type = follow_up · RPC เดิม · การนับ F เดิม)</li>
+        <li>ไม่ต้องแก้ schema · ไม่มีช่องข้อมูลใหม่</li>
+      </ul></div>
+      <div class="sumbox risk"><h4>ความเสี่ยง / ข้อควรระวัง</h4><ul>
+        <li><b>เลือกผิด = ตกบริการ</b>: งานที่ควรเป็นบริการประจำเดือนถูกบันทึกเป็นติดตามผล → เดือนนั้นไม่มีบริการ (กันด้วยแถบเตือนส้ม เคส 4)</li>
+        <li>ข้อมูล IG/IC ที่กรอกแล้วหายเมื่อสลับ (กันด้วยกล่องยืนยัน · ปุ่มตั้งต้น = ยกเลิก)</li>
+        <li>ตอนแก้การเข้าเดิม ประเภทการเข้าควรล็อก (สมมติ: สลับได้เฉพาะการเข้าใหม่ที่ยังไม่บันทึก)</li>
+        <li>มี 2 ที่ทำงานเดียวกัน (/service โหมด AG และ /bait) — คู่มือต้องบอกว่าใช้ที่ไหนก็ได้ ผลเท่ากัน</li>
+      </ul></div>
+    </div>
+  </section>
+</main>
+
+<dialog id="dlgSwitch" aria-labelledby="dlgTitle" aria-describedby="dlgDesc">
+  <form method="dialog" class="dlg">
+    <h2 id="dlgTitle"><svg class="ixs" aria-hidden="true" style="color:var(--warn)"><use href="#i-warn"/></svg>สลับเป็นติดตามผล AG อย่างเดียว?</h2>
+    <p id="dlgDesc"><b>ข้อมูล IG/IC ที่กรอกจะไม่ถูกบันทึก</b> — ระบบจะล้างรายการเหล่านี้ออกจากฟอร์ม:</p>
+    <ul id="dlgList"></ul>
+    <p class="muted" style="font-size:12.5px">ทีม วันที่ และเวลาที่กรอกไว้ยังอยู่ · ข้อมูลกล่อง AG ยังอยู่</p>
+    <div class="acts">
+      <button class="btn" value="cancel" id="dlgCancel" autofocus>ยกเลิก</button>
+      <button class="btn dangerfill" value="ok" id="dlgOk">สลับ ทิ้งข้อมูล IG/IC</button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+/* ===== ไอคอน / helper ===== */
+const ico = (id) => `<svg class="ixs" aria-hidden="true"><use href="#${id}"/></svg>`;
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+/* ===== เคส (ข้อมูลสมมติ) =====
+   routineDone = จำนวนบริการประจำเดือนที่บันทึกแล้วในเดือนนี้ (routineCountInMonth) · agPending = กล่อง AG ค้างติดตาม */
+const BASE = { team: "ทีมบริการ A (สมมติ)", date: "10/12/2569", tin: "09:30", tout: "10:15" };
+const CASES = {
+  "1": { mode: "routine", routineDone: 0, agPending: 1, normal: true, findings: [], inspect: false },
+  "2": { mode: "ag", routineDone: 1, agPending: 2, normal: false, findings: [], inspect: false },
+  "3": { mode: "routine", routineDone: 1, agPending: 1, normal: false, findings: ["IG จุด 12 · ปลวกใต้ดิน · เหยื่อ 100 ก.", "IC จุด 18 · ปลวกสวน · เคมีผง 2 จุด"], inspect: true },
+  "4": { mode: "ag", routineDone: 0, agPending: 1, normal: false, findings: [], inspect: false },
+  "5": { mode: "routine", routineDone: 0, agPending: 0, normal: true, findings: [], inspect: false },
+};
+let caseNow = "1";
+let st = null;          // สถานะฟอร์มแบบใหม่
+let alt = "lock";       // เคส 5: lock = ปิดปุ่ม (แนะนำ) · open = ให้เลือกได้
+const load = (c) => { st = JSON.parse(JSON.stringify(Object.assign({}, CASES[c], BASE))); st.agNew = 0; };
+load("1");
+
+const hasIgIc = () => st.normal || st.findings.length > 0 || st.inspect;
+const agLocked = () => st.agPending === 0 && st.agNew === 0 && alt === "lock";
+
+/* ===== แบบใหม่: วาดฟอร์ม ===== */
+function headerHtml(dateLabel) {
+  return `<div class="hgrid">
+    <div class="fld"><label for="n-team">ทีมที่เข้า</label><select class="inp" id="n-team"><option>${esc(st.team)}</option><option>ทีมบริการ B (สมมติ)</option></select><span class="sub">เติมจากครั้งก่อน</span></div>
+    <div class="fld"><label for="n-date">${dateLabel}</label><input class="inp num" id="n-date" data-k="date" value="${esc(st.date)}"></div>
+    <div class="fld"><label for="n-tin">เวลาเข้า (24 ชม.)</label><input class="inp num" id="n-tin" data-k="tin" inputmode="numeric" placeholder="เช่น 09:30" value="${esc(st.tin)}"></div>
+    <div class="fld"><label for="n-tout">เวลาออก (24 ชม.)</label><input class="inp num" id="n-tout" data-k="tout" inputmode="numeric" placeholder="เช่น 14:45" value="${esc(st.tout)}"></div>
+    <div class="fld wt"><span class="lab">เวลาทำงานจริง (คำนวณเอง)${st.mode === "ag" ? " · ประเภทการเข้า: ติดตามผล" : ""}</span><div class="inp ro num"><b>${workTime()}</b></div></div>
+  </div>`;
+}
+function workTime() {
+  const m = (t) => { const x = /^(\d{1,2}):(\d{2})$/.exec(t); return x ? Number(x[1]) * 60 + Number(x[2]) : null; };
+  const a = m(st.tin), b = m(st.tout);
+  if (a === null || b === null) return "กรอกเวลาเข้า–ออก";
+  if (b <= a) return "เวลาออกต้องหลังเวลาเข้า";
+  const d = b - a; return `${Math.floor(d / 60)} ชม. ${d % 60} นาที`;
+}
+function vtypeHtml() {
+  const locked = agLocked();
+  const opt = (val, title, sub, extra = "") => `<button type="button" role="radio" class="vt-opt" data-vt="${val}" aria-checked="${st.mode === val}"
+      tabindex="${st.mode === val ? 0 : -1}" ${extra}><span class="dot" aria-hidden="true"></span><span><b>${title}</b><small>${sub}</small></span></button>`;
+  return `<div class="vtype">
+    <div class="vt-head"><b id="vtLabel">การเข้าครั้งนี้</b><span class="muted" style="font-size:12px">อ่านการ์ดงานระบบเหยื่อแล้วเลือกได้ตลอด · ทีม/วันที่/เวลาที่กรอกไม่หาย</span></div>
+    <div class="vt-group" role="radiogroup" aria-labelledby="vtLabel" id="vtGroup">
+      ${opt("routine", "บริการประจำเดือน", "IG/IC + กล่อง AG · นับเป็นบริการของเดือน")}
+      ${opt("ag", `${locked ? ico("i-lock") + " " : ""}ติดตามผล AG อย่างเดียว`, locked ? "ไม่มีกล่อง AG ค้างติดตาม — เลือกไม่ได้" : "เฉพาะกล่อง AG · ไม่นับเป็นบริการของเดือน",
+        locked ? 'aria-disabled="true" aria-describedby="vtWhy"' : "")}
+    </div>
+    ${locked ? `<div class="vt-why" id="vtWhy">${ico("i-info")}<span>สัญญานี้<b>ไม่มีกล่อง AG ค้างติดตาม</b> จึงไม่มีอะไรให้ติดตามผล ·
+        <button type="button" class="btn link" data-act="go-ag-section">ติดกล่อง AG ใหม่ในบริการประจำเดือน</button>
+        · ติดกล่องนอกรอบ (ไม่ใช่วันบริการ) ใช้หน้า “กล่อง AG นอกรอบประจำเดือน” เหมือนเดิม</span></div>` : ""}
+    ${st.mode === "ag" ? `<p class="vt-note">บันทึกแบบเดียวกับหน้า “กล่อง AG นอกรอบประจำเดือน” (ประเภท ติดตามผล) — ข้อมูลเหมือนกัน 100% · หน้านั้นยังใช้ได้เหมือนเดิม</p>` : ""}
+  </div>`;
+}
+function igicHtml() {
+  return `<label class="check"><input type="checkbox" id="n-insp" ${st.inspect ? "checked" : ""}><span><b>ตรวจภายใน</b> <span class="muted">· ติ๊กเมื่อการเข้าครั้งนี้มีการตรวจภายในอาคาร</span></span></label>
+    <button type="button" class="allok" id="n-allok" aria-pressed="${st.normal}"><span class="box" aria-hidden="true">✓</span>
+      <span style="flex:1"><b>IG / IC ปกติทั้งหมด</b><small class="muted">ไม่พบปลวก ไม่เปลี่ยนไม้ ไม่มีงานซ่อม · ไม่รวมกล่อง AG</small></span>
+      <span class="muted" style="font-size:12.5px">${st.normal ? "กดแล้ว ✓" : "ยังไม่ได้กด"}</span></button>
+    <section class="section" aria-label="พบปลวก" ${!st.findings.length && st.normal ? "hidden" : ""}>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center"><h3 class="stitle">พบปลวก</h3><span class="chip ok">ที่เหลือปกติ</span><span class="chip na">${st.findings.length} จุด</span></div>
+      ${st.findings.map((f, i) => `<div class="frow"><span>${esc(f)}</span><button type="button" class="btn danger" data-delf="${i}" style="margin-left:auto">ลบ</button></div>`).join("")}
+      <div style="margin-top:8px"><button type="button" class="btn add" id="n-addf">+ เพิ่มจุดที่พบปลวก</button></div>
+    </section>
+    <section class="section" aria-label="เปลี่ยนไม้ล่อ และงานซ่อม" ${st.normal ? "hidden" : ""}>
+      <h3 class="stitle">เปลี่ยนไม้ล่อ · งานซ่อม และ ฝังเพิ่มสถานี</h3><p class="hint">(ย่อไว้ใน mockup — เหมือนของเดิม)</p>
+    </section>`;
+}
+function agHtml() {
+  const off = st.mode === "ag";
+  const pts = [];
+  for (let i = 0; i < st.agPending; i++) pts.push({ no: i + 1, label: ["ห้องนั่งเล่น", "หลังบ้าน", "ครัว"][i] || "จุด", f: 3 + i });
+  return `<section class="section" id="n-ag" tabindex="-1" aria-label="กล่องเหยื่อ AG">
+    <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center"><h3 class="stitle">กล่องเหยื่อ AG</h3>
+      ${st.agPending ? `<span class="chip pend">ค้างติดตาม ${st.agPending} จุด</span>` : `<span class="chip na">ยังไม่มีกล่องค้างติดตาม</span>`}
+      <button type="button" class="btn add" id="n-addag" style="margin-left:auto">+ ติดกล่องใหม่ (S)</button></div>
+    <p class="hint">เลขรอบ F ระบบนับให้เอง${off ? " · โหมดติดตามผล: จุดที่ไม่ได้กรอกถือว่าไม่ได้ตรวจ (เหมือนหน้า /bait)" : ""}</p>
+    ${pts.map((p) => `<div class="agrow"><div class="top"><span class="tag">AG</span><b>จุดที่ ${p.no}</b><span class="muted" style="font-size:12px">${p.label}</span>
+        <span class="chip info">ติดตามผล</span><span class="muted num" style="font-size:12px">ติดตามผล F${p.f} <span class="tag">อัตโนมัติ</span></span>
+        ${off ? "" : `<label style="margin-left:auto;font-size:12.5px;display:flex;gap:6px;align-items:center"><input type="checkbox"> ไม่ได้ตรวจจุดนี้</label>`}</div>
+      <div class="flds">
+        <div class="fld"><label for="ag${p.no}b">ปริมาณเหยื่อที่ใช้</label><select class="inp" id="ag${p.no}b"><option>— เลือก —</option><option>100 ก.</option></select></div>
+        <div class="fld"><label for="ag${p.no}e">การกินเหยื่อ (ไม่บังคับ)</label><select class="inp" id="ag${p.no}e"><option>— เลือก —</option><option>50%</option></select></div>
+        <div class="fld"><label for="ag${p.no}c">สัดส่วนปลวกที่พบ</label><select class="inp" id="ag${p.no}c"><option>— เลือก —</option><option>งาน&gt;ทหาร</option></select></div>
+        <div class="fld"><label for="ag${p.no}s">สถานะจุดนี้</label><select class="inp" id="ag${p.no}s"><option>ติดตามผล</option><option>รอถอด (ปลวกตาย)</option></select></div>
+      </div></div>`).join("")}
+    ${st.agNew ? Array.from({ length: st.agNew }, (_, i) => `<div class="agrow" style="border-color:var(--accent);background:var(--accent-soft)"><div class="top"><span class="tag">AG</span><b>ติดกล่องใหม่ (S) จุดที่ ${st.agPending + i + 1}</b>
+        <span class="muted" style="font-size:12px">ติดตั้งใหม่ (S) — ไม่นับเป็นรอบตรวจ ครั้งถัดไปเป็น F1</span></div></div>`).join("") : ""}
+    ${!st.agPending && !st.agNew ? `<p class="muted" style="font-size:12.5px;margin-top:8px">ยังไม่มีจุดกล่อง — กด “+ ติดกล่องใหม่ (S)” เพื่อเพิ่มจุดแรก</p>` : ""}
+  </section>`;
+}
+function renderNew() {
+  const ag = st.mode === "ag";
+  const warn = ag && st.routineDone === 0;
+  document.getElementById("newForm").innerHTML = `
+    <div class="form-h">
+      <span class="muted num" style="font-size:12px">รายที่ 3 จาก 18</span>
+      ${st.routineDone ? `<span class="chip ok">กรอกแล้ว · บันทึกซ้ำเพื่อแก้ไข</span>` : ""}
+      <b class="cust">ลูกค้าสมมติ บ้านตัวอย่าง</b><span class="tier m1">M1</span><span class="chip na">สัญญา DEMO-0001</span>
+      <span class="chip na"><span class="tag">IG</span> 16</span><span class="chip na"><span class="tag">IC</span> 8</span>
+      <span class="chip ${st.agPending ? "pend" : "na"}"><span class="tag">AG</span> ${st.agPending}${st.agPending ? " ค้างติดตาม" : ""}</span>
+    </div>
+    <div class="form-b">
+      ${st.routineDone ? `<div class="section" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 12px"><span class="muted" style="font-size:12.5px">การเข้าในเดือนนี้:</span>
+        <span class="chip info">ครั้งที่ 1 · 03/12/2569</span><span class="chip na sel">+ การเข้าใหม่</span></div>` : ""}
+      ${vtypeHtml()}
+      ${warn ? `<div class="warnbar" role="alert">${ico("i-warn")}<div class="txt"><b>เดือนนี้ยังไม่มีบริการประจำเดือน</b> — ใช่ติดตามผล AG อย่างเดียวจริงไหม · <b>เลือกผิด = ตกบริการ</b><br>
+          <span style="font-size:12px">ถ้าการ์ดงานระบบเหยื่อมีตรวจ IG/IC ด้วย ให้เลือก “บริการประจำเดือน”</span></div>
+          <button type="button" class="btn" data-act="to-routine">กลับเป็นบริการประจำเดือน</button></div>` : ""}
+      ${headerHtml(ag ? "วันที่เข้าจริง (ตามใบงาน)" : "วันที่เข้า")}
+      ${ag ? `<div class="infobar">${ico("i-info")}<span>ซ่อน <b>ตรวจภายใน · IG/IC ปกติทั้งหมด · พบปลวก · เปลี่ยนไม้ล่อ · งานซ่อม/ฝังเพิ่ม</b> เพราะการเข้านี้เป็นติดตามผล AG อย่างเดียว</span></div>` : igicHtml()}
+      ${agHtml()}
+    </div>
+    <div class="savebar"><div class="row">
+      <button type="button" class="btn" aria-label="รายก่อนหน้า">←</button>
+      <button type="button" class="btn save">${ag ? "บันทึกงานกล่อง + รายถัดไป" : "บันทึก + รายถัดไป"}</button>
+      <button type="button" class="btn">ข้าม</button>
+    </div></div>`;
+}
+
+/* ===== สลับประเภท + กล่องยืนยัน ===== */
+const dlg = document.getElementById("dlgSwitch");
+let lastFocus = null;
+function requestMode(mode) {
+  if (mode === st.mode) return;
+  if (mode === "ag") {
+    if (agLocked()) return;
+    if (hasIgIc()) {
+      const items = [];
+      if (st.normal) items.push("IG / IC ปกติทั้งหมด (กดไว้)");
+      st.findings.forEach((f) => items.push("พบปลวก: " + f));
+      if (st.inspect) items.push("ตรวจภายใน (ติ๊กไว้)");
+      document.getElementById("dlgList").innerHTML = items.map((x) => `<li>${esc(x)}</li>`).join("");
+      lastFocus = document.activeElement;
+      dlg.showModal();
+      document.getElementById("dlgCancel").focus();
+      return;
+    }
+  }
+  st.mode = mode; renderAll(); focusVt();
+}
+dlg.addEventListener("close", () => {
+  if (dlg.returnValue === "ok") { st.normal = false; st.findings = []; st.inspect = false; st.mode = "ag"; renderAll(); }
+  dlg.returnValue = "";
+  focusVt();
+});
+function focusVt() { const el = document.querySelector('#vtGroup [aria-checked="true"]'); if (el) el.focus(); }
+
+const nf = document.getElementById("newForm");
+nf.addEventListener("click", (e) => {
+  const opt = e.target.closest(".vt-opt"); if (opt) { requestMode(opt.dataset.vt); return; }
+  const a = e.target.closest("[data-act]");
+  if (a && a.dataset.act === "to-routine") { st.mode = "routine"; renderAll(); focusVt(); return; }
+  if (a && a.dataset.act === "go-ag-section") { const s = document.getElementById("n-ag"); s.scrollIntoView({ block: "center" }); s.focus({ preventScroll: true }); return; }
+  if (e.target.closest("#n-allok")) {
+    if (!st.normal && st.findings.length) return; st.normal = !st.normal; renderAll(); return;
+  }
+  if (e.target.closest("#n-addf")) { st.normal = false; st.findings.push("IG จุด 5 · ปลวกใต้ดิน · เหยื่อ 50 ก."); renderAll(); return; }
+  const d = e.target.closest("[data-delf]"); if (d) { st.findings.splice(Number(d.dataset.delf), 1); renderAll(); return; }
+  if (e.target.closest("#n-addag")) { st.agNew += 1; renderAll(); }
+});
+nf.addEventListener("change", (e) => { if (e.target.id === "n-insp") { st.inspect = e.target.checked; } });
+nf.addEventListener("input", (e) => {
+  const k = e.target.dataset.k; if (!k) return; st[k] = e.target.value;
+  const w = nf.querySelector(".wt .inp b"); if (w) w.textContent = workTime();
+});
+nf.addEventListener("keydown", (e) => {
+  const opt = e.target.closest(".vt-opt"); if (!opt) return;
+  if (["ArrowRight", "ArrowLeft", "ArrowUp", "ArrowDown", "Home", "End"].includes(e.key)) {
+    e.preventDefault();
+    const other = nf.querySelector(`.vt-opt[data-vt="${opt.dataset.vt === "routine" ? "ag" : "routine"}"]`);
+    if (e.key === "Home") requestMode("routine");
+    else if (e.key === "End") requestMode("ag");
+    else requestMode(other.dataset.vt);
+    if (other.getAttribute("aria-disabled") === "true") other.focus();
+  }
+  if (e.key === " " || e.key === "Enter") { e.preventDefault(); requestMode(opt.dataset.vt); }
+});
+
+/* ===== แบบปัจจุบัน: ลำดับขั้นจริงตามโค้ด main ===== */
+const svcHeader = (filled) => `<div class="hgrid">
+  <div class="fld"><span class="lab">ทีมที่เข้า</span><div class="inp ro">${filled ? esc(BASE.team) : "เติมจากครั้งก่อน"}</div></div>
+  <div class="fld"><span class="lab">วันที่เข้า</span><div class="inp ro num">${filled ? BASE.date : "—"}</div></div>
+  <div class="fld"><span class="lab">เวลาเข้า (24 ชม.)</span><div class="inp ro num">${filled ? BASE.tin : "—"}</div></div>
+  <div class="fld"><span class="lab">เวลาออก (24 ชม.)</span><div class="inp ro num">${filled ? BASE.tout : "—"}</div></div></div>`;
+const baitHeader = () => `<div class="hgrid">
+  <div class="fld"><span class="lab">ทีมที่เข้า <span class="redo">ตรวจอีกรอบ</span></span><div class="inp ro again">${esc(BASE.team)}</div><span class="sub">เติมจากครั้งก่อน</span></div>
+  <div class="fld"><span class="lab">วันที่เข้าจริง (ตามใบงาน) <span class="redo">กรอกซ้ำ</span></span><div class="inp ro again num">ค่าตั้งต้น = วันนี้</div></div>
+  <div class="fld"><span class="lab">เวลาเข้า (24 ชม.) <span class="redo">กรอกซ้ำ</span></span><div class="inp ro again muted">เช่น 09:30</div></div>
+  <div class="fld"><span class="lab">เวลาออก (24 ชม.) <span class="redo">กรอกซ้ำ</span></span><div class="inp ro again muted">เช่น 14:45</div></div></div>`;
+const step = (n, title, route, body) => `<div class="step"><div class="step-h"><span class="step-n">${n}</span><b>${title}</b><span class="route">${route}</span></div><div class="step-b">${body}</div></div>`;
+const arrow = (t) => `<div class="arrow">${ico("i-down")}<span>${t}</span></div>`;
+const R_SVC = "ลงข้อมูลทำบริการประจำเดือน (/service)", R_BAIT = "กล่อง AG นอกรอบประจำเดือน (/bait)";
+
+const CUR_FLOW = {
+  "1": () => step(1, "เปิดลูกค้า กรอกหัวฟอร์ม แล้วกรอก IG/IC + กล่อง AG", R_SVC,
+      svcHeader(true) + `<div class="allok" aria-pressed="true" style="pointer-events:none"><span class="box">✓</span><span><b>IG / IC ปกติทั้งหมด</b></span></div>
+      <p class="muted" style="font-size:12.5px">บันทึกเป็นบริการประจำเดือน (routine) · กด “บันทึก + รายถัดไป”</p>`),
+  "2": () => step(1, "เปิดลูกค้า กรอกหัวฟอร์มรอ", R_SVC, svcHeader(true) + `<p class="muted" style="font-size:12.5px">อ่านการ์ดงานระบบเหยื่อ → เป็นแค่ติดตามผล AG · ฟอร์มนี้ไม่มีที่เลือกประเภทการเข้า (DECISIONS 2.38 ง)</p>`) +
+    arrow("ทิ้งฟอร์มนี้ · เปิดเมนู “กล่อง AG นอกรอบประจำเดือน”") +
+    step(2, "หาลูกค้ารายเดิมอีกครั้ง", R_BAIT, `<p style="font-size:12.5px">เลือก เขต / สาขา / เดือน (ถ้าไม่ตรง) · รายชื่อตั้งต้น “มีกล่องค้างติดตาม” · ค้นหา/แตะชื่อลูกค้า</p>`) +
+    arrow("ฟอร์มใหม่ เริ่มว่าง") +
+    step(3, "กรอกหัวฟอร์มซ้ำ แล้วกรอกกล่อง AG", R_BAIT, baitHeader() + `<p class="muted" style="font-size:12.5px">กรอกผลกล่อง AG → “บันทึกงานกล่อง” (follow_up)</p>`) +
+    `<div class="costs"><b>จะเสียอะไร</b><ul><li>หัวฟอร์มที่กรอกใน /service หาย (ไม่ได้บันทึก)</li><li>ต้องหาลูกค้าใหม่ + กรอกวันที่/เวลาซ้ำ (เวลา 8 ตัวอักษร) · ตรวจทีมอีกรอบ</li><li>ประมาณ 4–11 คลิกเพิ่ม (ดูตารางท้ายหน้า)</li></ul></div>`,
+  "3": () => step(1, "กรอกหัวฟอร์ม + IG/IC ไปแล้ว", R_SVC, svcHeader(true) +
+      CASES["3"].findings.map((f) => `<div class="frow">${esc(f)}</div>`).join("") + `<label class="check" style="pointer-events:none"><input type="checkbox" checked disabled> ตรวจภายใน</label>
+      <p class="muted" style="font-size:12.5px">อ่านการ์ดต่อ → จริงๆ เป็นติดตามผล AG อย่างเดียว</p>`) +
+    arrow("ออกจากหน้านี้ผ่านเมนู — ไม่มีกล่องถามก่อนทิ้งข้อมูล (สมมติจากโค้ด: useUnsavedWork แค่ลงทะเบียน ไม่ได้ถาม)") +
+    step(2, "หาลูกค้า + กรอกหัวฟอร์มซ้ำ + กรอกกล่อง AG", R_BAIT, baitHeader()) +
+    `<div class="costs"><b>จะเสียอะไร</b><ul><li><span class="lost">${ico("i-x")} ข้อมูล IG/IC + หัวฟอร์ม หายเงียบๆ</span> ไม่มีอะไรเตือนก่อนออกจากหน้า</li><li>ถ้าลืมย้าย กด “บันทึก” ใน /service ไป = ได้บริการประจำเดือนปลอม (ผลตรวจ IG/IC ที่ไม่ได้ทำ)</li></ul></div>`,
+  "4": () => step(1, "เดือนนี้ยังไม่มีบริการประจำเดือน · ไปกรอกที่หน้ากล่อง AG", R_BAIT, baitHeader() +
+      `<p style="font-size:12.5px"><span class="lost">${ico("i-x")} ไม่มีคำเตือน</span> ว่าเดือนนี้ยังไม่มีบริการประจำเดือน — หน้า /bait ไม่ได้ดูเรื่องนี้</p>`) +
+    `<div class="costs"><b>จะเสียอะไร</b><ul><li>ถ้าการ์ดจริงเป็นบริการประจำเดือน แต่กรอกที่ /bait = ตกบริการเดือนนี้ โดยไม่มีใครทัก</li><li>รายนี้ยังค้างใน /service แท็บ “ยังไม่กรอก” (ทางเดียวที่พอเห็น)</li></ul></div>`,
+  "5": () => step(1, "สัญญานี้ไม่มีกล่อง AG ค้าง", R_SVC, svcHeader(true) +
+      `<p style="font-size:12.5px">ส่วนกล่อง AG ขึ้น “ยังไม่มีกล่องค้างติดตาม” · ติดกล่องใหม่ (S) ได้ในฟอร์มนี้เลย</p>
+      <p class="muted" style="font-size:12.5px">หน้า /bait: รายชื่อตั้งต้น “มีกล่องค้างติดตาม” จะไม่เห็นรายนี้ (ต้องสลับเป็น “ทุกราย”)</p>`),
+};
+
+/* ===== ผลของแต่ละเคส ===== */
+const LV = { ok: { cls: "ok", v: "v-ok", icon: "i-ok", text: "ได้" }, warn: { cls: "warn", v: "v-warn", icon: "i-warn", text: "ได้แต่ต้องอ้อม" }, no: { cls: "no", v: "v-no", icon: "i-x", text: "ไม่ได้" } };
+const INFO = {
+  "1": { name: "1 · บริการประจำเดือนปกติ",
+    cur: { lv: "ok", head: "ทำได้", stuck: [], how: "กรอกใน /service ตามปกติ" },
+    nw: { lv: "ok", head: "ทำได้เหมือนเดิม", how: "ค่าตั้งต้น = บริการประจำเดือน ไม่ต้องแตะตัวเลือกใหม่" },
+    lvl: "ไม่ต่าง", diff: "เพิ่มแถบ “การเข้าครั้งนี้” 1 แถบ ที่ตั้งค่าไว้แล้ว" },
+  "2": { name: "2 · ติดตามผล AG อย่างเดียว",
+    cur: { lv: "warn", head: "ได้แต่ต้องย้ายหน้า", stuck: ["/service ไม่มีที่เลือกประเภทการเข้า (2.38 ง) → ต้องไป /bait", "หาลูกค้าใหม่ + กรอกวันที่/เวลาซ้ำ"], how: "ทิ้งฟอร์ม → /bait → หาลูกค้า → กรอกหัวฟอร์มซ้ำ → กรอก AG" },
+    nw: { lv: "ok", head: "กดสลับ 1 ครั้ง", how: "แตะ “ติดตามผล AG อย่างเดียว” · หัวฟอร์มคงอยู่ · กรอก AG แล้วบันทึก (follow_up)" },
+    lvl: "ปานกลาง", diff: "ปุ่มใหม่ 1 จุด · ลดการย้ายหน้าและกรอกซ้ำ" },
+  "3": { name: "3 · กรอก IG/IC แล้วค่อยรู้ว่าเป็น AG",
+    cur: { lv: "warn", head: "ได้แต่ข้อมูลหายเงียบ", stuck: ["ออกจากหน้าผ่านเมนูไม่มีกล่องถาม (สมมติ)", "ถ้าลืมแล้วกดบันทึก = บริการประจำเดือนปลอม"], how: "ทิ้ง IG/IC + หัวฟอร์ม แล้วไป /bait กรอกใหม่" },
+    nw: { lv: "ok", head: "มีกล่องยืนยัน", how: "กดสลับ → “ข้อมูล IG/IC ที่กรอกจะไม่ถูกบันทึก” [สลับ ทิ้งข้อมูล IG/IC] [ยกเลิก] · Esc = ยกเลิก" },
+    lvl: "ปานกลาง", diff: "กล่องยืนยันใหม่ 1 กล่อง (ปุ่มตั้งต้น = ยกเลิก)" },
+  "4": { name: "4 · เดือนนี้ยังไม่มีบริการประจำเดือน",
+    cur: { lv: "warn", head: "ได้แต่ไม่มีเตือน", stuck: ["/bait ไม่ดูว่าเดือนนี้มีบริการประจำเดือนแล้วหรือยัง", "เลือกผิดหน้า = ตกบริการเงียบๆ"], how: "กรอกที่ /bait ได้เลย ไม่มีอะไรทัก" },
+    nw: { lv: "ok", head: "มีแถบเตือนส้ม", how: "“เดือนนี้ยังไม่มีบริการประจำเดือน ใช่ติดตามผล AG อย่างเดียวจริงไหม — เลือกผิด = ตกบริการ” + ปุ่มกลับ" },
+    lvl: "เล็ก", diff: "แถบเตือน 1 แถบ (แสดงเฉพาะกรณีนี้)" },
+  "5": { name: "5 · ไม่มีกล่อง AG ค้าง",
+    cur: { lv: "ok", head: "ทำได้ (ไม่มีปัญหา)", stuck: [], how: "/service ติดกล่องใหม่ (S) ได้ · /bait ต้องสลับเป็น “ทุกราย” ถึงเห็นรายนี้" },
+    nw: { lv: "ok", head: "ปุ่มปิด + บอกเหตุผล", how: "“ติดตามผล AG อย่างเดียว” เลือกไม่ได้ (ไอคอนกุญแจ + เหตุผล) + ลิงก์ไปติดกล่องใหม่ในบริการประจำเดือน" },
+    lvl: "เล็ก", diff: "ปุ่มเดิมแค่เปลี่ยนสถานะ ไม่มีช่องใหม่" },
+};
+const badge = (lv, t) => `<span class="badge ${LV[lv].cls}">${ico(LV[lv].icon)}${t}</span>`;
+function verdictBox(side) {
+  const i = INFO[caseNow], v = i[side], L = LV[v.lv];
+  return `<div class="verdict ${L.v}" role="status"><div class="vh">${ico(L.icon)}<span>${v.head}</span><span class="case">เคส ${esc(i.name)}</span></div>
+    ${side === "cur" && v.stuck.length ? `<p><b>ติดตรงไหน:</b></p><ul>${v.stuck.map((s) => `<li>${esc(s)}</li>`).join("")}</ul>` : ""}
+    <p>${esc(v.how)}</p></div>`;
+}
+function renderDiff() {
+  const rows = ["1", "2", "3", "4", "5"].map((k) => { const i = INFO[k]; return `<tr${k === caseNow ? ' style="background:var(--accent-soft)"' : ""}>
+      <td data-h="เคส"><b>${esc(i.name)}</b></td>
+      <td data-h="แบบปัจจุบัน">${badge(i.cur.lv, i.cur.head)}<span class="small">${esc(i.cur.stuck[0] || i.cur.how)}</span></td>
+      <td data-h="แบบใหม่ (แบบ ก)">${badge(i.nw.lv, i.nw.head)}<span class="small">${esc(i.nw.how)}</span></td>
+      <td data-h="ต่างจากเดิมแค่ไหน"><b>${esc(i.lvl)}</b><span class="small">${esc(i.diff)}</span></td></tr>`; }).join("");
+  const clicks = `<tr class="clicks"><td data-h="เคส"><b>จำนวนขั้นตอน/คลิก</b><span class="small">นับจาก “กรอกหัวฟอร์มแล้ว รู้ว่าเป็นงาน AG” จนพร้อมกรอกผลกล่อง</span></td>
+      <td data-h="แบบปัจจุบัน"><b>3 ขั้น · ประมาณ 4–11 คลิก + พิมพ์เวลา 8 ตัว</b><span class="small">เมนู 1 (มือถือ 2) · เลือกเขต/สาขา/เดือน 0–3 · แตะลูกค้า 1 (+ค้นหา) · ทีม 0–2 · วันที่ 0–3 · แตะช่องเวลา 1 + พิมพ์ 4+4 (ประมาณ)</span></td>
+      <td data-h="แบบใหม่ (แบบ ก)"><b>1 ขั้น · 1 คลิก</b><span class="small">+1 คลิก “สลับ ทิ้งข้อมูล IG/IC” ถ้ากรอก IG/IC ไปแล้ว · ไม่ต้องพิมพ์ซ้ำ</span></td>
+      <td data-h="ต่างจากเดิมแค่ไหน"><b>ลดราว 3–10 คลิก/ครั้ง</b><span class="small">ค่าประมาณ ไม่ได้จับเวลาจริง</span></td></tr>`;
+  document.querySelector("#diffTable tbody").innerHTML = rows + clicks;
+}
+
+/* ===== render รวม ===== */
+function renderAll() {
+  renderNew();
+  document.getElementById("curFlow").innerHTML = CUR_FLOW[caseNow]();
+  document.getElementById("curVerdict").innerHTML = verdictBox("cur");
+  document.getElementById("newVerdict").innerHTML = verdictBox("nw");
+  renderDiff();
+}
+
+/* ===== ตัวควบคุม mockup ===== */
+function pressOne(seg, btn) { seg.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b === btn))); }
+function setCase(c) { const b = document.querySelector(`#caseSeg [data-case="${c}"]`); if (!b) return; pressOne(b.parentElement, b); caseNow = c; load(c); renderAll(); }
+function setVer(v) {
+  const b = document.querySelector(`#verSeg [data-ver="${v}"]`); if (!b) return;
+  pressOne(b.parentElement, b);
+  document.getElementById("colCur").hidden = v === "new";
+  document.getElementById("colNew").hidden = v === "current";
+  document.getElementById("cmp").classList.toggle("both", v === "compare");
+  document.body.classList.toggle("wide", v === "compare");
+}
+function setAlt(a) { const b = document.querySelector(`#altSeg [data-alt="${a}"]`); if (!b) return; pressOne(b.parentElement, b); alt = a; renderAll(); }
+document.getElementById("caseSeg").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) setCase(b.dataset.case); });
+document.getElementById("verSeg").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) setVer(b.dataset.ver); });
+document.getElementById("altSeg").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) setAlt(b.dataset.alt); });
+document.getElementById("themeSeg").addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (!b) return; pressOne(e.currentTarget, b);
+  const t = b.dataset.themeSet;
+  if (t === "auto") document.documentElement.removeAttribute("data-theme"); else document.documentElement.setAttribute("data-theme", t);
+});
+
+/* ลิงก์ตรง: #case=2&ver=compare&alt=open */
+function fromHash() {
+  const p = new URLSearchParams(location.hash.slice(1));
+  const a = p.get("alt"); if (a === "open" || a === "lock") { alt = a; pressOne(document.getElementById("altSeg"), document.querySelector(`#altSeg [data-alt="${a}"]`)); }
+  setCase(CASES[p.get("case")] ? p.get("case") : caseNow);
+  const v = p.get("ver"); setVer(v === "current" || v === "compare" ? v : "new");
+}
+window.addEventListener("hashchange", fromHash);
+fromHash();
+</script>
+</body>
+</html>

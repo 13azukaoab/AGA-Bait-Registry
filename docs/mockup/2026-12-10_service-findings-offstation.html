@@ -1,0 +1,1044 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mockup · พบปลวกนอกสถานี (ในอาคาร / นอกอาคาร) · AGA Bait Registry</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700&display=swap">
+<!--
+  Mockup ส่วน "พบปลวก" ของหน้า /service (ลงข้อมูลทำบริการประจำเดือน) — รองรับปลวกที่ไม่ได้เจอที่สถานี · 10 ธ.ค. 2026
+  อ้างอิงของจริง: components/service/FindingsSection.tsx · AgSection.tsx · styles.ts · app/globals.css
+
+  สรุป logic (ให้ทีมอ่านเร็ว):
+   * ทุกแถว "พบปลวก" มีตัวเลือก "จุดที่พบ" 3 ทาง (radiogroup): สถานี IG/IC (ค่าตั้งต้น · เหมือนเดิมทุกอย่าง) · ในอาคาร · นอกอาคาร
+   * ในอาคาร / นอกอาคาร = ไม่มีเลขจุด · เลือก "ตำแหน่ง" (ต้นไม้ / รั้ว-ไม้ / ผนัง-วงกบ / อื่นๆ) + หมายเหตุสั้น (ไม่บังคับ)
+       - ปลวกสวน  → เคมีผง N จุด (0.3 ก./จุด) · รวมเข้าชิปยอดเคมีผงด้านบน (แยกให้เห็น สถานี + นอกสถานี)
+       - ปลวกใต้ดิน → ปุ่ม "ติดตั้งกล่อง AG ที่จุดนี้" = เพิ่มแถว "ติดกล่องใหม่ (S)" ในหมวดกล่อง AG (ป้ายจุดเติมให้) แล้วเลื่อนไปไฮไลต์
+   * แถวนอกสถานี ไม่นับรอบ F (F1–F10 นับต่อสถานีเท่านั้น) และไม่ขึ้น Dashboard — เก็บเป็นประวัติลูกค้า + ยอดเคมีผง
+   * สลับ "จุดที่พบ" ระหว่างสถานี ↔ นอกสถานี = ล้างช่องที่ไม่ใช้ (เลขจุด/ชนิดสถานี หรือ ตำแหน่ง/หมายเหตุ) กันข้อมูลค้าง (แบบเดียวกับ changeKind ใน WorksSection)
+   * มุมมอง "ประวัติลูกค้า" สร้างจากแถวในฟอร์มตอนนี้ (การเข้า ธ.ค.) + ประวัติสมมติเดือนก่อน
+   * แถบเส้นประ = ตัวควบคุมเฉพาะ mockup (เลือกเคส / แบบ / มุมมอง / ธีม) — ไม่ใช่ของแอปจริง
+   * "แบบ": ปัจจุบัน (จำลองตามโค้ด main: FindingsSection/AgSection/validate.ts) · ใหม่ (ค่าเริ่มต้น) · เทียบข้างกัน
+     ลิงก์ตรง: #case=3&ver=compare · ป้ายผลของแต่ละเคสอยู่ใน INFO (ใช้ทั้งกล่องผลและตารางสรุปท้ายหน้า)
+   * เคส 5 "หลายจุดในแถวเดียว" = ข้อเสนอ รอเจ้าของตัดสิน · parseMulti แยก "12, 14, 20-22" (ซ้ำ/เกินการ์ด/ผิดรูปแบบ ขึ้นข้อความไทย)
+     ฐานข้อมูลยังเป็นผลตรวจแถวต่อจุด — หน้าจอแค่ช่วยกรอก
+   * ข้อมูลทั้งหมดเป็นข้อมูลสมมติ · ห้ามใส่ hex นอกบล็อก token (:root / dark)
+   * ไม่ได้ใส่ AGA-SHELL (เมนูซ้ายเต็ม) เพราะเป็น mockup เฉพาะส่วนในฟอร์ม — มี topbar ย่อพอให้เห็นบริบท
+-->
+<style>
+/* ===== token ชุดเดียวกับ app/globals.css (light / ตามเครื่อง dark / สั่ง dark) + token เสริมของ mockup ===== */
+:root{
+  --bg:#eef2f7; --surface:#ffffff; --surface-2:#f4f7fb; --surface-3:#e9eff6; --row-hover:#e2ebf5;
+  --fg:#17212e; --fg-muted:#5a6b7e; --fg-faint:#8a98a8;
+  --border:#d8e0ea; --border-strong:#c3cedb;
+  --accent:#1f5fa8; --accent-strong:#164a85; --accent-fg:#ffffff; --accent-soft:#e6f0fb; --edit-row-bg:#dfeafc;
+  --ok:#1a8a5c; --ok-soft:#e3f4ec; --warn:#b4740a; --warn-soft:#fbf0db; --danger:#c23b2e; --danger-soft:#fbe8e5;
+  --tier-s:#1f5fa8; --tier-m:#157a50; --tier-l:#a86c07; --tier-xl:#c2561f;
+  --tier-s-soft:#e6f0fb; --tier-m-soft:#e3f4ec; --tier-l-soft:#fbf0db; --tier-xl-soft:#fce6da;
+  --tier-s-ink:#1f5fa8; --tier-m-ink:#157a50; --tier-l-ink:#976106; --tier-xl-ink:#ab4c1b;
+  --on-tier:#ffffff;
+  --renew:#6d47b8; --renew-soft:#efe9fa;
+  --radius:10px; --shadow:0 1px 2px rgba(20,40,70,.06),0 1px 3px rgba(20,40,70,.05);
+  --ok-ink:#146c48; --warn-ink:#8a5a06;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0e1621; --surface:#16202c; --surface-2:#1b2733; --surface-3:#222f3d; --row-hover:#263647;
+  --fg:#e7eef5; --fg-muted:#9fb0c1; --fg-faint:#718394;
+  --border:#2a3744; --border-strong:#36485a;
+  --accent:#4a90d9; --accent-strong:#5fa0e3; --accent-fg:#0b1420; --accent-soft:#16304a; --edit-row-bg:#1b3c61;
+  --ok:#3bb183; --ok-soft:#133227; --warn:#d99b3e; --warn-soft:#332713; --danger:#e26657; --danger-soft:#331a16;
+  --tier-s:#4a90d9; --tier-m:#3bb183; --tier-l:#d99b3e; --tier-xl:#e07a4e;
+  --tier-s-soft:#16304a; --tier-m-soft:#133227; --tier-l-soft:#332713; --tier-xl-soft:#3a2016;
+  --tier-s-ink:#5c9bdd; --tier-m-ink:#3bb183; --tier-l-ink:#d99b3e; --tier-xl-ink:#e07a4e;
+  --on-tier:#0b1420;
+  --renew:#a588e0; --renew-soft:#2a2240;
+  --shadow:0 1px 2px rgba(0,0,0,.3);
+  --ok-ink:#3bb183; --warn-ink:#d99b3e;
+  color-scheme:dark;
+}}
+:root[data-theme="dark"]{
+  --bg:#0e1621; --surface:#16202c; --surface-2:#1b2733; --surface-3:#222f3d; --row-hover:#263647;
+  --fg:#e7eef5; --fg-muted:#9fb0c1; --fg-faint:#718394;
+  --border:#2a3744; --border-strong:#36485a;
+  --accent:#4a90d9; --accent-strong:#5fa0e3; --accent-fg:#0b1420; --accent-soft:#16304a; --edit-row-bg:#1b3c61;
+  --ok:#3bb183; --ok-soft:#133227; --warn:#d99b3e; --warn-soft:#332713; --danger:#e26657; --danger-soft:#331a16;
+  --tier-s:#4a90d9; --tier-m:#3bb183; --tier-l:#d99b3e; --tier-xl:#e07a4e;
+  --tier-s-soft:#16304a; --tier-m-soft:#133227; --tier-l-soft:#332713; --tier-xl-soft:#3a2016;
+  --tier-s-ink:#5c9bdd; --tier-m-ink:#3bb183; --tier-l-ink:#d99b3e; --tier-xl-ink:#e07a4e;
+  --on-tier:#0b1420;
+  --renew:#a588e0; --renew-soft:#2a2240;
+  --shadow:0 1px 2px rgba(0,0,0,.3);
+  --ok-ink:#3bb183; --warn-ink:#d99b3e;
+  color-scheme:dark;
+}
+/* ===== /token — ห้ามมี hex ต่ำกว่านี้ ===== */
+
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:"Noto Sans Thai","Segoe UI",system-ui,sans-serif;font-size:14px;line-height:1.55;-webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums;overflow-x:hidden}
+h1,h2,h3,h4,p{margin:0}
+button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.num{font-variant-numeric:tabular-nums}
+.muted{color:var(--fg-muted)}
+small{font-size:max(12px,.85em)}
+.ixs{width:1em;height:1em;vertical-align:-.14em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+/* topbar ย่อ */
+.topbar{display:flex;align-items:center;gap:10px;padding:10px 20px;background:var(--surface);border-bottom:1px solid var(--border)}
+.logo{display:flex;align-items:center;gap:8px;font-weight:700;font-size:14px}
+.logo .mark{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:8px;background:var(--accent);color:var(--accent-fg);font-size:11px;font-weight:700;letter-spacing:.02em}
+.logo small{display:block;font-weight:500;color:var(--fg-muted);font-size:11.5px;line-height:1.2}
+
+.page{max-width:1080px;margin:0 auto;padding:16px 20px 90px}
+.pagehead{display:flex;flex-wrap:wrap;align-items:flex-end;gap:6px 16px;margin-bottom:12px}
+.pagehead h1{font-size:20px;font-weight:700;line-height:1.3}
+.pagehead p{font-size:13px;color:var(--fg-muted)}
+
+/* แถบควบคุม mockup (ไม่ใช่ส่วนของแอปจริง) */
+.mockbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:0 0 14px;padding:10px 12px;border:1.5px dashed var(--warn);border-radius:var(--radius);background:var(--warn-soft)}
+.mockbar .tag{font-size:12px;font-weight:700;color:var(--warn-ink)}
+.mockbar .grp{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.mockbar .lbl{font-size:12px;color:var(--warn-ink);font-weight:600}
+
+/* ปุ่ม */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--border-strong);background:var(--surface);color:var(--fg);border-radius:8px;padding:6px 12px;min-height:34px;font-size:13px;cursor:pointer;white-space:nowrap}
+.btn:hover{background:var(--surface-2)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-fg);font-weight:600}
+.btn.primary:hover{background:var(--accent-strong)}
+.btn.danger{border-color:transparent;background:transparent;color:var(--danger);padding:4px 10px;font-size:12px;min-height:30px}
+.btn.danger:hover{background:var(--danger-soft)}
+.btn.add{border-color:var(--ok);color:var(--ok);background:var(--surface);font-weight:600;min-height:38px}
+.btn.add:hover{background:var(--ok-soft)}
+.btn.ag{border-color:var(--accent);background:var(--accent-soft);color:var(--accent-strong);font-weight:600;min-height:38px}
+.btn.ag:hover{background:var(--edit-row-bg)}
+
+/* segmented (ตัวควบคุม mockup) */
+.seg{display:inline-flex;flex-wrap:wrap;border:1px solid var(--border-strong);border-radius:9px;overflow:hidden;max-width:100%;background:var(--surface)}
+.seg button{border:0;background:transparent;color:var(--fg-muted);padding:6px 12px;min-height:34px;font-size:13px;cursor:pointer}
+.seg button+button{border-left:1px solid var(--border-strong)}
+.seg button[aria-pressed="true"],.seg button[aria-checked="true"]{background:var(--accent);color:var(--accent-fg);font-weight:600}
+
+/* ส่วน (section) แบบ /service */
+.section{border:1px solid var(--border);background:var(--surface);border-radius:12px;padding:14px;margin-bottom:12px}
+.shead{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}
+.stitle{font-size:14px;font-weight:600;margin:0 4px 0 0}
+.hint{margin-top:6px;font-size:11.5px;color:var(--fg-muted)}
+.chip{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;border-radius:999px;padding:2px 10px;font-size:11.5px}
+.chip.ok{background:var(--ok-soft);color:var(--ok)}
+.chip.pend{background:var(--warn-soft);color:var(--warn)}
+.chip.na{background:var(--surface-3);color:var(--fg-muted)}
+.chip.info{background:var(--accent-soft);color:var(--accent-strong)}
+/* ชิป "นอกสถานี" — เส้นประ = ไม่ใช่สถานี (ไม่พึ่งสีอย่างเดียว: มีไอคอน + คำ) */
+.chip.off{background:var(--surface);color:var(--fg);border:1.5px dashed var(--border-strong);font-weight:600}
+.chip.sum{background:var(--surface-3);color:var(--fg);font-weight:600}
+.chip.sum .part{font-weight:400;color:var(--fg-muted)}
+.chips-row{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.tag{display:inline-block;border-radius:4px;background:var(--surface-3);padding:0 6px;font-size:11px;font-weight:600;color:var(--fg-muted)}
+
+/* แถวพบปลวก */
+.rows{display:flex;flex-direction:column;gap:10px;margin-top:10px}
+.frow{border:1px solid var(--border);background:var(--surface-2);border-radius:9px;padding:10px}
+.frow.offst{border-style:dashed;border-color:var(--border-strong)}
+.frow-top{display:flex;flex-wrap:wrap;align-items:flex-start;gap:10px}
+.fld{display:flex;flex-direction:column;gap:4px;min-width:0}
+.fld > .lab, .fld > label{font-size:11px;color:var(--fg-muted)}
+.fld .opt{color:var(--fg-faint)}
+.inp{width:100%;min-width:0;border:1px solid var(--border-strong);background:var(--surface);color:var(--fg);border-radius:8px;padding:6px 10px;font-size:13px;min-height:34px}
+.inp::placeholder{color:var(--fg-faint)}
+.inline{display:flex;align-items:center;gap:6px}
+.calc{font-size:12px;color:var(--fg-muted);white-space:nowrap}
+.row-del{margin-left:auto;align-self:flex-end}
+.frow-sub{display:flex;flex-wrap:wrap;align-items:flex-start;gap:10px;margin-top:10px}
+
+/* ตัวเลือก "จุดที่พบ" 3 ทาง — signature ของหน้านี้ */
+.where{display:grid;grid-template-columns:repeat(3,minmax(0,auto));border:1px solid var(--border-strong);border-radius:9px;overflow:hidden;background:var(--surface);width:max-content;max-width:100%}
+.where [role=radio]{display:flex;align-items:center;justify-content:center;gap:6px;border:0;background:transparent;color:var(--fg-muted);padding:6px 12px;min-height:36px;font-size:13px;cursor:pointer;white-space:nowrap}
+.where [role=radio]+[role=radio]{border-left:1px solid var(--border-strong)}
+.where [role=radio] .ixs{font-size:16px}
+.where [role=radio][aria-checked="true"]{background:var(--accent);color:var(--accent-fg);font-weight:600}
+.where [role=radio]:focus-visible{outline-offset:-3px;outline-color:var(--accent-strong)}
+.where [role=radio][aria-checked="true"]:focus-visible{outline-color:var(--accent-fg)}
+
+/* ชิปแตะเลือก (ตำแหน่ง / กลุ่มปลวก) */
+.picks{display:flex;flex-wrap:wrap;gap:6px}
+.pick{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--border-strong);background:var(--surface);color:var(--fg);border-radius:999px;padding:4px 12px;min-height:34px;font-size:13px;cursor:pointer}
+.pick:hover{background:var(--row-hover)}
+.pick .ck{display:none}
+.pick[aria-checked="true"]{border-color:var(--accent);background:var(--accent-soft);color:var(--accent-strong);font-weight:600;box-shadow:inset 0 0 0 1px var(--accent)}
+.pick[aria-checked="true"] .ck{display:inline}
+.pick.sub[aria-checked="true"]{border-color:var(--accent);background:var(--accent-soft);color:var(--accent-strong)}
+.pick.gar[aria-checked="true"]{border-color:var(--warn);background:var(--warn-soft);color:var(--warn-ink);box-shadow:inset 0 0 0 1px var(--warn)}
+
+/* แถบแจ้ง "ไม่นับ F · ไม่ขึ้น Dashboard" */
+.offnote{display:flex;align-items:flex-start;gap:8px;margin-top:10px;padding:7px 10px;border-radius:8px;background:var(--surface-3);color:var(--fg-muted);font-size:12px}
+.offnote b{color:var(--fg)}
+.offnote .ixs{font-size:15px;margin-top:2px}
+
+/* ปลวกใต้ดินนอกสถานี → ทางลัดติดกล่อง AG */
+.agcta{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:8px 10px;border:1px solid var(--accent);border-radius:8px;background:var(--surface)}
+.agcta p{font-size:12px;color:var(--fg-muted);flex:1 1 220px;min-width:0}
+.linked{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--ok-ink);font-weight:600}
+
+/* หมวดกล่อง AG (จำลอง) */
+.agrow{border:1px solid var(--border);background:var(--surface-2);border-radius:9px;padding:10px;display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.agrow.new{border-color:var(--accent);background:var(--accent-soft)}
+.agrow .labin{max-width:280px}
+#agSection.flash{box-shadow:0 0 0 3px var(--accent);transition:box-shadow .25s}
+@keyframes agflash{0%{box-shadow:0 0 0 0 var(--accent)}30%{box-shadow:0 0 0 4px var(--accent)}100%{box-shadow:0 0 0 0 transparent}}
+#agSection.flash-anim{animation:agflash 1.6s ease-out 1}
+.agrow.new.just{outline:2px solid var(--accent);outline-offset:2px}
+
+/* ประวัติลูกค้า */
+.cust{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin-bottom:10px}
+.cust b{font-size:15px}
+.visit{border:1px solid var(--border);border-radius:10px;background:var(--surface);margin-top:10px;overflow:hidden}
+.visit-h{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:9px 12px;background:var(--surface-2);border-bottom:1px solid var(--border)}
+.visit-h b{font-size:13.5px}
+.hlist{list-style:none;margin:0;padding:0}
+.hlist li{display:flex;align-items:flex-start;gap:10px;padding:9px 12px;border-top:1px solid var(--border)}
+.hlist li:first-child{border-top:0}
+.hlist .ico{flex:none;display:grid;place-items:center;width:30px;height:30px;border-radius:8px;background:var(--surface-3);color:var(--fg-muted);font-size:16px}
+.hlist li.off .ico{background:var(--surface);border:1.5px dashed var(--border-strong);color:var(--fg)}
+.hlist .txt{min-width:0;flex:1}
+.hlist .main{font-size:13.5px;font-weight:600}
+.hlist .note{font-size:12px;color:var(--fg-muted)}
+.hlist .side{flex:none;font-size:11.5px;color:var(--fg-muted);text-align:right}
+.empty{padding:14px;color:var(--fg-muted);font-size:13px}
+
+/* ===== เทียบ แบบปัจจุบัน / แบบใหม่ ===== */
+body.wide .page{max-width:1440px}
+.cmp{display:block}
+.cmp.both{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
+.colhead{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:0 0 8px;padding:8px 12px;border-radius:var(--radius);border:1px solid var(--border);background:var(--surface)}
+.colhead b{font-size:14px}
+.colhead .muted{font-size:12px}
+.colhead.cur{border-left:4px solid var(--fg-faint)}
+.colhead.new{border-left:4px solid var(--accent)}
+/* ป้ายผล ลงได้ / ต้องอ้อม / ลงไม่ได้ — ไอคอน + คำ (ไม่พึ่งสีอย่างเดียว) */
+.verdict{border-radius:var(--radius);padding:10px 12px;margin-bottom:12px;border:1px solid var(--border)}
+.verdict .vh{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;font-weight:700;font-size:14px}
+.verdict .vh .case{flex-basis:100%}
+.verdict .vh .ixs{font-size:18px;stroke-width:2.4}
+.verdict ul{margin:6px 0 0;padding-left:20px;font-size:12.5px}
+.verdict li{margin-top:2px}
+.verdict p{font-size:12.5px;margin-top:4px}
+.verdict .case{font-weight:400;font-size:12px;color:var(--fg-muted)}
+.v-ok{background:var(--ok-soft);border-color:var(--ok)} .v-ok .vh{color:var(--ok-ink)}
+.v-warn{background:var(--warn-soft);border-color:var(--warn)} .v-warn .vh{color:var(--warn-ink)}
+.v-no{background:var(--danger-soft);border-color:var(--danger)} .v-no .vh{color:var(--danger)}
+.badge{display:inline-flex;align-items:center;gap:5px;white-space:nowrap;font-weight:700;font-size:12px;border-radius:999px;padding:2px 9px;border:1px solid}
+.badge .ixs{stroke-width:2.6}
+.badge.ok{color:var(--ok-ink);background:var(--ok-soft);border-color:var(--ok)}
+.badge.warn{color:var(--warn-ink);background:var(--warn-soft);border-color:var(--warn)}
+.badge.no{color:var(--danger);background:var(--danger-soft);border-color:var(--danger)}
+.propose{display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:12px;border:1.5px dashed var(--warn);color:var(--warn-ink);background:var(--warn-soft);border-radius:999px;padding:2px 10px;white-space:nowrap}
+/* แบบปัจจุบัน — ช่องผิด */
+.inp.bad{border-color:var(--danger);background:var(--danger-soft)}
+.err{font-size:11.5px;color:var(--danger);margin-top:4px}
+.frow.stuck{border-color:var(--danger)}
+.stuck-tag{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:700;color:var(--danger)}
+.multi-out{font-size:12.5px;margin-top:4px}
+.multi-out b{color:var(--fg)}
+/* ตารางสรุปความต่าง */
+.difftable{width:100%;border-collapse:collapse;font-size:13px}
+.difftable th,.difftable td{border-top:1px solid var(--border);padding:8px 10px;text-align:left;vertical-align:top}
+.difftable thead th{background:var(--surface-2);font-size:12px;color:var(--fg-muted);font-weight:600;border-top:0}
+.difftable td .small{display:block;font-size:12px;color:var(--fg-muted);margin-top:3px}
+.scrollx{overflow-x:auto}
+.sumgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin-top:12px}
+.sumbox{border:1px solid var(--border);border-radius:9px;background:var(--surface-2);padding:10px 12px}
+.sumbox h4{font-size:13px;margin-bottom:4px}
+.sumbox ul{margin:0;padding-left:18px;font-size:12.5px}
+.meter{display:flex;height:10px;border-radius:999px;overflow:hidden;background:var(--surface-3);margin:6px 0 4px}
+.meter span{display:block;height:100%}
+.meter .m-same{background:var(--fg-faint)} .meter .m-new{background:var(--accent)}
+@media (max-width:1023px){ .cmp.both{grid-template-columns:minmax(0,1fr)} }
+@media (max-width:767px){
+  .difftable thead{display:none}
+  .difftable tr{display:block;border-top:1px solid var(--border);padding:6px 0}
+  .difftable td{display:block;border:0;padding:4px 2px}
+  .difftable td[data-h]::before{content:attr(data-h);display:block;font-size:11px;color:var(--fg-muted);font-weight:600}
+}
+
+[hidden]{display:none !important}
+
+@media (max-width:767px){
+  .page{padding:12px 12px 80px}
+  .topbar{padding:8px 12px}
+  input:not([type=checkbox]),select,textarea{font-size:16px !important}
+  .btn,.seg button,.pick,.where [role=radio],select,.inp{min-height:44px}
+  .btn.danger{min-height:44px}
+  .where{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:100%}
+  .where [role=radio]{flex-direction:column;gap:2px;padding:6px 4px;font-size:12.5px;white-space:normal;text-align:center;line-height:1.25}
+  .frow-top > .fld, .frow-sub > .fld{flex:1 1 100%}
+  .fld.half{flex:1 1 calc(50% - 5px) !important}
+  .frow{position:relative}
+  .row-del{position:absolute;top:4px;right:4px}
+  .chip{white-space:normal}
+  .mockbar .seg{width:100%}
+  .mockbar .seg button{flex:1 1 auto}
+  .hlist .side{display:none}
+}
+@media (prefers-reduced-motion:reduce){
+  *{scroll-behavior:auto !important}
+  #agSection.flash-anim{animation:none}
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-station" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/><circle cx="12" cy="12" r="2.5"/></symbol>
+  <symbol id="i-indoor" viewBox="0 0 24 24"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-5h4v5"/></symbol>
+  <symbol id="i-outdoor" viewBox="0 0 24 24"><path d="M12 3c-3.5 0-6 2.6-6 5.6 0 1.1.3 2 .9 2.8A4 4 0 0 0 8 19h8a4 4 0 0 0 1.1-7.6c.6-.8.9-1.7.9-2.8C18 5.6 15.5 3 12 3z"/><path d="M12 13v8"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><path d="M12 7.5v.5"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-box" viewBox="0 0 24 24"><path d="M3 7l9-4 9 4v10l-9 4-9-4z"/><path d="M3 7l9 4 9-4"/><path d="M12 11v10"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M12 5v14"/><path d="M6 13l6 6 6-6"/></symbol>
+  <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 3l10 18H2z"/><path d="M12 10v5"/><path d="M12 18v.5"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 9l6 6M15 9l-6 6"/></symbol>
+  <symbol id="i-ok" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/></symbol>
+</svg>
+
+<header class="topbar">
+  <div class="logo"><span class="mark" aria-hidden="true">AGA</span><span>Advance Group Asia<small>ทะเบียนบริการ Bait</small></span></div>
+</header>
+
+<main class="page">
+  <div class="pagehead">
+    <div>
+      <h1>ลงข้อมูลทำบริการประจำเดือน</h1>
+      <p>ลูกค้าสมมติ · บ้านตัวอย่าง (ข้อมูลสมมติ) · การเข้า 10 ธ.ค. 2026 · การ์ดงานระบบเหยื่อ 24 จุด</p>
+    </div>
+  </div>
+
+  <div class="mockbar" role="group" aria-label="ตัวควบคุมเฉพาะ mockup">
+    <span class="tag">ตัวควบคุม mockup</span>
+    <div class="grp"><span class="lbl" id="lblCase">เคสตัวอย่าง</span>
+      <div class="seg" id="caseSeg" role="group" aria-labelledby="lblCase">
+        <button type="button" data-case="1" aria-pressed="true">1 สถานี IG</button>
+        <button type="button" data-case="2" aria-pressed="false">2 ใต้ดิน·ในอาคาร</button>
+        <button type="button" data-case="3" aria-pressed="false">3 สวน·ในอาคาร</button>
+        <button type="button" data-case="4" aria-pressed="false">4 สวน·นอกอาคาร</button>
+        <button type="button" data-case="5" aria-pressed="false">5 หลายจุด (ข้อเสนอ)</button>
+        <button type="button" data-case="all" aria-pressed="false">รวมเคส 1–4</button>
+      </div>
+    </div>
+    <div class="grp"><span class="lbl" id="lblVer">แบบ</span>
+      <div class="seg" id="verSeg" role="group" aria-labelledby="lblVer">
+        <button type="button" data-ver="current" aria-pressed="false">ปัจจุบัน</button>
+        <button type="button" data-ver="new" aria-pressed="true">ใหม่</button>
+        <button type="button" data-ver="compare" aria-pressed="false">เทียบข้างกัน</button>
+      </div>
+    </div>
+    <div class="grp"><span class="lbl" id="lblView">มุมมอง</span>
+      <div class="seg" id="viewSeg" role="group" aria-labelledby="lblView">
+        <button type="button" data-view="form" aria-pressed="true">ฟอร์ม /service</button>
+        <button type="button" data-view="history" aria-pressed="false">ประวัติลูกค้า</button>
+      </div>
+    </div>
+    <div class="grp"><span class="lbl" id="lblTheme">ธีม</span>
+      <div class="seg" id="themeSeg" role="group" aria-labelledby="lblTheme">
+        <button type="button" data-theme-set="auto" aria-pressed="true">ตามเครื่อง</button>
+        <button type="button" data-theme-set="light" aria-pressed="false">สว่าง</button>
+        <button type="button" data-theme-set="dark" aria-pressed="false">มืด</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== มุมมอง: ฟอร์ม /service ===== -->
+  <div id="viewForm">
+   <div class="cmp" id="cmp">
+    <!-- ===== แบบปัจจุบัน (จำลองตามโค้ดบน main: FindingsSection.tsx + AgSection.tsx + validate.ts) ===== -->
+    <div class="col" id="colCur" aria-label="แบบปัจจุบัน">
+      <div class="colhead cur"><b>แบบปัจจุบัน</b><span class="muted">ตามหน้าจอ /service ที่ใช้อยู่ตอนนี้ (จำลอง ไม่ต่อระบบ)</span></div>
+      <div id="curVerdict"></div>
+      <section class="section" aria-labelledby="cFindTitle">
+        <div class="shead">
+          <h3 class="stitle" id="cFindTitle">พบปลวก</h3>
+          <span id="cChips" style="display:contents"></span>
+        </div>
+        <p class="hint">ตั้งต้นว่าจุดอื่นปกติ — เพิ่มเฉพาะจุดที่พบ: พิมพ์<b>เลขจุดตามการ์ดงาน</b> (การ์ดนี้มี 24 จุด) + เลือก IG/IC ตามการ์ด แล้วเลือกชนิดปลวก · <b>ใต้ดิน</b> = ใส่เหยื่อ · <b>สวน</b> = เคมีผง กรอกจำนวนจุด (0.3 ก./จุด)</p>
+        <p class="hint" style="font-style:italic">(จำลองสถานะหลังกด “บันทึก” — ข้อความแดงคือข้อความเดียวกับที่ระบบขึ้นจริง)</p>
+        <div class="rows" id="cRows"></div>
+        <div style="margin-top:10px"><button type="button" class="btn add" id="cAddRow">+ เพิ่มจุดที่พบปลวก</button></div>
+      </section>
+      <section class="section" aria-labelledby="cAgTitle">
+        <div class="shead">
+          <h3 class="stitle" id="cAgTitle">กล่องเหยื่อ AG</h3>
+          <span class="chip pend">ค้างติดตาม 1 จุด</span>
+          <button type="button" class="btn add" id="cAddAg" style="margin-left:auto">+ ติดกล่องใหม่ (S)</button>
+        </div>
+        <p class="hint">เลขรอบ F ระบบนับให้เอง · เหยื่อเลือกจากรายการ · เลือกสัดส่วนปลวกและสถานะของแต่ละจุด</p>
+        <div class="rows" id="cAgRows"></div>
+      </section>
+    </div>
+
+    <!-- ===== แบบใหม่ ===== -->
+    <div class="col" id="colNew" aria-label="แบบใหม่">
+    <div class="colhead new" id="newHead"><b>แบบใหม่</b><span class="muted">เพิ่ม “จุดที่พบ” สถานี / ในอาคาร / นอกอาคาร</span></div>
+    <div id="newVerdict"></div>
+    <section class="section" id="findSection" aria-labelledby="findTitle">
+      <div class="shead">
+        <h3 class="stitle" id="findTitle">พบปลวก</h3>
+        <span class="chip ok">ที่เหลือปกติ</span>
+      </div>
+      <div class="chips-row" id="chips" aria-live="polite"></div>
+      <p class="hint">
+        ตั้งต้นว่าจุดอื่นปกติ — เพิ่มเฉพาะจุดที่พบ · เลือก<b>จุดที่พบ</b> ก่อน:
+        <b>สถานี IG/IC</b> พิมพ์เลขจุดตามการ์ดงาน (การ์ดนี้มี 24 จุด) ·
+        <b>ในอาคาร / นอกอาคาร</b> (เช่น ต้นไม้ วงกบ ที่ไม่มีสถานี) ไม่ต้องมีเลขจุด เลือกตำแหน่งแทน ·
+        <b>ใต้ดิน</b> = ใส่เหยื่อ (ที่สถานี) หรือติดกล่อง AG (นอกสถานี) · <b>สวน</b> = เคมีผง กรอกจำนวนจุด (0.3 ก./จุด)
+      </p>
+      <div class="rows" id="rows"></div>
+      <div style="margin-top:10px"><button type="button" class="btn add" id="addRow">+ เพิ่มจุดที่พบปลวก</button></div>
+    </section>
+
+    <section class="section" id="agSection" aria-labelledby="agTitle" tabindex="-1">
+      <div class="shead">
+        <h3 class="stitle" id="agTitle">กล่องเหยื่อ AG</h3>
+        <span class="chip pend" id="agPendChip">ค้างติดตาม 1 จุด</span>
+        <button type="button" class="btn add" id="addAgBox" style="margin-left:auto">+ ติดกล่องใหม่ (S)</button>
+      </div>
+      <p class="hint">เลขรอบ F ระบบนับให้เอง · (ส่วนนี้จำลองย่อ ใช้ดูว่าปุ่ม "ติดตั้งกล่อง AG ที่จุดนี้" พามาที่ไหน)</p>
+      <div class="rows" id="agRows"></div>
+    </section>
+    </div>
+   </div>
+
+    <!-- ===== ตารางสรุปความต่าง ===== -->
+    <section class="section" aria-labelledby="diffTitle" id="diffSection">
+      <div class="shead"><h3 class="stitle" id="diffTitle">สรุปความต่าง: แบบปัจจุบัน เทียบ แบบใหม่</h3></div>
+      <div class="scrollx" style="margin-top:8px"><table class="difftable" id="diffTable">
+        <thead><tr><th scope="col">เคส</th><th scope="col">แบบปัจจุบัน</th><th scope="col">แบบใหม่</th><th scope="col">ต่างจากเดิมแค่ไหน</th></tr></thead>
+        <tbody></tbody></table></div>
+      <div class="sumgrid">
+        <div class="sumbox"><h4>ช่องที่เพิ่ม (ต่อแถวพบปลวก)</h4><ul>
+          <li>“จุดที่พบ” 3 ทาง (ค่าตั้งต้น = สถานี IG/IC)</li>
+          <li>“ตำแหน่ง” 4 ชิป — โผล่เฉพาะในอาคาร/นอกอาคาร</li>
+          <li>“หมายเหตุ” สั้น ไม่บังคับ — โผล่เฉพาะในอาคาร/นอกอาคาร</li>
+          <li>ปุ่ม “ติดตั้งกล่อง AG ที่จุดนี้” — โผล่เฉพาะปลวกใต้ดินนอกสถานี</li>
+          <li>ชิป “นอกสถานี” + ยอดเคมีผงแยก สถานี/นอกสถานี</li>
+        </ul></div>
+        <div class="sumbox"><h4>สิ่งที่หัวหน้างานต้องเรียนใหม่</h4><ul>
+          <li>เจอปลวกไม่ใช่ที่สถานี → แตะ “ในอาคาร” หรือ “นอกอาคาร” ก่อน แล้วเลือกตำแหน่ง</li>
+          <li>ใต้ดินนอกสถานี → กดปุ่มติดกล่อง AG (ไม่มีช่องเหยื่อในแถวนี้)</li>
+          <li>ข้อนี้ไม่นับ F / ไม่ขึ้น Dashboard (มีข้อความบอกในแถว)</li>
+        </ul></div>
+        <div class="sumbox"><h4>ของเดิมที่ไม่เปลี่ยน</h4><ul>
+          <li>สถานี IG/IC ใช้เหมือนเดิมทุกอย่าง: เลขจุด · IG/IC · ชนิดปลวก · เหยื่อ/% กิน · เคมีผง</li>
+          <li>การนับ F · Dashboard · หมวดกล่อง AG · เปลี่ยนไม้ล่อ · งานซ่อม</li>
+          <li>ข้อความเตือนเลขจุด (เกินการ์ด/ซ้ำ) แบบเดิม</li>
+        </ul></div>
+        <div class="sumbox"><h4>ต่างจากเดิมมากไหม</h4>
+          <div class="meter" role="img" aria-label="แถวแบบสถานีเหมือนเดิม 100% · เพิ่ม 1 ตัวเลือกบนสุดของแถว"><span class="m-same" style="width:80%"></span><span class="m-new" style="width:20%"></span></div>
+          <p class="small" style="font-size:12.5px"><b>ไม่มาก</b> — งานปกติ (เจอที่สถานี ซึ่งเป็นส่วนใหญ่) กรอกเหมือนเดิม เพิ่มแค่แถบ “จุดที่พบ” ที่ตั้งค่าสถานีไว้แล้ว ไม่ต้องแตะ · ส่วนที่ใหม่จริงคือฟอร์มย่อยของในอาคาร/นอกอาคาร ซึ่งใช้เฉพาะเคสที่ตอนนี้ลงไม่ได้ · ประมาณการ: ช่องในแถว ~80% เดิม / ~20% ใหม่ (ค่าประมาณ ไม่ได้วัด)</p>
+          <p class="small" style="font-size:12.5px;margin-top:4px">เคส 5 (หลายจุดในแถวเดียว) เป็น<b>ข้อเสนอแยก</b> ยังไม่รวมในตัวเลขนี้</p>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ===== มุมมอง: ประวัติลูกค้า ===== -->
+  <div id="viewHistory" hidden>
+    <section class="section" aria-labelledby="histTitle">
+      <div class="cust">
+        <b id="histTitle">ประวัติการเข้า · ลูกค้าสมมติ บ้านตัวอย่าง</b>
+        <span class="chip na">IG 16 · IC 8 · AG 1 (ข้อมูลสมมติ)</span>
+      </div>
+      <div class="grp" style="display:flex;flex-wrap:wrap;align-items:center;gap:8px">
+        <span class="muted" style="font-size:12px" id="lblHf">แสดง</span>
+        <div class="seg" id="histFilter" role="group" aria-labelledby="lblHf">
+          <button type="button" data-hf="all" aria-pressed="true">ทุกจุดที่พบ</button>
+          <button type="button" data-hf="off" aria-pressed="false">เฉพาะนอกสถานี</button>
+        </div>
+      </div>
+      <p class="hint">รายการ <b>นอกสถานี</b> (กรอบเส้นประ) เก็บเป็นประวัติลูกค้าและยอดเคมีผง — ไม่นับรอบ F และไม่ขึ้น Dashboard</p>
+      <div id="histCurNote" hidden class="verdict v-no" style="margin-top:10px">
+        <div class="vh"><svg class="ixs" aria-hidden="true"><use href="#i-x"/></svg>แบบปัจจุบัน: ประวัติไม่มีรายการนอกสถานี</div>
+        <p>หน้าจอปัจจุบันลงได้เฉพาะจุดสถานี (มีเลขจุด) — ปลวกที่ต้นไม้/วงกบที่ไม่มีสถานีจึงไม่มีในประวัติเลย · รายการด้านล่างคือของ<b>แบบใหม่</b></p>
+      </div>
+      <div id="histList"></div>
+    </section>
+  </div>
+</main>
+
+<script>
+/* ===== ข้อมูล / ค่าคงที่ (สมมติทั้งหมด) ===== */
+const BAIT_OPTIONS = [0, 50, 100, 150, 200];
+const EATEN_OPTIONS = [0, 25, 50, 75, 100];
+const POWDER_G = 0.3;
+const KIND = {
+  station: { label: "สถานี IG/IC", short: "สถานี", icon: "i-station" },
+  indoor:  { label: "ในอาคาร", short: "ในอาคาร", icon: "i-indoor" },
+  outdoor: { label: "นอกอาคาร", short: "นอกอาคาร", icon: "i-outdoor" },
+};
+const SPOT = { tree: "ต้นไม้", fence_wood: "รั้ว/ไม้", wall_frame: "ผนัง/วงกบ", other: "อื่นๆ" };
+const GROUP = { subterranean: "ปลวกใต้ดิน", garden: "ปลวกสวน" };
+
+let seq = 0;
+const newRow = (p = {}) => Object.assign({
+  id: "f" + (++seq), kind: "station", type: "IG", no: "", group: "", bait: "", eaten: "", powder: "",
+  spot: "", note: "", agLinked: null, multi: false,
+}, p);
+
+const CASES = {
+  "1": () => [newRow({ kind: "station", type: "IG", no: "12", group: "subterranean", bait: "100", eaten: "50" })],
+  "2": () => [newRow({ kind: "indoor", spot: "wall_frame", group: "subterranean", note: "วงกบประตูครัว" })],
+  "3": () => [newRow({ kind: "indoor", spot: "wall_frame", group: "garden", powder: "2", note: "ผนังห้องเก็บของ" })],
+  "4": () => [newRow({ kind: "outdoor", spot: "tree", group: "garden", powder: "3", note: "ต้นมะม่วงหน้าบ้าน" })],
+  "5": () => [newRow({ kind: "station", type: "IG", multi: true, no: "12, 14, 20-22", group: "subterranean", bait: "100", eaten: "50" })],
+  "all": () => ["1", "2", "3", "4"].flatMap((k) => CASES[k]()),
+};
+
+/* ===== เคส 5 (ข้อเสนอ): แยกเลขจุดหลายจุด "12, 14, 20-22" ===== */
+const CARD_TOTAL = 24;
+function parseMulti(text) {
+  const t = String(text).trim();
+  if (!t) return { ok: false, msg: "พิมพ์เลขจุดตามการ์ดงาน เช่น 12, 14, 20-22" };
+  const nums = [], seen = new Set();
+  for (const raw of t.split(/[,，]/)) {
+    const tok = raw.trim();
+    if (!tok) return { ok: false, msg: "มีจุลภาคเกินมา — ลบ , ที่ว่างออก" };
+    const m = tok.match(/^(\d+)\s*[-–]\s*(\d+)$/) || tok.match(/^(\d+)$/);
+    if (!m) return { ok: false, msg: `รูปแบบไม่ถูก: “${tok}” — ใช้ตัวเลข คั่นด้วย , และช่วงด้วย - เช่น 12, 14, 20-22` };
+    const a = Number(m[1]), b = m[2] !== undefined ? Number(m[2]) : a;
+    if (a < 1 || b < 1) return { ok: false, msg: "เลขจุดต้องเริ่มที่ 1" };
+    if (b < a) return { ok: false, msg: `ช่วง “${tok}” กลับด้าน — เขียนเลขน้อยก่อน เช่น ${b}-${a}` };
+    if (b - a > 50) return { ok: false, msg: `ช่วง “${tok}” ยาวเกินไป` };
+    for (let n = a; n <= b; n++) {
+      if (n > CARD_TOTAL) return { ok: false, msg: `จุด ${n} เกินจำนวนจุดบนการ์ด (มี ${CARD_TOTAL} จุด)` };
+      if (seen.has(n)) return { ok: false, msg: `จุด ${n} ซ้ำ — พิมพ์แต่ละจุดครั้งเดียว` };
+      seen.add(n); nums.push(n);
+    }
+  }
+  return { ok: true, nums };
+}
+const multiCount = (r) => { const p = parseMulti(r.no); return p.ok ? p.nums.length : 0; };
+/* จำนวนสถานีของแถว (แถวสถานีปกติ = 1 · แถวหลายจุด = จำนวนที่แยกได้) */
+const stationN = (r) => (r.multi ? multiCount(r) : 1);
+
+/* สถานะฟอร์ม */
+let rows = CASES["1"]();
+let agNew = [];         // แถว "ติดกล่องใหม่ (S)" { id, no, label, fromRow }
+const AG_EXISTING = [{ no: 1, label: "ห้องนั่งเล่น", f: 3 }];
+let histFilter = "all";
+
+/* ===== helper ===== */
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const ico = (id) => `<svg class="ixs" aria-hidden="true"><use href="#${id}"/></svg>`;
+const powderOf = (r) => { const n = Number(r.powder); return Number.isInteger(n) && n >= 1 ? n : 0; };
+const baitOf = (r) => { const n = Number(r.bait); return r.bait !== "" && Number.isFinite(n) ? n : 0; };
+const grams = (pts) => Math.round(pts * POWDER_G * 100) / 100;
+const isOff = (r) => r.kind !== "station";
+const spotText = (r) => (r.spot ? SPOT[r.spot] : "ยังไม่เลือกตำแหน่ง");
+
+/* ===== ชิปสรุป ===== */
+function renderChips() {
+  let stUnder = 0, stGarden = 0, off = 0, offUnder = 0, offGarden = 0, bait = 0, pStation = 0, pOff = 0;
+  for (const r of rows) {
+    if (isOff(r)) {
+      off += 1;
+      if (r.group === "subterranean") offUnder += 1;
+      if (r.group === "garden") { offGarden += 1; pOff += powderOf(r); }
+    } else {
+      const n = stationN(r);
+      if (r.group === "subterranean") { stUnder += n; bait += baitOf(r) * n; }
+      if (r.group === "garden") { stGarden += n; pStation += powderOf(r) * n; }
+    }
+  }
+  const pAll = pStation + pOff;
+  document.getElementById("chips").innerHTML = `
+    <span class="chip info" data-chip="st-under">${ico("i-station")}<span>สถานี · ปลวกใต้ดิน <b class="num">${stUnder}</b> จุด</span></span>
+    <span class="chip pend" data-chip="st-garden">${ico("i-station")}<span>สถานี · ปลวกสวน <b class="num">${stGarden}</b> จุด</span></span>
+    <span class="chip off" data-chip="off">${ico("i-outdoor")}<span>นอกสถานี <span class="num">${off}</span> จุด
+      <span class="muted" style="font-weight:400">(ใต้ดิน ${offUnder} · สวน ${offGarden})</span></span></span>
+    <span class="chip na" data-chip="bait"><span>เหยื่อรวม <span class="num">${bait}</span> ก.</span></span>
+    <span class="chip sum" data-chip="powder"><span>เคมีผงรวม <span class="num">${pAll}</span> จุด (<span class="num">${grams(pAll)}</span> ก.)
+      <span class="part">= สถานี ${pStation} + นอกสถานี ${pOff}</span></span></span>`;
+}
+
+/* ===== แถวพบปลวก ===== */
+function whereControl(r) {
+  return `<div class="fld"><span class="lab" id="${r.id}-wl">จุดที่พบ</span>
+    <div class="where" role="radiogroup" aria-labelledby="${r.id}-wl" data-rg="kind" data-row="${r.id}">
+      ${Object.entries(KIND).map(([k, v]) => `<button type="button" role="radio" aria-checked="${r.kind === k}" tabindex="${r.kind === k ? 0 : -1}"
+        data-val="${k}" data-fk="${r.id}-kind-${k}">${ico(v.icon)}<span>${v.label}</span></button>`).join("")}
+    </div></div>`;
+}
+
+function pickGroup(r, name, labelText, options, cls) {
+  const sel = r[name];
+  const opts = Object.entries(options);
+  return `<div class="fld"><span class="lab" id="${r.id}-${name}-l">${labelText}</span>
+    <div class="picks" role="radiogroup" aria-labelledby="${r.id}-${name}-l" data-rg="${name}" data-row="${r.id}">
+      ${opts.map(([k, v], i) => `<button type="button" role="radio" class="pick ${cls ? cls(k) : ""}" aria-checked="${sel === k}"
+        tabindex="${sel === k || (!sel && i === 0) ? 0 : -1}" data-val="${k}" data-fk="${r.id}-${name}-${k}">
+        <svg class="ixs ck" aria-hidden="true"><use href="#i-check"/></svg>${v}</button>`).join("")}
+    </div></div>`;
+}
+
+function powderField(r) {
+  const n = powderOf(r);
+  return `<div class="fld half"><label for="${r.id}-pw">เคมีผง (จุด)</label>
+    <div class="inline"><input class="inp num" id="${r.id}-pw" data-fk="${r.id}-pw" data-field="powder" data-row="${r.id}" type="number" min="1" inputmode="numeric"
+      placeholder="จำนวนจุด" value="${esc(r.powder)}" style="width:110px">
+      <span class="calc num" data-calc="${r.id}">${n ? `× 0.3 = ${grams(n)} ก.` : "× 0.3 ก./จุด"}</span></div></div>`;
+}
+
+function multiOut(r) {
+  const p = parseMulti(r.no);
+  if (!p.ok) return `<p class="err" role="alert">${esc(p.msg)}</p>`;
+  const n = p.nums.length;
+  let calc = "";
+  if (r.group === "subterranean" && r.bait !== "") calc = ` · <b class="num">${n} จุด × ${baitOf(r)} ก. = ${n * baitOf(r)} ก.</b>`;
+  if (r.group === "garden" && powderOf(r)) { const t = n * powderOf(r); calc = ` · <b class="num">${n} จุด × เคมีผง ${powderOf(r)} จุด = ${t} จุด (${grams(t)} ก.)</b>`; }
+  return `<p class="multi-out muted">= จุด <span class="num">${p.nums.join(", ")}</span> (<b class="num">${n} จุด</b> ได้ค่าเดียวกันทั้งหมด)${calc}</p>`;
+}
+
+function stationFields(r) {
+  const noInput = r.multi
+    ? `<input class="inp num" id="${r.id}-no" data-fk="${r.id}-no" data-field="no" data-row="${r.id}" placeholder="เช่น 12, 14, 20-22" value="${esc(r.no)}" style="width:190px">`
+    : `<input class="inp num" id="${r.id}-no" data-fk="${r.id}-no" data-field="no" data-row="${r.id}" inputmode="numeric" placeholder="เลขจุด" value="${esc(r.no)}" style="width:100px">`;
+  let h = `<div class="fld"${r.multi ? ' style="flex:1 1 260px"' : ""}><label for="${r.id}-no">จุด (ตามการ์ดงาน)${r.multi ? " — หลายจุดได้" : ""}</label>
+      <div class="inline">
+        <select class="inp" aria-label="ชนิดสถานี" data-field="type" data-row="${r.id}" data-fk="${r.id}-type" style="width:74px">
+          <option ${r.type === "IG" ? "selected" : ""}>IG</option><option ${r.type === "IC" ? "selected" : ""}>IC</option></select>
+        ${noInput}
+      </div>${r.multi ? `<div data-multi="${r.id}">${multiOut(r)}</div>` : ""}</div>
+    <div class="fld"><label for="${r.id}-grp">ชนิดปลวก</label>
+      <select class="inp" id="${r.id}-grp" data-fk="${r.id}-grp" data-field="group" data-row="${r.id}">
+        <option value="" disabled ${r.group ? "" : "selected"}>— เลือก —</option>
+        <option value="subterranean" ${r.group === "subterranean" ? "selected" : ""}>ปลวกใต้ดิน</option>
+        <option value="garden" ${r.group === "garden" ? "selected" : ""}>ปลวกสวน</option></select></div>`;
+  if (r.group === "subterranean") {
+    h += `<div class="fld half"><label for="${r.id}-bait">ปริมาณเหยื่อ</label>
+        <select class="inp" id="${r.id}-bait" data-fk="${r.id}-bait" data-field="bait" data-row="${r.id}">
+          <option value="" disabled ${r.bait === "" ? "selected" : ""}>— เลือก —</option>
+          ${BAIT_OPTIONS.map((g) => `<option value="${g}" ${r.bait === String(g) ? "selected" : ""}>${g} ก.</option>`).join("")}
+          <option value="other">มากกว่า 200 (พิมพ์เอง)</option></select></div>
+      <div class="fld half"><label for="${r.id}-eat">การกินเหยื่อ <span class="opt">(ไม่บังคับ)</span></label>
+        <select class="inp" id="${r.id}-eat" data-fk="${r.id}-eat" data-field="eaten" data-row="${r.id}">
+          <option value="">— เลือก —</option>
+          ${EATEN_OPTIONS.map((v) => `<option value="${v}" ${r.eaten === String(v) ? "selected" : ""}>${v}%</option>`).join("")}</select></div>`;
+  }
+  if (r.group === "garden") h += powderField(r);
+  return h;
+}
+
+function offFields(r) {
+  const where = KIND[r.kind].short;
+  let h = `<div class="frow-sub">
+      ${pickGroup(r, "spot", "ตำแหน่ง", SPOT)}
+      <div class="fld" style="flex:1 1 220px"><label for="${r.id}-note">หมายเหตุ <span class="opt">(ไม่บังคับ · สั้นๆ)</span></label>
+        <input class="inp" id="${r.id}-note" data-fk="${r.id}-note" data-field="note" data-row="${r.id}" maxlength="80" autocomplete="off"
+          placeholder="${r.kind === "indoor" ? "เช่น วงกบประตูครัว" : "เช่น ต้นมะม่วงหน้าบ้าน"}" value="${esc(r.note)}"></div>
+    </div>
+    <div class="frow-sub">
+      ${pickGroup(r, "group", "ชนิดปลวก", GROUP, (k) => (k === "garden" ? "gar" : "sub"))}
+      ${r.group === "garden" ? powderField(r) : ""}
+    </div>`;
+  if (r.group === "subterranean") {
+    const label = `${where} · ${r.spot ? SPOT[r.spot] : "ตำแหน่งนี้"}${r.note ? " · " + r.note : ""}`;
+    h += `<div class="frow-sub"><div class="agcta" style="flex:1 1 100%">
+      ${r.agLinked
+        ? `<span class="linked">${ico("i-check")} ติดกล่อง AG แล้ว — จุดที่ ${r.agLinked} (${esc(label)})</span>
+           <button type="button" class="btn" data-act="goto-ag" data-row="${r.id}">${ico("i-arrow")} ไปที่กล่อง AG</button>`
+        : `<p>ปลวกใต้ดินนอกสถานี ใส่เหยื่อที่นี่ไม่ได้ — ติดกล่อง AG ที่จุดนี้ แล้วกรอกเหยื่อในหมวดกล่อง AG (ป้ายจุดเติมให้: <b>${esc(label)}</b>)</p>
+           <button type="button" class="btn ag" data-act="add-ag" data-row="${r.id}" data-fk="${r.id}-ag">${ico("i-box")} ติดตั้งกล่อง AG ที่จุดนี้</button>`}
+    </div></div>`;
+  }
+  h += `<div class="offnote">${ico("i-info")}<span><b>นอกสถานี</b> — ไม่นับรอบ F (F นับต่อสถานีเท่านั้น) และไม่ขึ้น Dashboard · เก็บไว้ในประวัติลูกค้า${r.group === "garden" ? " และรวมเข้ายอดเคมีผง" : ""}</span></div>`;
+  return h;
+}
+
+function renderRows() {
+  const box = document.getElementById("rows");
+  if (!rows.length) { box.innerHTML = `<p class="empty">ยังไม่มีจุดที่พบปลวก — กด “เพิ่มจุดที่พบปลวก”</p>`; return; }
+  box.innerHTML = rows.map((r, i) => `
+    <div class="frow ${isOff(r) ? "offst" : ""}" data-rowbox="${r.id}" role="group" aria-label="จุดที่พบปลวก แถวที่ ${i + 1}">
+      ${r.multi ? `<div style="margin-bottom:8px;display:flex;flex-wrap:wrap;gap:6px;align-items:center"><span class="propose">${ico("i-warn")} ข้อเสนอ — รอเจ้าของตัดสิน</span>
+        <span class="muted" style="font-size:12px">พิมพ์หลายจุดในแถวเดียว · ทุกจุดได้ชนิดปลวก/เหยื่อเดียวกัน</span></div>` : ""}
+      <div class="frow-top">
+        ${whereControl(r)}
+        ${isOff(r) ? "" : stationFields(r)}
+        <button type="button" class="btn danger row-del" data-act="del" data-row="${r.id}">ลบ</button>
+      </div>
+      ${isOff(r) ? offFields(r) : ""}
+    </div>`).join("");
+}
+
+/* ===== หมวดกล่อง AG (จำลอง) ===== */
+function renderAg() {
+  const ex = AG_EXISTING.map((p) => `<div class="agrow"><span class="tag">AG</span><b>จุดที่ ${p.no}</b>
+      <span class="muted" style="font-size:12px">${esc(p.label)}</span><span class="chip info">ติดตามผล</span>
+      <span class="muted num" style="font-size:12px">ติดตามผล F${p.f + 1} <span class="tag">อัตโนมัติ</span></span></div>`).join("");
+  const nw = agNew.map((b) => `<div class="agrow new ${b.just ? "just" : ""}" id="ag-${b.id}">
+      <span class="tag">AG</span><label for="agno-${b.id}" style="font-size:13px;font-weight:600">ติดกล่องใหม่ (S) จุดที่</label>
+      <input class="inp num" id="agno-${b.id}" value="${b.no}" style="width:80px" inputmode="numeric">
+      <div class="fld labin" style="flex:1 1 200px"><label for="aglb-${b.id}">ป้ายจุด <span class="opt">(ไม่บังคับ)</span></label>
+        <input class="inp" id="aglb-${b.id}" maxlength="40" value="${esc(b.label)}"></div>
+      <span class="muted" style="font-size:12px;flex:1 1 100%">${b.fromRow ? "สร้างจากแถวพบปลวกนอกสถานี · " : ""}ติดตั้งใหม่ (S) — ไม่นับเป็นรอบตรวจ ครั้งถัดไปเป็น F1 · เหยื่อที่ใส่: เลือกในฟอร์มจริง</span>
+      <button type="button" class="btn danger" data-act="del-ag" data-ag="${b.id}" style="margin-left:auto">ลบจุด</button></div>`).join("");
+  document.getElementById("agRows").innerHTML = ex + nw;
+  document.getElementById("agPendChip").textContent = `ค้างติดตาม ${AG_EXISTING.length} จุด` + (agNew.length ? ` · ติดใหม่ ${agNew.length}` : "");
+}
+
+const nextAgNo = () => Math.max(...AG_EXISTING.map((p) => p.no), ...agNew.map((b) => b.no), 0) + 1;
+
+function flashAg(targetId) {
+  const sec = document.getElementById("agSection");
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const target = (targetId && document.getElementById(targetId)) || sec;
+  target.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "center" });
+  sec.classList.remove("flash-anim"); void sec.offsetWidth;
+  sec.classList.add(reduce ? "flash" : "flash-anim");
+  setTimeout(() => sec.classList.remove("flash"), 1600);
+  const inp = target.querySelector && target.querySelector("input[id^=aglb-]");
+  (inp || sec).focus({ preventScroll: true });
+}
+
+/* ===== ประวัติลูกค้า ===== */
+function histLine(r) {
+  if (!isOff(r)) {
+    const g = r.group ? GROUP[r.group] : "ยังไม่เลือกชนิดปลวก";
+    const act = r.group === "subterranean" ? `เหยื่อ ${baitOf(r)} ก.` : r.group === "garden" ? `เคมีผง ${powderOf(r)} จุด (${grams(powderOf(r))} ก.)` : "";
+    if (r.multi) {
+      const n = multiCount(r);
+      const a2 = r.group === "subterranean" ? `เหยื่อ ${baitOf(r)} ก./จุด (รวม ${n * baitOf(r)} ก.)` : act;
+      return { off: false, icon: "i-station", main: `${r.type} จุด ${r.no} (${n} จุด) · ${g}${a2 ? " · " + a2 : ""}`, note: "เก็บเป็นผลตรวจแยกทีละจุด", side: "นับรอบ F ทีละจุด" };
+    }
+    return { off: false, icon: "i-station", main: `${r.type} จุด ${r.no || "?"} · ${g}${act ? " · " + act : ""}`, note: "", side: "นับรอบ F" };
+  }
+  const g = r.group ? GROUP[r.group] : "ยังไม่เลือกชนิดปลวก";
+  const act = r.group === "garden" ? `เคมีผง ${powderOf(r)} จุด` : r.group === "subterranean" ? (r.agLinked ? `ติดกล่อง AG จุดที่ ${r.agLinked}` : "ยังไม่ติดกล่อง AG") : "";
+  return { off: true, icon: KIND[r.kind].icon, main: `${KIND[r.kind].short} · ${spotText(r)} · ${g}${act ? " · " + act : ""}`, note: r.note, side: "ไม่นับ F · ไม่ขึ้น Dashboard" };
+}
+const PAST = [
+  { off: true, icon: "i-indoor", main: "ในอาคาร · ผนัง/วงกบ · ปลวกสวน · เคมีผง 2 จุด", note: "ผนังห้องน้ำชั้นล่าง", side: "ไม่นับ F · ไม่ขึ้น Dashboard" },
+  { off: false, icon: "i-station", main: "IC จุด 18 · ปลวกใต้ดิน · เหยื่อ 50 ก.", note: "", side: "นับรอบ F" },
+];
+function renderHistory() {
+  const cur = rows.map(histLine);
+  const block = (title, items, extra) => {
+    const list = items.filter((x) => histFilter === "all" || x.off);
+    const offN = items.filter((x) => x.off).length;
+    return `<div class="visit"><div class="visit-h"><b>${title}</b>${extra}
+        <span class="chip off">${ico("i-outdoor")}<span>นอกสถานี ${offN} จุด</span></span></div>
+      ${list.length ? `<ul class="hlist">${list.map((x) => `<li class="${x.off ? "off" : ""}">
+          <span class="ico">${ico(x.icon)}</span>
+          <div class="txt"><div class="main">${esc(x.main)}</div>${x.note ? `<div class="note">หมายเหตุ: ${esc(x.note)}</div>` : ""}</div>
+          <span class="side">${x.side}</span></li>`).join("")}</ul>`
+        : `<p class="empty">ไม่มีรายการ${histFilter === "off" ? "นอกสถานี" : ""}ในการเข้านี้</p>`}</div>`;
+  };
+  document.getElementById("histList").innerHTML =
+    block("10 ธ.ค. 2026 · การเข้านี้", cur, `<span class="chip info">จากฟอร์มตอนนี้</span>`) +
+    block("12 พ.ย. 2026", PAST, "");
+}
+
+/* =====================================================================
+   แบบปัจจุบัน — จำลองตามโค้ดบน main (FindingsSection.tsx · AgSection.tsx · validate.ts)
+   กติกาที่ยกมาจาก validate.ts:
+     * เลขจุด = parseSingleNumber → ว่าง/ไม่ใช่ตัวเลขเดียว = "พิมพ์เลขจุดตามการ์ดงาน (ตัวเลขเดียว)"
+     * เกินการ์ด = "เลขจุดเกินจำนวนจุดบนการ์ด (มี N จุด)" · ซ้ำ = "จุดนี้อยู่ในรายการแล้ว"
+     * ชนิดปลวกว่าง = "เลือกชนิดปลวก" · ใต้ดินไม่เลือกเหยื่อ = "เลือกปริมาณเหยื่อ"
+     * สวนไม่ใส่เคมีผง = "ใส่จำนวนจุดเคมีผง (อย่างน้อย 1 จุด)"
+     * มีแถวผิด → บันทึกไม่ได้ ("พบปลวก: N แถวยังไม่ครบ/ไม่ถูกต้อง")
+   ===================================================================== */
+let cseq = 0;
+const curRow = (p) => Object.assign({ id: "c" + (++cseq), type: "IG", no: "", group: "", bait: "", eaten: "", powder: "", attempt: "" }, p);
+const CUR_CASES = {
+  "1": () => ({ rows: [curRow({ no: "12", group: "subterranean", bait: "100", eaten: "50" })], ag: [] }),
+  "2": () => ({ rows: [curRow({ group: "subterranean", attempt: "ปลวกใต้ดิน ที่วงกบประตูครัว (ในอาคาร · ไม่มีสถานี)" })], ag: [{ no: 2, label: "วงกบประตูครัว" }] }),
+  "3": () => ({ rows: [curRow({ group: "garden", powder: "2", attempt: "ปลวกสวน ที่ผนังห้องเก็บของ (ในอาคาร · ไม่มีสถานี)" })], ag: [] }),
+  "4": () => ({ rows: [curRow({ group: "garden", powder: "3", attempt: "ปลวกสวน ที่ต้นมะม่วงหน้าบ้าน (นอกอาคาร · ไม่มีสถานี)" })], ag: [] }),
+  "5": () => ({ rows: ["12", "14", "20", "21", "22"].map((n) => curRow({ no: n, group: "subterranean", bait: "100", eaten: "50" })), ag: [] }),
+  "all": () => { const parts = ["1", "2", "3", "4"].map((k) => CUR_CASES[k]()); return { rows: parts.flatMap((p) => p.rows), ag: parts.flatMap((p) => p.ag) }; },
+};
+let cur = CUR_CASES["1"]();
+let caseNow = "1";
+
+function curIssues() {
+  const out = {}; const seen = new Set();
+  for (const f of cur.rows) {
+    const is = {};
+    const t = f.no.trim();
+    if (!/^\d+$/.test(t)) is.no = "พิมพ์เลขจุดตามการ์ดงาน (ตัวเลขเดียว)";
+    else {
+      const n = Number(t);
+      if (n < 1 || n > CARD_TOTAL) is.no = `เลขจุดเกินจำนวนจุดบนการ์ด (มี ${CARD_TOTAL} จุด)`;
+      else if (seen.has(n)) is.no = "จุดนี้อยู่ในรายการแล้ว";
+      seen.add(n);
+    }
+    if (f.group === "") is.group = "เลือกชนิดปลวก";
+    else if (f.group === "subterranean") { if (f.bait === "") is.bait = "เลือกปริมาณเหยื่อ"; }
+    else if (!powderOf(f)) is.powder = "ใส่จำนวนจุดเคมีผง (อย่างน้อย 1 จุด)";
+    if (Object.keys(is).length) out[f.id] = is;
+  }
+  return out;
+}
+
+function renderCur() {
+  let under = 0, garden = 0, bait = 0, pts = 0;
+  for (const f of cur.rows) {
+    if (f.group === "garden") { garden += 1; pts += powderOf(f); }
+    else if (f.group === "subterranean") { under += 1; bait += baitOf(f); }
+  }
+  document.getElementById("cChips").innerHTML = `<span class="chip ok">ที่เหลือปกติ</span>
+    <span class="chip info">ปลวกใต้ดิน ${under} จุด</span><span class="chip pend">ปลวกสวน ${garden} จุด</span>
+    <span class="chip na">เหยื่อรวม ${bait} ก.</span><span class="chip na">เคมีผง ${pts} จุด (${grams(pts)} ก.)</span>`;
+  const iss = curIssues();
+  const bad = Object.keys(iss).length;
+  const box = document.getElementById("cRows");
+  box.innerHTML = (bad ? `<p class="err" role="alert" style="font-size:12.5px;font-weight:600">${ico("i-x")} พบปลวก: ${bad} แถวยังไม่ครบ/ไม่ถูกต้อง — กดบันทึกไม่ผ่าน</p>` : "") +
+    (cur.rows.length ? "" : `<p class="empty">ยังไม่มีจุดที่พบปลวก</p>`) +
+    cur.rows.map((f) => {
+      const is = iss[f.id] || {};
+      const pw = powderOf(f);
+      return `<div class="frow ${f.attempt ? "stuck" : ""}">
+        ${f.attempt ? `<div style="margin-bottom:8px"><span class="stuck-tag">${ico("i-warn")} สิ่งที่หัวหน้างานจะลง: ${esc(f.attempt)}</span></div>` : ""}
+        <div class="frow-top">
+          <div class="fld"><label for="${f.id}-no">จุด (ตามการ์ดงาน)</label><div class="inline">
+            <select class="inp" aria-label="ชนิดสถานี" data-cf="type" data-row="${f.id}" style="width:74px"><option ${f.type === "IG" ? "selected" : ""}>IG</option><option ${f.type === "IC" ? "selected" : ""}>IC</option></select>
+            <input class="inp num ${is.no ? "bad" : ""}" id="${f.id}-no" data-cf="no" data-row="${f.id}" inputmode="numeric" placeholder="เลขจุด" value="${esc(f.no)}" style="width:100px" ${is.no ? 'aria-invalid="true"' : ""}></div></div>
+          <div class="fld"><label for="${f.id}-grp">ชนิดปลวก</label>
+            <select class="inp ${is.group ? "bad" : ""}" id="${f.id}-grp" data-cf="group" data-row="${f.id}">
+              <option value="" disabled ${f.group ? "" : "selected"}>— เลือก —</option>
+              <option value="subterranean" ${f.group === "subterranean" ? "selected" : ""}>ปลวกใต้ดิน</option>
+              <option value="garden" ${f.group === "garden" ? "selected" : ""}>ปลวกสวน</option></select></div>
+          ${f.group === "subterranean" ? `<div class="fld half"><label for="${f.id}-bait">ปริมาณเหยื่อ</label>
+            <select class="inp ${is.bait ? "bad" : ""}" id="${f.id}-bait" data-cf="bait" data-row="${f.id}"><option value="" disabled ${f.bait === "" ? "selected" : ""}>— เลือก —</option>
+            ${BAIT_OPTIONS.map((g) => `<option value="${g}" ${f.bait === String(g) ? "selected" : ""}>${g} ก.</option>`).join("")}<option value="other">มากกว่า 200 (พิมพ์เอง)</option></select></div>
+            <div class="fld half"><label for="${f.id}-eat">การกินเหยื่อ <span class="opt">(ไม่บังคับ)</span></label>
+            <select class="inp" id="${f.id}-eat" data-cf="eaten" data-row="${f.id}"><option value="">— เลือก —</option>
+            ${EATEN_OPTIONS.map((v) => `<option value="${v}" ${f.eaten === String(v) ? "selected" : ""}>${v}%</option>`).join("")}</select></div>` : ""}
+          ${f.group === "garden" ? `<div class="fld half"><label for="${f.id}-pw">เคมีผง (จุด)</label><div class="inline">
+            <input class="inp num ${is.powder ? "bad" : ""}" id="${f.id}-pw" data-cf="powder" data-row="${f.id}" type="number" min="1" inputmode="numeric" placeholder="จำนวนจุด" value="${esc(f.powder)}" style="width:110px">
+            <span class="calc num">${pw ? `× 0.3 = ${grams(pw)} ก.` : "× 0.3 ก./จุด"}</span></div></div>` : ""}
+          <button type="button" class="btn danger row-del" data-cdel="${f.id}">ลบ</button>
+        </div>
+        ${["no", "group", "bait", "powder"].filter((k) => is[k]).map((k) => `<p class="err">${is[k]}</p>`).join("")}
+      </div>`;
+    }).join("");
+  document.getElementById("cAgRows").innerHTML =
+    `<div class="agrow"><span class="tag">AG</span><b>จุดที่ 1</b><span class="muted" style="font-size:12px">ห้องนั่งเล่น</span><span class="chip info">ติดตามผล</span>
+      <span class="muted num" style="font-size:12px">ติดตามผล F4 <span class="tag">อัตโนมัติ</span></span></div>` +
+    cur.ag.map((b) => `<div class="agrow new"><span class="tag">AG</span><span style="font-size:13px;font-weight:600">ติดกล่องใหม่ (S) จุดที่</span>
+      <input class="inp num" aria-label="เลขจุดกล่องใหม่" value="${b.no}" style="width:80px" inputmode="numeric">
+      <div class="fld labin" style="flex:1 1 200px"><span class="lab">ป้ายจุด <span class="opt">(ไม่บังคับ)</span></span>
+        <input class="inp" aria-label="ป้ายจุด" maxlength="40" value="${esc(b.label)}"></div>
+      <span class="muted" style="font-size:12px;flex:1 1 100%">ติดตั้งใหม่ (S) — ไม่นับเป็นรอบตรวจ ครั้งถัดไปเป็น F1${b.label ? " · <b>ทางอ้อม:</b> พิมพ์ตำแหน่งที่เจอปลวกไว้ในป้ายจุด" : ""}</span></div>`).join("");
+}
+
+/* ===== ผลของแต่ละเคส (ใช้ทั้งกล่องผลและตารางสรุป) ===== */
+const LV = { ok: { cls: "ok", v: "v-ok", icon: "i-ok", text: "ลงได้" }, warn: { cls: "warn", v: "v-warn", icon: "i-warn", text: "ลงได้แต่ต้องอ้อม" }, no: { cls: "no", v: "v-no", icon: "i-x", text: "ลงไม่ได้" } };
+const INFO = {
+  "1": { name: "1 · ปลวกใต้ดินที่สถานี IG",
+    cur: { lv: "ok", head: "ลงได้", stuck: [], how: "ลงตามปกติ: IG จุด 12 · ปลวกใต้ดิน · เหยื่อ 100 ก." },
+    nw: { lv: "ok", head: "ลงได้เหมือนเดิม", how: "แถบ “จุดที่พบ” ตั้งเป็นสถานีไว้แล้ว ไม่ต้องแตะ" },
+    diff: "ไม่ต่าง — กรอกเหมือนเดิมทุกช่อง", lvl: "ไม่ต่าง" },
+  "2": { name: "2 · ปลวกใต้ดินในอาคาร ที่วงกบ",
+    cur: { lv: "warn", head: "ลงได้แต่ต้องอ้อม", stuck: ["ช่องเลขจุดบังคับ (ตัวเลขเดียว 1–24) — วงกบไม่มีสถานี ไม่มีเลขให้ใส่ → แถวพบปลวกบันทึกไม่ผ่าน", "ไม่มีช่องบอกตำแหน่ง/หมายเหตุในแถวพบปลวก"],
+      how: "ทางอ้อม: ลบแถวพบปลวก แล้วกด “ติดกล่องใหม่ (S)” ในหมวดกล่อง AG พิมพ์ตำแหน่งในป้ายจุด (≤ 40 ตัว) · ได้กล่อง AG แต่ไม่มีบันทึกว่า “พบปลวกใต้ดินที่วงกบ” · ถ้ารอบนี้ไม่ได้ติดกล่อง = ไม่มีที่ลงเลย" },
+    nw: { lv: "ok", head: "ลงได้ตรงๆ", how: "ในอาคาร · ผนัง/วงกบ · ใต้ดิน → กด “ติดตั้งกล่อง AG ที่จุดนี้” (เติมป้ายจุดให้) · มีทั้งบันทึกที่พบ + กล่อง AG" },
+    diff: "ปานกลาง — เลือกจุดที่พบ + ตำแหน่ง แล้วกดปุ่มใหม่ 1 ปุ่ม · กล่อง AG กรอกเหมือนเดิม", lvl: "ปานกลาง" },
+  "3": { name: "3 · ปลวกสวนในอาคาร ที่ผนัง",
+    cur: { lv: "no", head: "ลงไม่ได้", stuck: ["ช่องเลขจุดบังคับ — ผนังไม่มีสถานี", "ไม่มีที่ระบุ “ในอาคาร / ผนัง”", "ฟอร์ม /service ไม่มีช่องหมายเหตุของการเข้า", "เคมีผงที่ใช้จริงไม่เข้ายอดเคมีผง (สรุปวัสดุขาด)"],
+      how: "ทางอ้อมที่ผิด: ใส่เลขสถานีใกล้ๆ แทน → ระบบบันทึกว่าสถานีนั้นพบปลวกสวน (ข้อมูลเพี้ยน · ไม่ควรทำ)" },
+    nw: { lv: "ok", head: "ลงได้ตรงๆ", how: "ในอาคาร · ผนัง/วงกบ · ปลวกสวน · เคมีผง 2 จุด (0.6 ก.) เข้ายอดเคมีผง “นอกสถานี”" },
+    diff: "ใหม่ทั้งแถว — เคสที่เดิมทำไม่ได้เลย (เรียนครั้งเดียว: เลือกในอาคาร + ตำแหน่ง)", lvl: "ใหม่" },
+  "4": { name: "4 · ปลวกสวนนอกอาคาร ที่ต้นไม้",
+    cur: { lv: "no", head: "ลงไม่ได้", stuck: ["ช่องเลขจุดบังคับ — ต้นไม้ไม่มีสถานี", "ไม่มีที่ระบุ “นอกอาคาร / ต้นไม้”", "ฟอร์ม /service ไม่มีช่องหมายเหตุของการเข้า", "เคมีผงที่ใช้จริงไม่เข้ายอดเคมีผง (สรุปวัสดุขาด)"],
+      how: "ทางอ้อมที่ผิด: ใส่เลขสถานีใกล้ๆ แทน → ข้อมูลสถานีเพี้ยน (ไม่ควรทำ)" },
+    nw: { lv: "ok", head: "ลงได้ตรงๆ", how: "นอกอาคาร · ต้นไม้ · ปลวกสวน · เคมีผง 3 จุด (0.9 ก.) · ขึ้นในประวัติลูกค้า" },
+    diff: "ใหม่ทั้งแถว — แบบเดียวกับเคส 3 แค่เลือก “นอกอาคาร”", lvl: "ใหม่" },
+  "5": { name: "5 · หลายจุดในแถวเดียว (ข้อเสนอ)", propose: true,
+    cur: { lv: "ok", head: "ลงได้ แต่ช้า", stuck: ["ช่องเลขจุดรับตัวเลขเดียว — พิมพ์ “12, 14” ไม่ได้", "ต้องกด “เพิ่มจุดที่พบปลวก” 5 ครั้ง แล้วเลือก IG / ชนิดปลวก / เหยื่อ ซ้ำ 5 รอบ"],
+      how: "5 แถว · เหยื่อรวม 500 ก." },
+    nw: { lv: "ok", head: "ลงได้ในแถวเดียว", how: "พิมพ์ 12, 14, 20-22 → 5 จุด × 100 ก. = 500 ก. (ทุกจุดได้ค่าเดียวกัน · จุดที่ค่าต่างกันแยกแถว)" },
+    diff: "เล็ก — ใช้รูปแบบเดียวกับช่อง “เปลี่ยนไม้ล่อ / งานซ่อม” ที่ทีมใช้อยู่แล้ว · ฐานข้อมูลยังเก็บผลตรวจ (station_checks) แถวต่อจุดเหมือนเดิม หน้าจอแค่ช่วยกรอก", lvl: "เล็ก" },
+};
+const badge = (lv, text) => `<span class="badge ${LV[lv].cls}">${ico(LV[lv].icon)}${text || LV[lv].text}</span>`;
+function verdictBox(info, side) {
+  const v = info[side]; const L = LV[v.lv];
+  return `<div class="verdict ${L.v}" role="status"><div class="vh">${ico(L.icon)}<span>${L.text === v.head ? v.head : `${L.text} — ${v.head}`}</span>
+      <span class="case">เคส ${esc(info.name)}</span>${info.propose && side === "nw" ? `<span class="propose">ข้อเสนอ — รอเจ้าของตัดสิน</span>` : ""}</div>
+    ${side === "cur" && v.stuck.length ? `<p><b>ติดตรงไหน:</b></p><ul>${v.stuck.map((s) => `<li>${esc(s)}</li>`).join("")}</ul>` : ""}
+    <p>${esc(v.how)}</p></div>`;
+}
+function renderVerdicts() {
+  const keys = caseNow === "all" ? ["1", "2", "3", "4"] : [caseNow];
+  const mini = (side) => keys.length === 1 ? verdictBox(INFO[keys[0]], side)
+    : `<div class="verdict" style="background:var(--surface)"><div class="vh">ผลรวมเคส 1–4</div><ul style="list-style:none;padding:0">${keys.map((k) => `<li style="margin-top:6px">${badge(INFO[k][side].lv, INFO[k][side].head)} <span style="font-size:12.5px">${esc(INFO[k].name)}</span></li>`).join("")}</ul></div>`;
+  document.getElementById("curVerdict").innerHTML = mini("cur");
+  document.getElementById("newVerdict").innerHTML = mini("nw");
+}
+function renderDiff() {
+  document.querySelector("#diffTable tbody").innerHTML = ["1", "2", "3", "4", "5"].map((k) => {
+    const i = INFO[k];
+    return `<tr${k === caseNow ? ' style="background:var(--accent-soft)"' : ""}>
+      <td data-h="เคส"><b>${esc(i.name)}</b>${i.propose ? `<br><span class="propose" style="margin-top:4px">ข้อเสนอ — รอเจ้าของตัดสิน</span>` : ""}</td>
+      <td data-h="แบบปัจจุบัน">${badge(i.cur.lv, i.cur.head)}${i.cur.stuck.length ? `<span class="small">ติด: ${esc(i.cur.stuck[0])}</span>` : `<span class="small">${esc(i.cur.how)}</span>`}</td>
+      <td data-h="แบบใหม่">${badge(i.nw.lv, i.nw.head)}<span class="small">${esc(i.nw.how)}</span></td>
+      <td data-h="ต่างจากเดิมแค่ไหน"><b>${esc(i.lvl)}</b><span class="small">${esc(i.diff.replace(/^[^—]+—\s*/, ""))}</span></td></tr>`;
+  }).join("");
+}
+
+/* ===== render รวม (คืนโฟกัสหลังวาดใหม่) ===== */
+function render() {
+  const fk = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.fk : null;
+  renderRows(); renderChips(); renderAg(); renderHistory(); renderCur(); renderVerdicts(); renderDiff();
+  if (fk) { const el = document.querySelector(`[data-fk="${fk}"]`); if (el) el.focus(); }
+}
+
+const rowById = (id) => rows.find((r) => r.id === id);
+
+/* เปลี่ยน "จุดที่พบ" — ล้างช่องที่ไม่ใช้ กันข้อมูลค้าง (แบบ changeKind ใน WorksSection) */
+function setKind(r, kind) {
+  if (r.kind === kind) return;
+  const wasOff = isOff(r), toOff = kind !== "station";
+  r.kind = kind;
+  if (!wasOff && toOff) { r.no = ""; r.type = "IG"; r.bait = ""; r.eaten = ""; }
+  if (wasOff && !toOff) { r.spot = ""; r.note = ""; r.agLinked = null; }
+}
+
+/* ===== event ===== */
+const rowsEl = document.getElementById("rows");
+rowsEl.addEventListener("click", (e) => {
+  const radio = e.target.closest("[role=radio]");
+  if (radio) { chooseRadio(radio); return; }
+  const btn = e.target.closest("[data-act]");
+  if (!btn) return;
+  const r = rowById(btn.dataset.row);
+  if (btn.dataset.act === "del") { rows = rows.filter((x) => x !== r); agNew = agNew.filter((b) => b.fromRow !== r.id); render(); }
+  if (btn.dataset.act === "add-ag") {
+    const label = `${KIND[r.kind].short} · ${r.spot ? SPOT[r.spot] : "ไม่ระบุตำแหน่ง"}`.slice(0, 40);
+    const b = { id: "n" + (++seq), no: nextAgNo(), label, fromRow: r.id, just: true };
+    agNew.forEach((x) => (x.just = false));
+    agNew.push(b); r.agLinked = b.no; render(); flashAg("ag-" + b.id);
+  }
+  if (btn.dataset.act === "goto-ag") { const b = agNew.find((x) => x.fromRow === r.id); flashAg(b ? "ag-" + b.id : null); }
+});
+function chooseRadio(radio) {
+  const rg = radio.closest("[role=radiogroup]");
+  const r = rowById(rg.dataset.row);
+  const name = rg.dataset.rg, val = radio.dataset.val;
+  if (name === "kind") setKind(r, val);
+  else {
+    r[name] = val;
+    if (name === "group" && val === "subterranean") r.powder = "";
+    if (name === "group" && val === "garden") r.agLinked = null;
+  }
+  render();
+}
+/* radiogroup: ลูกศร / Home / End (roving tabindex) */
+rowsEl.addEventListener("keydown", (e) => {
+  const radio = e.target.closest("[role=radio]");
+  if (!radio) return;
+  const items = [...radio.closest("[role=radiogroup]").querySelectorAll("[role=radio]")];
+  const i = items.indexOf(radio);
+  let j = null;
+  if (e.key === "ArrowRight" || e.key === "ArrowDown") j = (i + 1) % items.length;
+  if (e.key === "ArrowLeft" || e.key === "ArrowUp") j = (i - 1 + items.length) % items.length;
+  if (e.key === "Home") j = 0;
+  if (e.key === "End") j = items.length - 1;
+  if (e.key === " " || e.key === "Enter") { e.preventDefault(); chooseRadio(radio); return; }
+  if (j === null) return;
+  e.preventDefault();
+  const fk = items[j].dataset.fk;
+  chooseRadio(items[j]);
+  const el = document.querySelector(`[data-fk="${fk}"]`); if (el) el.focus();
+});
+/* ช่องพิมพ์: อัปเดตค่า + ชิปทันที โดยไม่วาดแถวใหม่ (ไม่เสียเคอร์เซอร์) */
+rowsEl.addEventListener("input", (e) => {
+  const f = e.target.dataset.field; if (!f) return;
+  const r = rowById(e.target.dataset.row); r[f] = e.target.value;
+  if (f === "powder") { const n = powderOf(r); const c = document.querySelector(`[data-calc="${r.id}"]`); if (c) c.textContent = n ? `× 0.3 = ${grams(n)} ก.` : "× 0.3 ก./จุด"; }
+  if (r.multi) { const m = document.querySelector(`[data-multi="${r.id}"]`); if (m) m.innerHTML = multiOut(r); }
+  if (e.target.tagName === "SELECT") render(); else { renderChips(); renderHistory(); }
+});
+document.getElementById("agRows").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-act=del-ag]"); if (!b) return;
+  const gone = agNew.find((x) => x.id === b.dataset.ag);
+  agNew = agNew.filter((x) => x !== gone);
+  rows.forEach((r) => { if (r.agLinked === gone.no && r.id === gone.fromRow) r.agLinked = null; });
+  render();
+});
+document.getElementById("addAgBox").addEventListener("click", () => {
+  agNew.forEach((x) => (x.just = false));
+  agNew.push({ id: "n" + (++seq), no: nextAgNo(), label: "", fromRow: null, just: true }); render();
+});
+document.getElementById("addRow").addEventListener("click", () => {
+  const r = newRow(); rows.push(r); render();
+  const el = document.querySelector(`[data-fk="${r.id}-kind-station"]`); if (el) el.focus();
+});
+
+/* ตัวควบคุม mockup */
+function pressOne(seg, btn) { seg.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b === btn))); }
+document.getElementById("caseSeg").addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  pressOne(e.currentTarget, b);
+  caseNow = b.dataset.case; rows = CASES[caseNow](); agNew = []; cur = CUR_CASES[caseNow](); render();
+});
+/* แบบ: ปัจจุบัน / ใหม่ / เทียบข้างกัน */
+function setVer(v) {
+  const b = document.querySelector(`#verSeg [data-ver="${v}"]`); if (!b) return;
+  pressOne(document.getElementById("verSeg"), b);
+  document.getElementById("colCur").hidden = v === "new";
+  document.getElementById("colNew").hidden = v === "current";
+  document.getElementById("cmp").classList.toggle("both", v === "compare");
+  document.body.classList.toggle("wide", v === "compare");
+  document.getElementById("histCurNote").hidden = v === "new";
+}
+document.getElementById("verSeg").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) setVer(b.dataset.ver); });
+
+/* แบบปัจจุบัน: แก้ค่าได้ (ตรวจแบบเดียวกับ validate.ts ทุกครั้งที่เปลี่ยน) */
+const cRowsEl = document.getElementById("cRows");
+cRowsEl.addEventListener("change", (e) => {
+  const f = e.target.dataset.cf; if (!f) return;
+  const r = cur.rows.find((x) => x.id === e.target.dataset.row); r[f] = e.target.value;
+  const id = e.target.id; renderCur(); if (id) { const el = document.getElementById(id); if (el) el.focus(); }
+});
+cRowsEl.addEventListener("click", (e) => {
+  const d = e.target.closest("[data-cdel]"); if (!d) return;
+  cur.rows = cur.rows.filter((x) => x.id !== d.dataset.cdel); renderCur();
+});
+document.getElementById("cAddRow").addEventListener("click", () => { cur.rows.push(curRow({})); renderCur(); });
+document.getElementById("cAddAg").addEventListener("click", () => { cur.ag.push({ no: 2 + cur.ag.length, label: "" }); renderCur(); });
+document.getElementById("viewSeg").addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  pressOne(e.currentTarget, b);
+  const hist = b.dataset.view === "history";
+  document.getElementById("viewForm").hidden = hist;
+  document.getElementById("viewHistory").hidden = !hist;
+});
+document.getElementById("themeSeg").addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  pressOne(e.currentTarget, b);
+  const t = b.dataset.themeSet;
+  if (t === "auto") document.documentElement.removeAttribute("data-theme");
+  else document.documentElement.setAttribute("data-theme", t);
+});
+document.getElementById("histFilter").addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  pressOne(e.currentTarget, b); histFilter = b.dataset.hf; renderHistory();
+});
+
+/* เปิดเคสจาก URL (#case=2&view=history) — ใช้ตอนถ่ายภาพทดสอบ */
+window.addEventListener("hashchange", () => fromHash());
+fromHash();
+function fromHash() {
+  const p = new URLSearchParams(location.hash.slice(1));
+  const c = p.get("case"); const v = p.get("view"); const ver = p.get("ver");
+  if (c && CASES[c]) document.querySelector(`#caseSeg [data-case="${c}"]`).click();
+  if (v) { const b = document.querySelector(`#viewSeg [data-view="${v}"]`); if (b) b.click(); }
+  setVer(ver === "current" || ver === "compare" ? ver : "new");
+}
+render();
+</script>
+</body>
+</html>
