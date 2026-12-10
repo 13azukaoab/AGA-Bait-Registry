@@ -323,7 +323,17 @@
 - จะทำครั้งเดียวหรือดึงอัตโนมัติรายวัน ตัดสินตอนนั้น
 - ผู้ตรวจอาจย้ายไปใช้บัญชี Registry (§12.1)
 
-### 12.1 (งานอนาคต) Login ผู้ตรวจด้วยบัญชี Bait Registry — ไม่ทำในรอบแรก
+### 12.1 Login ผู้ตรวจด้วยบัญชี Bait Registry — **ทำแล้วใน v1.6.0 (10 ธ.ค. 2026)**
+
+> **ข้อตัดสิน 10 ธ.ค.:** เจ้าของ "ระบบปักหมุดให้ใช้ account เดียว กับ baitregistry ได้ไหม เพราะจะได้ไม่ต้อง สร้างหลายบัญชี เพราะ PM.JENE เขามี account อยู่แล้ว" → เลือก "เข้าด้วยบัญชี Registry" · HQ#3 ยืนยันค่าเริ่มต้นทั้งหมด
+> **วิธีที่ทำจริง (ไม่ใช่ ก/ข/ค ในตารางด้านล่าง):** server ปักหมุดตรวจชื่อผู้ใช้/รหัสผ่านกับ Auth ของ Registry (anon key) + อ่าน `profiles` ของตัวเอง แล้ว **ออก session ของโปรเจกต์ปักหมุดเอง** ให้บัญชีที่ผูกไว้ → `auth.uid()` ยังเป็น user ของปักหมุด RLS เดิมใช้ต่อได้ (ไม่ต้องใช้ service role แทนผู้ตรวจ · ไม่ต้องเปลี่ยน signing key ของ Registry · token Registry ไม่ถึง browser) · รายละเอียด/runbook: repo ปักหมุด `docs/registry-login.md`
+> - สิทธิ์ต่อคน: grant ด้วย username ของ Registry → ผูกด้วย Registry `user_id` ตอน login ครั้งแรก · host ใน Registry **ไม่**ได้สิทธิ์อัตโนมัติ · role ที่เข้าได้ `host`/`admin`/`recorder` · **viewer ห้าม** · `must_change_password` → ไปเปลี่ยนที่ Registry ก่อน · พื้นที่ตั้งในปักหมุด (ไม่ตาม position ของ Registry)
+> - ปิดบัญชีใน Registry: ตรวจซ้ำทุก ~5 นาที (refresh token Registry ใน cookie เข้ารหัส httpOnly) + ฐานข้อมูลบังคับ "บัตรผ่าน" 15 นาที (`registry_access_until`) → ช้าสุด 15 นาที · บังคับเข้าใหม่ทุก 12 ชม. · Registry ล่ม = ใช้ได้จนบัตรผ่านหมดแล้วปฏิเสธ (fail closed) — ต่างจากข้อเสนอเดิม "cache ≤ 60 วิ" ด้านล่าง (HQ#3 ยืนยัน 5 นาที)
+> - กันเดารหัส: ผิด 5 ครั้ง/15 นาที ต่อ username · 20 ครั้ง/ชม. ต่อ IP
+> - ช่วงเปลี่ยนผ่าน: อีเมลเดิมของเจ้าของเข้าได้จนตั้ง `reviewers.registry_only = true` (ไม่ใช้ env PIN_ALLOW_EMAIL_LOGIN — ฐานข้อมูลบังคับต่อคนแทน)
+> - env ใหม่ (Vercel ปักหมุด): `REGISTRY_SUPABASE_URL` · `REGISTRY_SUPABASE_ANON_KEY` (server เท่านั้น)
+>
+> ข้อความด้านล่างคือการวิเคราะห์เดิม (5 ธ.ค.) เก็บไว้อ้างอิง
 
 > **สถานะ:** เจ้าของเคยเลือก "ใช้บัญชี Registry" (5 ธ.ค.) แล้วแก้ในวันเดียวกัน: **"เชื่อม bait registry ยังไม่ต้องก็ได้ เพราะขอเก็บพิกัดก่อน"** → รอบแรกใช้บัญชีของระบบปักหมุดเอง (§2 · §14 ข้อ 15) · หัวข้อนี้เก็บการวิเคราะห์ไว้ใช้ตอนเชื่อม Registry รอบหน้า **ยังไม่ใช่ข้อตัดสิน** · ข้อเท็จจริงจากเอกสาร Supabase อ่านเมื่อ 5 ธ.ค. ต้องตรวจซ้ำตอนเริ่มทำ
 
@@ -371,7 +381,8 @@
 | `auto_approve_rules` | (แถวเดียว) enabled, max_accuracy_m (30), max_ref_distance_exact_m (300), max_ref_distance_approx_m (3000), require_ref_coord (true), max_house_photo_distance_m (100), max_clock_skew_s (600), allow_text_edits (**true** · เจ้าของ 5 ธ.ค.), require_house_photo (true), auto_photo_retention_months (int · **null = ไม่ลบรูปหมุดผ่านอัตโนมัติ** · เจ้าของยังไม่กำหนด §14 ข้อ 18), updated_by, updated_at — เกณฑ์ผ่านอัตโนมัติ §11.1 · server อ่านทุกครั้ง ห้าม hardcode · anon อ่านไม่ได้ · ผู้ตรวจอ่านได้ · แก้ด้วย SQL (ผู้ดูแลฐานข้อมูล) |
 | `pin_reviews` | pin_id, action (`approve`/`edit`/`reject`/**`match_tech`** 5 ธ.ค./**`auto_approve`**/**`reopen`** รอบ 9), old_data, new_data, by, at (ประวัติการตรวจ) |
 | `technician_audit` | id, employee_code, action (`add`/`edit`/`deactivate`/`reactivate`/`unlock`), old_data, new_data, by (user id ผู้ตรวจ), at — ประวัติแท็บ "รายชื่อช่าง" (§11 · 5 ธ.ค.) · `unlock` เก็บแค่ key ของการพัก (hash) ไม่เก็บ IP |
-| `reviewers` | user_id, display_name, role (`reviewer`/`owner`), areas, branches (ว่าง = ทั้งพื้นที่) — **(HQ ตัดสิน) RLS รองรับระดับสาขาตั้งแต่แรก** เปลี่ยนทีหลังไม่ต้อง migration |
+| `reviewer_registry_grants` | (v1.6.0 · §12.1) registry_username (pk), display_name, role, areas, branches, link_to_user_id (ผูกกับแถว reviewers เดิม) — สิทธิ์ที่ให้ล่วงหน้าด้วย username ของ Registry · ใช้แล้วลบเองตอน login ครั้งแรก · service_role เท่านั้น |
+| `reviewers` | (v1.6.0 เพิ่ม registry_user_id unique, registry_username, registry_only, registry_access_until — helper สิทธิ์เช็ก `registry_only = false or registry_access_until > now()`) user_id, display_name, role (`reviewer`/`owner`), areas, branches (ว่าง = ทั้งพื้นที่) — **(HQ ตัดสิน) RLS รองรับระดับสาขาตั้งแต่แรก** เปลี่ยนทีหลังไม่ต้อง migration |
 
 **สิทธิ์:** RLS เปิดทุกตาราง · ฝั่งช่างไม่ได้ต่อฐานข้อมูลตรง — ผ่าน API route ของ Next.js ที่ตรวจ session พื้นที่ (cookie ลงลายเซ็น อายุจำกัด · ส่วนกลาง: ออกให้หลังยืนยันรหัสพนักงานที่ยัง `active` · HUB: ออกให้ตอนเปิดลิงก์ ไม่ถามรหัส · สาขาที่ HUB เลือกไว้เก็บในเครื่อง ไม่ใช่สิทธิ์ — server ตรวจแค่ว่าสาขาอยู่ในลิงก์ HUB) · **ยอดสะสมใน popup** คำนวณฝั่ง server ตอนรับหมุด (นับ `contract_no` ไม่ซ้ำ สถานะไม่ใช่ `rejected`) ส่งกลับเป็นตัวเลข 2 ค่าเท่านั้น แล้วเขียนด้วย service role เฉพาะสิ่งที่อนุญาต · anon อ่านอะไรไม่ได้เลย · ผู้ตรวจอ่าน/แก้ผ่าน RLS ตามพื้นที่ของตัวเอง · rate limit: ลองรหัสพนักงานผิด (~~ผิด 5 ครั้ง พัก 15 นาที~~ → **ผิดครั้งที่ 4 ไปโหมด "เข้าด้วยชื่อ" ไม่พัก · ปิดช่องรหัส 1 ชม. เมื่อผิด 8 ครั้ง/ชม./เครื่อง หรือ 20 ครั้ง/ชม./IP** · §5.1 · 5 ธ.ค.) · เปิด session โหมดชื่อ (5/วัน/เครื่อง · 20/วัน/IP), ค้นเลขสัญญา, ส่งหมุด · **ลิงก์ HUB นับทั้งต่อเครื่อง (session) และต่อ IP** + จำกัดการเปิด session ใหม่ต่อ IP (กันคนล้าง cookie แล้วเริ่มใหม่) · จำกัดขนาดรูปตอนขอ URL อัปโหลด
 
