@@ -14,6 +14,9 @@
  *     รายการ "บันทึกไม่ได้ — ยังขาด" กดแล้วเลื่อนไปที่ช่อง
  *   * โหมดชดเชย (`makeupMonth` ไม่ว่าง · DECISIONS 2.96): บันทึกด้วย `save_makeup_service_visit` ผูกกับเดือนที่ตก · ปุ่มเป็น "บันทึกบริการชดเชย" ·
  *     ไม่มีปุ่มรายก่อนหน้า/ข้าม/ลบ (หน้าเป็นรายเดียว) · โหมดปกติ (ไม่ส่ง makeupMonth) ทำงานเหมือนเดิมทุกอย่าง
+ *   * ปุ่มสลับ "การเข้าครั้งนี้" (visitSwitch.ts · v0.14.2): การเข้าใหม่เลือก บริการประจำเดือน (ค่าตั้งต้น) / ติดตามผล AG อย่างเดียว —
+ *     ติดตามผล = ซ่อนส่วน IG/IC ทั้งหมด เหลือกล่อง AG · ตรวจ+บันทึกแบบเดียวกับหน้า /bait (validateBait · buildBaitPayload · save_service_visit
+ *     visit_type = follow_up) · มีข้อมูล IG/IC อยู่แล้วกดสลับ → กล่องยืนยันก่อนทิ้ง · เดือนนี้ยังไม่มีบริการประจำเดือน → แถบเตือนส้ม
  *   * F1–F10 ไม่ให้กรอก (แสดงจากฐานข้อมูล) · ข้อมูลทุกอย่างมาจากฐานข้อมูล ไม่มีตัวเลขสมมติ
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -25,6 +28,8 @@ import { formatDmy } from "@/lib/dates/dmy";
 import { cx } from "@/components/ui/cx";
 import { customerLinkContexts } from "@/lib/links/customerLink";
 
+import { validateBait, buildBaitPayload } from "@/components/bait/baitLogic";
+
 import { AgSection } from "./AgSection";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { loadStations } from "./data";
@@ -32,7 +37,7 @@ import { FindingsSection } from "./FindingsSection";
 import { baselineStations, buildPointModel, plannedStations } from "./pointIndex";
 import { buildServicePayload } from "./pointPayload";
 import { parseTimberUnknown } from "./pointText";
-import { deleteServiceVisit, initializeStations, saveMakeupServiceVisit, saveServiceVisitPoints } from "./rpc";
+import { deleteServiceVisit, initializeStations, saveMakeupServiceVisit, saveServiceVisit, saveServiceVisitPoints } from "./rpc";
 import { buildInitPlan } from "./setup";
 import { baselineIndex, inUseIndex } from "./stationIndex";
 import { StationSetup } from "./StationSetup";
@@ -48,6 +53,15 @@ import type {
 import { isInUse } from "./types";
 import { validateForm } from "./validate";
 import { VisitHeader } from "./VisitHeader";
+import {
+  followUpDisabledReason,
+  hasIgIcData,
+  isFollowUpMode,
+  showsEntrySwitch,
+  showsNoRoutineWarning,
+  toFollowUpPatch,
+} from "./visitSwitch";
+import { VisitTypeSwitch } from "./VisitTypeSwitch";
 import { WorksSection } from "./WorksSection";
 
 
@@ -108,6 +122,11 @@ export function ServiceForm({
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [confirmSwitch, setConfirmSwitch] = useState(false);
+
+  const makeup = Boolean(makeupMonth);
+  /** โหมดติดตามผล AG อย่างเดียว (เฉพาะการเข้าใหม่ · ดู visitSwitch.ts) */
+  const followUp = isFollowUpMode(form, makeup);
 
   const needsSetup = !item.stationsInitialized;
   const isRenew = item.renewedFromContractId !== null;
@@ -142,16 +161,19 @@ export function ServiceForm({
 
   const issues = useMemo(
     () =>
-      validateForm(effForm, {
-        stations: detail.stations,
-        savedWorks,
-        needsSetup,
-        plan: needsSetup ? plan : null,
-        month,
-        points,
-        savedCheckPoints,
-      }),
-    [effForm, detail.stations, savedWorks, needsSetup, plan, month, points, savedCheckPoints],
+      followUp
+        ? // ติดตามผล AG อย่างเดียว = กติกาเดียวกับหน้า /bait (ไม่มีผลตรวจเดิมให้ปะติด เพราะเป็นการเข้าใหม่เสมอ)
+          validateBait(effForm, { stations: detail.stations, savedWorks, savedCheckKeys: new Set<string>() })
+        : validateForm(effForm, {
+            stations: detail.stations,
+            savedWorks,
+            needsSetup,
+            plan: needsSetup ? plan : null,
+            month,
+            points,
+            savedCheckPoints,
+          }),
+    [followUp, effForm, detail.stations, savedWorks, needsSetup, plan, month, points, savedCheckPoints],
   );
 
   // จำนวนสถานี "ก่อนการเข้านี้" (ไว้แสดงสรุป) · IG/IC ย้อนงานซ่อมแบบรู้เลขจุด (by_point) · AG ใช้เลขกล่องเดิม
@@ -184,6 +206,23 @@ export function ServiceForm({
     if (issues.missing.length > 0 || saving) return;
     setSaving(true);
     try {
+      if (followUp) {
+        // ติดตามผล AG อย่างเดียว: บันทึกแบบเดียวกับหน้า /bait (follow_up)
+        const inUse = detail.stations.filter((s) => isInUse(s.status));
+        const builtBait = buildBaitPayload(effForm, item.contractId, inUse);
+        if (!builtBait.ok) {
+          setErrorMsg(builtBait.error);
+          return;
+        }
+        const savedBait = await saveServiceVisit(supabase, builtBait.payload);
+        if (!savedBait.ok) {
+          setErrorMsg(savedBait.error.message);
+          return;
+        }
+        onSaved({ created: true, initialized: false });
+        return;
+      }
+
       let stations = detail.stations;
       let initialized = false;
 
@@ -241,6 +280,19 @@ export function ServiceForm({
 
   const teamHint = loadedVisit ? "จากการบันทึกครั้งนี้" : detail.lastTeamIds.length ? "เติมจากครั้งก่อน" : "ยังไม่เคยเข้า — เลือกทีมเอง";
   const agCount = effForm.ag.filter((p) => p.statusChoice !== "removed").length;
+  const followUpReason = followUpDisabledReason({ needsSetup, pendingAgCount: agCount });
+
+  /** สลับประเภทการเข้า (มีข้อมูล IG/IC อยู่แล้ว → ถามก่อนทิ้ง) */
+  const selectEntry = (target: "routine" | "follow_up") => {
+    setErrorMsg(null);
+    if (target === "routine") {
+      if (form.visitType !== "routine") onChange({ visitType: "routine" });
+      return;
+    }
+    if (form.visitType === "follow_up") return;
+    if (hasIgIcData(form)) setConfirmSwitch(true);
+    else onChange(toFollowUpPatch(form));
+  };
 
   return (
     <div className="flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-surface">
@@ -308,6 +360,24 @@ export function ServiceForm({
           </div>
         ) : null}
 
+        {showsEntrySwitch(form, makeup) ? (
+          <VisitTypeSwitch
+            mode={followUp ? "follow_up" : "routine"}
+            disabledReason={followUpReason}
+            onSelect={selectEntry}
+            onGoToAg={() => scrollTo("ag")}
+          />
+        ) : null}
+
+        {followUp && showsNoRoutineWarning("follow_up", item.routineCountInMonth) ? (
+          <Alert variant="warn" title="เดือนนี้ยังไม่มีบริการประจำเดือน">
+            ใช่ติดตามผล AG อย่างเดียวจริงไหม — ถ้าเลือกผิด เดือนนี้จะตกบริการ{" "}
+            <button type="button" onClick={() => selectEntry("routine")} className="cursor-pointer font-semibold text-accent-strong underline">
+              กลับเป็นบริการประจำเดือน
+            </button>
+          </Alert>
+        ) : null}
+
         {needsSetup ? (
           <StationSetup
             isRenew={isRenew}
@@ -325,9 +395,12 @@ export function ServiceForm({
           issues={issues}
           showIssues={showIssues}
           teamHint={teamHint}
+          dateLabel={followUp ? "วันที่เข้าจริง (ตามใบงาน)" : undefined}
+          showVisitTypeNote={!followUp}
           onChange={handleChange}
         />
 
+        {followUp ? null : (
         <button
           type="button"
           data-tour="svc-allok"
@@ -362,24 +435,30 @@ export function ServiceForm({
             {form.normal ? "กดแล้ว ✓" : "ยังไม่ได้กด"}
           </span>
         </button>
+        )}
 
-        <FindingsSection
-          form={effForm}
-          total={points.total}
-          issues={issues}
-          showIssues={showIssues}
-          onChange={handleChange}
-        />
-        <WorksSection
-          form={effForm}
-          baseline={baseline}
-          points={points}
-          savedWorks={savedWorks}
-          issues={issues}
-          showIssues={showIssues}
-          onChange={handleChange}
-        />
+        {followUp ? null : (
+          <>
+            <FindingsSection
+              form={effForm}
+              total={points.total}
+              issues={issues}
+              showIssues={showIssues}
+              onChange={handleChange}
+            />
+            <WorksSection
+              form={effForm}
+              baseline={baseline}
+              points={points}
+              savedWorks={savedWorks}
+              issues={issues}
+              showIssues={showIssues}
+              onChange={handleChange}
+            />
+          </>
+        )}
         <AgSection
+          mode={followUp ? "offround" : "round"}
           form={effForm}
           stations={needsSetup ? detail.oldStations : detail.stations}
           history={detail.agHistory}
@@ -424,7 +503,7 @@ export function ServiceForm({
             </Button>
           )}
           <Button variant="save" onClick={save} loading={saving}>
-            {makeupMonth ? "บันทึกบริการชดเชย" : "บันทึก + รายถัดไป"}
+            {makeupMonth ? "บันทึกบริการชดเชย" : followUp ? "บันทึกงานกล่อง + รายถัดไป" : "บันทึก + รายถัดไป"}
           </Button>
           {makeupMonth ? null : (
             <Button onClick={onSkip} disabled={saving}>
@@ -438,6 +517,21 @@ export function ServiceForm({
           ) : null}
         </div>
       </div>
+
+      {confirmSwitch ? (
+        <ConfirmDialog
+          title="สลับเป็น “ติดตามผล AG อย่างเดียว”?"
+          message="ข้อมูล IG/IC ที่กรอกไว้ (ปกติทั้งหมด / พบปลวก / เปลี่ยนไม้ / งานซ่อม / ตรวจภายใน) จะไม่ถูกบันทึก · วันที่ ทีม เวลา และกล่อง AG ที่กรอกไว้ยังอยู่"
+          confirmLabel="สลับ ทิ้งข้อมูล IG/IC"
+          cancelLabel="ยกเลิก"
+          danger
+          onConfirm={() => {
+            setConfirmSwitch(false);
+            onChange(toFollowUpPatch(form));
+          }}
+          onCancel={() => setConfirmSwitch(false)}
+        />
+      ) : null}
 
       {confirmDelete ? (
         <ConfirmDialog
