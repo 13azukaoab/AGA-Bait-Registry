@@ -6,8 +6,8 @@
  *   * follow_up = ซ่อนส่วน IG/IC ทั้งหมด (ปกติทั้งหมด/พบปลวก/เปลี่ยนไม้/งานซ่อม/ตรวจภายใน) เหลือกล่อง AG · วันที่/ทีม/เวลาคงเดิม
  *     บันทึกแบบเดียวกับหน้า /bait (`buildBaitPayload` + `save_service_visit` ประเภท follow_up) ไม่แก้ schema
  *   * สลับเฉพาะการเข้าใหม่ — แก้การเข้าเดิมคงประเภทเดิม (ไม่เปิดสลับ)
- *   * ปิดปุ่ม follow_up เมื่อ: ยังไม่ตั้งสถานี (ตั้งในบริการประจำเดือนก่อน) · ไม่มีกล่อง AG ค้างติดตาม (ไม่มีอะไรให้ติดตาม —
- *     ติดกล่องใหม่ในบริการประจำเดือน หรือกล่องนอกรอบใช้หน้า /bait)
+ *   * ปุ่ม follow_up กดได้เสมอ (v0.14.5 · เจ้าของสั่ง 10 ธ.ค.: รับงานต่อมาไม่รู้ว่ามีกล่อง AG เดิมไหม) — ไม่มีกล่องค้างก็เลือกได้
+ *     ยังไม่ตั้งสถานี = ระบุจำนวน IG/IC ก่อนบันทึก (ฟอร์มตั้งสถานีเดียวกับบริการประจำเดือน)
  *   * สลับ routine → follow_up ตอนมีข้อมูล IG/IC กรอกไว้ → ต้องยืนยัน (ข้อมูล IG/IC จะถูกล้าง ไม่ถูกบันทึก)
  *   * เดือนนี้ยังไม่มีบริการประจำเดือน + เลือก follow_up → แถบเตือนส้ม (เลือกผิด = ตกบริการ)
  */
@@ -53,13 +53,6 @@ export function toFollowUpPatch(form: FormState): Partial<FormState> {
     timberUnknownIg: form.timberUnknownIg === undefined ? undefined : "",
     timberUnknownIc: form.timberUnknownIc === undefined ? undefined : "",
   };
-}
-
-/** เหตุผลที่ปุ่ม "ติดตามผล AG อย่างเดียว" ปิด (null = เปิดได้) */
-export function followUpDisabledReason(opts: { needsSetup: boolean; pendingAgCount: number }): string | null {
-  if (opts.needsSetup) return "สัญญานี้ยังไม่ได้ตั้งสถานี — ตั้งจำนวนสถานีในบริการประจำเดือนก่อน";
-  if (opts.pendingAgCount === 0) return "ไม่มีกล่อง AG ค้างติดตาม — ไม่มีอะไรให้ติดตามผล";
-  return null;
 }
 
 /** แถบเตือนส้ม: เลือกติดตามผล AG ทั้งที่เดือนนี้ยังไม่มีบริการประจำเดือน */

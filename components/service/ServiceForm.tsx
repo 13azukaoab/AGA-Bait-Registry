@@ -54,7 +54,6 @@ import { isInUse } from "./types";
 import { validateForm } from "./validate";
 import { VisitHeader } from "./VisitHeader";
 import {
-  followUpDisabledReason,
   hasIgIcData,
   isFollowUpMode,
   showsEntrySwitch,
@@ -163,7 +162,8 @@ export function ServiceForm({
     () =>
       followUp
         ? // ติดตามผล AG อย่างเดียว = กติกาเดียวกับหน้า /bait (ไม่มีผลตรวจเดิมให้ปะติด เพราะเป็นการเข้าใหม่เสมอ)
-          validateBait(effForm, { stations: detail.stations, savedWorks, savedCheckKeys: new Set<string>() })
+          // ลูกค้าใหม่ที่ยังไม่ตั้งสถานี (v0.14.5): ต้องระบุจำนวน IG/IC ก่อนบันทึก เหมือนบริการประจำเดือน
+          withSetupErrors(validateBait(effForm, { stations: detail.stations, savedWorks, savedCheckKeys: new Set<string>() }), needsSetup ? plan.errors : [])
         : validateForm(effForm, {
             stations: detail.stations,
             savedWorks,
@@ -208,18 +208,38 @@ export function ServiceForm({
     try {
       if (followUp) {
         // ติดตามผล AG อย่างเดียว: บันทึกแบบเดียวกับหน้า /bait (follow_up)
-        const inUse = detail.stations.filter((s) => isInUse(s.status));
+        let followStations = detail.stations;
+        let followInitialized = false;
+        if (needsSetup) {
+          // ลูกค้าใหม่ยังไม่ตั้งสถานี: ตั้งจำนวน IG/IC ก่อน (ฟอร์มเดียวกับบริการประจำเดือน) แล้วค่อยบันทึกงานกล่อง
+          const init = await initializeStations(supabase, item.contractId, plan);
+          if (!init.ok) {
+            setErrorMsg(init.error.message);
+            return;
+          }
+          const reloaded = await loadStations(supabase, item.contractId);
+          if (reloaded.error) {
+            setErrorMsg("ตั้งสถานีแล้ว แต่โหลดรายการสถานีไม่ได้ — รีเฟรชหน้าแล้วกดบันทึกอีกครั้ง");
+            return;
+          }
+          followStations = reloaded.stations;
+          followInitialized = true;
+          onDetail({ ...detail, stations: followStations, oldStations: [] });
+        }
+        const inUse = followStations.filter((s) => isInUse(s.status));
         const builtBait = buildBaitPayload(effForm, item.contractId, inUse);
         if (!builtBait.ok) {
           setErrorMsg(builtBait.error);
+          if (followInitialized) onSaved({ created: false, initialized: true, stay: true });
           return;
         }
         const savedBait = await saveServiceVisit(supabase, builtBait.payload);
         if (!savedBait.ok) {
           setErrorMsg(savedBait.error.message);
+          if (followInitialized) onSaved({ created: false, initialized: true, stay: true });
           return;
         }
-        onSaved({ created: true, initialized: false });
+        onSaved({ created: true, initialized: followInitialized });
         return;
       }
 
@@ -280,7 +300,6 @@ export function ServiceForm({
 
   const teamHint = loadedVisit ? "จากการบันทึกครั้งนี้" : detail.lastTeamIds.length ? "เติมจากครั้งก่อน" : "ยังไม่เคยเข้า — เลือกทีมเอง";
   const agCount = effForm.ag.filter((p) => p.statusChoice !== "removed").length;
-  const followUpReason = followUpDisabledReason({ needsSetup, pendingAgCount: agCount });
 
   /** สลับประเภทการเข้า (มีข้อมูล IG/IC อยู่แล้ว → ถามก่อนทิ้ง) */
   const selectEntry = (target: "routine" | "follow_up") => {
@@ -361,12 +380,7 @@ export function ServiceForm({
         ) : null}
 
         {showsEntrySwitch(form, makeup) ? (
-          <VisitTypeSwitch
-            mode={followUp ? "follow_up" : "routine"}
-            disabledReason={followUpReason}
-            onSelect={selectEntry}
-            onGoToAg={() => scrollTo("ag")}
-          />
+          <VisitTypeSwitch mode={followUp ? "follow_up" : "routine"} onSelect={selectEntry} />
         ) : null}
 
         {followUp && showsNoRoutineWarning("follow_up", item.routineCountInMonth) ? (
@@ -548,6 +562,12 @@ export function ServiceForm({
       ) : null}
     </div>
   );
+}
+
+/** เติมข้อผิดพลาดการตั้งสถานี (ลูกค้าใหม่) เข้ารายการ "ยังขาด" */
+function withSetupErrors<T extends { missing: { message: string; field: string }[] }>(issues: T, errors: readonly string[]): T {
+  if (errors.length === 0) return issues;
+  return { ...issues, missing: [...errors.map((message) => ({ message, field: "setup" })), ...issues.missing] };
 }
 
 /** มีค่าเปลี่ยนไม้ไม่ทราบจุด (> 0) อยู่ไหม */

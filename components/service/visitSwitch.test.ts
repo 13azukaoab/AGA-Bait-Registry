@@ -9,7 +9,6 @@ import { agPointFromStation } from "./formState";
 import { emptySetup } from "./setup";
 import type { FormState, StationRow } from "./types";
 import {
-  followUpDisabledReason,
   hasIgIcData,
   isFollowUpMode,
   showsEntrySwitch,
@@ -123,15 +122,19 @@ describe("สลับเป็นติดตามผล AG", () => {
   });
 });
 
-describe("เหตุผลปุ่มปิด + แถบเตือนส้ม", () => {
-  it("ยังไม่ตั้งสถานี / ไม่มีกล่อง AG ค้าง → ปิดพร้อมเหตุผล · มีกล่องค้าง → เปิด", () => {
-    expect(followUpDisabledReason({ needsSetup: true, pendingAgCount: 3 })).toMatch(/ยังไม่ได้ตั้งสถานี/);
-    expect(followUpDisabledReason({ needsSetup: false, pendingAgCount: 0 })).toMatch(/ไม่มีกล่อง AG ค้างติดตาม/);
-    expect(followUpDisabledReason({ needsSetup: false, pendingAgCount: 2 })).toBeNull();
-  });
+describe("แถบเตือนส้ม", () => {
   it("เตือนส้มเฉพาะติดตามผล AG ที่เดือนนี้ยังไม่มีบริการประจำเดือน", () => {
     expect(showsNoRoutineWarning("follow_up", 0)).toBe(true);
     expect(showsNoRoutineWarning("follow_up", 1)).toBe(false);
     expect(showsNoRoutineWarning("routine", 0)).toBe(false);
+  });
+});
+
+describe("ปุ่มติดตามผล AG กดได้เสมอ (v0.14.5)", () => {
+  it("สลับเป็นติดตามผลได้แม้ไม่มีกล่อง AG เลย (ฟอร์มไม่มี ag)", () => {
+    const form = routineForm({ ag: [] });
+    const next = { ...form, ...toFollowUpPatch(form) };
+    expect(next.visitType).toBe("follow_up");
+    expect(isFollowUpMode(next, false)).toBe(true);
   });
 });
