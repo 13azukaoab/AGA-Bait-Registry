@@ -23,11 +23,14 @@
 - `components/admin/hostGuard.ts`: เพิ่มด่านใหม่ (เช่น `requireUserManagerAction()`) = ด่าน host เดิม **+ RPC `is_owner_or_om()` ต้องเป็น true** (ไม่ใช่ → `FORBIDDEN`)
 - `components/admin/userActions.ts`: **ทุก action** (`createUserAction` · `resetPasswordAction` · `setActiveAction` · `updateUserAction` · อื่นที่เกี่ยวกับผู้ใช้) เปลี่ยนจาก `requireHostAction()` → ด่านใหม่
 - `components/settings/settingsActions.ts`: action บันทึกเกณฑ์ Tier ใช้ด่านใหม่ด้วย (ฐานข้อมูลปฏิเสธอยู่แล้ว — ด่านนี้ให้ข้อความไทยที่ถูก)
+- `lib/admin/userAdmin.ts`: ด่านภายใน (`requireHostCaller`) ของ `deleteUser` / `changeUsername` / `resetPassword` / `createUser` / `setBanned` เปลี่ยนเป็น owner/om ด้วย (ยังไม่มีคนเรียก delete/changeUsername แต่ถ้าเรียกจะข้าม RLS)
+- `resetPassword`: ถือว่า "อัปเดต must_change_password ได้ 0 แถว" = ล้มเหลว (`.select('user_id')` + ตรวจจำนวน) ก่อนเรียก service role
 - หน้า `/admin/users` + เมนู: ซ่อนสำหรับ pm · ถ้าเปิด URL ตรง ให้แสดง "ไม่มีสิทธิ์"
+- ⚠ **ด่านหน้าจอข้อนี้ต้องขึ้นพร้อม/ก่อน migration** (ผลตรวจ security 10 ธ.ค.: ก่อนแก้ pm รีเซ็ตรหัสของ OM แล้วได้รหัสชั่วคราวไปเข้าบัญชี OM ได้ · ฐานข้อมูลปิดทางนี้แล้วชั้นหนึ่งตามข้อ 4)
 
 ## 4. error
 - ฐานข้อมูลตอบ **42501** (รหัสเดิม) เมื่อ pm บันทึกเกณฑ์ Tier หรือเพิ่มโปรไฟล์/ตำแหน่ง
-- pm แก้/ปิด profiles ตรง → RLS กรองเหลือ 0 แถว (ไม่ error) → หน้าจอควรกันด้วยด่านในข้อ 3 ก่อนถึงฐานข้อมูล
+- pm แก้/ปิด/รีเซ็ต profiles หรือแก้ positions → **42501** ("new row violates row-level security policy") ไม่ใช่ 0 แถวเงียบ → ทางรีเซ็ตรหัสเดิมหยุดที่ขั้นตั้ง must_change_password ก่อนถึง service role · ลบ profiles โดย pm = 0 แถว (ไม่ error)
 - ข้อความไทยแนะนำ: "เฉพาะเจ้าของหรือ OM เท่านั้น"
 
 ## 5. หมายเหตุ

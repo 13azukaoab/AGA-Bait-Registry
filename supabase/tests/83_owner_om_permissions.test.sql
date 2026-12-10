@@ -4,7 +4,7 @@
 --   * สิทธิ์อื่นของ pm คงเดิม (ตัวอย่าง: แก้ลูกค้า/สาขาได้)
 -- ผู้ใช้ทั้งหมดเป็นข้อมูลสมมติ
 BEGIN;
-SELECT plan(22);
+SELECT plan(24);
 
 INSERT INTO auth.users (id, instance_id, aud, role, email)
 SELECT ('00000000-0000-0000-0000-0000000000' || s)::uuid, '00000000-0000-0000-0000-000000000000',
@@ -46,17 +46,20 @@ SELECT is(public.is_owner_or_om(), false, 'inactive om → false');
 
 -- ---------------------------------------------------------------- pm: จัดการผู้ใช้ไม่ได้
 SELECT pg_temp.as_user('a2');
-UPDATE profiles SET display_name = 'PM แก้ สมมติ' WHERE username = 'ownerom_a3';
-SELECT is(pg_temp.name_of('a3'), 'แอดมิน สมมติ', 'pm cannot rename another user');
-UPDATE profiles SET is_active = false WHERE username = 'ownerom_a3';
-SELECT is((SELECT is_active FROM profiles WHERE username = 'ownerom_a3'), true, 'pm cannot disable an account');
-UPDATE profiles SET position_code = 'om' WHERE username = 'ownerom_a2';
-SELECT is((SELECT position_code FROM profiles WHERE username = 'ownerom_a2'), 'pm', 'pm cannot promote itself to om');
+SELECT throws_ok($$UPDATE profiles SET display_name = 'PM แก้ สมมติ' WHERE username = 'ownerom_a3'$$,
+  '42501', NULL, 'pm cannot rename another user (error, not a silent 0-row update)');
+SELECT throws_ok($$UPDATE profiles SET is_active = false WHERE username = 'ownerom_a3'$$,
+  '42501', NULL, 'pm cannot disable an account');
+SELECT throws_ok($$UPDATE profiles SET must_change_password = true WHERE username = 'ownerom_a1'$$,
+  '42501', NULL, 'pm cannot flag an OM for password reset (reset flow stops before GoTrue)');
+SELECT throws_ok($$UPDATE profiles SET position_code = 'om' WHERE username = 'ownerom_a2'$$,
+  '42501', NULL, 'pm cannot promote itself to om');
+SELECT is((SELECT position_code FROM profiles WHERE username = 'ownerom_a2'), 'pm', 'pm position unchanged');
 SELECT throws_ok($$INSERT INTO profiles (user_id, display_name, username, role) VALUES
                    ('00000000-0000-0000-0000-0000000000a5', 'x', 'ownerom_x', 'host')$$,
   '42501', NULL, 'pm cannot create profiles');
-UPDATE positions SET sort_order = sort_order + 100 WHERE code = 'job_admin';
-SELECT is((SELECT sort_order < 100 FROM positions WHERE code = 'job_admin'), true, 'pm cannot change positions');
+SELECT throws_ok($$UPDATE positions SET sort_order = sort_order + 100 WHERE code = 'job_admin'$$,
+  '42501', NULL, 'pm cannot change positions');
 SELECT is((SELECT count(*)::int FROM profiles WHERE username LIKE 'ownerom_%'), 7, 'pm still reads all profiles (unchanged)');
 SELECT throws_ok(pg_temp.tier_payload(), '42501', NULL, 'pm cannot save tier rules through the RPC');
 SELECT throws_ok($$UPDATE tier_rules SET change_reason = change_reason$$, '42501', NULL, 'pm cannot change tier rules directly');

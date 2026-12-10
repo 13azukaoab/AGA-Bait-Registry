@@ -12,6 +12,7 @@
 --      * อ่าน profiles เหมือนเดิม (host ทุกแถว · ทุกคนเห็นของตัวเอง)
 --      * ทางแก้ข้อมูลตัวเอง (เปลี่ยนชื่อ/รหัส/onboarding) เป็น RPC SECURITY DEFINER เดิม → ไม่กระทบ
 --      * กันยกระดับตัวเอง: pm แก้ profiles ไม่ได้เลย (รวมของตัวเอง) → เปลี่ยนตำแหน่งตัวเองเป็น om ไม่ได้
+--      * pm (host) ที่สั่ง UPDATE profiles/positions ได้ **42501** (USING host · WITH CHECK owner/om) ไม่ใช่ 0 แถวเงียบ
 --      * ⚠ สร้างบัญชี / รีเซ็ตรหัส / แบน-ปลดแบนที่ GoTrue ทำผ่าน service role (ข้าม RLS) → หน้าจอต้องตรวจ
 --        `is_owner_or_om()` ฝั่ง server ด้วย (components/admin/hostGuard.ts · userActions.ts — แจ้งหมวด 1)
 --   3. ตำแหน่ง (positions เพิ่ม/แก้/ลบ — กำหนดว่าตำแหน่งไหนได้ role อะไร) = owner / om (เป็นส่วนของการจัดการผู้ใช้
@@ -46,14 +47,17 @@ GRANT EXECUTE ON FUNCTION public.is_owner_or_om() TO authenticated, service_role
 
 -- ---- profiles: เขียน = owner / om ----
 ALTER POLICY "profiles_insert" ON public.profiles WITH CHECK (( SELECT is_owner_or_om() AS is_owner_or_om));
+-- UPDATE: USING = host เห็นแถวเดิม · WITH CHECK = owner/om → pm ที่พยายามแก้ได้ **error 42501** แทน "0 แถวเงียบ"
+--   (ป้องกันชั้นที่สอง: ทางรีเซ็ตรหัสของหน้าจออัปเดต must_change_password ก่อนเรียก service role —
+--    error นี้ทำให้หยุดก่อนถึง GoTrue · ผลตรวจ security 10 ธ.ค.: pm รีเซ็ตรหัส OM แล้วยึดบัญชีได้ถ้าเป็น 0 แถวเงียบ)
 ALTER POLICY "profiles_update" ON public.profiles
-  USING (( SELECT is_owner_or_om() AS is_owner_or_om)) WITH CHECK (( SELECT is_owner_or_om() AS is_owner_or_om));
+  USING (( SELECT is_host() AS is_host)) WITH CHECK (( SELECT is_owner_or_om() AS is_owner_or_om));
 ALTER POLICY "profiles_delete" ON public.profiles USING (( SELECT is_owner_or_om() AS is_owner_or_om));
 
 -- ---- positions: เขียน = owner / om ----
 ALTER POLICY "positions_insert" ON public.positions WITH CHECK (( SELECT is_owner_or_om() AS is_owner_or_om));
 ALTER POLICY "positions_update" ON public.positions
-  USING (( SELECT is_owner_or_om() AS is_owner_or_om)) WITH CHECK (( SELECT is_owner_or_om() AS is_owner_or_om));
+  USING (( SELECT is_host() AS is_host)) WITH CHECK (( SELECT is_owner_or_om() AS is_owner_or_om));   -- pm → 42501 ชัดเจน
 ALTER POLICY "positions_delete" ON public.positions USING (( SELECT is_owner_or_om() AS is_owner_or_om));
 
 -- ---- tier_rules: เขียน = owner / om (policy + trigger สำหรับ RPC แบบ SECURITY DEFINER) ----
