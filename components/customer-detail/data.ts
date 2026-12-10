@@ -12,6 +12,7 @@
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
+import { nameAt } from "@/lib/customers/nameHistory";
 import { effectiveEndDate, type TierRule } from "@/lib/rules";
 import { monthOf } from "@/lib/rules/date";
 import { currentBangkokMonth, todayBangkok } from "@/lib/service/months";
@@ -31,6 +32,7 @@ import type {
   CustomerDetailData,
   CustomerInfo,
   FileRow,
+  NameChangeRow,
   PhoneRow,
   ResolutionRow,
   StationRow,
@@ -107,10 +109,11 @@ type ContractDb = {
   renewed_from_contract_id: string | null;
   stations_initialized_at: string | null;
   contract_teams: { teams: { code: string } | null }[];
+  created_at?: string | null;
 };
 
 const CONTRACT_COLUMNS =
-  "id, contract_no, start_date, end_date, term_months, value_total, sale_type, status, closed_at, cancelled_at, cancel_reason_code, cancel_reason, cancelled_by, renewed_from_contract_id, stations_initialized_at, contract_teams ( teams ( code ) )";
+  "id, contract_no, start_date, end_date, term_months, value_total, sale_type, status, closed_at, cancelled_at, cancel_reason_code, cancel_reason, cancelled_by, renewed_from_contract_id, stations_initialized_at, created_at, contract_teams ( teams ( code ) )";
 
 /**
  * แปลงแถวสัญญา → ContractRow
@@ -124,6 +127,7 @@ export function toContractRow(c: ContractDb, rules: TierRule[], today: string = 
   return {
     id: c.id,
     no: c.contract_no,
+    createdAt: c.created_at ?? undefined,
     startDate: c.start_date,
     endDate: c.end_date,
     termMonths,
@@ -497,6 +501,35 @@ export async function loadCustomerDetail(
     });
   }
 
+  // 7b) ประวัติเปลี่ยนชื่อลูกค้า (v0.14.8) — อ่านไม่ได้ตามสิทธิ์ (viewer) = ว่าง ไม่ทำให้หน้าพัง
+  const nhRes = await supabase
+    .from("customer_name_history")
+    .select("id, old_name, new_name, contract_id, changed_by, changed_at")
+    .eq("customer_id", c.id)
+    .order("changed_at", { ascending: false })
+    .limit(100);
+  const nameChanges: NameChangeRow[] = nhRes.error
+    ? []
+    : ((nhRes.data ?? []) as {
+        id: string;
+        old_name: string;
+        new_name: string;
+        contract_id: string | null;
+        changed_by: string | null;
+        changed_at: string;
+      }[]).map((r) => {
+        if (r.changed_by) userIds.add(r.changed_by);
+        return {
+          id: r.id,
+          oldName: r.old_name,
+          newName: r.new_name,
+          contractId: r.contract_id,
+          contractNo: contracts.find((k) => k.id === r.contract_id)?.no ?? null,
+          byName: r.changed_by,
+          at: r.changed_at,
+        };
+      });
+
   // 8) ชื่อผู้ทำรายการ (อ่านไม่ได้ตามสิทธิ์ = แสดง "—" ไม่ทำให้หน้าพัง)
   const names = new Map<string, string>();
   for (const part of chunks([...userIds], CHUNK)) {
@@ -514,6 +547,13 @@ export async function loadCustomerDetail(
   for (const f of files) f.uploadedByName = nm(f.uploadedByName);
   for (const r of resolutions) r.decidedByName = nm(r.decidedByName);
   for (const a of audit ?? []) a.byName = nm(a.byName);
+  for (const n of nameChanges) n.byName = nm(n.byName);
+  // ชื่อตอนเปิดสัญญา: ต่างจากชื่อปัจจุบัน = สัญญาเปิดก่อนเปลี่ยนชื่อ → แสดงหมายเหตุในแท็บสัญญา (nameHistory.nameAt)
+  for (const k of contracts) {
+    if (!k.createdAt || nameChanges.length === 0) continue;
+    const at = nameAt(c.name, nameChanges.map((n) => ({ oldName: n.oldName, changedAt: n.at })), k.createdAt);
+    if (at !== c.name) k.nameAtOpen = at;
+  }
   for (const k of contracts) k.cancelledByName = nm(k.cancelledByName ?? null);
 
   const customer: CustomerInfo = {
@@ -554,6 +594,7 @@ export async function loadCustomerDetail(
       resolutions,
       timber,
       audit,
+      nameChanges,
       today,
       currentMonth,
       makeupDeadlineMonths: Number(deadlineRes.data ?? 12),

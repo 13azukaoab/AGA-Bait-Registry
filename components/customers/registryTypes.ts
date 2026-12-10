@@ -52,6 +52,8 @@ export interface RegistryRow {
   contractId: string;
   customerId: string;
   customerName: string;
+  /** เจอจากคำค้นที่ตรง "ชื่อเดิม" ของลูกค้า (ชื่อปัจจุบันไม่ตรง) → แสดงป้าย "เดิมชื่อ …" (v0.14.8) */
+  formerName?: string;
   customerTypeLabel: string | null;
   contractNo: string;
   startDate: string;

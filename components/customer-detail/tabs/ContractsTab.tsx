@@ -66,6 +66,7 @@ export function ContractsTab({
 
   return (
     <div>
+      <NameChangeList changes={data.nameChanges ?? []} />
       <Hint>1 ลูกค้ามีได้หลายสัญญา — ต่อสัญญา (Renew) = สัญญาใหม่ต่อจากสัญญาเดิม · Tier คิดจากมูลค่าต่อปีตามเกณฑ์ที่ตั้งไว้ · กดเลขสัญญาเพื่อดูรายละเอียดด้านล่าง</Hint>
       <div className={TABLE_WRAP}>
         <table className="w-full border-collapse">
@@ -92,6 +93,11 @@ export function ContractsTab({
                     >
                       {k.no}
                     </button>
+                    {k.nameAtOpen ? (
+                      <div className="mt-0.5 text-[11.5px] text-fg-muted" title="สัญญานี้เปิดก่อนที่ลูกค้าเปลี่ยนชื่อ">
+                        ตอนเปิดสัญญาใช้ชื่อ “{k.nameAtOpen}”
+                      </div>
+                    ) : null}
                     <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
                       <Tag tone={s.tone}>{s.text}</Tag>
                       <span className="text-xs text-fg-muted">
@@ -333,6 +339,28 @@ function ContractDetail({
           }}
         />
       ) : null}
+    </section>
+  );
+}
+
+/** ประวัติเปลี่ยนชื่อลูกค้า (v0.14.8) — "เปลี่ยนชื่อ: เดิม → ใหม่ · ตอนแก้สัญญา CTxx · โดย … · วันที่ …" · ไม่เคยเปลี่ยน = ไม่แสดงอะไร */
+function NameChangeList({ changes }: { changes: NonNullable<CustomerDetailData["nameChanges"]> }) {
+  if (changes.length === 0) return null;
+  return (
+    <section aria-label="ประวัติเปลี่ยนชื่อลูกค้า" className="mb-3 rounded-lg border border-border bg-surface-2 px-3 py-2 text-[13px]">
+      <b className="text-[12.5px]">ประวัติเปลี่ยนชื่อลูกค้า</b>
+      <ul className="m-0 mt-1 flex list-none flex-col gap-1 p-0">
+        {changes.map((c) => (
+          <li key={c.id} className="flex flex-wrap items-baseline gap-x-1.5 text-fg-muted">
+            <span className="num">{formatDmy(c.at.slice(0, 10))}</span>
+            <span>
+              เปลี่ยนชื่อ: <b className="text-fg">{c.oldName}</b> → <b className="text-fg">{c.newName}</b>
+            </span>
+            {c.contractNo ? <span>· ตอนแก้สัญญา <span className="num">{c.contractNo}</span></span> : null}
+            {c.byName ? <span>· โดย {c.byName}</span> : null}
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }

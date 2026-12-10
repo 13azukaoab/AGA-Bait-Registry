@@ -10,6 +10,7 @@
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
+import { findFormerNameMatches, mergeCustomerMatches } from "@/lib/customers/nameHistory";
 import { termMonthsOf } from "@/lib/service/termMonths";
 
 import type { RenewalLink } from "./types";
@@ -73,7 +74,12 @@ export async function searchRenewalCandidates(
     return { results: [], error: "ค้นหาไม่สำเร็จ ลองอีกครั้ง" };
   }
 
-  const customerIds = ((byName.data ?? []) as { id: string }[]).map((c) => c.id);
+  // ค้นด้วยชื่อเดิม (customer_name_history · v0.14.8) — ลูกค้าที่เปลี่ยนชื่อแล้วยังเจอด้วยชื่อเก่า + ป้าย "เดิมชื่อ …"
+  const merged = mergeCustomerMatches(
+    ((byName.data ?? []) as { id: string }[]).map((c) => c.id),
+    await findFormerNameMatches(supabase, q, MAX_RESULTS),
+  );
+  const customerIds = merged.ids.slice(0, MAX_RESULTS);
   let byCustomer: ContractWithCustomer[] = [];
   if (customerIds.length > 0) {
     const res = await supabase
@@ -92,7 +98,10 @@ export async function searchRenewalCandidates(
     if (seen.has(r.id)) continue;
     seen.add(r.id);
     const link = toLink(r);
-    if (link) results.push(link);
+    if (link) {
+      const former = merged.former.get(link.customerId);
+      results.push(former ? { ...link, formerName: former } : link);
+    }
     if (results.length >= MAX_RESULTS) break;
   }
   return { results, error: null };
