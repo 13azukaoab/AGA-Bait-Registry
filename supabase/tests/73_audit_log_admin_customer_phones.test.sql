@@ -47,13 +47,13 @@ INSERT INTO audit_log (table_name, row_id, action, old_data, new_data, branch_id
 -- =====================================================================
 -- 1. โครงสร้าง + รูปแถว (postgres)
 -- =====================================================================
-SELECT policies_are('public', 'audit_log', ARRAY['audit_log_host_select', 'audit_log_admin_select'],
-  'audit_log still has exactly host + admin select policies');
-SELECT ok((SELECT qual FROM pg_policies WHERE tablename = 'audit_log' AND policyname = 'audit_log_admin_select')
+SELECT policies_are('public', 'audit_log', ARRAY['audit_log_select'],
+  'audit_log still has exactly host + admin select policies (M65: merged into one SELECT policy host OR admin)');
+SELECT ok((SELECT qual FROM pg_policies WHERE tablename = 'audit_log' AND policyname = 'audit_log_select')
             LIKE '%customer_phones%', 'admin policy includes customer_phones');
-SELECT ok((SELECT qual FROM pg_policies WHERE tablename = 'audit_log' AND policyname = 'audit_log_admin_select')
+SELECT ok((SELECT qual FROM pg_policies WHERE tablename = 'audit_log' AND policyname = 'audit_log_select')
             LIKE '%contract_files%', 'admin policy includes contract_files');
-SELECT is((SELECT cmd FROM pg_policies WHERE tablename = 'audit_log' AND policyname = 'audit_log_admin_select'),
+SELECT is((SELECT cmd FROM pg_policies WHERE tablename = 'audit_log' AND policyname = 'audit_log_select'),
   'SELECT', 'admin policy is still SELECT only');
 SELECT is(pg_temp.phone_rows(), 3, 'audit_trigger logged insert + update + delete of the phone');
 SELECT is((SELECT branch_id FROM audit_log WHERE row_id = pg_temp.id('b1') AND action = 'insert'), pg_temp.bp(),

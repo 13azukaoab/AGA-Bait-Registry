@@ -56,13 +56,13 @@ INSERT INTO customers (id, branch_id, name) VALUES (pg_temp.id('c9'), pg_temp.bp
 -- =====================================================================
 -- 1. โครงสร้าง policy
 -- =====================================================================
-SELECT policies_are('public', 'audit_log', ARRAY['audit_log_host_select', 'audit_log_admin_select'],
-  'audit_log has exactly host + admin select policies');
-SELECT is((SELECT cmd FROM pg_policies WHERE tablename = 'audit_log' AND policyname = 'audit_log_admin_select'),
+SELECT policies_are('public', 'audit_log', ARRAY['audit_log_select'],
+  'audit_log has exactly host + admin select policies (M65: merged into one SELECT policy host OR admin)');
+SELECT is((SELECT cmd FROM pg_policies WHERE tablename = 'audit_log' AND policyname = 'audit_log_select'),
   'SELECT', 'admin policy is SELECT only');
-SELECT is((SELECT permissive FROM pg_policies WHERE tablename = 'audit_log' AND policyname = 'audit_log_admin_select'),
+SELECT is((SELECT permissive FROM pg_policies WHERE tablename = 'audit_log' AND policyname = 'audit_log_select'),
   'PERMISSIVE', 'admin policy is permissive');
-SELECT is((SELECT roles FROM pg_policies WHERE tablename = 'audit_log' AND policyname = 'audit_log_admin_select'),
+SELECT is((SELECT roles FROM pg_policies WHERE tablename = 'audit_log' AND policyname = 'audit_log_select'),
   ARRAY['authenticated']::name[], 'admin policy applies to authenticated only');
 SELECT is(has_table_privilege('anon', 'public.audit_log', 'SELECT'), false, 'anon has no SELECT grant on audit_log');
 SELECT is(has_table_privilege('authenticated', 'public.audit_log', 'INSERT'), false, 'authenticated has no INSERT grant');
