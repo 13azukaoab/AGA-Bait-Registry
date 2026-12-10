@@ -148,6 +148,9 @@ BEGIN
   -- กันกดพร้อมกัน: ชื่อ+สาขาเดียวกับ save_job_opening · แล้วล็อกแถวลูกค้า
   PERFORM pg_advisory_xact_lock(hashtextextended('public.customers:' || v_branch::text || ':' || v_key, 0));
   SELECT cu.name INTO v_current FROM customers cu WHERE cu.id = v_customer FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'contract not found' USING ERRCODE = 'AG004';   -- ลูกค้าถูกลบระหว่างทาง
+  END IF;
 
   IF btrim(v_current) = v_name THEN
     RETURN jsonb_build_object('customer_id', v_customer, 'name', v_current, 'changed', false);

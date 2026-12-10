@@ -5,7 +5,7 @@
 -- ผู้ใช้/ลูกค้า/สัญญา ทั้งหมดเป็นข้อมูลสมมติ
 -- a1 host · a2 admin (central) · a3 recorder (central) · a5 viewer
 BEGIN;
-SELECT plan(25);
+SELECT plan(28);
 
 INSERT INTO auth.users (id, instance_id, aud, role, email)
 SELECT ('00000000-0000-0000-0000-0000000000' || s)::uuid, '00000000-0000-0000-0000-000000000000',
@@ -60,6 +60,8 @@ SELECT results_eq($$SELECT old_name, new_name, contract_id, changed_by FROM cust
 SELECT is((SELECT (public.rename_customer_for_renewal(pg_temp.sid('d2'), 'ชื่อใหม่ สมมติ ') ->> 'changed')::boolean),
   false, 'same name after trim → nothing changes');
 SELECT is(pg_temp.hist(), 1, 'no history row for an unchanged name');
+SELECT is((SELECT (public.rename_customer_for_renewal(pg_temp.sid('d2'), 'ชื่อใหม่  สมมติ') ->> 'changed')::boolean),
+  true, 'own name with only inner spaces changed: no clash with itself, recorded');
 SELECT throws_ok($$SELECT public.rename_customer_for_renewal(pg_temp.sid('d2'), '   ')$$,
   'CN003', 'กรุณาใส่ชื่อลูกค้า', 'blank name refused');
 SELECT throws_ok($$SELECT public.rename_customer_for_renewal(pg_temp.sid('d2'), repeat('ก', 201))$$,
@@ -70,7 +72,9 @@ SELECT throws_ok($$SELECT public.rename_customer_for_renewal(pg_temp.sid('d2'), 
   'CN002', NULL, 'name clashing with another customer in the branch needs confirmation');
 SELECT lives_ok($$SELECT public.rename_customer_for_renewal(pg_temp.sid('d2'), 'ชื่อชน สมมติ', true)$$,
   'confirmed duplicate name is allowed');
-SELECT is(pg_temp.hist(), 2, 'second rename recorded');
+SELECT is(pg_temp.hist(), 3, 'second rename recorded');
+SELECT throws_ok($$SELECT public.rename_customer_for_renewal(pg_temp.sid('ff'), 'ชื่อ สมมติ')$$,
+  'AG004', NULL, 'unknown contract → AG004');
 SELECT throws_ok($$SELECT public.rename_customer_for_renewal(pg_temp.sid('d6'), 'ชื่อใหม่ภูมิภาค สมมติ')$$,
   '42501', NULL, 'admin cannot rename out of scope');
 SELECT is((SELECT customer_id FROM customer_name_history
@@ -83,7 +87,7 @@ SELECT is((SELECT count(*)::int FROM contracts WHERE customer_id = pg_temp.sid('
 SELECT pg_temp.as_user('a3');
 SELECT throws_ok($$SELECT public.rename_customer_for_renewal(pg_temp.sid('d2'), 'ชื่อหัวหน้างาน สมมติ')$$,
   '42501', NULL, 'recorder cannot rename');
-SELECT is(pg_temp.hist(), 2, 'recorder can read the history');
+SELECT is(pg_temp.hist(), 3, 'recorder can read the history');
 SELECT pg_temp.as_user('a5');
 SELECT is((SELECT count(*)::int FROM customer_name_history), 0, 'viewer reads no history');
 SELECT throws_ok($$SELECT public.rename_customer_for_renewal(pg_temp.sid('d2'), 'ชื่อผู้ชม สมมติ')$$,
@@ -91,8 +95,12 @@ SELECT throws_ok($$SELECT public.rename_customer_for_renewal(pg_temp.sid('d2'), 
 
 -- ---------------------------------------------------------------- host
 SELECT pg_temp.as_user('a1');
-SELECT lives_ok($$SELECT public.rename_customer_for_renewal(pg_temp.sid('d6'), 'ลูกค้าภูมิภาคชื่อใหม่ สมมติ')$$,
-  'host renames in any branch');
+SELECT lives_ok($$SELECT public.rename_customer_for_renewal(pg_temp.sid('d6'), 'ชื่อเดิม สมมติ')$$,
+  'same name as a customer of another branch is not a clash (host renames in any branch)');
+UPDATE customers SET name = 'แก้ตรง สมมติ' WHERE id = pg_temp.sid('c4');
+SELECT results_eq($$SELECT old_name, contract_id FROM customer_name_history
+                     WHERE customer_id = pg_temp.sid('c4') ORDER BY changed_at DESC, new_name LIMIT 1$$,
+  $$VALUES ('ชื่อเดิม สมมติ'::text, NULL::uuid)$$, 'direct rename still keeps the old name (no contract)');
 SELECT throws_ok($$INSERT INTO customer_name_history (customer_id, old_name, new_name)
                    VALUES (pg_temp.sid('c1'), 'ปลอม', 'ปลอม')$$, '42501', NULL, 'history cannot be written directly');
 
