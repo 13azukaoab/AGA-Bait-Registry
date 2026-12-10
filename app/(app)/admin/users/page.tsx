@@ -2,7 +2,7 @@
  * /admin/users — จัดการผู้ใช้ (SPEC §8 จอ 11 · mockup FINAL `docs/mockup/admin-user-management.html`)
  *
  * Logic summary:
- *   * เฉพาะ host (PM / OM / เจ้าของ) — ด่านที่ middleware.ts จากตารางเมนู · ที่นี่ตรวจซ้ำเป็นด่านสำรอง
+ *   * เฉพาะเจ้าของ + OM (v0.15.0 · PM เข้าไม่ได้) — ด่านที่ middleware.ts (host) + ที่นี่ตรวจตำแหน่งซ้ำเป็นด่านสำรอง
  *     และ server action ทุกตัวตรวจ host ซ้ำอีกรอบ (components/admin/hostGuard.ts)
  *   * server อ่านบัญชี + ตำแหน่งด้วย client ของผู้ใช้จริง (RLS) แล้วส่งให้ `UsersClient`
  *   * อ่านไม่ได้ = หน้าแจ้งข้อผิดพลาดชัดๆ ไม่แสดงรายการว่าง
@@ -13,6 +13,7 @@ import { UsersClient } from "@/components/admin/UsersClient";
 import { loadUsersPage } from "@/components/admin/userData";
 import { Alert } from "@/components/ui";
 import { canAccessPath, homeForRole } from "@/lib/auth/access";
+import { isOwnerOrOmProfile } from "@/lib/auth/ownerOm";
 import { requireProfile } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 
@@ -21,6 +22,8 @@ export const dynamic = "force-dynamic";
 export default async function AdminUsersPage() {
   const profile = await requireProfile();
   if (!canAccessPath(profile.role, "/admin/users")) redirect(homeForRole(profile.role));
+  // v0.15.0: จัดการผู้ใช้ = เจ้าของ/OM เท่านั้น — PM (host อื่น) เข้า URL ตรงไม่ได้ (server action + DB ตรวจซ้ำ)
+  if (!isOwnerOrOmProfile(profile)) redirect(homeForRole(profile.role));
 
   const { users, positions, error } = await loadUsersPage(await createClient());
   if (error) {

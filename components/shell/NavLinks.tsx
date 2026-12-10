@@ -18,6 +18,8 @@ type NavLinksProps = {
   currentPath: string;
   /** เรียกเมื่อกดลิงก์ (ใช้ปิดลิ้นชักบนจอเล็ก) */
   onNavigate?: () => void;
+  /** เจ้าของ/OM (v0.15.0) — เห็นเมนู "จัดการผู้ใช้" · ไม่ส่ง = ซ่อน */
+  ownerOm?: boolean;
   /** ทดสอบ/ต่อยอด: ใช้ชุดเมนูอื่นแทนค่าเริ่มต้น */
   groups?: readonly NavGroup[];
 };
@@ -31,9 +33,10 @@ export function NavLinks({
   role,
   currentPath,
   onNavigate,
+  ownerOm = false,
   groups = NAV_GROUPS,
 }: NavLinksProps) {
-  const visibleGroups = filterNavForRole(groups, role);
+  const visibleGroups = filterNavForRole(groups, role, ownerOm);
 
   return (
     <>

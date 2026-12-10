@@ -10,6 +10,8 @@ const TEAM = "33333333-3333-4333-8333-333333333333";
 const state = {
   user: { id: CALLER } as { id: string } | null,
   isHost: true,
+  /** เจ้าของ/OM (is_owner_or_om · v0.15.0) — บันทึกเกณฑ์ Tier */
+  isOwnerOm: true,
   rpcError: null as { code: string; message?: string; details?: string } | null,
   tableError: null as { code: string } | null,
   teamCodes: ["A", "Sup"],
@@ -27,6 +29,7 @@ vi.mock("@/lib/supabase/server", () => ({
     auth: { getUser: async () => ({ data: { user: state.user } }) },
     rpc: async (name: string, args: unknown) => {
       if (name === "is_host") return { data: state.isHost, error: null };
+      if (name === "is_owner_or_om") return { data: state.isOwnerOm, error: null };
       rpcCalls.push({ name, args });
       return state.rpcError ? { data: null, error: state.rpcError } : { data: 30, error: null };
     },
@@ -59,6 +62,7 @@ import {
   createTeamAction,
   deleteTeamAction,
   reorderCustomerTypesAction,
+  previewTierRuleChangeAction,
   saveTierRuleSetAction,
   saveWorkloadAction,
   setTeamActiveAction,
@@ -70,6 +74,7 @@ const TIER = { effectiveMonth: "2026-12", m: 30000, l: 50000, xl: 100000, xxl: n
 beforeEach(() => {
   state.user = { id: CALLER };
   state.isHost = true;
+  state.isOwnerOm = true;
   state.rpcError = null;
   state.tableError = null;
   state.teamCodes = ["A", "Sup"];
@@ -94,6 +99,17 @@ describe("ด่าน host (admin/recorder/viewer เรียกตรงไ�
     for (const run of all) expect(await run()).toMatchObject({ ok: false, code: "FORBIDDEN" });
     expect(rpcCalls).toEqual([]);
     expect(writes).toEqual([]);
+  });
+  it("PM (host แต่ไม่ใช่เจ้าของ/OM): บันทึกเกณฑ์ Tier → FORBIDDEN ไม่เรียก RPC บันทึก · ดูผลกระทบ (preview) ยังได้", async () => {
+    state.isOwnerOm = false;
+    expect(await saveTierRuleSetAction(TIER)).toMatchObject({ ok: false, code: "FORBIDDEN" });
+    expect(rpcCalls.filter((c) => c.name === "save_tier_rule_set")).toEqual([]);
+    // preview ใช้ด่าน host เดิม (ไม่ต้องเป็นเจ้าของ/OM)
+    expect(await previewTierRuleChangeAction({ effectiveMonth: "2026-12", m: 30000, l: 50000, xl: 100000, xxl: null })).not.toMatchObject({ code: "FORBIDDEN" });
+  });
+  it("DB ปฏิเสธ 42501 ตอนบันทึก Tier → ข้อความเฉพาะเจ้าของ/OM", async () => {
+    state.rpcError = { code: "42501" };
+    expect(await saveTierRuleSetAction(TIER)).toMatchObject({ ok: false, code: "FORBIDDEN" });
   });
   it("ไม่ล็อกอิน → UNAUTHENTICATED", async () => {
     state.user = null;

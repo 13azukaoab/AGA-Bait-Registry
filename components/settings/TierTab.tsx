@@ -54,7 +54,11 @@ function toTexts(t: TierThresholds): Texts {
   return { m: formatMoney(t.m), l: formatMoney(t.l), xl: formatMoney(t.xl), xxl: t.xxl === null ? "" : formatMoney(t.xxl) };
 }
 
-export function TierTab({ data, onToast }: { data: SettingsData; onToast: (m: string) => void }) {
+/**
+ * `canEdit` = เจ้าของ/OM (v0.15.0) — PM ดูเกณฑ์ + ดูผลกระทบ (ลองแก้ตัวเลขดูได้) แต่ปุ่ม "บันทึกเกณฑ์" ปิดพร้อมข้อความ
+ * (ด่านจริง: server action `requireUserManagerAction` + DB 42501)
+ */
+export function TierTab({ data, onToast, canEdit = false }: { data: SettingsData; onToast: (m: string) => void; canEdit?: boolean }) {
   const { ruleSets, currentMonth } = data;
   const baseline = ruleSets[0]!;
   const saved = (setForMonth(ruleSets, currentMonth) ?? ruleSets[ruleSets.length - 1]!).thresholds;
@@ -209,10 +213,20 @@ export function TierTab({ data, onToast }: { data: SettingsData; onToast: (m: st
                 <Button size="sm" className={MOBILE_BTN} disabled={!dirty} onClick={() => setTexts(toTexts(saved))}>
                   ยกเลิกการแก้
                 </Button>
-                <Button variant="save" disabled={!valid || !dirty} onClick={() => setSaving(true)}>
+                <Button
+                  variant="save"
+                  disabled={!canEdit || !valid || !dirty}
+                  title={canEdit ? undefined : "บันทึกเกณฑ์ Tier ได้เฉพาะเจ้าของหรือ OM"}
+                  onClick={() => setSaving(true)}
+                >
                   บันทึกเกณฑ์…
                 </Button>
               </span>
+              {canEdit ? null : (
+                <p role="note" className="m-0 basis-full text-[12px] text-fg-muted">
+                  บันทึกเกณฑ์ Tier ได้เฉพาะเจ้าของหรือ OM · บัญชีของคุณดูเกณฑ์และผลกระทบได้อย่างเดียว
+                </p>
+              )}
             </div>
           </Card>
 

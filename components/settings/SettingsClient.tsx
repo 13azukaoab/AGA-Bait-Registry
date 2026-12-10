@@ -20,7 +20,8 @@ import { TypesTab } from "./TypesTab";
 
 type TabKey = "tier" | "types" | "teams";
 
-export function SettingsClient({ data }: { data: SettingsData }) {
+/** `canEditTier` = เจ้าของ/OM (v0.15.0) — PM บันทึกเกณฑ์ Tier ไม่ได้ */
+export function SettingsClient({ data, canEditTier = false }: { data: SettingsData; canEditTier?: boolean }) {
   const [tab, setTab] = useState<TabKey>("tier");
   const [toast, setToast] = useState("");
   const refs = useRef<Record<TabKey, HTMLButtonElement | null>>({ tier: null, types: null, teams: null });
@@ -82,7 +83,7 @@ export function SettingsClient({ data }: { data: SettingsData }) {
 
       {tab === "tier" ? (
         <section id="p-tier" role="tabpanel" aria-labelledby="tab-tier">
-          <TierTab key={JSON.stringify(data.ruleSets)} data={data} onToast={setToast} />
+          <TierTab key={JSON.stringify(data.ruleSets)} data={data} onToast={setToast} canEdit={canEditTier} />
         </section>
       ) : null}
       {tab === "types" ? (
