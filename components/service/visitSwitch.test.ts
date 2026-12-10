@@ -5,8 +5,8 @@ import { describe, expect, it } from "vitest";
 
 import { buildBaitPayload, validateBait } from "@/components/bait/baitLogic";
 
-import { agPointFromStation } from "./formState";
-import { emptySetup } from "./setup";
+import { agPointFromStation, formFromVisit, newPreExistingPoint } from "./formState";
+import { buildInitPlan, emptySetup } from "./setup";
 import type { FormState, StationRow } from "./types";
 import {
   hasIgIcData,
@@ -136,5 +136,56 @@ describe("ปุ่มติดตามผล AG กดได้เสมอ (v
     const next = { ...form, ...toFollowUpPatch(form) };
     expect(next.visitType).toBe("follow_up");
     expect(isFollowUpMode(next, false)).toBe(true);
+  });
+});
+
+describe("กล่อง AG เดิม (ติดตั้งก่อนเข้าระบบ · v0.14.5)", () => {
+  const pre = (id = "00000000-0000-4000-8000-0000000000e1") => newPreExistingPoint(id);
+  it("ส่ง pre_existing_ag + ผลตรวจ/ป้าย อ้าง id เดียวกัน · ไม่มีเลขกล่อง · ไม่มีงานติดตั้ง", () => {
+    const p = { ...pre(), baitSelect: "50" as const, caste: "ทหาร" as const, eaten: "25" as const, label: "ห้องครัว" };
+    const form = { ...routineForm({ ag: [p] }), visitType: "follow_up" as const };
+    const r = buildBaitPayload(form, "c1", []);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.payload.pre_existing_ag).toEqual([{ id: p.stationId }]);
+    expect(r.payload.checks).toEqual([expect.objectContaining({ station_id: p.stationId, checked: true, bait_added_g: 50, bait_eaten_pct: 25 })]);
+    expect(r.payload.station_labels).toEqual([{ station_id: p.stationId, point_label: "ห้องครัว" }]);
+    expect(r.payload.works).toEqual([]);
+  });
+  it("ไม่มีกล่องเดิม + การเข้าใหม่ = ไม่ส่งคีย์ · แก้การเข้าเดิม = ส่ง [] (ลบกล่องเดิมของการเข้านี้ที่เอาออก)", () => {
+    const a = buildBaitPayload({ ...routineForm({ ag: STATIONS.map(agPointFromStation) }), visitType: "follow_up" }, "c1", STATIONS);
+    expect(a.ok && "pre_existing_ag" in a.payload).toBe(false);
+    const b = buildBaitPayload({ ...routineForm({ ag: [], isExisting: true }), visitType: "follow_up" }, "c1", []);
+    expect(b.ok && b.payload.pre_existing_ag).toEqual([]);
+  });
+  it("ต้องกรอกเหยื่อ + สัดส่วนปลวก (ข้ามไม่ได้) · ไม่มีสถานีเลยก็ผ่านได้ถ้ามีกล่องเดิมที่กรอกครบ", () => {
+    const form = { ...routineForm({ ag: [pre()] }), visitType: "follow_up" as const };
+    const v = validateBait(form, { stations: [], savedWorks: [], savedCheckKeys: new Set() });
+    expect(v.missing.some((m) => /กล่องเดิม/.test(m.message))).toBe(true);
+    const ok = { ...form, ag: [{ ...pre(), baitSelect: "50" as const, caste: "ทหาร" as const }] };
+    expect(validateBait(ok, { stations: [], savedWorks: [], savedCheckKeys: new Set() }).missing).toEqual([]);
+  });
+  it("ตั้งสถานี: IG/IC = 0 ผ่านเมื่อ allowNoStations (มีกล่องเดิม) · ไม่งั้นต้องมีอย่างน้อย 1 สถานี", () => {
+    const setup = { ...emptySetup(), igCount: "0", icCount: "0" };
+    expect(buildInitPlan(setup, false, []).errors.length).toBeGreaterThan(0);
+    expect(buildInitPlan(setup, false, [], true).errors).toEqual([]);
+  });
+  it("แก้การเข้าเดิม: กล่องเดิมที่การเข้านี้ลงไว้ถูกโหลดกลับเป็น preExisting (ส่งกลับ) · ของการเข้าอื่นไม่", () => {
+    const own: StationRow = { ...agStation("pre1", 1), preExisting: true, registeredVisitId: "v1" };
+    const other: StationRow = { ...agStation("pre2", 2), preExisting: true, registeredVisitId: "v-other" };
+    const detail = { contractId: "c1", stations: [own, other], stationsTruncated: false, oldStations: [], visitsInMonth: [], lastTeamIds: [], agHistory: [] };
+    const f = formFromVisit(detail, {
+      id: "v1",
+      visitDate: "2026-12-10",
+      visitType: "follow_up",
+      startTime: "09:00",
+      endTime: "10:00",
+      teamIds: ["tA"],
+      checks: [{ stationId: "pre1", checked: true, termiteGroup: null, termiteCaste: null, baitAddedG: 50, baitEatenPct: null, powderPoints: null, timberReplaced: false, followUpNo: 1 }],
+      works: [],
+      removedStationIds: [],
+    });
+    expect(f.ag.find((p) => p.stationId === "pre1")?.preExisting).toBe(true);
+    expect(f.ag.find((p) => p.stationId === "pre2")?.preExisting).toBeUndefined();
   });
 });

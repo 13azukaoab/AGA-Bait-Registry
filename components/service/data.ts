@@ -257,6 +257,9 @@ type StationDb = {
   collected_at: string | null;
   /** เลขจุดตามการ์ดงาน (IG/IC · AG = null) — migration 20261209120000 */
   point_no: number | null;
+  /** กล่อง AG เดิม — migration 20261210120000 */
+  pre_existing?: boolean | null;
+  registered_visit_id?: string | null;
 };
 
 const toStation = (s: StationDb): StationRow => ({
@@ -269,9 +272,11 @@ const toStation = (s: StationDb): StationRow => ({
   installedAt: s.installed_at,
   collectedAt: s.collected_at,
   pointNo: s.point_no ?? null,
+  preExisting: s.pre_existing === true,
+  registeredVisitId: s.registered_visit_id ?? null,
 });
 
-const STATION_COLUMNS = "id, type, station_no, status, point_label, install_bait_g, installed_at, collected_at, point_no";
+const STATION_COLUMNS = "id, type, station_no, status, point_label, install_bait_g, installed_at, collected_at, point_no, pre_existing, registered_visit_id";
 
 export async function loadStations(
   supabase: SupabaseClient,

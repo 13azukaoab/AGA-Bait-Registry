@@ -33,11 +33,12 @@ import { validateBait, buildBaitPayload } from "@/components/bait/baitLogic";
 import { AgSection } from "./AgSection";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { loadStations } from "./data";
+import { newId, newPreExistingPoint } from "./formState";
 import { FindingsSection } from "./FindingsSection";
 import { baselineStations, buildPointModel, plannedStations } from "./pointIndex";
 import { buildServicePayload } from "./pointPayload";
 import { parseTimberUnknown } from "./pointText";
-import { deleteServiceVisit, initializeStations, saveMakeupServiceVisit, saveServiceVisit, saveServiceVisitPoints } from "./rpc";
+import { deleteServiceVisit, initializeStations, saveMakeupServiceVisit, saveServiceVisitPoints } from "./rpc";
 import { buildInitPlan } from "./setup";
 import { baselineIndex, inUseIndex } from "./stationIndex";
 import { StationSetup } from "./StationSetup";
@@ -138,9 +139,11 @@ export function ServiceForm({
     [form, needsSetup, excluded],
   );
 
+  // ลูกค้ารับงานต่อที่มีแต่กล่อง AG เดิม (ติดตามผลอย่างเดียว): ยอมให้ IG/IC = 0 ได้ถ้าเพิ่มกล่อง AG เดิมแล้ว
+  const allowNoStations = followUp && form.ag.some((p) => p.preExisting);
   const plan = useMemo(
-    () => buildInitPlan(form.setup, isRenew, detail.oldStations),
-    [form.setup, isRenew, detail.oldStations],
+    () => buildInitPlan(form.setup, isRenew, detail.oldStations, allowNoStations),
+    [form.setup, isRenew, detail.oldStations, allowNoStations],
   );
 
   const savedWorks = useMemo(() => loadedVisit?.works ?? [], [loadedVisit]);
@@ -233,7 +236,8 @@ export function ServiceForm({
           if (followInitialized) onSaved({ created: false, initialized: true, stay: true });
           return;
         }
-        const savedBait = await saveServiceVisit(supabase, builtBait.payload);
+        // ใช้ RPC เดียวกับบริการประจำเดือน (รู้จักคีย์ pre_existing_ag) · follow_up ไม่มีผลตรวจ IG/IC / นอกสถานี
+        const savedBait = await saveServiceVisitPoints(supabase, { ...builtBait.payload, point_checks: [], offstation_findings: [] });
         if (!savedBait.ok) {
           setErrorMsg(savedBait.error.message);
           if (followInitialized) onSaved({ created: false, initialized: true, stay: true });
@@ -475,6 +479,7 @@ export function ServiceForm({
         )}
         <AgSection
           mode={followUp ? "offround" : "round"}
+          onAddPreExisting={() => handleChange({ ag: [...effForm.ag, newPreExistingPoint(newId())] })}
           form={effForm}
           stations={needsSetup ? detail.oldStations : detail.stations}
           history={detail.agHistory}
