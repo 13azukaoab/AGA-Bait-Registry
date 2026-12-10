@@ -143,6 +143,24 @@ export function formFromVisit(detail: ContractDetail, visit: LoadedVisit): FormS
     if (c.timberReplaced && s.pointNo != null) timberPts[type].push(s.pointNo);
   }
   findings.sort((a, b) => Number(a.noText) - Number(b.noText) || a.type.localeCompare(b.type));
+  // พบปลวกนอกสถานี (visit_offstation_findings) — ต่อท้ายแถวสถานี · เก็บ id ไว้ส่งกลับตอนแก้
+  for (const o of visit.offstationFindings ?? []) {
+    findings.push({
+      key: rowKey("f"),
+      type: "IG",
+      noText: "",
+      group: o.termiteGroup,
+      baitSelect: "",
+      baitCustom: "",
+      eaten: "",
+      powderText: o.powderPoints === null ? "" : String(o.powderPoints),
+      locationKind: o.locationKind,
+      locationSpot: o.locationSpot,
+      locationNote: o.locationNote ?? "",
+      agWorkId: o.agWorkId,
+      dbId: o.id,
+    });
+  }
   const timbers: TimberRow[] = (["IG", "IC"] as const)
     .filter((t) => timberPts[t].length > 0)
     .map((t): TimberRow => ({ key: rowKey("t"), type: t, noText: formatStationNumbers(timberPts[t]) }));

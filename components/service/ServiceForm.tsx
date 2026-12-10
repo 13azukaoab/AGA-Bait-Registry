@@ -442,6 +442,8 @@ export function ServiceForm({
             <FindingsSection
               form={effForm}
               total={points.total}
+              stations={needsSetup ? detail.oldStations : detail.stations}
+              onGoToAg={() => scrollTo("ag")}
               issues={issues}
               showIssues={showIssues}
               onChange={handleChange}

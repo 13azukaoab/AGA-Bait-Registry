@@ -22,6 +22,7 @@ import { parseStationNumbers } from "@/lib/service/stationNumbers";
 
 import { BAIT_CUSTOM_HINT, resolveBait, resolvePowder } from "./bait";
 import { isAgPointOff } from "./formState";
+import { isOffstation, validateOffstationRow } from "./offstation";
 import { baselineStations, buildPointModel, type PointModel } from "./pointIndex";
 import { MAX_ADDED_PER_ROW, parseAddedCount, parseTimberUnknown, TIMBER_UNKNOWN_MAX, type PointType } from "./pointText";
 import type { InitPlan } from "./setup";
@@ -63,6 +64,9 @@ export interface FindingIssue {
   group?: string;
   bait?: string;
   powder?: string;
+  /** นอกสถานี: ตำแหน่ง / หมายเหตุ */
+  spot?: string;
+  note?: string;
 }
 export interface WorkIssue {
   no?: string;
@@ -288,6 +292,15 @@ export function validateForm(form: FormState, ctx: ValidationContext): FormIssue
   let findingsBad = 0;
   const seenFinding = new Set<number>();
   for (const f of form.findings) {
+    // นอกสถานี (ในอาคาร/นอกอาคาร): ไม่มีเลขจุด/เหยื่อ — ตรวจตำแหน่ง/ชนิดปลวก/เคมีผง (offstation.ts)
+    if (isOffstation(f)) {
+      const off = validateOffstationRow(f);
+      if (off) {
+        out.findings[f.key] = off;
+        findingsBad += 1;
+      }
+      continue;
+    }
     const issue: FindingIssue = {};
     const parsed = parseStationNumbers(f.noText);
     if (f.noText.trim() === "" || (parsed.ok && parsed.numbers.length === 0)) {

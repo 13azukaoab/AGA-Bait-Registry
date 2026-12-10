@@ -277,8 +277,9 @@ describe("buildServicePayload — contract §4", () => {
     const b = buildPayload(form, "k1", CARD);
     expect(a.ok && b.ok).toBe(true);
     if (!a.ok || !b.ok) return;
-    const { point_checks, timber_unknown, ...rest } = a.payload;
+    const { point_checks, timber_unknown, offstation_findings, ...rest } = a.payload;
     expect(point_checks).toEqual([]);
+    expect(offstation_findings).toEqual([]);
     expect(timber_unknown).toEqual({ ig_pcs: 0, ic_pcs: 0 });
     expect(rest).toEqual(b.payload);
   });

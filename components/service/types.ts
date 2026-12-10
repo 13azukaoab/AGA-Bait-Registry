@@ -139,6 +139,19 @@ export interface LoadedVisit extends VisitSummary {
   /** เปลี่ยนไม้ "ไม่ทราบจุด" ที่บันทึกไว้ เป็นชิ้น (visits.timber_unknown_ig_pcs/ic_pcs · ไม่มี = 0) */
   timberUnknownIg?: number;
   timberUnknownIc?: number;
+  /** พบปลวกนอกสถานีที่บันทึกไว้ (visit_offstation_findings) */
+  offstationFindings?: OffstationDb[];
+}
+
+/** แถว visit_offstation_findings ที่โหลดมา */
+export interface OffstationDb {
+  id: string;
+  locationKind: "indoor" | "outdoor";
+  locationSpot: "tree" | "fence_wood" | "wall_frame" | "other";
+  locationNote: string | null;
+  termiteGroup: TermiteGroup;
+  powderPoints: number | null;
+  agWorkId: string | null;
 }
 
 /** รอบก่อนของกล่อง AG: เลข F ล่าสุดที่ตรวจจริงก่อนวันที่เข้า (ไว้แสดง "F ถัดไป") */
@@ -178,6 +191,16 @@ export interface FindingRow {
   baitCustom: string;
   eaten: EatenSelect;
   powderText: string;
+  /** จุดที่พบ (offstation.ts): ไม่มี/"station" = สถานี IG/IC (เดิม) · "indoor"/"outdoor" = นอกสถานี (ไม่มีเลขจุด/เหยื่อ) */
+  locationKind?: "station" | "indoor" | "outdoor";
+  /** นอกสถานี: ตำแหน่ง tree | fence_wood | wall_frame | other ("" = ยังไม่เลือก) */
+  locationSpot?: "tree" | "fence_wood" | "wall_frame" | "other" | "";
+  /** นอกสถานี: หมายเหตุสั้น ≤ 80 (ไม่บังคับ) */
+  locationNote?: string;
+  /** นอกสถานี + ปลวกใต้ดิน: id งานติดกล่อง AG ใหม่ (S) ที่ผูกไว้ (ปุ่ม "ติดตั้งกล่อง AG ที่จุดนี้") */
+  agWorkId?: string | null;
+  /** นอกสถานีที่โหลดจากฐานข้อมูล: id ของแถว visit_offstation_findings (ส่งกลับตอนแก้การเข้าเดิม) */
+  dbId?: string;
 }
 
 /** เปลี่ยนไม้ล่อ — 1 แถวใส่ได้หลายเลขจุด ("3, 5, 8-12") */
