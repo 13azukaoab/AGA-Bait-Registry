@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mockup · ดูในมุมมองของตำแหน่งอื่น (เจ้าของ) — AGA Bait Registry</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* ข้อมูลสมมติ · token สีตามระบบจริง (ห้าม hex ใหม่นอกบล็อกนี้) */
+:root{
+  --bg:#eef2f7;--surface:#fff;--surface-2:#f4f7fb;--surface-3:#e9eff6;
+  --fg:#17212e;--fg-muted:#5a6b7e;--fg-faint:#8a98a8;--border:#d8e0ea;--border-strong:#c3cedb;
+  --accent:#1f5fa8;--accent-strong:#164a85;--accent-fg:#fff;--accent-soft:#e6f0fb;
+  --ok:#1a8a5c;--ok-soft:#e3f4ec;--warn:#b4740a;--warn-soft:#fbf0db;--warn-ink:#8a5a06;--danger:#c23b2e;--danger-soft:#fbe8e5;
+  --shadow:0 12px 40px rgba(20,40,70,.28);
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0e1621;--surface:#16202c;--surface-2:#1b2733;--surface-3:#222f3d;--fg:#e7eef5;--fg-muted:#9fb0c1;--fg-faint:#718394;
+  --border:#2a3744;--border-strong:#36485a;--accent:#4a90d9;--accent-strong:#5fa0e3;--accent-fg:#0b1420;--accent-soft:#16304a;
+  --ok:#3bb183;--ok-soft:#133227;--warn:#d99b3e;--warn-soft:#332713;--warn-ink:#d99b3e;--danger:#e26657;--danger-soft:#331a16;--shadow:0 12px 40px rgba(0,0,0,.6)}}
+:root[data-theme="dark"]{
+  --bg:#0e1621;--surface:#16202c;--surface-2:#1b2733;--surface-3:#222f3d;--fg:#e7eef5;--fg-muted:#9fb0c1;--fg-faint:#718394;
+  --border:#2a3744;--border-strong:#36485a;--accent:#4a90d9;--accent-strong:#5fa0e3;--accent-fg:#0b1420;--accent-soft:#16304a;
+  --ok:#3bb183;--ok-soft:#133227;--warn:#d99b3e;--warn-soft:#332713;--warn-ink:#d99b3e;--danger:#e26657;--danger-soft:#331a16;--shadow:0 12px 40px rgba(0,0,0,.6)}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Noto Sans Thai",system-ui,sans-serif;background:var(--bg);color:var(--fg);font-size:14px;line-height:1.5}
+button,select{font:inherit;color:inherit}
+button:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+/* mockup control strip */
+.mock{background:var(--warn-soft);border-bottom:1px dashed var(--warn);padding:6px 14px;font-size:12px;color:var(--warn-ink);display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.mock b{font-weight:700}.mock button{border:1px solid var(--warn);background:transparent;border-radius:6px;padding:2px 9px;cursor:pointer}
+/* topbar */
+.top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:9px 16px;background:var(--surface);border-bottom:1px solid var(--border);position:sticky;top:0;z-index:20}
+.brand{display:flex;align-items:center;gap:9px;margin-right:auto}
+.logo{width:34px;height:34px;border-radius:8px;background:var(--accent);color:var(--accent-fg);display:grid;place-items:center;font-weight:700;font-size:12px}
+.brand b{display:block;font-size:14px;line-height:1.2}.brand span{font-size:11.5px;color:var(--fg-muted)}
+.sel{border:1px solid var(--border-strong);background:var(--surface);border-radius:8px;padding:6px 9px;min-height:36px}
+.badge{display:flex;align-items:center;gap:6px;border:1px solid var(--border);background:var(--surface-2);border-radius:999px;padding:3px 11px;font-size:12.5px}
+.viewas{position:relative}
+.vbtn{min-height:36px;border:1px solid var(--accent);background:var(--accent-soft);color:var(--accent-strong);border-radius:8px;padding:6px 11px;cursor:pointer;font-weight:600;display:flex;gap:6px;align-items:center}
+.vbtn small{font-weight:400;color:var(--fg-muted);font-size:11px}
+.pop{position:absolute;right:0;top:44px;width:min(340px,92vw);background:var(--surface);border:1px solid var(--border-strong);border-radius:12px;box-shadow:var(--shadow);padding:12px;z-index:40}
+.pop[hidden]{display:none}.pop h3{margin:0 0 2px;font-size:14px}.pop p{margin:0 0 8px;font-size:12px;color:var(--fg-muted)}
+.opt{display:flex;gap:9px;align-items:flex-start;padding:8px;border:1px solid var(--border);border-radius:9px;margin-bottom:6px;cursor:pointer;background:var(--surface)}
+.opt:hover{background:var(--surface-2)}.opt input{margin-top:4px;min-width:18px;min-height:18px}
+.opt b{display:block;font-size:13px}.opt span{font-size:11.5px;color:var(--fg-muted)}
+.opt select{margin-top:5px;width:100%}
+.row{display:flex;gap:8px;justify-content:flex-end;margin-top:8px}
+.btn{min-height:40px;border-radius:9px;border:1px solid var(--border-strong);background:var(--surface);padding:6px 14px;cursor:pointer}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:var(--accent-fg);font-weight:600}
+.btn.save{background:var(--ok);border-color:var(--ok);color:var(--accent-fg);font-weight:600}
+/* banner */
+.banner{position:sticky;top:57px;z-index:19;background:var(--warn-soft);border-bottom:2px solid var(--warn);color:var(--warn-ink);padding:9px 16px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.banner[hidden]{display:none}.banner .ic{font-size:18px}.banner b{font-weight:700}.banner .btn{margin-left:auto;min-height:36px;background:var(--surface);color:var(--fg)}
+/* layout */
+.wrap{display:flex;align-items:flex-start;max-width:1500px;margin:0 auto}
+.nav{width:262px;flex:none;padding:12px;position:sticky;top:112px}
+.nav h4{margin:12px 8px 4px;font-size:11px;letter-spacing:.06em;color:var(--fg-faint);font-weight:600}
+.nav a{display:flex;gap:8px;align-items:center;padding:8px 10px;border-radius:8px;color:var(--fg);text-decoration:none;min-height:38px;font-size:13px}
+.nav a:hover{background:var(--surface-3)}.nav a.on{background:var(--accent-soft);color:var(--accent-strong);font-weight:600}
+main{flex:1;min-width:0;padding:16px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:14px;margin-bottom:12px}
+.card h2{margin:0 0 4px;font-size:17px}.muted{color:var(--fg-muted);font-size:12.5px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.tab{border:1px solid var(--border-strong);background:var(--surface);border-radius:999px;padding:5px 13px;cursor:pointer;min-height:36px}
+.tab[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-fg);font-weight:600}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.fld label{display:block;font-size:11.5px;color:var(--fg-muted);margin-bottom:3px}
+.fld .in{border:1px solid var(--border-strong);border-radius:8px;padding:8px 10px;background:var(--surface-2);min-height:38px}
+.hint{font-size:12px;color:var(--fg-muted);margin-top:8px}
+.tag{display:inline-block;border-radius:999px;padding:1px 9px;font-size:11.5px;border:1px solid var(--border)}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--border);vertical-align:top}th{font-size:11.5px;color:var(--fg-muted)}
+.yes{color:var(--ok);font-weight:600}.no{color:var(--danger);font-weight:600}
+/* dialog */
+dialog{border:1px solid var(--border-strong);border-radius:14px;background:var(--surface);color:var(--fg);padding:0;width:min(470px,94vw);box-shadow:var(--shadow)}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+.dlg{padding:16px}.dlg h3{margin:0 0 6px;font-size:16px}.res{border-radius:10px;padding:9px 11px;margin:8px 0;font-size:13px}
+.res.ok{background:var(--ok-soft);border:1px solid var(--ok)}.res.bad{background:var(--danger-soft);border:1px solid var(--danger)}.res.info{background:var(--surface-2);border:1px solid var(--border)}
+@media (max-width:860px){.nav{display:none}.banner{top:0;position:static}.top{position:static}}
+</style>
+</head>
+<body>
+<div class="mock" role="note"><b>mockup · ข้อมูลสมมติ</b> ดูในมุมมองของตำแหน่งอื่น (เจ้าของเท่านั้น) ·
+  <span>ล็อกอินเป็น:</span>
+  <button id="asOwner" aria-pressed="true">เจ้าของ (เห็นปุ่ม)</button>
+  <button id="asPm" aria-pressed="false">PM (ไม่เห็นปุ่ม)</button>
+  <button id="theme">สลับสว่าง/มืด</button>
+</div>
+
+<header class="top">
+  <div class="brand"><div class="logo" aria-hidden="true">AGA</div><div><b>ข้อมูลหลังบ้านระบบเหยื่อ</b><span>ส่วนกลาง</span></div></div>
+  <label class="sr" for="m" style="position:absolute;left:-9999px">เดือน</label>
+  <select id="m" class="sel"><option>ธันวาคม 2026</option><option>พฤศจิกายน 2026</option></select>
+  <div class="viewas" id="vaWrap">
+    <button class="vbtn" id="vaBtn" aria-haspopup="true" aria-expanded="false">👁 ดูในมุมมองของ… <small id="vaCur">ตัวเอง</small></button>
+    <div class="pop" id="vaPop" hidden role="group" aria-label="เลือกมุมมอง">
+      <h3>ดูในมุมมองของ…</h3>
+      <p>เห็นเฉพาะเจ้าของ · ดูอย่างเดียว บันทึกอะไรไม่ได้ ใช้ตรวจว่าตำแหน่งอื่นเห็น/ทำอะไรได้บ้าง</p>
+      <label class="opt"><input type="radio" name="va" value="admin"><div><b>แอดมิน</b><span>เห็นเฉพาะสาขาในขอบเขต · เปิดงาน/แก้สัญญาตามสิทธิ์แอดมิน</span></div></label>
+      <label class="opt"><input type="radio" name="va" value="recorder"><div><b>หัวหน้างาน</b><span>กรอกผลบริการของทีมตัวเอง</span>
+        <select id="vaTeam" aria-label="เลือกทีม"><option>ทีม A</option><option>ทีม B</option><option>ทีม C</option><option>ทีม D</option></select></div></label>
+      <label class="opt"><input type="radio" name="va" value="pm"><div><b>PM</b><span>ทำงาน host ได้ แต่จัดการผู้ใช้/บันทึกเกณฑ์ Tier ไม่ได้</span>
+        <select id="vaHub" aria-label="เลือก HUB"><option>ส่วนกลาง</option><option>HUB.ขอนแก่น</option><option>HUB.ภูเก็ต</option></select></div></label>
+      <label class="opt"><input type="radio" name="va" value="om"><div><b>OM</b><span>เหมือนเจ้าของ ยกเว้นตำแหน่งเจ้าของ</span></div></label>
+      <div class="row"><button class="btn" id="vaCancel">ยกเลิก</button><button class="btn pri" id="vaGo">ดูในมุมมองนี้</button></div>
+    </div>
+  </div>
+  <div class="badge" id="who">ทดสอบ เจ้าของ · <b>เจ้าของ</b></div>
+</header>
+
+<div class="banner" id="banner" role="status" hidden>
+  <span class="ic" aria-hidden="true">👁</span>
+  <span>กำลังดูในมุมมองของ <b id="bRole">—</b> · <b>ดูอย่างเดียว</b> (บันทึกอะไรไม่ได้)</span>
+  <button class="btn" id="bBack">กลับเป็นเจ้าของ</button>
+</div>
+
+<div class="wrap">
+  <nav class="nav" id="nav" aria-label="เมนู"></nav>
+  <main>
+    <div class="card">
+      <h2 id="pgTitle">ลงข้อมูลทำบริการประจำเดือน</h2>
+      <p class="muted" id="pgSub">ตัวอย่างหน้าจริง 2 หน้า — กดสลับด้านล่าง แล้วลองกดปุ่มบันทึก</p>
+      <div class="tabs" role="group" aria-label="เลือกหน้าตัวอย่าง">
+        <button class="tab" data-pg="service" aria-pressed="true">ลงข้อมูลทำบริการประจำเดือน</button>
+        <button class="tab" data-pg="new" aria-pressed="false">เปิดงานเข้าทะเบียนบริการ (แก้สัญญา)</button>
+        <button class="tab" data-pg="settings" aria-pressed="false">ตั้งค่า · เกณฑ์ Tier</button>
+      </div>
+      <div id="pgBody"></div>
+    </div>
+    <div class="card">
+      <h2 style="font-size:15px">ตารางสรุป: แต่ละตำแหน่งเห็น/ทำอะไรได้ (ตัวอย่าง)</h2>
+      <table><thead><tr><th>ตำแหน่ง</th><th>ลงข้อมูลทำบริการ</th><th>เปิด/แก้สัญญา</th><th>บันทึกเกณฑ์ Tier</th></tr></thead><tbody id="mx"></tbody></table>
+      <p class="hint">เจ้าของเลือกแบบ "ดูจริง" (ข): หน้าจอจำลองเมนู/ปุ่มตามตำแหน่ง · ฝั่งฐานข้อมูล (หมวด 2) ทำให้อ่านข้อมูลตามสิทธิ์ของตำแหน่งนั้นจริง · ทุกการบันทึกถูกกั้นไว้</p>
+    </div>
+  </main>
+</div>
+
+<dialog id="dlg"><div class="dlg" id="dlgBody"></div></dialog>
+
+<script>
+const MENU = [
+ ['งานประจำวัน',[['todo','◉ สถานะทะเบียนบริการ'],['appt','◷ นัดหมาย'],['service','✎ ลงข้อมูลทำบริการประจำเดือน'],['bait','▣ กล่อง AG นอกรอบประจำเดือน'],['collect','⇲ ลูกค้ารอเก็บสถานี']]],
+ ['ทะเบียนและสรุป',[['cust','▤ ทะเบียนลูกค้า/สัญญา'],['new','＋ เปิดงานเข้าทะเบียนบริการ'],['material','▥ สรุปงานบริการรายเดือน'],['sales','◈ Dashboard งานขาย (New/Renew)'],['summary','▦ Dashboard สรุปมูลค่าทั้งหมด']]],
+ ['ดูแลระบบ',[['closure','🔒 ส่งข้อมูล และสรุปงานประจำเดือน'],['port','⛰ ลงข้อมูล Port ต่างจังหวัด'],['sync','⇅ Dashboard Sync'],['history','⟲ ประวัติการแก้ไข'],['users','☺ จัดการผู้ใช้'],['settings','⚙ ตั้งค่า']]]
+];
+/* เมนูต่อบทบาท (ตัวอย่างตามสิทธิ์จริงของระบบ) */
+const ROLES = {
+  owner:{label:'เจ้าของ',menu:'all'},
+  om:{label:'OM',menu:'all'},
+  pm:{label:'PM',menu:'all-but-users'},
+  admin:{label:'แอดมิน',menu:['todo','appt','collect','cust','new','material','sales','summary']},
+  recorder:{label:'หัวหน้างาน',menu:['todo','appt','service','bait','collect','material','closure','summary']}
+};
+const OUT = { // ผลของปุ่มบันทึกในมุมมองนั้น (ถ้าเป็นบัญชีจริง)
+  service:{owner:[1,''],om:[1,''],pm:[1,''],admin:[0,'แอดมินไม่มีเมนู "ลงข้อมูลทำบริการประจำเดือน" — เปิดหน้านี้ไม่ได้'],recorder:[1,'บันทึกได้เฉพาะสัญญาของทีมที่เลือก (กรอกผลตรวจ/งานซ่อม/กล่อง AG ได้ตามปกติ)']},
+  new:{owner:[1,''],om:[1,''],pm:[1,''],admin:[1,'แอดมินแก้สัญญาได้เฉพาะสาขาในขอบเขต · สัญญาปิด/ยกเลิกแก้ไม่ได้ (เฉพาะ Host)'],recorder:[0,'หัวหน้างานไม่มีเมนูเปิดงาน/แก้สัญญา']},
+  settings:{owner:[1,''],om:[1,''],pm:[0,'PM ดูเกณฑ์ Tier และผลกระทบได้ แต่บันทึกเกณฑ์ได้เฉพาะเจ้าของหรือ OM'],admin:[0,'แอดมินไม่มีเมนูตั้งค่า'],recorder:[0,'หัวหน้างานไม่มีเมนูตั้งค่า']}
+};
+const PAGES = {
+  service:{title:'ลงข้อมูลทำบริการประจำเดือน',save:'บันทึก + รายถัดไป',body:`<div class="grid"><div class="fld"><label>ลูกค้า</label><div class="in">ลูกค้าสมมติ การ์ด 7 จุด</div></div><div class="fld"><label>วันที่เข้า</label><div class="in">11/12/2026</div></div><div class="fld"><label>ทีม</label><div class="in">ทีม A</div></div><div class="fld"><label>ตรวจภายใน *</label><div class="in">เข้าตรวจ</div></div></div><p class="hint">พบปลวก 1 จุด · กล่อง AG 1 จุด (ตัวอย่าง)</p>`},
+  new:{title:'เปิดงานเข้าทะเบียนบริการ',save:'บันทึกการแก้ไข',body:`<div class="grid"><div class="fld"><label>เลขที่สัญญา</label><div class="in">CT26-0000001</div></div><div class="fld"><label>ชื่อลูกค้า</label><div class="in">ลูกค้าสมมติ เอ</div></div><div class="fld"><label>สถานะ</label><div class="in">Active</div></div><div class="fld"><label>ผู้ขาย</label><div class="in">เซลล์สมมติ</div></div></div><p class="hint">แถวนี้อยู่ในโหมด "แก้" (ตัวอย่าง)</p>`},
+  settings:{title:'ตั้งค่า · เกณฑ์ Tier',save:'บันทึกเกณฑ์…',body:`<div class="grid"><div class="fld"><label>M ตั้งแต่ (บาท/ปี)</label><div class="in">30,000</div></div><div class="fld"><label>L ตั้งแต่</label><div class="in">50,000</div></div><div class="fld"><label>XL ตั้งแต่</label><div class="in">100,000</div></div></div><p class="hint">ผลกระทบ: สัญญาที่ใช้งานอยู่เปลี่ยน Tier 12 ใบ (ตัวอย่าง)</p>`}
+};
+let me='owner', view=null, team='ทีม A', hub='ส่วนกลาง', pg='service';
+const $=s=>document.querySelector(s);
+const eff=()=>view||me;           // ตำแหน่งที่ "กำลังเห็น"
+function roleName(){const r=eff();return ROLES[r].label+(r==='recorder'?' · '+team:'')+(r==='pm'?' · '+hub:'')}
+function renderNav(){
+  const m=ROLES[eff()].menu; let h='';
+  for(const [g,items] of MENU){
+    const v=items.filter(([k])=>m==='all'||(m==='all-but-users'?k!=='users':m.includes(k)));
+    if(!v.length)continue; h+=`<h4>${g}</h4>`+v.map(([k,l])=>`<a href="#" data-k="${k}" class="${k===pg||(k==='new'&&pg==='new')?'on':''}">${l}</a>`).join('');
+  }
+  $('#nav').innerHTML=h;
+}
+function renderPage(){
+  const p=PAGES[pg]; $('#pgTitle').textContent=p.title;
+  const allowedMenu=(pg==='service'&&['owner','om','pm','recorder'].includes(eff()))||(pg==='new'&&['owner','om','pm','admin'].includes(eff()))||(pg==='settings'&&['owner','om','pm'].includes(eff()));
+  $('#pgBody').innerHTML=(allowedMenu?'':`<div class="res bad">ตำแหน่งนี้ไม่มีเมนู/หน้านี้ — ถ้าเป็นบัญชีจริงจะถูกพากลับหน้าแรกของตำแหน่ง</div>`)+p.body+`<div class="row" style="justify-content:flex-start;margin-top:12px"><button class="btn save" id="saveBtn">${p.save}</button></div>`;
+  $('#saveBtn').onclick=onSave;
+  document.querySelectorAll('.tab').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.pg===pg)));
+}
+function onSave(){
+  const r=eff(),[ok,why]=OUT[pg][r]; const d=$('#dlgBody');
+  if(!view){ d.innerHTML=`<h3>บันทึกแล้ว</h3><div class="res ok">บันทึกตามปกติ (ตัวอย่าง) — คุณกำลังใช้งานในบัญชีของตัวเอง</div><div class="row"><button class="btn pri" value="x">ตกลง</button></div>`; }
+  else { d.innerHTML=`<h3>ไม่ได้บันทึก — ดูอย่างเดียว</h3>
+    <div class="res info">คุณกำลังดูในมุมมองของ <b>${roleName()}</b> · ระบบกั้นการเขียนทุกอย่างไว้ ข้อมูลไม่ถูกแก้</div>
+    <div class="res ${ok?'ok':'bad'}"><b>ถ้าเป็นบัญชี${ROLES[r].label}จริง:</b> ${ok?'<span class="yes">บันทึกได้</span>':'<span class="no">ทำไม่ได้</span>'}${why?'<br>'+why:''}</div>
+    <div class="row"><button class="btn" id="dBack">กลับเป็นเจ้าของ</button><button class="btn pri" value="x">ปิด</button></div>`; }
+  $('#dlg').showModal(); $('#dlg').querySelectorAll('button[value]').forEach(b=>b.onclick=()=>$('#dlg').close());
+  const bb=$('#dBack'); if(bb) bb.onclick=()=>{$('#dlg').close();setView(null)};
+}
+function setView(v){
+  view=v; $('#banner').hidden=!v; if(v)$('#bRole').textContent=roleName();
+  $('#vaCur').textContent=v?roleName():'ตัวเอง'; $('#who').innerHTML=v?`ทดสอบ เจ้าของ · <b>กำลังดู: ${roleName()}</b>`:`ทดสอบ ${me==='owner'?'เจ้าของ':'PM'} · <b>${me==='owner'?'เจ้าของ':'PM'}</b>`;
+  renderNav();renderPage();
+}
+function renderMx(){ $('#mx').innerHTML=['owner','om','pm','admin','recorder'].map(r=>{
+  const c=(k)=>OUT[k][r][0]?'<span class="yes">ได้</span>':'<span class="no">ไม่ได้</span>';
+  return `<tr><td>${ROLES[r].label}</td><td>${c('service')}</td><td>${c('new')}</td><td>${c('settings')}</td></tr>`}).join('') }
+$('#vaBtn').onclick=()=>{const o=$('#vaPop').hidden; $('#vaPop').hidden=!o; $('#vaBtn').setAttribute('aria-expanded',String(o))};
+$('#vaCancel').onclick=()=>{$('#vaPop').hidden=true};
+$('#vaGo').onclick=()=>{const v=document.querySelector('input[name=va]:checked'); if(!v)return; team=$('#vaTeam').value; hub=$('#vaHub').value; $('#vaPop').hidden=true; setView(v.value)};
+$('#bBack').onclick=()=>setView(null);
+document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{pg=b.dataset.pg;renderNav();renderPage()});
+$('#nav').onclick=e=>{const a=e.target.closest('a');if(!a)return;e.preventDefault()};
+$('#asOwner').onclick=()=>{me='owner';$('#vaWrap').hidden=false;setView(null);$('#asOwner').setAttribute('aria-pressed','true');$('#asPm').setAttribute('aria-pressed','false')};
+$('#asPm').onclick=()=>{me='pm';view=null;$('#vaWrap').hidden=true;$('#vaPop').hidden=true;setView(null);$('#asPm').setAttribute('aria-pressed','true');$('#asOwner').setAttribute('aria-pressed','false')};
+$('#theme').onclick=()=>{const d=document.documentElement;d.dataset.theme=d.dataset.theme==='dark'?'light':'dark'};
+document.addEventListener('keydown',e=>{if(e.key==='Escape')$('#vaPop').hidden=true});
+renderMx(); setView(null);
+if(location.hash.startsWith('#as=')){const r=location.hash.slice(4);if(ROLES[r]&&r!=='owner'){setView(r)}}
+</script>
+</body>
+</html>
