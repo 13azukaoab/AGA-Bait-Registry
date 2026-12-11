@@ -69,13 +69,18 @@ export const KIND_LABEL: Record<AppointmentKind, string> = {
 /** ประเภทของ "+ งานพิเศษ" (ตามสัญญาข้อมูล: complain / follow_up / new / renew) */
 export const SPECIAL_KINDS: readonly Exclude<AppointmentKind, "routine">[] = ["complain", "follow_up", "new", "renew"];
 
-/** สถานะการโทรที่เก็บในนัด (ไม่รวม "ทำแล้ว" ที่มาจากผลบริการ) — ใช้กับฟอร์มลิ้นชัก */
+/**
+ * สถานะการโทรที่เก็บในนัด — ใช้กับฟอร์มลิ้นชัก · "ทำแล้ว" ไม่ใช่สถานะการโทรอีกต่อไป (v0.15.1: มาจากผลบริการ `service_done_on` เท่านั้น
+ * · `set_appointment_done` ถูกถอนสิทธิ์) → ค่า done เดิมในตาราง (ถ้ามี) อ่านเป็น "รอนัด" ไม่ใช้ตัดสินว่าทำแล้ว
+ */
 export function storedStatusOf(row: Pick<AppointmentRow, "call_status">): CallStatus {
-  return row.call_status ?? "pending";
+  return row.call_status === "done" ? "pending" : (row.call_status ?? "pending");
 }
 
 /**
- * สถานะที่แสดง/กรอง/นับ: "ทำแล้ว" = มีผลบริการที่หัวหน้างานกรอกในเดือนบริการนั้น (`service_done_on` · v0.15.1) หรือสถานะ done เดิม
+ * สถานะที่แสดง/กรอง/นับ: "ทำแล้ว" = `service_done_on` ไม่ว่าง (มีผลบริการที่หัวหน้างานกรอก · v0.15.1) เท่านั้น — ไม่ใช้ call_status/done_at
+ *   กติกาของ service_done_on (หมวด 2): งานประจำเดือน = วันที่ผลบริการประจำเดือนแรกของสัญญาในเดือนบริการนั้น (รวมการเข้าชดเชยของเดือนนั้น) ·
+ *   งานพิเศษ = การเข้าแรกของสัญญา (ทุกประเภท) นับจากวันนัด (หรือต้นเดือนถ้าไม่มี) ภายใน 2 เดือน
  * — Planner ไม่ต้องกดปุ่มทำเสร็จ (เจ้าของสั่ง 11 ธ.ค. 2026: "เดือนนั้นได้ทำบริการ ต้องให้หัวหน้ากรอกข้อมูล")
  */
 export function statusOf(row: Pick<AppointmentRow, "call_status"> & { service_done_on?: string | null }): CallStatus {

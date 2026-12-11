@@ -173,46 +173,28 @@ type CalendarDbRow = {
 };
 
 /**
- * ปฏิทิน: เติม "ทำบริการแล้ว" (v0.15.1) = วันที่เข้าแรกของสัญญาในเดือนบริการของนัด (ผลที่หัวหน้างานกรอก · visits ประจำเดือน ไม่นับชดเชย)
- * อ่านไม่ได้ = ไม่เติม (แสดงตามสถานะการโทรเดิม ไม่ทำให้ปฏิทินพัง)
+ * ปฏิทิน: เติม "ทำบริการแล้ว" จาก `service_done_on` ของ `list_month_appointments` (แหล่งเดียวกับรายการโทรนัด · กติกาอยู่ที่ฐานข้อมูล —
+ * งานประจำเดือน = ผลบริการแรกของสัญญาในเดือนบริการ รวมชดเชย · งานพิเศษ = การเข้าแรกหลังวันนัดภายใน 2 เดือน) — ไม่คำนวณจาก visits เอง
+ * โหลดต่อเดือนบริการที่พบในรายการ (ปกติ 1–2 เดือน) · โหลดไม่ได้ = ไม่เติม (ไม่ทำให้ปฏิทินพัง)
  */
 async function fillServiceDone(
   supabase: SupabaseClient,
   items: CalendarItem[],
   keyOf: ReadonlyMap<string, { contractId: string; serviceMonth: string }>,
 ): Promise<void> {
-  const byMonth = new Map<string, Set<string>>();
+  const months = new Set<string>();
   for (const it of items) {
     const k = keyOf.get(it.id);
-    if (!k || it.kind !== "routine") continue;
-    const set = byMonth.get(k.serviceMonth.slice(0, 7)) ?? new Set<string>();
-    set.add(k.contractId);
-    byMonth.set(k.serviceMonth.slice(0, 7), set);
+    if (k) months.add(k.serviceMonth.slice(0, 7));
   }
-  const firstVisit = new Map<string, string>();
-  for (const [month, ids] of byMonth) {
-    const { from, toExclusive } = monthRange(month);
-    const list = [...ids];
-    for (let i = 0; i < list.length; i += 150) {
-      const { data, error } = await supabase
-        .from("visits")
-        .select("contract_id, visit_date")
-        .in("contract_id", list.slice(i, i + 150))
-        .eq("visit_type", "routine")
-        .is("makeup_for_month", null)
-        .gte("visit_date", from)
-        .lt("visit_date", toExclusive)
-        .order("visit_date");
-      if (error) return;
-      for (const v of (data ?? []) as { contract_id: string; visit_date: string }[]) {
-        const key = `${v.contract_id}|${month}`;
-        if (!firstVisit.has(key)) firstVisit.set(key, v.visit_date);
-      }
-    }
+  const doneById = new Map<string, string>();
+  for (const month of months) {
+    const res = await fetchMonthList(supabase, month);
+    if (!res.ok) return;
+    for (const r of res.rows) if (r.appointment_id && r.service_done_on) doneById.set(r.appointment_id, r.service_done_on);
   }
   for (const it of items) {
-    const k = keyOf.get(it.id);
-    const d = k ? firstVisit.get(`${k.contractId}|${k.serviceMonth.slice(0, 7)}`) : undefined;
+    const d = doneById.get(it.id);
     if (d) it.service_done_on = d;
   }
 }

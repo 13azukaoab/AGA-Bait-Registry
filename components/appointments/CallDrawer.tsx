@@ -233,7 +233,7 @@ export function CallDrawer({
       <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
         {serviceDoneOn ? (
           <Alert variant="ok" title={`ทำบริการแล้ว · ${formatDate(serviceDoneOn)}`} className="mb-3">
-            จากผลที่หัวหน้างานกรอก — ยังบันทึกผลการโทรและคะแนนบริการเดือนก่อนได้
+            จากผลที่หัวหน้างานกรอก (งานประจำเดือน = ผลบริการแรกของสัญญาในเดือนนี้ รวมการเข้าชดเชย · งานพิเศษ = การเข้าแรกหลังวันนัด ภายใน 2 เดือน) — ยังบันทึกผลการโทรและคะแนนบริการเดือนก่อนได้
           </Alert>
         ) : isDone ? (
           <Alert variant="ok" title="ทำบริการแล้ว" className="mb-3">
