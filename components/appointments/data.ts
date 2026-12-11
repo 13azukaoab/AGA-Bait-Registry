@@ -89,12 +89,6 @@ export async function recordCall(supabase: SupabaseClient, args: RecordCallArgs)
   return { ok: true, row: data as AppointmentDbRow };
 }
 
-export async function setDone(supabase: SupabaseClient, id: string, done: boolean): Promise<Success<{ row: AppointmentDbRow }> | Failure> {
-  const { data, error } = await supabase.rpc("set_appointment_done", { p_id: id, p_done: done });
-  if (error) return toError(error);
-  return { ok: true, row: data as AppointmentDbRow };
-}
-
 // ---------- งานพิเศษ ----------
 
 export interface ContractHit {
@@ -172,9 +166,38 @@ type CalendarDbRow = {
   appt_time: string | null;
   team_id: string | null;
   call_status: CalendarItem["call_status"];
+  contract_id: string;
+  service_month: string;
   kind: AppointmentKind;
   contracts: { contract_no: string; customers: { name: string } | null } | null;
 };
+
+/**
+ * ปฏิทิน: เติม "ทำบริการแล้ว" จาก `service_done_on` ของ `list_month_appointments` (แหล่งเดียวกับรายการโทรนัด · กติกาอยู่ที่ฐานข้อมูล —
+ * งานประจำเดือน = ผลบริการแรกของสัญญาในเดือนบริการ รวมชดเชย · งานพิเศษ = การเข้าแรกนับจากวันนัด · ไม่มีวันนัดนับจากวันที่สร้างนัด) — ไม่คำนวณจาก visits เอง
+ * โหลดต่อเดือนบริการที่พบในรายการ (ปกติ 1–2 เดือน) · โหลดไม่ได้ = ไม่เติม (ไม่ทำให้ปฏิทินพัง)
+ */
+async function fillServiceDone(
+  supabase: SupabaseClient,
+  items: CalendarItem[],
+  keyOf: ReadonlyMap<string, { contractId: string; serviceMonth: string }>,
+): Promise<void> {
+  const months = new Set<string>();
+  for (const it of items) {
+    const k = keyOf.get(it.id);
+    if (k) months.add(k.serviceMonth.slice(0, 7));
+  }
+  const doneById = new Map<string, string>();
+  for (const month of months) {
+    const res = await fetchMonthList(supabase, month);
+    if (!res.ok) return;
+    for (const r of res.rows) if (r.appointment_id && r.service_done_on) doneById.set(r.appointment_id, r.service_done_on);
+  }
+  for (const it of items) {
+    const d = doneById.get(it.id);
+    if (d) it.service_done_on = d;
+  }
+}
 
 export async function fetchCalendar(
   supabase: SupabaseClient,
@@ -182,11 +205,13 @@ export async function fetchCalendar(
 ): Promise<Success<{ items: CalendarItem[]; truncated: boolean }> | Failure> {
   const { from, toExclusive } = monthRange(month);
   const items: CalendarItem[] = [];
+  const keyOf = new Map<string, { contractId: string; serviceMonth: string }>();
+  let truncated = false;
   for (let page = 0; page < MAX_PAGES; page += 1) {
     const start = page * PAGE;
     const { data, error } = await supabase
       .from("appointments")
-      .select("id, appt_date, appt_time, team_id, call_status, kind, contracts ( contract_no, customers ( name ) )")
+      .select("id, appt_date, appt_time, team_id, call_status, kind, contract_id, service_month, contracts ( contract_no, customers ( name ) )")
       .gte("appt_date", from)
       .lt("appt_date", toExclusive)
       .order("appt_date")
@@ -206,8 +231,11 @@ export async function fetchCalendar(
         contract_no: r.contracts?.contract_no ?? "",
         customer_name: r.contracts?.customers?.name ?? "",
       });
+      keyOf.set(r.id, { contractId: r.contract_id, serviceMonth: r.service_month });
     }
-    if (batch.length < PAGE) return { ok: true, items, truncated: false };
+    if (batch.length < PAGE) break;
+    if (page === MAX_PAGES - 1) truncated = true;
   }
-  return { ok: true, items, truncated: true };
+  await fillServiceDone(supabase, items, keyOf);
+  return { ok: true, items, truncated };
 }

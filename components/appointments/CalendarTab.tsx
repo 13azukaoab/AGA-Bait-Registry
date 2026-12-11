@@ -26,6 +26,7 @@ import {
   countByDay,
   formatDateWithWeekday,
   groupByTeam,
+  statusOf,
   trimTime,
 } from "./rules";
 import type { CalendarItem, TeamOption } from "./types";
@@ -176,7 +177,7 @@ export function CalendarTab({
                               <span className="min-w-0 break-words font-medium">{it.customer_name}</span>
                               <span className="num text-fg-muted">{it.contract_no}</span>
                               {it.kind !== "routine" ? <span className="rounded-full bg-surface-3 px-2 py-px text-[11px] text-fg-muted">{KIND_LABEL[it.kind]}</span> : null}
-                              {it.call_status === "done" ? (
+                              {statusOf(it) === "done" ? (
                                 <span className={cx("rounded-full px-2 py-px text-[11px]", STATUS_TONE.done)}>{STATUS_LABEL.done}</span>
                               ) : null}
                             </li>

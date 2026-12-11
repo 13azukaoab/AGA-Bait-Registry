@@ -15,6 +15,7 @@ import {
   calendarCells,
   countByDay,
   filterRows,
+  storedStatusOf,
   formFromRow,
   formatDate,
   formsEqual,
@@ -100,7 +101,7 @@ describe("รายการเวลา 30 นาที", () => {
 describe("สถานะ / คีย์แถว", () => {
   it("แถวที่ยังไม่บันทึก = pending (รอนัด)", () => {
     expect(statusOf(row())).toBe("pending");
-    expect(statusOf(row({ call_status: "done" }))).toBe("done");
+    expect(statusOf(row({ call_status: "done" }))).toBe("pending"); // done เดิมไม่ใช้ตัดสินแล้ว (v0.15.1)
   });
   it("คีย์แถว: มี id ใช้ id · ไม่มีใช้ contract|kind|เดือน", () => {
     expect(rowKey(row({ appointment_id: "a1" }))).toBe("a1");
@@ -113,7 +114,7 @@ describe("ต้องโทรวันนี้ / สัญญาใกล้�
     expect(mustCallToday(row({ callback_date: TODAY, call_status: "postponed" }), TODAY)).toBe(true);
     expect(mustCallToday(row({ callback_date: "2026-12-01", call_status: "unreachable" }), TODAY)).toBe(true);
     expect(mustCallToday(row({ callback_date: "2026-12-10", call_status: "postponed" }), TODAY)).toBe(false);
-    expect(mustCallToday(row({ callback_date: TODAY, call_status: "done" }), TODAY)).toBe(false);
+    expect(mustCallToday(row({ callback_date: TODAY, service_done_on: "2026-12-08" }), TODAY)).toBe(false);
     expect(mustCallToday(row(), TODAY)).toBe(false);
   });
   it("last_service_month <= เดือนที่ดู + 1", () => {
@@ -131,7 +132,7 @@ describe("ค้นหา + ตัวกรอง", () => {
   const rows = [
     row({ contract_id: "c1", customer_name: "ลูกค้าสมมติ ก", zone_id: "z1", branch_id: "b1", planner_id: "p1" }),
     row({ contract_id: "c2", contract_no: "CT26-0000002", customer_name: "บริษัทสมมติ ข", zone_id: "z2", zone_name: "เขต 2", zone_sort: 2, branch_id: "b2", branch_name: "สาขาสมมติ 2", customer_phone: "082-000-0002", phones: ["083-000-0003"], planner_id: null, call_status: "postponed", callback_date: TODAY }),
-    row({ contract_id: "c3", contract_no: "CT26-0000003", customer_name: "ลูกค้าสมมติ ค", zone_id: "z2", zone_name: "เขต 2", zone_sort: 2, branch_id: "b3", branch_name: "สาขาสมมติ 3", last_service_month: "2027-06-01", appointment_id: "a3", call_status: "done", planner_id: "p2" }),
+    row({ contract_id: "c3", contract_no: "CT26-0000003", customer_name: "ลูกค้าสมมติ ค", zone_id: "z2", zone_name: "เขต 2", zone_sort: 2, branch_id: "b3", branch_name: "สาขาสมมติ 3", last_service_month: "2027-06-01", appointment_id: "a3", service_done_on: "2026-12-08", planner_id: "p2" }),
   ];
   const ctx = { today: TODAY, month: MONTH };
 
@@ -386,5 +387,24 @@ describe("ปฏิทิน", () => {
   it("formatDate", () => {
     expect(formatDate("2026-12-09")).toBe("9 ธ.ค. 2026");
     expect(formatDate(null)).toBe("");
+  });
+});
+
+describe("ทำบริการแล้ว จากผลบริการ (v0.15.1 · service_done_on)", () => {
+  it("มี service_done_on = ทำแล้ว (กรอง/นับ/ป้าย) แม้ call_status ยังเป็น pending · ฟอร์มใช้สถานะที่เก็บ", () => {
+    const r = row({ call_status: "pending", service_done_on: "2026-12-08" });
+    expect(statusOf(r)).toBe("done");
+    expect(storedStatusOf(r)).toBe("pending");
+    expect(statusOf(row({ call_status: "scheduled", service_done_on: null }))).toBe("scheduled");
+    expect(statusOf(row({ call_status: "done" }))).toBe("pending"); // call_status done เดิมไม่ใช้ตัดสิน
+    expect(statusOf(row({ call_status: null }))).toBe("pending");
+  });
+  it("ตัวกรองสถานะ 'ทำแล้ว' เจอแถวที่ทำบริการแล้วจากผลหัวหน้างาน · ต้องโทรวันนี้ไม่นับแถวที่ทำแล้ว", () => {
+    const a = row({ appointment_id: "a1", call_status: "pending", service_done_on: "2026-12-08", callback_date: "2026-12-01" });
+    const b = row({ appointment_id: "a2", call_status: "pending", callback_date: "2026-12-01" });
+    expect(mustCallToday(a, "2026-12-11")).toBe(false);
+    expect(mustCallToday(b, "2026-12-11")).toBe(true);
+    const f = { ...EMPTY_FILTERS, status: "done" as const };
+    expect(filterRows([a, b], f, { today: "2026-12-11", month: "2026-12" }).map((x) => x.appointment_id)).toEqual(["a1"]);
   });
 });

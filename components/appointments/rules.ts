@@ -44,13 +44,54 @@ export const STATUS_LABEL: Record<CallStatus, string> = {
 };
 
 /** คลาส Tailwind (token ของระบบ ไม่มี hex) ของป้ายสถานะ */
+/*
+ * สีสถานะ (แบบ A · เจ้าของเลือกสี 11 ธ.ค.): รอนัด = เทา · ติดต่อไม่ได้ = แดง · ขอเลื่อน = เหลือง · มีประเด็น = ส้ม · นัดสำเร็จ/ทำบริการแล้ว = เขียว
+ * ตัวหนังสือบนพื้นอ่อนผสม `--fg` เข้าไปให้ผ่านความคมชัด 4.5:1 ทั้ง light/dark (สีกลุ่ม --danger/--warn/--ok ตรงๆ บนพื้นอ่อนตกในโหมดสว่าง)
+ */
+const INK_DANGER = "text-[color-mix(in_srgb,var(--danger)_78%,var(--fg))]";
+const INK_WARN = "text-[color-mix(in_srgb,var(--warn)_62%,var(--fg))]";
+const INK_OK = "text-[color-mix(in_srgb,var(--ok)_68%,var(--fg))]";
+const INK_ORANGE = "text-[var(--tier-xl-ink)]";
+
 export const STATUS_TONE: Record<CallStatus, string> = {
   pending: "bg-surface-3 text-fg-muted",
-  unreachable: "bg-danger-soft text-danger",
-  postponed: "bg-warn-soft text-warn",
-  issue: "bg-accent-soft text-accent-strong",
-  scheduled: "bg-accent-soft text-accent-strong",
-  done: "bg-ok-soft text-ok",
+  unreachable: `bg-danger-soft ${INK_DANGER}`,
+  postponed: `bg-warn-soft ${INK_WARN}`,
+  issue: `bg-[var(--tier-xl-soft)] ${INK_ORANGE}`,
+  scheduled: `bg-ok-soft ${INK_OK}`,
+  done: `bg-ok-soft ${INK_OK}`,
+};
+
+/** ปุ่มเลือกผลการโทร: จุดสีเล็กตอนยังไม่เลือก · เลือกแล้ว = พื้นอ่อน + ขอบเข้ม + ตัวหนังสือสีเดียวกัน (ไม่พึ่งสีอย่างเดียว — มี aria-checked + ตัวหนา) */
+export const STATUS_DOT: Record<CallStatus, string> = {
+  pending: "bg-fg-faint",
+  unreachable: "bg-danger",
+  postponed: "bg-warn",
+  issue: "bg-[var(--tier-xl)]",
+  scheduled: "bg-ok",
+  done: "bg-ok",
+};
+/**
+ * รูปทรงปุ่มผลการโทร — ที่เดียวที่ต้องแก้ถ้าเปลี่ยนรูปแบบปุ่ม (ชิป+จุด / การ์ดไอคอน / แถบต่อกัน / ปุ่มกดลง) · สีมาจาก STATUS_* ด้านบน
+ * (ตอนนี้ = ชิปมุมมน + จุดสี · เจ้าของยังเลือกรูปทรงอยู่ 11 ธ.ค. 2026)
+ */
+export const STATUS_BUTTON_BASE =
+  "flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-lg border px-2 py-1.5 text-[13px] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent";
+export const STATUS_BUTTON_IDLE = "border-border-strong bg-surface text-fg hover:bg-surface-2";
+export const STATUS_DOT_CLASS = "size-2 flex-none rounded-full";
+
+/** class ของปุ่มผลการโทร 1 ปุ่ม (selected = เลือกอยู่) */
+export function statusButtonClass(status: CallStatus, selected: boolean): string {
+  return `${STATUS_BUTTON_BASE} ${selected ? `${STATUS_SELECTED[status]} font-semibold` : STATUS_BUTTON_IDLE}`;
+}
+
+export const STATUS_SELECTED: Record<CallStatus, string> = {
+  pending: "border-fg-muted bg-surface-3 text-fg",
+  unreachable: `border-danger bg-danger-soft ${INK_DANGER}`,
+  postponed: `border-warn bg-warn-soft ${INK_WARN}`,
+  issue: `border-[var(--tier-xl)] bg-[var(--tier-xl-soft)] ${INK_ORANGE}`,
+  scheduled: `border-ok bg-ok-soft ${INK_OK}`,
+  done: `border-ok bg-ok-soft ${INK_OK}`,
 };
 
 /** สถานะที่ผู้ใช้เลือกในฟอร์มได้ (done ตั้งผ่านปุ่มเท่านั้น) */
@@ -69,8 +110,23 @@ export const KIND_LABEL: Record<AppointmentKind, string> = {
 /** ประเภทของ "+ งานพิเศษ" (ตามสัญญาข้อมูล: complain / follow_up / new / renew) */
 export const SPECIAL_KINDS: readonly Exclude<AppointmentKind, "routine">[] = ["complain", "follow_up", "new", "renew"];
 
-export function statusOf(row: Pick<AppointmentRow, "call_status">): CallStatus {
-  return row.call_status ?? "pending";
+/**
+ * สถานะการโทรที่เก็บในนัด — ใช้กับฟอร์มลิ้นชัก · "ทำแล้ว" ไม่ใช่สถานะการโทรอีกต่อไป (v0.15.1: มาจากผลบริการ `service_done_on` เท่านั้น
+ * · `set_appointment_done` ถูกถอนสิทธิ์) → ค่า done เดิมในตาราง (ถ้ามี) อ่านเป็น "รอนัด" ไม่ใช้ตัดสินว่าทำแล้ว
+ */
+export function storedStatusOf(row: Pick<AppointmentRow, "call_status">): CallStatus {
+  return row.call_status === "done" ? "pending" : (row.call_status ?? "pending");
+}
+
+/**
+ * สถานะที่แสดง/กรอง/นับ: "ทำแล้ว" = `service_done_on` ไม่ว่าง (มีผลบริการที่หัวหน้างานกรอก · v0.15.1) เท่านั้น — ไม่ใช้ call_status/done_at
+ *   กติกาของ service_done_on (หมวด 2): งานประจำเดือน = วันที่ผลบริการประจำเดือนแรกของสัญญาในเดือนบริการนั้น (รวมการเข้าชดเชยของเดือนนั้น) ·
+ *   งานพิเศษ = การเข้าแรกของสัญญา (ทุกประเภท) นับจากวันนัด (ไม่มีวันนัด = นับจากวันที่สร้างนัด) ถึงสิ้นเดือนถัดไป
+ * — Planner ไม่ต้องกดปุ่มทำเสร็จ (เจ้าของสั่ง 11 ธ.ค. 2026: "เดือนนั้นได้ทำบริการ ต้องให้หัวหน้ากรอกข้อมูล")
+ */
+export function statusOf(row: Pick<AppointmentRow, "call_status"> & { service_done_on?: string | null }): CallStatus {
+  if (row.service_done_on) return "done";
+  return storedStatusOf(row);
 }
 
 /** คีย์ของแถวในรายการ: แถวที่ยังไม่บันทึกใช้ `contract_id|kind|เดือน` */
@@ -179,8 +235,11 @@ export const EMPTY_FILTERS: CallFilters = {
 };
 
 /** ต้องโทรวันนี้: ถึงกำหนดโทรกลับแล้ว (<= วันนี้) และงานยังไม่ทำ */
-export function mustCallToday(row: Pick<AppointmentRow, "callback_date" | "call_status">, today: string): boolean {
-  return !!row.callback_date && row.callback_date <= today && row.call_status !== "done";
+export function mustCallToday(
+  row: Pick<AppointmentRow, "callback_date" | "call_status"> & { service_done_on?: string | null },
+  today: string,
+): boolean {
+  return !!row.callback_date && row.callback_date <= today && statusOf(row) !== "done";
 }
 
 /** สัญญาใกล้หมด: เดือนบริการสุดท้ายของสัญญา <= เดือนที่ดู + 1 */
@@ -393,7 +452,7 @@ const FALLBACK_MESSAGE: Record<string, string> = {
   AP002: "Planner ต้องเป็นบัญชีแอดมินหรือ PM ที่ใช้งานอยู่",
   AP003: "ทีมนี้ไม่ได้ใช้งานอยู่ — เลือกทีมอื่น",
   AP004: "แก้สัญญา ประเภทงาน หรือรอบเดือนของนัดไม่ได้",
-  AP005: "งานนี้ทำแล้ว — กดยกเลิก \"ทำบริการเสร็จแล้ว\" ก่อนเปลี่ยนสถานะ",
+  AP005: "งานนี้ทำบริการแล้ว — เปลี่ยนสถานะการโทรไม่ได้ (แก้ผลบริการที่หน้าลงข้อมูลทำบริการประจำเดือน)",
   AP007: "ไม่พบนัดนี้ (หรือไม่มีสิทธิ์)",
   AP008: "ยังไม่มีบริการเดือนก่อน — ให้คะแนนความพึงพอใจไม่ได้",
   AP009: "กรุณาใส่วันนัด",

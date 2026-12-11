@@ -11,10 +11,10 @@
  *         (ถ้าขั้นบันทึกล้มเหลว กดบันทึกซ้ำจะไม่สร้างซ้ำ) แล้วค่อย `record_appointment_call` ด้วยทั้งฟอร์ม (rules.buildRecordArgs)
  *       - ลงนัด (นัดสำเร็จ): วัน + เวลา (เลือกจากรายการทุก 30 นาที) + ทีม (เสนอทีมแรกของสัญญา เปลี่ยนได้) · วันโทรกลับจะถูกล้าง
  *       - สถานะอื่น: วัน/เวลา/ทีมของนัดจะถูกล้าง · ตั้งวันโทรกลับได้
- *   * ปุ่ม "ทำบริการเสร็จแล้ว" (เฟส 1 Planner กดเอง ชั่วคราว) = `set_appointment_done(id)` · ยกเลิกได้ด้วย `set_appointment_done(id,false)`
+ *   * ไม่มีปุ่ม "ทำบริการเสร็จแล้ว" แล้ว (v0.15.1 · เจ้าของสั่ง 11 ธ.ค.) — "ทำบริการแล้ว" มาจากผลที่หัวหน้างานกรอกในหน้าลงข้อมูลทำบริการ
+ *     (`service_done_on` จาก list_month_appointments) แสดงเป็นแถบ "ทำบริการแล้ว · วันที่ (จากผลที่หัวหน้างานกรอก)" · คะแนนยังแก้ได้
  *   * ข้อ 3 ความพึงพอใจ = คะแนน 1–5 + ความเห็น ของ "บริการเดือนก่อน" (ป้ายบอกเดือน) กรอกได้ทุกสถานะตอนบันทึกผลโทร ไม่ต้องรอทำเสร็จ
  *     สัญญาไม่มีบริการเดือนก่อน (`has_prior_service = false`) → ปิดช่องพร้อมข้อความ "ยังไม่มีบริการเดือนก่อน"
- *     ปุ่มทำเสร็จกดไม่ได้ขณะมีข้อมูลที่ยังไม่บันทึกในฟอร์ม (กันค่าที่กรอกหายเงียบๆ)
  *   * ข้อความผิดพลาดแปลงเป็นไทยด้วย `appointmentErrorMessage` (AP001–AP009 / 23514 / 42501 / 22023)
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -25,12 +25,14 @@ import { Alert, Button, cx } from "@/components/ui";
 import { DateInput } from "@/components/ui/DateInput";
 import type { UserRole } from "@/lib/db/types";
 
-import { ensureRoutine, recordCall, setDone } from "./data";
+import { ensureRoutine, recordCall } from "./data";
 import {
   APPT_TIME_SLOTS,
   FORM_STATUSES,
   KIND_LABEL,
   STATUS_LABEL,
+  STATUS_DOT,
+  STATUS_DOT_CLASS,
   STATUS_TONE,
   allPhones,
   appointmentErrorMessage,
@@ -42,7 +44,9 @@ import {
   isExpiringSoon,
   mustCallToday,
   ratedMonthBadge,
+  statusButtonClass,
   statusOf,
+  storedStatusOf,
   validateForm,
 } from "./rules";
 import type { AppointmentRow, CallForm, CallStatus, TeamOption } from "./types";
@@ -80,7 +84,7 @@ export function CallDrawer({
   const [current, setCurrent] = useState<AppointmentRow>(row);
   const [form, setForm] = useState<CallForm>(() => formFromRow(row, teams));
   const [baseline, setBaseline] = useState<CallForm>(form);
-  const [busy, setBusy] = useState<"save" | "done" | null>(null);
+  const [busy, setBusy] = useState<"save" | null>(null);
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -88,8 +92,12 @@ export function CallDrawer({
     if (dlg && !dlg.open) dlg.showModal();
   }, []);
 
-  const status = statusOf(current);
+  // ฟอร์มใช้สถานะที่เก็บในนัด · "ทำบริการแล้ว" จากผลบริการ (service_done_on) แสดงเป็นแถบ ไม่ล็อกฟอร์ม
+  const status = storedStatusOf(current);
   const isDone = status === "done";
+  const serviceDoneOn = current.service_done_on ?? null;
+  /** ป้ายสถานะบนหัวลิ้นชัก: รวม "ทำแล้ว" จากผลบริการ */
+  const shownStatus = statusOf(current);
   /** false = สัญญาไม่มีบริการเดือนก่อน → ปิดช่องคะแนน/ความเห็น */
   const hasPrior = current.has_prior_service !== false;
   const dirty = !formsEqual(form, baseline);
@@ -100,12 +108,6 @@ export function CallDrawer({
   function requestClose() {
     if (dirty && !window.confirm(LEAVE_TEXT)) return;
     dialogRef.current?.close();
-  }
-
-  function resetFrom(next: AppointmentRow) {
-    const f = formFromRow(next, teams);
-    setForm(f);
-    setBaseline(f);
   }
 
   /** ได้ id ของนัด (ถ้ายังไม่เคยบันทึก สร้างแถวประจำเดือนก่อน) */
@@ -157,28 +159,6 @@ export function CallDrawer({
     }
   }
 
-  async function toggleDone(done: boolean) {
-    if (!done && !window.confirm("ยกเลิกสถานะ \"ทำแล้ว\" ของงานนี้ใช่ไหม?")) return;
-    setBusy("done");
-    setError("");
-    try {
-      const ensured = await ensureId();
-      if (!ensured) return;
-      const res = await setDone(supabase, ensured.id, done);
-      if (!res.ok) {
-        setError(appointmentErrorMessage(res.error));
-        return;
-      }
-      const next = applyDbRow(ensured.row, res.row);
-      onChange(ensured.row, next);
-      setCurrent(next);
-      resetFrom(next);
-      onToast(done ? `ทำบริการเสร็จแล้ว: ${next.contract_no}` : `ยกเลิก "ทำแล้ว" ของ ${next.contract_no} แล้ว`);
-    } finally {
-      setBusy(null);
-    }
-  }
-
   const teamChoices = teams.filter((t) => t.isActive || t.id === form.teamId);
   const scheduled = form.status === "scheduled";
   const dateMin = (existing: string) => (existing && existing < today ? existing : today);
@@ -208,7 +188,7 @@ export function CallDrawer({
           </h2>
           <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[12px] text-fg-muted">
             <span className="num font-medium text-fg">{current.contract_no}</span>
-            <span className={cx("rounded-full px-2.5 py-0.5 text-[11.5px]", STATUS_TONE[status])}>{STATUS_LABEL[status]}</span>
+            <span className={cx("rounded-full px-2.5 py-0.5 text-[11.5px]", STATUS_TONE[shownStatus])}>{STATUS_LABEL[shownStatus]}</span>
             {current.kind !== "routine" ? (
               <span className="rounded-full bg-surface-3 px-2.5 py-0.5 text-[11.5px] text-fg-muted">{KIND_LABEL[current.kind]}</span>
             ) : null}
@@ -254,9 +234,13 @@ export function CallDrawer({
 
       {/* ---------- ฟอร์มเดียว ---------- */}
       <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
-        {isDone ? (
+        {serviceDoneOn ? (
+          <Alert variant="ok" title={`ทำบริการแล้ว · ${formatDate(serviceDoneOn)}`} className="mb-3">
+            จากผลที่หัวหน้างานกรอก (งานประจำเดือน = ผลบริการแรกของสัญญาในเดือนนี้ รวมการเข้าชดเชย · งานพิเศษ = การเข้าแรกของสัญญานับจากวันนัด หรือวันที่สร้างนัดถ้าไม่มีวันนัด ถึงสิ้นเดือนถัดไป) — ยังบันทึกผลการโทรและคะแนนบริการเดือนก่อนได้
+          </Alert>
+        ) : isDone ? (
           <Alert variant="ok" title="ทำบริการแล้ว" className="mb-3">
-            งานนี้ปิดแล้ว — ยังบันทึกคะแนนบริการเดือนก่อนได้ (ข้อ 3) · ถ้ากดผิด ยกเลิกสถานะ “ทำแล้ว” ได้ที่ปุ่มด้านล่าง
+            งานนี้ปิดแล้ว — ยังบันทึกคะแนนบริการเดือนก่อนได้ (ข้อ 3)
           </Alert>
         ) : null}
 
@@ -266,7 +250,7 @@ export function CallDrawer({
             ผลการโทร
           </h3>
           {isDone ? (
-            <p className="m-0 mt-2 text-[12.5px] text-fg-muted">สถานะ: ทำแล้ว (เปลี่ยนไม่ได้จนกว่าจะยกเลิก “ทำแล้ว”)</p>
+            <p className="m-0 mt-2 text-[12.5px] text-fg-muted">สถานะ: ทำแล้ว (เปลี่ยนไม่ได้)</p>
           ) : (
             <div role="radiogroup" aria-labelledby="h-call" className="mt-2 grid grid-cols-2 gap-1.5 sm:grid-cols-3">
               {FORM_STATUSES.map((s: CallStatus) => (
@@ -276,13 +260,9 @@ export function CallDrawer({
                   role="radio"
                   aria-checked={form.status === s}
                   onClick={() => set("status", s)}
-                  className={cx(
-                    "min-h-11 cursor-pointer rounded-lg border px-2 py-1.5 text-[13px] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent",
-                    form.status === s
-                      ? "border-accent bg-accent-soft font-semibold text-accent-strong"
-                      : "border-border-strong bg-surface text-fg hover:bg-surface-2",
-                  )}
+                  className={statusButtonClass(s, form.status === s)}
                 >
+                  {form.status === s ? null : <span aria-hidden="true" className={cx(STATUS_DOT_CLASS, STATUS_DOT[s])} />}
                   {STATUS_LABEL[s]}
                 </button>
               ))}
@@ -445,21 +425,6 @@ export function CallDrawer({
 
       {/* ---------- ท้าย: ปุ่ม ---------- */}
       <div className="flex flex-wrap items-center gap-2 border-t border-border px-4 py-2.5 sm:py-3">
-        {isDone ? (
-          <Button variant="danger" className="min-h-11" loading={busy === "done"} disabled={busy !== null} onClick={() => void toggleDone(false)}>
-            ยกเลิก “ทำแล้ว”
-          </Button>
-        ) : (
-          <Button
-            className="min-h-11"
-            loading={busy === "done"}
-            disabled={busy !== null || dirty}
-            title={dirty ? "บันทึกผลการโทรที่แก้ไว้ก่อน แล้วค่อยกดทำบริการเสร็จแล้ว" : undefined}
-            onClick={() => void toggleDone(true)}
-          >
-            ทำบริการเสร็จแล้ว
-          </Button>
-        )}
         <span className="flex-1" />
         <Button className="min-h-11" onClick={requestClose} disabled={busy !== null}>
           ยกเลิก

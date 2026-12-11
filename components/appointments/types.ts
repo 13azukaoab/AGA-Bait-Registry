@@ -6,7 +6,7 @@
  * · `appointment_id = null` = ยังไม่เคยบันทึก (แสดงเป็น "รอนัด") · วันที่เป็น 'YYYY-MM-DD' · เวลาเป็น 'HH:MM:SS' จาก DB
  */
 
-/** สถานะการโทร (call_status) — `done` ตั้งได้ผ่านปุ่ม "ทำบริการเสร็จแล้ว" เท่านั้น (AP005) */
+/** สถานะการโทร (call_status) — `done` ไม่ตั้งเองจากหน้านี้ (v0.15.1: "ทำแล้ว" มาจากผลบริการที่หัวหน้างานกรอก · service_done_on) */
 export type CallStatus = "pending" | "unreachable" | "postponed" | "issue" | "scheduled" | "done";
 
 /** ประเภทงาน: routine = ประจำเดือน · ที่เหลือเป็น "งานพิเศษ" */
@@ -52,6 +52,11 @@ export interface AppointmentRow {
   has_prior_service: boolean;
   done_at: string | null;
   updated_at: string | null;
+  /**
+   * วันที่ "ทำบริการแล้ว" จากผลที่หัวหน้างานกรอก (v0.15.1 · = visit_date แรกของสัญญาในเดือนบริการ) — มาจาก list_month_appointments
+   * (หมวด 2 เพิ่มคอลัมน์ · ชื่อชั่วคราว `service_done_on` · ยังไม่มี = undefined/null = ยังไม่ทำ) · ไม่ต้องกดปุ่มอะไร
+   */
+  service_done_on?: string | null;
 }
 
 /** แถวตาราง `appointments` ที่ RPC บันทึกคืนมา (เฉพาะคอลัมน์ที่หน้านี้ใช้) */
@@ -128,6 +133,8 @@ export interface CalendarItem {
   appt_time: string | null;
   team_id: string | null;
   call_status: CallStatus;
+  /** วันที่ทำบริการแล้วจากผลที่หัวหน้างานกรอก (ปฏิทินดึงจาก visits ของเดือนบริการ) · null/ไม่มี = ยังไม่ทำ */
+  service_done_on?: string | null;
   kind: AppointmentKind;
   contract_no: string;
   customer_name: string;
