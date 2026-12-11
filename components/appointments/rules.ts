@@ -73,12 +73,29 @@ export const STATUS_DOT: Record<CallStatus, string> = {
 };
 /**
  * รูปทรงปุ่มผลการโทร — ที่เดียวที่ต้องแก้ถ้าเปลี่ยนรูปแบบปุ่ม (ชิป+จุด / การ์ดไอคอน / แถบต่อกัน / ปุ่มกดลง) · สีมาจาก STATUS_* ด้านบน
- * (ตอนนี้ = ชิปมุมมน + จุดสี · เจ้าของยังเลือกรูปทรงอยู่ 11 ธ.ค. 2026)
+ * (v0.15.2 = การ์ดไอคอน + ป้ายติ๊กถูก · เจ้าของเลือกแบบ B 11 ธ.ค. 2026)
  */
 export const STATUS_BUTTON_BASE =
-  "flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-lg border px-2 py-1.5 text-[13px] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent";
+  "relative flex min-h-[68px] cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border px-1.5 py-2 text-[12.5px] leading-tight focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent";
 export const STATUS_BUTTON_IDLE = "border-border-strong bg-surface text-fg hover:bg-surface-2";
-export const STATUS_DOT_CLASS = "size-2 flex-none rounded-full";
+/** สีไอคอนบนการ์ด (ตอนยังไม่เลือก = สีสถานะ) */
+export const STATUS_ICON: Record<CallStatus, string> = {
+  pending: "text-fg-muted",
+  unreachable: "text-danger",
+  postponed: "text-warn",
+  issue: "text-[var(--tier-xl)]",
+  scheduled: "text-ok",
+  done: "text-ok",
+};
+/** พื้นป้ายติ๊กถูกมุมขวาบน (ตอนเลือก) */
+export const STATUS_BADGE: Record<CallStatus, string> = {
+  pending: "bg-fg-muted",
+  unreachable: "bg-danger",
+  postponed: "bg-warn",
+  issue: "bg-[var(--tier-xl)]",
+  scheduled: "bg-ok",
+  done: "bg-ok",
+};
 
 /** class ของปุ่มผลการโทร 1 ปุ่ม (selected = เลือกอยู่) */
 export function statusButtonClass(status: CallStatus, selected: boolean): string {
@@ -86,12 +103,12 @@ export function statusButtonClass(status: CallStatus, selected: boolean): string
 }
 
 export const STATUS_SELECTED: Record<CallStatus, string> = {
-  pending: "border-fg-muted bg-surface-3 text-fg",
-  unreachable: `border-danger bg-danger-soft ${INK_DANGER}`,
-  postponed: `border-warn bg-warn-soft ${INK_WARN}`,
-  issue: `border-[var(--tier-xl)] bg-[var(--tier-xl-soft)] ${INK_ORANGE}`,
-  scheduled: `border-ok bg-ok-soft ${INK_OK}`,
-  done: `border-ok bg-ok-soft ${INK_OK}`,
+  pending: "border-fg-muted bg-surface-3 text-fg shadow-[inset_0_0_0_1px_var(--fg-muted)]",
+  unreachable: `border-danger bg-danger-soft ${INK_DANGER} shadow-[inset_0_0_0_1px_var(--danger)]`,
+  postponed: `border-warn bg-warn-soft ${INK_WARN} shadow-[inset_0_0_0_1px_var(--warn)]`,
+  issue: `border-[var(--tier-xl)] bg-[var(--tier-xl-soft)] ${INK_ORANGE} shadow-[inset_0_0_0_1px_var(--tier-xl)]`,
+  scheduled: `border-ok bg-ok-soft ${INK_OK} shadow-[inset_0_0_0_1px_var(--ok)]`,
+  done: `border-ok bg-ok-soft ${INK_OK} shadow-[inset_0_0_0_1px_var(--ok)]`,
 };
 
 /** สถานะที่ผู้ใช้เลือกในฟอร์มได้ (done ตั้งผ่านปุ่มเท่านั้น) */
