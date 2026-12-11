@@ -44,6 +44,10 @@ import {
   isExpiringSoon,
   mustCallToday,
   ratedMonthBadge,
+  ratingRequired,
+  SKIP_CODES,
+  SKIP_LABEL,
+  SKIP_NOTE_MAX,
   statusButtonClass,
   statusOf,
   storedStatusOf,
@@ -127,7 +131,7 @@ export function CallDrawer({
   }
 
   async function save() {
-    const problem = validateForm(form, isDone);
+    const problem = validateForm(form, isDone, hasPrior);
     if (problem) {
       setError(problem);
       return;
@@ -385,7 +389,73 @@ export function CallDrawer({
           ) : (
             <p className="m-0 mt-2 rounded-lg bg-surface-2 px-3 py-2 text-[12.5px] text-fg-muted">ยังไม่มีบริการเดือนก่อน — ยังให้คะแนนไม่ได้</p>
           )}
-          <ScoreStars value={form.score} onChange={(v) => set("score", v)} disabled={!hasPrior} labelledBy="h-sat" />
+          <div className="flex flex-wrap items-start gap-x-3">
+            <ScoreStars
+              value={form.score}
+              onChange={(v) => setForm((f) => ({ ...f, score: v, ...(v === null ? {} : { skipping: false, skipCode: null, skipNote: "" }) }))}
+              disabled={!hasPrior}
+              labelledBy="h-sat"
+            />
+            {hasPrior ? (
+              <button
+                type="button"
+                aria-pressed={form.skipping}
+                onClick={() =>
+                  setForm((f) =>
+                    f.skipping
+                      ? { ...f, skipping: false, skipCode: null, skipNote: "" }
+                      : { ...f, skipping: true, score: null },
+                  )
+                }
+                className={cx(
+                  "mt-2 min-h-11 cursor-pointer rounded-lg border px-3 text-[13px] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent",
+                  form.skipping ? "border-fg-muted bg-surface-3 font-semibold text-fg" : "border-border-strong bg-surface text-fg hover:bg-surface-2",
+                )}
+              >
+                ไม่ประเมิน
+              </button>
+            ) : null}
+          </div>
+          {hasPrior && ratingRequired(form.status, true) && form.score === null && !form.skipping ? (
+            <p className="m-0 mt-1 text-[12px] text-fg-muted">ผลโทรนี้ต้องให้คะแนน หรือกด “ไม่ประเมิน” แล้วเลือกเหตุผล</p>
+          ) : null}
+          {hasPrior && form.skipping ? (
+            <div className="mt-2" role="radiogroup" aria-label="เหตุผลที่ไม่ให้คะแนน">
+              <div className="flex flex-wrap gap-1.5">
+                {SKIP_CODES.map((c) => (
+                  <button
+                    key={c}
+                    type="button"
+                    role="radio"
+                    aria-checked={form.skipCode === c}
+                    onClick={() => setForm((f) => ({ ...f, skipCode: c, skipNote: c === "other" ? f.skipNote : "" }))}
+                    className={cx(
+                      "min-h-11 cursor-pointer rounded-lg border px-3 text-[13px] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent",
+                      form.skipCode === c ? "border-accent bg-accent-soft font-semibold text-accent-strong" : "border-border-strong bg-surface text-fg hover:bg-surface-2",
+                    )}
+                  >
+                    {SKIP_LABEL[c]}
+                  </button>
+                ))}
+              </div>
+              {form.skipCode === "other" ? (
+                <div className="mt-2 flex flex-col gap-1">
+                  <label htmlFor="cd-skip-note" className="text-[11px] text-fg-muted">
+                    เหตุผล (จำเป็น)
+                  </label>
+                  <input
+                    id="cd-skip-note"
+                    type="text"
+                    maxLength={SKIP_NOTE_MAX}
+                    value={form.skipNote}
+                    onChange={(e) => set("skipNote", e.target.value)}
+                    className="min-h-11 rounded-lg border border-border-strong bg-surface px-3 text-[14px] text-fg focus-visible:outline-2 focus-visible:outline-accent"
+                    placeholder="พิมพ์เหตุผลที่ไม่ให้คะแนน"
+                  />
+                </div>
+              ) : null}
+            </div>
+          ) : null}
           <div className="mt-3 flex flex-col gap-1">
             <label htmlFor="cd-comment" className="text-[11px] text-fg-muted">
               ความเห็นลูกค้า
