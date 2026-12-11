@@ -32,7 +32,7 @@ import {
   KIND_LABEL,
   STATUS_LABEL,
   STATUS_DOT,
-  STATUS_SELECTED,
+  STATUS_DOT_CLASS,
   STATUS_TONE,
   allPhones,
   appointmentErrorMessage,
@@ -44,6 +44,7 @@ import {
   isExpiringSoon,
   mustCallToday,
   ratedMonthBadge,
+  statusButtonClass,
   statusOf,
   storedStatusOf,
   validateForm,
@@ -259,13 +260,9 @@ export function CallDrawer({
                   role="radio"
                   aria-checked={form.status === s}
                   onClick={() => set("status", s)}
-                  className={cx(
-                    "min-h-11 cursor-pointer rounded-lg border px-2 py-1.5 text-[13px] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent",
-                    "flex items-center justify-center gap-1.5",
-                    form.status === s ? `${STATUS_SELECTED[s]} font-semibold` : "border-border-strong bg-surface text-fg hover:bg-surface-2",
-                  )}
+                  className={statusButtonClass(s, form.status === s)}
                 >
-                  {form.status === s ? null : <span aria-hidden="true" className={cx("size-2 flex-none rounded-full", STATUS_DOT[s])} />}
+                  {form.status === s ? null : <span aria-hidden="true" className={cx(STATUS_DOT_CLASS, STATUS_DOT[s])} />}
                   {STATUS_LABEL[s]}
                 </button>
               ))}

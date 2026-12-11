@@ -71,6 +71,20 @@ export const STATUS_DOT: Record<CallStatus, string> = {
   scheduled: "bg-ok",
   done: "bg-ok",
 };
+/**
+ * รูปทรงปุ่มผลการโทร — ที่เดียวที่ต้องแก้ถ้าเปลี่ยนรูปแบบปุ่ม (ชิป+จุด / การ์ดไอคอน / แถบต่อกัน / ปุ่มกดลง) · สีมาจาก STATUS_* ด้านบน
+ * (ตอนนี้ = ชิปมุมมน + จุดสี · เจ้าของยังเลือกรูปทรงอยู่ 11 ธ.ค. 2026)
+ */
+export const STATUS_BUTTON_BASE =
+  "flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-lg border px-2 py-1.5 text-[13px] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent";
+export const STATUS_BUTTON_IDLE = "border-border-strong bg-surface text-fg hover:bg-surface-2";
+export const STATUS_DOT_CLASS = "size-2 flex-none rounded-full";
+
+/** class ของปุ่มผลการโทร 1 ปุ่ม (selected = เลือกอยู่) */
+export function statusButtonClass(status: CallStatus, selected: boolean): string {
+  return `${STATUS_BUTTON_BASE} ${selected ? `${STATUS_SELECTED[status]} font-semibold` : STATUS_BUTTON_IDLE}`;
+}
+
 export const STATUS_SELECTED: Record<CallStatus, string> = {
   pending: "border-fg-muted bg-surface-3 text-fg",
   unreachable: `border-danger bg-danger-soft ${INK_DANGER}`,
