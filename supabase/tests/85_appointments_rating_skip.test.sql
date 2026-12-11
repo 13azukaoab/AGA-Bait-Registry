@@ -6,7 +6,7 @@
 --   * REST ตรงก็ติดกติกาเดียวกัน · list_month_appointments คืนเหตุผล
 -- ข้อมูลสมมติทั้งหมด
 BEGIN;
-SELECT plan(15);
+SELECT plan(22);
 
 INSERT INTO auth.users (id, instance_id, aud, role, email) VALUES
   ('00000000-0000-0000-0000-0000000000a2', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',
@@ -61,6 +61,19 @@ SELECT lives_ok($$SELECT public.record_appointment_call(pg_temp.appt('d2'), 'sch
   'no previous service month: saved without a reason');
 SELECT is((SELECT rating_skip_code FROM public.list_month_appointments('2026-12-01') WHERE contract_no = 'RSKIP-2'),
   'new_customer_no_prev_service', 'reason filled in automatically and returned by the month list');
+SELECT throws_ok($$SELECT public.record_appointment_call(pg_temp.appt('d1'), 'postponed', '2026-12-26')$$,
+  'AP010', NULL, 'a call that leaves out the earlier score needs a reason again');
+SELECT throws_ok($$SELECT public.record_appointment_call(pg_temp.appt('d1'), 'postponed', '2026-12-26',
+                   p_rating_skip_code => 'other', p_rating_skip_note => repeat('ก', 201))$$,
+  'AP011', NULL, 'reason text over 200 characters → AP011');
+SELECT throws_ok($$SELECT public.record_appointment_call(pg_temp.appt('d1'), 'postponed', '2026-12-26',
+                   p_rating_skip_code => 'bogus')$$, '23514', NULL, 'unknown reason code refused');
+SELECT lives_ok($$SELECT public.record_appointment_call(pg_temp.appt('d1'), 'unreachable', '2026-12-26',
+                  p_rating_skip_note => 'ข้อความลอย สมมติ')$$, 'text without a code on another status');
+SELECT is(pg_temp.skip('d1'), '-|-', 'text without a code is not kept');
+SELECT lives_ok($$SELECT public.record_appointment_call(pg_temp.appt('d2'), 'postponed', '2026-12-20')$$,
+  'postponed on a contract without a previous month: reason filled in');
+SELECT is(pg_temp.skip('d2'), 'new_customer_no_prev_service|-', 'auto reason on postponed');
 RESET ROLE;
 
 SELECT * FROM finish();

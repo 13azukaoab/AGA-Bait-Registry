@@ -53,6 +53,12 @@ AS $$
 BEGIN
   NEW.rating_skip_code := nullif(btrim(NEW.rating_skip_code), '');
   NEW.rating_skip_note := nullif(btrim(NEW.rating_skip_note), '');
+  IF NEW.rating_skip_code IS NULL THEN
+    NEW.rating_skip_note := NULL;                            -- ข้อความไม่มีเหตุผลกำกับ = ไม่เก็บ
+  END IF;
+  IF char_length(NEW.rating_skip_note) > 200 THEN
+    RAISE EXCEPTION 'เหตุผลที่ไม่ให้คะแนนยาวเกิน 200 ตัวอักษร' USING ERRCODE = 'AP011';
+  END IF;
 
   IF NEW.satisfaction_score IS NOT NULL THEN
     NEW.rating_skip_code := NULL;                            -- ให้คะแนนแล้ว → ไม่มีเหตุผล
