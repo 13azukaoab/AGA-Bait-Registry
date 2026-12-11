@@ -89,12 +89,6 @@ export async function recordCall(supabase: SupabaseClient, args: RecordCallArgs)
   return { ok: true, row: data as AppointmentDbRow };
 }
 
-export async function setDone(supabase: SupabaseClient, id: string, done: boolean): Promise<Success<{ row: AppointmentDbRow }> | Failure> {
-  const { data, error } = await supabase.rpc("set_appointment_done", { p_id: id, p_done: done });
-  if (error) return toError(error);
-  return { ok: true, row: data as AppointmentDbRow };
-}
-
 // ---------- งานพิเศษ ----------
 
 export interface ContractHit {
@@ -172,9 +166,56 @@ type CalendarDbRow = {
   appt_time: string | null;
   team_id: string | null;
   call_status: CalendarItem["call_status"];
+  contract_id: string;
+  service_month: string;
   kind: AppointmentKind;
   contracts: { contract_no: string; customers: { name: string } | null } | null;
 };
+
+/**
+ * ปฏิทิน: เติม "ทำบริการแล้ว" (v0.15.1) = วันที่เข้าแรกของสัญญาในเดือนบริการของนัด (ผลที่หัวหน้างานกรอก · visits ประจำเดือน ไม่นับชดเชย)
+ * อ่านไม่ได้ = ไม่เติม (แสดงตามสถานะการโทรเดิม ไม่ทำให้ปฏิทินพัง)
+ */
+async function fillServiceDone(
+  supabase: SupabaseClient,
+  items: CalendarItem[],
+  keyOf: ReadonlyMap<string, { contractId: string; serviceMonth: string }>,
+): Promise<void> {
+  const byMonth = new Map<string, Set<string>>();
+  for (const it of items) {
+    const k = keyOf.get(it.id);
+    if (!k || it.kind !== "routine") continue;
+    const set = byMonth.get(k.serviceMonth.slice(0, 7)) ?? new Set<string>();
+    set.add(k.contractId);
+    byMonth.set(k.serviceMonth.slice(0, 7), set);
+  }
+  const firstVisit = new Map<string, string>();
+  for (const [month, ids] of byMonth) {
+    const { from, toExclusive } = monthRange(month);
+    const list = [...ids];
+    for (let i = 0; i < list.length; i += 150) {
+      const { data, error } = await supabase
+        .from("visits")
+        .select("contract_id, visit_date")
+        .in("contract_id", list.slice(i, i + 150))
+        .eq("visit_type", "routine")
+        .is("makeup_for_month", null)
+        .gte("visit_date", from)
+        .lt("visit_date", toExclusive)
+        .order("visit_date");
+      if (error) return;
+      for (const v of (data ?? []) as { contract_id: string; visit_date: string }[]) {
+        const key = `${v.contract_id}|${month}`;
+        if (!firstVisit.has(key)) firstVisit.set(key, v.visit_date);
+      }
+    }
+  }
+  for (const it of items) {
+    const k = keyOf.get(it.id);
+    const d = k ? firstVisit.get(`${k.contractId}|${k.serviceMonth.slice(0, 7)}`) : undefined;
+    if (d) it.service_done_on = d;
+  }
+}
 
 export async function fetchCalendar(
   supabase: SupabaseClient,
@@ -182,11 +223,13 @@ export async function fetchCalendar(
 ): Promise<Success<{ items: CalendarItem[]; truncated: boolean }> | Failure> {
   const { from, toExclusive } = monthRange(month);
   const items: CalendarItem[] = [];
+  const keyOf = new Map<string, { contractId: string; serviceMonth: string }>();
+  let truncated = false;
   for (let page = 0; page < MAX_PAGES; page += 1) {
     const start = page * PAGE;
     const { data, error } = await supabase
       .from("appointments")
-      .select("id, appt_date, appt_time, team_id, call_status, kind, contracts ( contract_no, customers ( name ) )")
+      .select("id, appt_date, appt_time, team_id, call_status, kind, contract_id, service_month, contracts ( contract_no, customers ( name ) )")
       .gte("appt_date", from)
       .lt("appt_date", toExclusive)
       .order("appt_date")
@@ -206,8 +249,11 @@ export async function fetchCalendar(
         contract_no: r.contracts?.contract_no ?? "",
         customer_name: r.contracts?.customers?.name ?? "",
       });
+      keyOf.set(r.id, { contractId: r.contract_id, serviceMonth: r.service_month });
     }
-    if (batch.length < PAGE) return { ok: true, items, truncated: false };
+    if (batch.length < PAGE) break;
+    if (page === MAX_PAGES - 1) truncated = true;
   }
-  return { ok: true, items, truncated: true };
+  await fillServiceDone(supabase, items, keyOf);
+  return { ok: true, items, truncated };
 }

@@ -15,6 +15,7 @@ import {
   calendarCells,
   countByDay,
   filterRows,
+  storedStatusOf,
   formFromRow,
   formatDate,
   formsEqual,
@@ -386,5 +387,24 @@ describe("ปฏิทิน", () => {
   it("formatDate", () => {
     expect(formatDate("2026-12-09")).toBe("9 ธ.ค. 2026");
     expect(formatDate(null)).toBe("");
+  });
+});
+
+describe("ทำบริการแล้ว จากผลบริการ (v0.15.1 · service_done_on)", () => {
+  it("มี service_done_on = ทำแล้ว (กรอง/นับ/ป้าย) แม้ call_status ยังเป็น pending · ฟอร์มใช้สถานะที่เก็บ", () => {
+    const r = row({ call_status: "pending", service_done_on: "2026-12-08" });
+    expect(statusOf(r)).toBe("done");
+    expect(storedStatusOf(r)).toBe("pending");
+    expect(statusOf(row({ call_status: "scheduled", service_done_on: null }))).toBe("scheduled");
+    expect(statusOf(row({ call_status: "done" }))).toBe("done");
+    expect(statusOf(row({ call_status: null }))).toBe("pending");
+  });
+  it("ตัวกรองสถานะ 'ทำแล้ว' เจอแถวที่ทำบริการแล้วจากผลหัวหน้างาน · ต้องโทรวันนี้ไม่นับแถวที่ทำแล้ว", () => {
+    const a = row({ appointment_id: "a1", call_status: "pending", service_done_on: "2026-12-08", callback_date: "2026-12-01" });
+    const b = row({ appointment_id: "a2", call_status: "pending", callback_date: "2026-12-01" });
+    expect(mustCallToday(a, "2026-12-11")).toBe(false);
+    expect(mustCallToday(b, "2026-12-11")).toBe(true);
+    const f = { ...EMPTY_FILTERS, status: "done" as const };
+    expect(filterRows([a, b], f, { today: "2026-12-11", month: "2026-12" }).map((x) => x.appointment_id)).toEqual(["a1"]);
   });
 });

@@ -69,8 +69,18 @@ export const KIND_LABEL: Record<AppointmentKind, string> = {
 /** ประเภทของ "+ งานพิเศษ" (ตามสัญญาข้อมูล: complain / follow_up / new / renew) */
 export const SPECIAL_KINDS: readonly Exclude<AppointmentKind, "routine">[] = ["complain", "follow_up", "new", "renew"];
 
-export function statusOf(row: Pick<AppointmentRow, "call_status">): CallStatus {
+/** สถานะการโทรที่เก็บในนัด (ไม่รวม "ทำแล้ว" ที่มาจากผลบริการ) — ใช้กับฟอร์มลิ้นชัก */
+export function storedStatusOf(row: Pick<AppointmentRow, "call_status">): CallStatus {
   return row.call_status ?? "pending";
+}
+
+/**
+ * สถานะที่แสดง/กรอง/นับ: "ทำแล้ว" = มีผลบริการที่หัวหน้างานกรอกในเดือนบริการนั้น (`service_done_on` · v0.15.1) หรือสถานะ done เดิม
+ * — Planner ไม่ต้องกดปุ่มทำเสร็จ (เจ้าของสั่ง 11 ธ.ค. 2026: "เดือนนั้นได้ทำบริการ ต้องให้หัวหน้ากรอกข้อมูล")
+ */
+export function statusOf(row: Pick<AppointmentRow, "call_status"> & { service_done_on?: string | null }): CallStatus {
+  if (row.service_done_on) return "done";
+  return storedStatusOf(row);
 }
 
 /** คีย์ของแถวในรายการ: แถวที่ยังไม่บันทึกใช้ `contract_id|kind|เดือน` */
@@ -179,8 +189,11 @@ export const EMPTY_FILTERS: CallFilters = {
 };
 
 /** ต้องโทรวันนี้: ถึงกำหนดโทรกลับแล้ว (<= วันนี้) และงานยังไม่ทำ */
-export function mustCallToday(row: Pick<AppointmentRow, "callback_date" | "call_status">, today: string): boolean {
-  return !!row.callback_date && row.callback_date <= today && row.call_status !== "done";
+export function mustCallToday(
+  row: Pick<AppointmentRow, "callback_date" | "call_status"> & { service_done_on?: string | null },
+  today: string,
+): boolean {
+  return !!row.callback_date && row.callback_date <= today && statusOf(row) !== "done";
 }
 
 /** สัญญาใกล้หมด: เดือนบริการสุดท้ายของสัญญา <= เดือนที่ดู + 1 */
@@ -393,7 +406,7 @@ const FALLBACK_MESSAGE: Record<string, string> = {
   AP002: "Planner ต้องเป็นบัญชีแอดมินหรือ PM ที่ใช้งานอยู่",
   AP003: "ทีมนี้ไม่ได้ใช้งานอยู่ — เลือกทีมอื่น",
   AP004: "แก้สัญญา ประเภทงาน หรือรอบเดือนของนัดไม่ได้",
-  AP005: "งานนี้ทำแล้ว — กดยกเลิก \"ทำบริการเสร็จแล้ว\" ก่อนเปลี่ยนสถานะ",
+  AP005: "งานนี้ทำบริการแล้ว — เปลี่ยนสถานะการโทรไม่ได้ (แก้ผลบริการที่หน้าลงข้อมูลทำบริการประจำเดือน)",
   AP007: "ไม่พบนัดนี้ (หรือไม่มีสิทธิ์)",
   AP008: "ยังไม่มีบริการเดือนก่อน — ให้คะแนนความพึงพอใจไม่ได้",
   AP009: "กรุณาใส่วันนัด",
