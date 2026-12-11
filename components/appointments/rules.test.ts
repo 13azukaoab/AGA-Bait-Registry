@@ -17,6 +17,7 @@ import {
   filterRows,
   storedStatusOf,
   formFromRow,
+  ratingRequired,
   formatDate,
   formsEqual,
   groupByTeam,
@@ -182,7 +183,7 @@ describe("ค้นหา + ตัวกรอง", () => {
 });
 
 describe("ฟอร์ม → อาร์กิวเมนต์ record_appointment_call", () => {
-  const base: CallForm = { status: "pending", callbackDate: "", note: "", apptDate: "", apptTime: "", teamId: "", score: null, comment: "" };
+  const base: CallForm = { status: "pending", callbackDate: "", note: "", apptDate: "", apptTime: "", teamId: "", score: null, comment: "", skipping: false, skipCode: null, skipNote: "" };
 
   it("ติดต่อไม่ได้ + วันโทรกลับ: ล้างวัน/เวลา/ทีม · ส่งคะแนนเดือนก่อนตามฟอร์ม (ทุกสถานะ)", () => {
     const a = buildRecordArgs("id1", { ...base, status: "unreachable", callbackDate: "2026-12-12", note: "  ไม่รับสาย  ", apptDate: "2026-12-20", apptTime: "09:00", teamId: "t-a", score: 4, comment: "x" }, false);
@@ -196,6 +197,8 @@ describe("ฟอร์ม → อาร์กิวเมนต์ record_appoin
       p_note: "ไม่รับสาย",
       p_satisfaction_score: 4,
       p_satisfaction_comment: "x",
+      p_rating_skip_code: null,
+      p_rating_skip_note: null,
     });
   });
   it("ไม่มีบริการเดือนก่อน → ส่งคะแนน/ความเห็นเป็น null เสมอ (กัน AP008)", () => {
@@ -237,6 +240,8 @@ describe("ฟอร์ม → อาร์กิวเมนต์ record_appoin
       p_note: "ok",
       p_satisfaction_score: 5,
       p_satisfaction_comment: "ดีมาก",
+      p_rating_skip_code: null,
+      p_rating_skip_note: null,
     });
   });
   it("ให้คะแนนแล้วลบคะแนนออก = ส่ง null (ล้าง)", () => {
@@ -245,14 +250,15 @@ describe("ฟอร์ม → อาร์กิวเมนต์ record_appoin
 });
 
 describe("ตรวจฟอร์ม", () => {
-  const f: CallForm = { status: "scheduled", callbackDate: "", note: "", apptDate: "", apptTime: "", teamId: "", score: null, comment: "" };
+  const f: CallForm = { status: "scheduled", callbackDate: "", note: "", apptDate: "", apptTime: "", teamId: "", score: null, comment: "", skipping: false, skipCode: null, skipNote: "" };
   it("นัดสำเร็จต้องมีวันและเวลา", () => {
-    expect(validateForm(f, false)).toBe("กรุณาใส่วันนัด");
-    expect(validateForm({ ...f, apptDate: "2026-12-20" }, false)).toMatch(/เวลา/);
-    expect(validateForm({ ...f, apptDate: "2026-12-20", apptTime: "09:00" }, false)).toBeNull();
+    expect(validateForm({ ...f, score: 5 }, false)).toBe("กรุณาใส่วันนัด");
+    expect(validateForm({ ...f, score: 5, apptDate: "2026-12-20" }, false)).toMatch(/เวลา/);
+    expect(validateForm({ ...f, apptDate: "2026-12-20", apptTime: "09:00", score: 5 }, false)).toBeNull();
   });
   it("สถานะอื่นไม่บังคับวัน · งานทำแล้วไม่บังคับ", () => {
-    expect(validateForm({ ...f, status: "postponed" }, false)).toBeNull();
+    expect(validateForm({ ...f, status: "postponed", score: 3 }, false)).toBeNull();
+    expect(validateForm({ ...f, status: "unreachable" }, false)).toBeNull();
     expect(validateForm({ ...f, status: "done" }, true)).toBeNull();
   });
   it("ข้อความยาวเกิน 1,000 ตัวไม่ผ่าน", () => {
@@ -406,5 +412,47 @@ describe("ทำบริการแล้ว จากผลบริการ
     expect(mustCallToday(b, "2026-12-11")).toBe(true);
     const f = { ...EMPTY_FILTERS, status: "done" as const };
     expect(filterRows([a, b], f, { today: "2026-12-11", month: "2026-12" }).map((x) => x.appointment_id)).toEqual(["a1"]);
+  });
+});
+
+describe("ไม่ประเมิน + เหตุผล (v0.15.2 · M68)", () => {
+  const f: CallForm = { status: "postponed", callbackDate: "", note: "", apptDate: "", apptTime: "", teamId: "", score: null, comment: "", skipping: false, skipCode: null, skipNote: "" };
+  const MSG = "กรุณาให้คะแนนความพึงพอใจ หรือเลือกเหตุผลที่ไม่ให้คะแนน";
+  it("นัดสำเร็จ/ขอเลื่อน ไม่มีคะแนน ไม่มีเหตุผล = ไม่ผ่าน", () => {
+    expect(validateForm(f, false)).toBe(MSG);
+    expect(validateForm({ ...f, skipping: true }, false)).toBe(MSG);
+    expect(validateForm({ ...f, skipping: true, skipCode: "customer_declined" }, false)).toBeNull();
+    expect(validateForm({ ...f, score: 4 }, false)).toBeNull();
+  });
+  it("สถานะอื่นและสัญญาไม่มีบริการเดือนก่อน ไม่บังคับ", () => {
+    for (const status of ["pending", "unreachable", "issue"] as const) expect(validateForm({ ...f, status }, false)).toBeNull();
+    expect(validateForm(f, false, false)).toBeNull();
+    expect(ratingRequired("scheduled", true)).toBe(true);
+    expect(ratingRequired("scheduled", false)).toBe(false);
+  });
+  it("เหตุผล 'อื่นๆ' ต้องพิมพ์ข้อความ", () => {
+    expect(validateForm({ ...f, skipping: true, skipCode: "other" }, false)).toBe("กรุณาพิมพ์เหตุผลที่ไม่ให้คะแนน");
+    expect(validateForm({ ...f, skipping: true, skipCode: "other", skipNote: "  " }, false)).toBe("กรุณาพิมพ์เหตุผลที่ไม่ให้คะแนน");
+    expect(validateForm({ ...f, skipping: true, skipCode: "other", skipNote: "เร่งรีบ" }, false)).toBeNull();
+  });
+  it("buildRecordArgs: ส่งรหัส/ข้อความเมื่อไม่มีคะแนน · มีคะแนนส่ง null · ไม่มีบริการเดือนก่อน null", () => {
+    const a = buildRecordArgs("id", { ...f, skipping: true, skipCode: "other", skipNote: " เร่งรีบ " }, false);
+    expect([a.p_rating_skip_code, a.p_rating_skip_note]).toEqual(["other", "เร่งรีบ"]);
+    const b = buildRecordArgs("id", { ...f, skipping: true, skipCode: "customer_declined", skipNote: "ทิ้งไว้" }, false);
+    expect([b.p_rating_skip_code, b.p_rating_skip_note]).toEqual(["customer_declined", null]);
+    const c = buildRecordArgs("id", { ...f, score: 5, skipping: true, skipCode: "other", skipNote: "x" }, false);
+    expect([c.p_rating_skip_code, c.p_rating_skip_note]).toEqual([null, null]);
+    const d = buildRecordArgs("id", { ...f, skipping: true, skipCode: "other", skipNote: "x" }, false, false);
+    expect([d.p_rating_skip_code, d.p_rating_skip_note]).toEqual([null, null]);
+  });
+  it("AP010/AP011 แสดงข้อความไทย (แม้ฐานข้อมูลส่งอังกฤษมา)", () => {
+    expect(appointmentErrorMessage({ code: "AP010", message: "boom" })).toBe(MSG);
+    expect(appointmentErrorMessage({ code: "AP011", message: "boom" })).toBe("กรุณาพิมพ์เหตุผลที่ไม่ให้คะแนน");
+  });
+  it("formFromRow: มีรหัสเหตุผลและไม่มีคะแนน = skipping", () => {
+    const r = row({ rating_skip_code: "customer_declined" });
+    const fm = formFromRow(r, []);
+    expect([fm.skipping, fm.skipCode]).toEqual([true, "customer_declined"]);
+    expect(formFromRow(row({ satisfaction_score: 4, rating_skip_code: "other" }), []).skipping).toBe(false);
   });
 });

@@ -31,8 +31,8 @@ import {
   FORM_STATUSES,
   KIND_LABEL,
   STATUS_LABEL,
-  STATUS_DOT,
-  STATUS_DOT_CLASS,
+  STATUS_BADGE,
+  STATUS_ICON,
   STATUS_TONE,
   allPhones,
   appointmentErrorMessage,
@@ -44,11 +44,17 @@ import {
   isExpiringSoon,
   mustCallToday,
   ratedMonthBadge,
+  ratingRequired,
+  SKIP_CODES,
+  SKIP_LABEL,
+  SKIP_NOTE_MAX,
   statusButtonClass,
   statusOf,
   storedStatusOf,
   validateForm,
 } from "./rules";
+import { ScoreStars } from "./ScoreStars";
+import { StatusIcon } from "./StatusIcons";
 import type { AppointmentRow, CallForm, CallStatus, TeamOption } from "./types";
 
 const LEAVE_TEXT = "มีข้อมูลที่ยังไม่ได้บันทึก — ปิดโดยไม่บันทึกไหม?";
@@ -125,7 +131,7 @@ export function CallDrawer({
   }
 
   async function save() {
-    const problem = validateForm(form, isDone);
+    const problem = validateForm(form, isDone, hasPrior);
     if (problem) {
       setError(problem);
       return;
@@ -252,7 +258,7 @@ export function CallDrawer({
           {isDone ? (
             <p className="m-0 mt-2 text-[12.5px] text-fg-muted">สถานะ: ทำแล้ว (เปลี่ยนไม่ได้)</p>
           ) : (
-            <div role="radiogroup" aria-labelledby="h-call" className="mt-2 grid grid-cols-2 gap-1.5 sm:grid-cols-3">
+            <div role="radiogroup" aria-labelledby="h-call" className="mt-2 grid grid-cols-3 gap-1.5 sm:grid-cols-5">
               {FORM_STATUSES.map((s: CallStatus) => (
                 <button
                   key={s}
@@ -262,8 +268,15 @@ export function CallDrawer({
                   onClick={() => set("status", s)}
                   className={statusButtonClass(s, form.status === s)}
                 >
-                  {form.status === s ? null : <span aria-hidden="true" className={cx(STATUS_DOT_CLASS, STATUS_DOT[s])} />}
-                  {STATUS_LABEL[s]}
+                  <StatusIcon status={s} className={form.status === s ? "text-current" : STATUS_ICON[s]} />
+                  <span className={form.status === s ? "font-semibold" : ""}>{STATUS_LABEL[s]}</span>
+                  {form.status === s ? (
+                    <span aria-hidden="true" className={cx("absolute right-1 top-1 flex size-4 items-center justify-center rounded-full text-[var(--on-tier)]", STATUS_BADGE[s])}>
+                      <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="m5 12 5 5 9-10" />
+                      </svg>
+                    </span>
+                  ) : null}
                 </button>
               ))}
             </div>
@@ -376,29 +389,73 @@ export function CallDrawer({
           ) : (
             <p className="m-0 mt-2 rounded-lg bg-surface-2 px-3 py-2 text-[12.5px] text-fg-muted">ยังไม่มีบริการเดือนก่อน — ยังให้คะแนนไม่ได้</p>
           )}
-          <div role="radiogroup" aria-labelledby="h-sat" className="mt-2 flex gap-1.5">
-            {[1, 2, 3, 4, 5].map((n) => (
+          <div className="flex flex-wrap items-start gap-x-3">
+            <ScoreStars
+              value={form.score}
+              onChange={(v) => setForm((f) => ({ ...f, score: v, ...(v === null ? {} : { skipping: false, skipCode: null, skipNote: "" }) }))}
+              disabled={!hasPrior}
+              labelledBy="h-sat"
+            />
+            {hasPrior ? (
               <button
-                key={n}
                 type="button"
-                role="radio"
-                aria-checked={form.score === n}
-                aria-label={`${n} คะแนน`}
-                disabled={!hasPrior}
-                onClick={() => set("score", form.score === n ? null : n)}
+                aria-pressed={form.skipping}
+                onClick={() =>
+                  setForm((f) =>
+                    f.skipping
+                      ? { ...f, skipping: false, skipCode: null, skipNote: "" }
+                      : { ...f, skipping: true, score: null },
+                  )
+                }
                 className={cx(
-                  "size-11 cursor-pointer rounded-lg border text-[14px] font-semibold focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-50",
-                  form.score === n ? "border-accent bg-accent text-accent-fg" : "border-border-strong bg-surface text-fg hover:bg-surface-2",
+                  "mt-2 min-h-11 cursor-pointer rounded-lg border px-3 text-[13px] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent",
+                  form.skipping ? "border-fg-muted bg-surface-3 font-semibold text-fg" : "border-border-strong bg-surface text-fg hover:bg-surface-2",
                 )}
               >
-                {n}
+                ไม่ประเมิน
               </button>
-            ))}
+            ) : null}
           </div>
-          <div className="mt-1 flex justify-between text-[11px] text-fg-muted" style={{ maxWidth: 5 * 44 + 4 * 6 }}>
-            <span>น้อยสุด</span>
-            <span>มากสุด</span>
-          </div>
+          {hasPrior && ratingRequired(form.status, true) && form.score === null && !form.skipping ? (
+            <p className="m-0 mt-1 text-[12px] text-fg-muted">ผลโทรนี้ต้องให้คะแนน หรือกด “ไม่ประเมิน” แล้วเลือกเหตุผล</p>
+          ) : null}
+          {hasPrior && form.skipping ? (
+            <div className="mt-2" role="radiogroup" aria-label="เหตุผลที่ไม่ให้คะแนน">
+              <div className="flex flex-wrap gap-1.5">
+                {SKIP_CODES.map((c) => (
+                  <button
+                    key={c}
+                    type="button"
+                    role="radio"
+                    aria-checked={form.skipCode === c}
+                    onClick={() => setForm((f) => ({ ...f, skipCode: c, skipNote: c === "other" ? f.skipNote : "" }))}
+                    className={cx(
+                      "min-h-11 cursor-pointer rounded-lg border px-3 text-[13px] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent",
+                      form.skipCode === c ? "border-accent bg-accent-soft font-semibold text-accent-strong" : "border-border-strong bg-surface text-fg hover:bg-surface-2",
+                    )}
+                  >
+                    {SKIP_LABEL[c]}
+                  </button>
+                ))}
+              </div>
+              {form.skipCode === "other" ? (
+                <div className="mt-2 flex flex-col gap-1">
+                  <label htmlFor="cd-skip-note" className="text-[11px] text-fg-muted">
+                    เหตุผล (จำเป็น)
+                  </label>
+                  <input
+                    id="cd-skip-note"
+                    type="text"
+                    maxLength={SKIP_NOTE_MAX}
+                    value={form.skipNote}
+                    onChange={(e) => set("skipNote", e.target.value)}
+                    className="min-h-11 rounded-lg border border-border-strong bg-surface px-3 text-[14px] text-fg focus-visible:outline-2 focus-visible:outline-accent"
+                    placeholder="พิมพ์เหตุผลที่ไม่ให้คะแนน"
+                  />
+                </div>
+              ) : null}
+            </div>
+          ) : null}
           <div className="mt-3 flex flex-col gap-1">
             <label htmlFor="cd-comment" className="text-[11px] text-fg-muted">
               ความเห็นลูกค้า

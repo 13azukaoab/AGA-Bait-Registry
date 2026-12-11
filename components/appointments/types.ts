@@ -46,6 +46,9 @@ export interface AppointmentRow {
   note: string | null;
   satisfaction_score: number | null;
   satisfaction_comment: string | null;
+  /** เหตุผลที่ไม่ให้คะแนน (v0.15.2 · M68) — ว่างได้ก่อนฐานข้อมูลอัปเดต */
+  rating_skip_code?: RatingSkipCode | null;
+  rating_skip_note?: string | null;
   /** เดือนที่คะแนน/ความเห็นประเมิน = เดือนก่อน service_month (วันที่ 1 · มีค่าเสมอ แม้ยังไม่บันทึก) */
   rated_service_month: string;
   /** false = สัญญาไม่มีบริการเดือนก่อน (เริ่มเดือนนี้ ไม่ใช่สัญญาต่ออายุ) → ปิดช่องคะแนน/ความเห็น */
@@ -73,6 +76,8 @@ export interface AppointmentDbRow {
   note: string | null;
   satisfaction_score: number | null;
   satisfaction_comment: string | null;
+  rating_skip_code?: RatingSkipCode | null;
+  rating_skip_note?: string | null;
   done_at: string | null;
   updated_at: string | null;
 }
@@ -95,7 +100,14 @@ export interface CallForm {
   teamId: string;
   score: number | null;
   comment: string;
+  /** กด "ไม่ประเมิน" (ไม่ให้คะแนน) */
+  skipping: boolean;
+  skipCode: RatingSkipCode | null;
+  skipNote: string;
 }
+
+/** เหตุผลที่ไม่ให้คะแนน (ค่าตรงคอลัมน์ rating_skip_code) */
+export type RatingSkipCode = "customer_declined" | "new_customer_no_prev_service" | "other";
 
 /** อาร์กิวเมนต์ของ RPC `record_appointment_call` (ชื่อพารามิเตอร์ตรงฐานข้อมูล) */
 export interface RecordCallArgs {
@@ -108,6 +120,8 @@ export interface RecordCallArgs {
   p_note: string | null;
   p_satisfaction_score: number | null;
   p_satisfaction_comment: string | null;
+  p_rating_skip_code: RatingSkipCode | null;
+  p_rating_skip_note: string | null;
 }
 
 /** ตัวกรองรายการโทรนัด */

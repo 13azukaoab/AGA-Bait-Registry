@@ -30,6 +30,7 @@ import type {
   CallStatus,
   RecordCallArgs,
   TeamOption,
+  RatingSkipCode,
 } from "./types";
 
 // ---------- ป้ายสถานะ / ประเภทงาน ----------
@@ -73,12 +74,29 @@ export const STATUS_DOT: Record<CallStatus, string> = {
 };
 /**
  * รูปทรงปุ่มผลการโทร — ที่เดียวที่ต้องแก้ถ้าเปลี่ยนรูปแบบปุ่ม (ชิป+จุด / การ์ดไอคอน / แถบต่อกัน / ปุ่มกดลง) · สีมาจาก STATUS_* ด้านบน
- * (ตอนนี้ = ชิปมุมมน + จุดสี · เจ้าของยังเลือกรูปทรงอยู่ 11 ธ.ค. 2026)
+ * (v0.15.2 = การ์ดไอคอน + ป้ายติ๊กถูก · เจ้าของเลือกแบบ B 11 ธ.ค. 2026)
  */
 export const STATUS_BUTTON_BASE =
-  "flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-lg border px-2 py-1.5 text-[13px] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent";
+  "relative flex min-h-[68px] cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border px-1.5 py-2 text-[12.5px] leading-tight focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent";
 export const STATUS_BUTTON_IDLE = "border-border-strong bg-surface text-fg hover:bg-surface-2";
-export const STATUS_DOT_CLASS = "size-2 flex-none rounded-full";
+/** สีไอคอนบนการ์ด (ตอนยังไม่เลือก = สีสถานะ) */
+export const STATUS_ICON: Record<CallStatus, string> = {
+  pending: "text-fg-muted",
+  unreachable: "text-danger",
+  postponed: "text-warn",
+  issue: "text-[var(--tier-xl)]",
+  scheduled: "text-ok",
+  done: "text-ok",
+};
+/** พื้นป้ายติ๊กถูกมุมขวาบน (ตอนเลือก) */
+export const STATUS_BADGE: Record<CallStatus, string> = {
+  pending: "bg-fg-muted",
+  unreachable: "bg-danger",
+  postponed: "bg-warn",
+  issue: "bg-[var(--tier-xl)]",
+  scheduled: "bg-ok",
+  done: "bg-ok",
+};
 
 /** class ของปุ่มผลการโทร 1 ปุ่ม (selected = เลือกอยู่) */
 export function statusButtonClass(status: CallStatus, selected: boolean): string {
@@ -86,12 +104,12 @@ export function statusButtonClass(status: CallStatus, selected: boolean): string
 }
 
 export const STATUS_SELECTED: Record<CallStatus, string> = {
-  pending: "border-fg-muted bg-surface-3 text-fg",
-  unreachable: `border-danger bg-danger-soft ${INK_DANGER}`,
-  postponed: `border-warn bg-warn-soft ${INK_WARN}`,
-  issue: `border-[var(--tier-xl)] bg-[var(--tier-xl-soft)] ${INK_ORANGE}`,
-  scheduled: `border-ok bg-ok-soft ${INK_OK}`,
-  done: `border-ok bg-ok-soft ${INK_OK}`,
+  pending: "border-fg-muted bg-surface-3 text-fg shadow-[inset_0_0_0_1px_var(--fg-muted)]",
+  unreachable: `border-danger bg-danger-soft ${INK_DANGER} shadow-[inset_0_0_0_1px_var(--danger)]`,
+  postponed: `border-warn bg-warn-soft ${INK_WARN} shadow-[inset_0_0_0_1px_var(--warn)]`,
+  issue: `border-[var(--tier-xl)] bg-[var(--tier-xl-soft)] ${INK_ORANGE} shadow-[inset_0_0_0_1px_var(--tier-xl)]`,
+  scheduled: `border-ok bg-ok-soft ${INK_OK} shadow-[inset_0_0_0_1px_var(--ok)]`,
+  done: `border-ok bg-ok-soft ${INK_OK} shadow-[inset_0_0_0_1px_var(--ok)]`,
 };
 
 /** สถานะที่ผู้ใช้เลือกในฟอร์มได้ (done ตั้งผ่านปุ่มเท่านั้น) */
@@ -336,6 +354,9 @@ export function formFromRow(row: AppointmentRow, teams: readonly TeamOption[]): 
     teamId: row.team_id ?? suggestTeamId(row.contract_team_ids, teams),
     score: row.satisfaction_score,
     comment: row.satisfaction_comment ?? "",
+    skipping: row.satisfaction_score == null && !!row.rating_skip_code,
+    skipCode: row.satisfaction_score == null ? (row.rating_skip_code ?? null) : null,
+    skipNote: row.satisfaction_score == null ? (row.rating_skip_note ?? "") : "",
   };
 }
 
@@ -354,14 +375,37 @@ export function formsEqual(a: CallForm, b: CallForm): boolean {
     a.apptTime === b.apptTime &&
     a.teamId === b.teamId &&
     a.score === b.score &&
-    a.comment === b.comment
+    a.comment === b.comment &&
+    a.skipping === b.skipping &&
+    a.skipCode === b.skipCode &&
+    a.skipNote === b.skipNote
   );
 }
 
 export const NOTE_MAX = 1000;
 
 /** ตรวจฟอร์มก่อนส่ง (กัน 23514 ตั้งแต่หน้าจอ) · คืนข้อความไทย หรือ null ถ้าผ่าน */
-export function validateForm(form: CallForm, isDone: boolean): string | null {
+export const SKIP_NOTE_MAX = 200;
+export const SKIP_LABEL: Record<RatingSkipCode, string> = {
+  customer_declined: "ลูกค้าไม่สะดวกตอบ",
+  new_customer_no_prev_service: "ลูกค้าใหม่ ยังไม่มีบริการเดือนก่อน",
+  other: "อื่นๆ",
+};
+export const SKIP_CODES: readonly RatingSkipCode[] = ["customer_declined", "new_customer_no_prev_service", "other"];
+export const MSG_RATING_OR_SKIP = "กรุณาให้คะแนนความพึงพอใจ หรือเลือกเหตุผลที่ไม่ให้คะแนน";
+export const MSG_SKIP_NOTE = "กรุณาพิมพ์เหตุผลที่ไม่ให้คะแนน";
+
+/** ต้องให้คะแนน หรือระบุเหตุผลที่ไม่ให้ — บังคับเฉพาะผลโทร นัดสำเร็จ/ขอเลื่อน และสัญญามีบริการเดือนก่อน (M68) */
+export function ratingRequired(status: CallStatus, hasPriorService: boolean): boolean {
+  return hasPriorService && (status === "scheduled" || status === "postponed");
+}
+
+export function validateForm(form: CallForm, isDone: boolean, hasPriorService = true): string | null {
+  if (hasPriorService && form.score === null) {
+    if (form.skipping && form.skipCode === "other" && form.skipNote.trim() === "") return MSG_SKIP_NOTE;
+    if (!isDone && ratingRequired(form.status, true) && (!form.skipping || !form.skipCode)) return MSG_RATING_OR_SKIP;
+  }
+  if (form.skipNote.trim().length > SKIP_NOTE_MAX) return `เหตุผลยาวเกิน ${SKIP_NOTE_MAX} ตัวอักษร`;
   if (form.note.trim().length > NOTE_MAX) return `หมายเหตุยาวเกิน ${NOTE_MAX} ตัวอักษร`;
   if (form.comment.trim().length > NOTE_MAX) return `ความเห็นลูกค้ายาวเกิน ${NOTE_MAX} ตัวอักษร`;
   if (isDone) return null;
@@ -385,6 +429,10 @@ export function buildRecordArgs(id: string, form: CallForm, isDone: boolean, has
     p_note: emptyToNull(form.note),
     p_satisfaction_score: hasPriorService ? form.score : null,
     p_satisfaction_comment: hasPriorService ? emptyToNull(form.comment) : null,
+    // เหตุผลที่ไม่ให้คะแนน: ส่งเมื่อไม่มีคะแนนและกด "ไม่ประเมิน" (ฐานข้อมูลล้างเองถ้ามีคะแนน · ไม่มีบริการเดือนก่อน ฐานข้อมูลตั้งให้เอง)
+    p_rating_skip_code: hasPriorService && form.score === null && form.skipping ? form.skipCode : null,
+    p_rating_skip_note:
+      hasPriorService && form.score === null && form.skipping && form.skipCode === "other" ? emptyToNull(form.skipNote) : null,
   };
   if (isDone) {
     return {
@@ -438,6 +486,8 @@ export function applyDbRow(row: AppointmentRow, db: AppointmentDbRow): Appointme
     note: db.note,
     satisfaction_score: db.satisfaction_score,
     satisfaction_comment: db.satisfaction_comment,
+    rating_skip_code: db.rating_skip_code ?? null,
+    rating_skip_note: db.rating_skip_note ?? null,
     done_at: db.done_at,
     updated_at: db.updated_at,
   };
@@ -456,6 +506,8 @@ const FALLBACK_MESSAGE: Record<string, string> = {
   AP007: "ไม่พบนัดนี้ (หรือไม่มีสิทธิ์)",
   AP008: "ยังไม่มีบริการเดือนก่อน — ให้คะแนนความพึงพอใจไม่ได้",
   AP009: "กรุณาใส่วันนัด",
+  AP010: MSG_RATING_OR_SKIP,
+  AP011: MSG_SKIP_NOTE,
   "23514": "ข้อมูลไม่ตรงกติกา: ตรวจวันที่นัด เวลา (ต้องลงตัว 30 นาที) คะแนน 1–5 และความยาวข้อความ",
   "23505": "มีรายการนี้อยู่แล้ว",
   "42501": "บัญชีนี้ไม่มีสิทธิ์ทำรายการนี้",
@@ -463,7 +515,7 @@ const FALLBACK_MESSAGE: Record<string, string> = {
 };
 
 /** รหัสที่ฐานข้อมูลเขียนข้อความไทยมาให้แล้ว (แสดงตามนั้น) */
-const DB_THAI_CODES = new Set(["AP001", "AP002", "AP003", "AP004", "AP005", "AP007", "AP008", "AP009"]);
+const DB_THAI_CODES = new Set(["AP001", "AP002", "AP003", "AP004", "AP005", "AP007", "AP008", "AP009", "AP010", "AP011"]);
 
 /** แปลง error ของ Supabase เป็นข้อความไทยที่ผู้ใช้เข้าใจ */
 export function appointmentErrorMessage(err: { code?: string | null; message?: string | null }): string {

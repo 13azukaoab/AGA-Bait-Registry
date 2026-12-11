@@ -117,12 +117,14 @@ SELECT throws_ok($$SELECT public.ensure_routine_appointment(pg_temp.id('d3'), '2
 SELECT lives_ok($$SELECT public.record_appointment_call(pg_temp.appt('d1'), 'unreachable', '2026-12-03')$$,
   'record unreachable call');
 SELECT lives_ok($$SELECT public.record_appointment_call(pg_temp.appt('d1'), 'scheduled', NULL, '2026-12-10', '09:30',
-                  (SELECT id FROM teams WHERE code = 'A'), '  สมมติ  ')$$, 'record scheduled call');
+                  (SELECT id FROM teams WHERE code = 'A'), '  สมมติ  ',
+                  p_rating_skip_code => 'customer_declined')$$, 'record scheduled call (M68: no score → reason)');
 SELECT results_eq($$SELECT call_status, call_count, appt_time, note, callback_date IS NULL, last_called_at IS NOT NULL
                       FROM appointments WHERE id = pg_temp.appt('d1')$$,
   $$VALUES ('scheduled'::text, 2, '09:30'::time, 'สมมติ'::text, true, true)$$,
   'call count +1 per call, form values replace, note trimmed');
-SELECT throws_ok($$SELECT public.record_appointment_call(pg_temp.appt('d1'), 'scheduled', NULL, '2026-12-10', '09:15')$$,
+SELECT throws_ok($$SELECT public.record_appointment_call(pg_temp.appt('d1'), 'scheduled', NULL, '2026-12-10', '09:15',
+                   p_rating_skip_code => 'customer_declined')$$,
   '23514', NULL, 'time must be on a 30-minute step');
 SELECT throws_ok($$SELECT public.record_appointment_call(pg_temp.appt('d1'), 'scheduled')$$,
   'AP009', 'กรุณาใส่วันนัด', 'scheduled needs a date (AP code, not raw CHECK)');
