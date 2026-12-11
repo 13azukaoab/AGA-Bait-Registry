@@ -31,6 +31,8 @@ import {
   FORM_STATUSES,
   KIND_LABEL,
   STATUS_LABEL,
+  STATUS_DOT,
+  STATUS_SELECTED,
   STATUS_TONE,
   allPhones,
   appointmentErrorMessage,
@@ -233,7 +235,7 @@ export function CallDrawer({
       <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
         {serviceDoneOn ? (
           <Alert variant="ok" title={`ทำบริการแล้ว · ${formatDate(serviceDoneOn)}`} className="mb-3">
-            จากผลที่หัวหน้างานกรอก (งานประจำเดือน = ผลบริการแรกของสัญญาในเดือนนี้ รวมการเข้าชดเชย · งานพิเศษ = การเข้าแรกหลังวันนัด ภายใน 2 เดือน) — ยังบันทึกผลการโทรและคะแนนบริการเดือนก่อนได้
+            จากผลที่หัวหน้างานกรอก (งานประจำเดือน = ผลบริการแรกของสัญญาในเดือนนี้ รวมการเข้าชดเชย · งานพิเศษ = การเข้าแรกของสัญญานับจากวันนัด หรือวันที่สร้างนัดถ้าไม่มีวันนัด ถึงสิ้นเดือนถัดไป) — ยังบันทึกผลการโทรและคะแนนบริการเดือนก่อนได้
           </Alert>
         ) : isDone ? (
           <Alert variant="ok" title="ทำบริการแล้ว" className="mb-3">
@@ -259,11 +261,11 @@ export function CallDrawer({
                   onClick={() => set("status", s)}
                   className={cx(
                     "min-h-11 cursor-pointer rounded-lg border px-2 py-1.5 text-[13px] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent",
-                    form.status === s
-                      ? "border-accent bg-accent-soft font-semibold text-accent-strong"
-                      : "border-border-strong bg-surface text-fg hover:bg-surface-2",
+                    "flex items-center justify-center gap-1.5",
+                    form.status === s ? `${STATUS_SELECTED[s]} font-semibold` : "border-border-strong bg-surface text-fg hover:bg-surface-2",
                   )}
                 >
+                  {form.status === s ? null : <span aria-hidden="true" className={cx("size-2 flex-none rounded-full", STATUS_DOT[s])} />}
                   {STATUS_LABEL[s]}
                 </button>
               ))}

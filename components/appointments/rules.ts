@@ -44,13 +44,40 @@ export const STATUS_LABEL: Record<CallStatus, string> = {
 };
 
 /** คลาส Tailwind (token ของระบบ ไม่มี hex) ของป้ายสถานะ */
+/*
+ * สีสถานะ (แบบ A · เจ้าของเลือกสี 11 ธ.ค.): รอนัด = เทา · ติดต่อไม่ได้ = แดง · ขอเลื่อน = เหลือง · มีประเด็น = ส้ม · นัดสำเร็จ/ทำบริการแล้ว = เขียว
+ * ตัวหนังสือบนพื้นอ่อนผสม `--fg` เข้าไปให้ผ่านความคมชัด 4.5:1 ทั้ง light/dark (สีกลุ่ม --danger/--warn/--ok ตรงๆ บนพื้นอ่อนตกในโหมดสว่าง)
+ */
+const INK_DANGER = "text-[color-mix(in_srgb,var(--danger)_78%,var(--fg))]";
+const INK_WARN = "text-[color-mix(in_srgb,var(--warn)_62%,var(--fg))]";
+const INK_OK = "text-[color-mix(in_srgb,var(--ok)_68%,var(--fg))]";
+const INK_ORANGE = "text-[var(--tier-xl-ink)]";
+
 export const STATUS_TONE: Record<CallStatus, string> = {
   pending: "bg-surface-3 text-fg-muted",
-  unreachable: "bg-danger-soft text-danger",
-  postponed: "bg-warn-soft text-warn",
-  issue: "bg-accent-soft text-accent-strong",
-  scheduled: "bg-accent-soft text-accent-strong",
-  done: "bg-ok-soft text-ok",
+  unreachable: `bg-danger-soft ${INK_DANGER}`,
+  postponed: `bg-warn-soft ${INK_WARN}`,
+  issue: `bg-[var(--tier-xl-soft)] ${INK_ORANGE}`,
+  scheduled: `bg-ok-soft ${INK_OK}`,
+  done: `bg-ok-soft ${INK_OK}`,
+};
+
+/** ปุ่มเลือกผลการโทร: จุดสีเล็กตอนยังไม่เลือก · เลือกแล้ว = พื้นอ่อน + ขอบเข้ม + ตัวหนังสือสีเดียวกัน (ไม่พึ่งสีอย่างเดียว — มี aria-checked + ตัวหนา) */
+export const STATUS_DOT: Record<CallStatus, string> = {
+  pending: "bg-fg-faint",
+  unreachable: "bg-danger",
+  postponed: "bg-warn",
+  issue: "bg-[var(--tier-xl)]",
+  scheduled: "bg-ok",
+  done: "bg-ok",
+};
+export const STATUS_SELECTED: Record<CallStatus, string> = {
+  pending: "border-fg-muted bg-surface-3 text-fg",
+  unreachable: `border-danger bg-danger-soft ${INK_DANGER}`,
+  postponed: `border-warn bg-warn-soft ${INK_WARN}`,
+  issue: `border-[var(--tier-xl)] bg-[var(--tier-xl-soft)] ${INK_ORANGE}`,
+  scheduled: `border-ok bg-ok-soft ${INK_OK}`,
+  done: `border-ok bg-ok-soft ${INK_OK}`,
 };
 
 /** สถานะที่ผู้ใช้เลือกในฟอร์มได้ (done ตั้งผ่านปุ่มเท่านั้น) */
@@ -80,7 +107,7 @@ export function storedStatusOf(row: Pick<AppointmentRow, "call_status">): CallSt
 /**
  * สถานะที่แสดง/กรอง/นับ: "ทำแล้ว" = `service_done_on` ไม่ว่าง (มีผลบริการที่หัวหน้างานกรอก · v0.15.1) เท่านั้น — ไม่ใช้ call_status/done_at
  *   กติกาของ service_done_on (หมวด 2): งานประจำเดือน = วันที่ผลบริการประจำเดือนแรกของสัญญาในเดือนบริการนั้น (รวมการเข้าชดเชยของเดือนนั้น) ·
- *   งานพิเศษ = การเข้าแรกของสัญญา (ทุกประเภท) นับจากวันนัด (หรือต้นเดือนถ้าไม่มี) ภายใน 2 เดือน
+ *   งานพิเศษ = การเข้าแรกของสัญญา (ทุกประเภท) นับจากวันนัด (ไม่มีวันนัด = นับจากวันที่สร้างนัด) ถึงสิ้นเดือนถัดไป
  * — Planner ไม่ต้องกดปุ่มทำเสร็จ (เจ้าของสั่ง 11 ธ.ค. 2026: "เดือนนั้นได้ทำบริการ ต้องให้หัวหน้ากรอกข้อมูล")
  */
 export function statusOf(row: Pick<AppointmentRow, "call_status"> & { service_done_on?: string | null }): CallStatus {
