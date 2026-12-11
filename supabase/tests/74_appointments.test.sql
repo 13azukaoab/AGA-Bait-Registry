@@ -13,6 +13,9 @@
 -- ผู้ใช้/ลูกค้า/สัญญา/ทีม ทั้งหมดเป็นข้อมูลสมมติ
 -- a1 host · a2 admin (central) · a3 recorder (central) · a4 recorder (province) · a5 viewer
 BEGIN;
+-- M67 (20261211100000) ถอน EXECUTE set_appointment_done จาก authenticated — เทสนี้ยังตรวจตัวฟังก์ชัน/ด่านตาราง (เก็บไว้เฟส 2)
+-- จึงคืนสิทธิ์ชั่วคราวใน transaction ของเทส (ROLLBACK ท้ายไฟล์)
+GRANT EXECUTE ON FUNCTION public.set_appointment_done(uuid, boolean) TO authenticated;
 SELECT plan(76);
 
 INSERT INTO auth.users (id, instance_id, aud, role, email)
