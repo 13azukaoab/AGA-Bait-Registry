@@ -4,7 +4,7 @@
 --   S13-05 v_paused_branch_summary security_invoker (ผล viewer ทดสอบใน 56_contract_pause)
 -- ผู้ใช้ทั้งหมดเป็นข้อมูลสมมติ
 BEGIN;
-SELECT plan(21);
+SELECT plan(23);
 
 -- ---------------------------------------------------------------- S13-01 ตารางที่มีอยู่
 SELECT is((SELECT count(*)::int
@@ -86,6 +86,12 @@ SELECT pg_temp.as_user('a1');
 SELECT lives_ok($$SELECT public.save_tier_rule_set('{"effective_month":"2099-01","min_m":30000,"min_l":100000,"min_xl":150000,"reason":"ทดสอบ สมมติ"}'::jsonb)$$,
   'om: save_tier_rule_set still works');
 RESET ROLE;
+
+-- ---------------------------------------------------------------- S13-04 complete_password_change (ไฟล์ 20261213200100)
+SELECT is(has_function_privilege('authenticated', 'public.complete_password_change()', 'EXECUTE'), false,
+  'authenticated cannot call complete_password_change');
+SELECT is(has_function_privilege('service_role', 'public.complete_password_change()', 'EXECUTE'), true,
+  'service_role can call complete_password_change');
 
 SELECT * FROM finish();
 ROLLBACK;
