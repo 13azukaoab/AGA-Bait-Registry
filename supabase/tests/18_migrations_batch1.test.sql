@@ -147,6 +147,7 @@ SELECT is(
      FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
     WHERE n.nspname = 'public' AND p.prokind = 'f'
       AND has_function_privilege('anon', p.oid, 'EXECUTE')
+      AND p.proname <> 'health_ping'   -- 20261213200000 (S13-06): ข้อยกเว้นตั้งใจ · คืน 1 ไม่อ่านตาราง
       AND NOT EXISTS (SELECT 1 FROM pg_depend d
                        WHERE d.classid = 'pg_proc'::regclass AND d.objid = p.oid AND d.deptype = 'e')),
   0, 'anon can execute no function in schema public');

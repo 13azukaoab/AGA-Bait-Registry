@@ -2,7 +2,7 @@
 -- Role simulation: seed as postgres, then SET LOCAL ROLE authenticated/anon and set
 -- request.jwt.claim.sub (what auth.uid() reads). RESET ROLE to inspect as superuser.
 BEGIN;
-SELECT plan(18);
+SELECT plan(19);
 
 -- ---------- the functions exist, are definer, take no arguments ----------
 SELECT has_function('public', 'touch_last_login', ARRAY[]::text[],
@@ -21,8 +21,9 @@ SELECT function_privs_are('public', 'complete_password_change', ARRAY[]::text[],
   ARRAY[]::text[], 'anon cannot execute complete_password_change');
 SELECT function_privs_are('public', 'touch_last_login', ARRAY[]::text[], 'authenticated',
   ARRAY['EXECUTE'], 'authenticated can execute touch_last_login');
+-- 20261213200100 (S13-04): authenticated เรียกเองไม่ได้แล้ว · server เรียกด้วย service role
 SELECT function_privs_are('public', 'complete_password_change', ARRAY[]::text[], 'authenticated',
-  ARRAY['EXECUTE'], 'authenticated can execute complete_password_change');
+  ARRAY[]::text[], 'authenticated cannot execute complete_password_change (S13-04)');
 
 -- ---------- seed: two active users + one closed account ----------
 INSERT INTO auth.users (id, instance_id, aud, role, email) VALUES
@@ -38,7 +39,12 @@ INSERT INTO profiles (user_id, display_name, username, role, division_scope, is_
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000f1', true);
 SELECT lives_ok($$SELECT public.touch_last_login()$$, 'f1 may call touch_last_login');
-SELECT lives_ok($$SELECT public.complete_password_change()$$, 'f1 may call complete_password_change');
+SELECT throws_ok($$SELECT public.complete_password_change()$$, '42501', NULL,
+  'f1 cannot clear the flag directly (S13-04)');
+RESET ROLE;
+SET LOCAL ROLE service_role;
+SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000f1', true);
+SELECT lives_ok($$SELECT public.complete_password_change()$$, 'service_role may call complete_password_change for f1');
 RESET ROLE;
 
 SELECT isnt((SELECT last_login FROM profiles WHERE username = 'self1'), NULL,
@@ -56,6 +62,9 @@ SELECT is((SELECT role::text FROM profiles WHERE username = 'self1'), 'recorder'
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000f3', true);
 SELECT public.touch_last_login();
+RESET ROLE;
+SET LOCAL ROLE service_role;
+SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000f3', true);
 SELECT public.complete_password_change();
 RESET ROLE;
 

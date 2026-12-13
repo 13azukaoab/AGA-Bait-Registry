@@ -4,6 +4,7 @@ import {
   CURRENT_PASSWORD_REQUIRED_MESSAGE,
   CURRENT_PASSWORD_UNAVAILABLE_MESSAGE,
   CURRENT_PASSWORD_WRONG_MESSAGE,
+  FLAG_NOT_CLEARED_MESSAGE,
   changeOwnPassword,
   type ChangePasswordPorts,
 } from "./changePassword";
@@ -17,7 +18,7 @@ function makePorts(overrides: Partial<ChangePasswordPorts> = {}) {
     loadProfile: vi.fn(async () => ({ mustChangePassword: false, role: "recorder" as const })),
     verifyCurrentPassword: vi.fn(async () => "valid" as const),
     updatePassword: vi.fn(async () => null),
-    completePasswordChange: vi.fn(async () => undefined),
+    completePasswordChange: vi.fn(async () => true),
     signOutOtherSessions: vi.fn(async () => undefined),
     ...overrides,
   };
@@ -142,5 +143,28 @@ describe("changeOwnPassword — ตรวจรหัสใหม่ก่อน
     const ports = makePorts({ getUser: vi.fn(async () => null) });
     expect(await changeOwnPassword(input("Oldpass123"), ports)).toEqual({ kind: "unauthenticated" });
     expect(ports.updatePassword).not.toHaveBeenCalled();
+  });
+});
+
+describe("changeOwnPassword — ปิดธงไม่สำเร็จ (S13-04)", () => {
+  const failing = () => vi.fn(async () => false);
+
+  it("บังคับเปลี่ยน: แจ้งข้อความ ไม่เงียบ และยังออกจากอุปกรณ์อื่น", async () => {
+    const ports = makePorts({
+      loadProfile: vi.fn(async () => ({ mustChangePassword: true, role: "recorder" as const })),
+      completePasswordChange: failing(),
+    });
+    expect(await changeOwnPassword(input(""), ports)).toEqual({ kind: "error", error: FLAG_NOT_CLEARED_MESSAGE });
+    expect(ports.signOutOtherSessions).toHaveBeenCalledOnce();
+  });
+
+  it("อ่านโปรไฟล์ไม่ได้: แจ้งข้อความ (fail closed)", async () => {
+    const ports = makePorts({ loadProfile: vi.fn(async () => null), completePasswordChange: failing() });
+    expect(await changeOwnPassword(input("Oldpass123"), ports)).toEqual({ kind: "error", error: FLAG_NOT_CLEARED_MESSAGE });
+  });
+
+  it("เปลี่ยนเอง (ธงปิดอยู่แล้ว): ไม่กระทบผู้ใช้", async () => {
+    const ports = makePorts({ completePasswordChange: failing() });
+    expect(await changeOwnPassword(input("Oldpass123"), ports)).toEqual({ kind: "ok", role: "recorder" });
   });
 });

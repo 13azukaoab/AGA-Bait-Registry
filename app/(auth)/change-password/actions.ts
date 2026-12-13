@@ -8,14 +8,15 @@
  *   * กรณีเปลี่ยนเอง ต้องกรอกรหัสผ่านเดิมและตรวจกับ Supabase Auth ก่อน (SEC-04 · DECISIONS 2.109)
  *     กรณีบังคับเปลี่ยนครั้งแรกไม่ต้องกรอก — ตัดสินจากโปรไฟล์ฝั่ง server ไม่ใช่ค่าจากฟอร์ม
  *   * ขั้นตอนทั้งหมดอยู่ใน `lib/auth/changePassword.ts` (เทสได้) · ไฟล์นี้แค่ต่อ Supabase + redirect
- *   * เปลี่ยนรหัสใน Supabase Auth สำเร็จแล้วจึงปิดธง `must_change_password`
- *     ด้วย `complete_password_change()` (function SECURITY DEFINER · 20261110110000)
- *     เพราะ RLS ให้เฉพาะ host เขียนตาราง `profiles` ได้
+ *   * เปลี่ยนรหัสใน Supabase Auth สำเร็จแล้วจึงปิดธง `must_change_password` ฝั่ง server ด้วย service role
+ *     (`clearOwnMustChangePassword` ใน lib/admin/userAdmin · อิง user จาก session) — ผู้ใช้เรียก
+ *     `complete_password_change()` เองไม่ได้แล้ว (S13-04 · 20261213200100) · ปิดไม่สำเร็จ = แจ้งข้อความ ไม่เงียบ
  *   * สำเร็จแล้วออกจากระบบอุปกรณ์อื่นทั้งหมด (`signOut({ scope: "others" })` · คง session ปัจจุบัน)
  *   * รีเซ็ตรหัสผ่านทางอีเมลไม่มีในระบบ — ลืมรหัสต้องให้ host รีเซ็ตให้ (เจ้าของตัดสิน 10 พ.ย. 2026)
  */
 import { redirect } from "next/navigation";
 
+import { clearOwnMustChangePassword } from "@/lib/admin/userAdmin";
 import { LOGIN_PATH, homeForRole } from "@/lib/auth/access";
 import { changeOwnPassword } from "@/lib/auth/changePassword";
 import { verifyCurrentPasswordWithSupabase } from "@/lib/auth/currentPasswordCheck";
@@ -55,9 +56,7 @@ export async function changePasswordAction(
         const reasons = (error as { reasons?: readonly string[] }).reasons;
         return { code: error.code, message: error.message, reasons };
       },
-      async completePasswordChange() {
-        await supabase.rpc("complete_password_change");
-      },
+      completePasswordChange: clearOwnMustChangePassword,
       async signOutOtherSessions() {
         await supabase.auth.signOut({ scope: "others" });
       },

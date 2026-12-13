@@ -389,3 +389,23 @@ export async function deleteUser(targetUserId: string): Promise<UserAdminResult>
   if (error) return fail("UPSTREAM_ERROR");
   return { ok: true };
 }
+
+/**
+ * ปิดธง `must_change_password` ของ **ผู้ใช้ที่ล็อกอินอยู่เท่านั้น** (ไม่รับ user id จากผู้เรียก)
+ * เรียกจาก server action หลัง `updateUser({ password })` สำเร็จ (S13-04: ผู้ใช้เรียก complete_password_change เองไม่ได้แล้ว)
+ * ใช้ `clear_must_change_password(p_user_id)` (service_role เท่านั้น) · คืน false = เรียกไม่สำเร็จ
+ * (ผลลัพธ์ false ของฟังก์ชัน = ไม่มีอะไรต้องแก้ ไม่ใช่ความล้มเหลว) · ไม่โยน error เพราะรหัสถูกเปลี่ยนไปแล้ว
+ */
+export async function clearOwnMustChangePassword(): Promise<boolean> {
+  try {
+    const supabase = await createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) return false;
+    const { error } = await createAdminClient().rpc("clear_must_change_password", { p_user_id: user.id });
+    return !error;
+  } catch {
+    return false;
+  }
+}

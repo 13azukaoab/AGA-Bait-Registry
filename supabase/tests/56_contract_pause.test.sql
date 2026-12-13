@@ -8,7 +8,7 @@
 --   * เจ้าของ 19 พ.ย.: admin ย้อนพัก/กลับมาต่อเข้าเดือนที่ปิดแล้วไม่ได้ (CP013) · recorder/host ได้
 -- ข้อมูลสมมติทั้งหมด (ไม่ใช่ข้อมูลลูกค้าจริง)
 BEGIN;
-SELECT plan(89);
+SELECT plan(90);
 
 INSERT INTO auth.users (id, instance_id, aud, role, email) VALUES
   ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'host@test.local'),
@@ -193,21 +193,26 @@ SELECT is((SELECT pending_count FROM central_unready_branches(to_char(pg_temp.m(
             WHERE branch_id = (SELECT branch_id FROM customers WHERE id = pg_temp.id('c1'))),
   5, 'central_unready_branches skips the paused contract (d2, d3, d4, d6, d7 count · d1 paused · d5 has a note)');
 
--- /summary (ผู้ login · viewer ก็อ่านยอดรวมได้)
+-- /summary ยอดพัก · 20261213200000 (S13-05): view เป็น security_invoker → อ่านตาม RLS
+--   host/admin/recorder เห็นเท่าเดิม · viewer เห็นว่าง (ทดสอบใน 95_security_scan_fixes)
 CREATE TEMP TABLE _b AS SELECT name FROM branches WHERE division = 'central' ORDER BY name LIMIT 1;
 GRANT SELECT ON _b TO PUBLIC;
 SET LOCAL ROLE authenticated;
-SELECT pg_temp.as_user('a5');
+SELECT pg_temp.as_user('a1');
 SELECT is((SELECT paused_contracts FROM v_paused_branch_summary
             WHERE month_key = to_char(pg_temp.m(-4), 'YYYY-MM')
               AND branch_name = (SELECT name FROM _b)),
-  1, 'logged-in viewer: v_paused_branch_summary counts the paused contract in the paused month');
+  1, 'logged-in host: v_paused_branch_summary counts the paused contract in the paused month');
 SELECT is((SELECT paused_value FROM v_paused_branch_summary
             WHERE month_key = to_char(pg_temp.m(0), 'YYYY-MM')
               AND branch_name = (SELECT name FROM _b)),
   24000.00::numeric, 'paused value = full contract value (open pause counts to the current month)');
 SELECT is((SELECT count(*)::int FROM v_paused_branch_summary WHERE month_key = to_char(pg_temp.m(-5), 'YYYY-MM')),
   0, 'months before the pause are not in the summary');
+SELECT pg_temp.as_user('a5');
+SELECT is((SELECT count(*)::int FROM v_paused_branch_summary
+            WHERE branch_name = (SELECT name FROM _b)),
+  0, 'viewer: v_paused_branch_summary is empty (security_invoker · S13-05)');
 RESET ROLE;
 SET LOCAL ROLE anon;
 SELECT throws_ok('SELECT * FROM v_paused_branch_summary', '42501', NULL, 'anon cannot read v_paused_branch_summary');

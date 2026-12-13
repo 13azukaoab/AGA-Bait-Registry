@@ -36,7 +36,8 @@ export type ChangePasswordPorts = {
   verifyCurrentPassword(userId: string, email: string, password: string): Promise<CurrentPasswordCheck>;
   /** คืน error ของ Supabase Auth (null = สำเร็จ) */
   updatePassword(password: string): Promise<PasswordUpdateError | null>;
-  completePasswordChange(): Promise<void>;
+  /** ปิดธง must_change_password ของผู้ใช้ที่ล็อกอินอยู่ · false = ไม่สำเร็จ */
+  completePasswordChange(): Promise<boolean>;
   /** ออกจากระบบทุก session อื่นของผู้ใช้นี้ (คง session ปัจจุบัน) */
   signOutOtherSessions(): Promise<void>;
 };
@@ -50,6 +51,9 @@ export const CURRENT_PASSWORD_REQUIRED_MESSAGE = "กรุณากรอกร
 export const CURRENT_PASSWORD_WRONG_MESSAGE = "รหัสผ่านเดิมไม่ถูกต้อง";
 export const CURRENT_PASSWORD_UNAVAILABLE_MESSAGE =
   "ตรวจรหัสผ่านเดิมไม่สำเร็จ กรุณาลองใหม่อีกครั้งในภายหลัง";
+
+export const FLAG_NOT_CLEARED_MESSAGE =
+  "เปลี่ยนรหัสผ่านแล้ว แต่บันทึกสถานะไม่สำเร็จ กรุณาตั้งรหัสผ่านอีกครั้งด้วยรหัสอื่น หรือแจ้งผู้ดูแลระบบ";
 
 export async function changeOwnPassword(
   input: ChangePasswordInput,
@@ -94,12 +98,17 @@ export async function changeOwnPassword(
   }
 
   // ปิดธง "ต้องเปลี่ยนรหัสผ่าน" — ถ้าขั้นนี้พลาด ผู้ใช้จะถูกพามาหน้านี้อีกครั้ง (ไม่หลุดสิทธิ์)
-  await ports.completePasswordChange();
+  const flagCleared = await ports.completePasswordChange();
 
   try {
     await ports.signOutOtherSessions();
   } catch {
     // best effort: เปลี่ยนรหัสสำเร็จแล้ว · session อื่นหมดอายุเองตามรอบ refresh
+  }
+
+  // เปลี่ยนเอง (ธงปิดอยู่แล้ว) ล้มก็ไม่กระทบผู้ใช้ · บังคับเปลี่ยน/อ่านโปรไฟล์ไม่ได้ ต้องแจ้ง ไม่เงียบ
+  if (!flagCleared && profile?.mustChangePassword !== false) {
+    return { kind: "error", error: FLAG_NOT_CLEARED_MESSAGE };
   }
 
   return { kind: "ok", role: profile?.role ?? null };

@@ -296,8 +296,10 @@ SELECT lives_ok($$UPDATE teams SET name = 'ทีมทดสอบ 3 (แก้
   'host still edits team name + headcount (team settings)');
 SELECT is((SELECT headcount::int FROM teams WHERE id = pg_temp.id('b3')), 6, 'team edit applied');
 
+RESET ROLE;
+SET LOCAL ROLE service_role;   -- 20261213200100 (S13-04): server ล้างธงด้วย service role หลังเปลี่ยนรหัสสำเร็จ
 SELECT pg_temp.login('a4');   -- หัวหน้างาน เปลี่ยนรหัสครั้งแรก
-SELECT lives_ok($$SELECT public.complete_password_change()$$, 'user still clears own must_change_password');
+SELECT lives_ok($$SELECT public.complete_password_change()$$, 'server clears the user''s own must_change_password');
 RESET ROLE;
 SELECT is((SELECT must_change_password FROM profiles WHERE user_id = pg_temp.id('a4')), false, 'must_change_password cleared');
 

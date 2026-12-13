@@ -2,7 +2,7 @@
  * ตรวจสุขภาพระบบสำหรับ `GET /api/health` (M31 — เฝ้าดูเว็บล่มแบบฟรี)
  *
  * Logic summary:
- *   1. เรียก `probe()` ที่ถูกส่งเข้ามา (ของจริงคือ query anon อ่าน view `v_branch_summary` 1 แถว)
+ *   1. เรียก `probe()` ที่ถูกส่งเข้ามา (ของจริงคือ anon เรียก function `health_ping()`)
  *   2. probe สำเร็จ = db "ok" · probe โยน error / คืน error / ช้าเกิน `timeoutMs` = db "down"
  *   3. ผลลัพธ์มีแค่ 3 ช่อง (status, db, checkedAt) — **ห้ามใส่ข้อความ error, เวอร์ชัน, หรือข้อมูลลูกค้า**
  *      เพราะ endpoint นี้เปิดสาธารณะ ไม่ต้องล็อกอิน
