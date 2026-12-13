@@ -392,8 +392,9 @@ export async function deleteUser(targetUserId: string): Promise<UserAdminResult>
 
 /**
  * ปิดธง `must_change_password` ของ **ผู้ใช้ที่ล็อกอินอยู่เท่านั้น** (ไม่รับ user id จากผู้เรียก)
- * เรียกจาก server action หลัง `updateUser({ password })` สำเร็จ (S13-04: ถอนสิทธิ์ผู้ใช้เรียก complete_password_change เอง)
- * ใช้ service role เพราะ RLS ให้เฉพาะ host เขียน `profiles` · คืน false = ไม่สำเร็จ (ไม่โยน error เพราะรหัสถูกเปลี่ยนไปแล้ว)
+ * เรียกจาก server action หลัง `updateUser({ password })` สำเร็จ (S13-04: ผู้ใช้เรียก complete_password_change เองไม่ได้แล้ว)
+ * ใช้ `clear_must_change_password(p_user_id)` (service_role เท่านั้น) · คืน false = เรียกไม่สำเร็จ
+ * (ผลลัพธ์ false ของฟังก์ชัน = ไม่มีอะไรต้องแก้ ไม่ใช่ความล้มเหลว) · ไม่โยน error เพราะรหัสถูกเปลี่ยนไปแล้ว
  */
 export async function clearOwnMustChangePassword(): Promise<boolean> {
   try {
@@ -402,13 +403,8 @@ export async function clearOwnMustChangePassword(): Promise<boolean> {
       data: { user },
     } = await supabase.auth.getUser();
     if (!user) return false;
-    const { data, error } = await createAdminClient()
-      .from("profiles")
-      .update({ must_change_password: false })
-      .eq("user_id", user.id)
-      .eq("is_active", true)
-      .select("user_id");
-    return !error && (data?.length ?? 0) > 0;
+    const { error } = await createAdminClient().rpc("clear_must_change_password", { p_user_id: user.id });
+    return !error;
   } catch {
     return false;
   }
