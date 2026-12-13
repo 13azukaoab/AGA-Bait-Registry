@@ -76,9 +76,9 @@ describe("GET /api/health (route)", () => {
 
   async function loadRoute(result: () => Promise<{ error: unknown }>) {
     const createClient = vi.fn<(url: string, key: string, options: unknown) => unknown>(() => ({
-      from: (table: string) => {
-        fromMock(table);
-        return { select: () => ({ limit: () => ({ abortSignal: () => result() }) }) };
+      rpc: (fn: string) => {
+        fromMock(fn);
+        return { abortSignal: () => result() };
       },
     }));
     vi.doMock("@supabase/supabase-js", () => ({ createClient }));
@@ -86,7 +86,7 @@ describe("GET /api/health (route)", () => {
     return { route, createClient };
   }
 
-  it("DB ปกติ → 200 + no-store + ใช้ anon key อ่าน v_branch_summary", async () => {
+  it("DB ปกติ → 200 + no-store + ใช้ anon key เรียก health_ping", async () => {
     const { route, createClient } = await loadRoute(async () => ({ error: null }));
     const res = await route.GET();
     expect(res.status).toBe(200);
@@ -94,7 +94,7 @@ describe("GET /api/health (route)", () => {
     const json = await res.json();
     expect(json.status).toBe("ok");
     expect(Object.keys(json).sort()).toEqual(["checkedAt", "db", "status"]);
-    expect(fromMock).toHaveBeenCalledWith("v_branch_summary");
+    expect(fromMock).toHaveBeenCalledWith("health_ping");
     expect(createClient).toHaveBeenCalledWith(
       "http://localhost:54321",
       "anon-test-key",

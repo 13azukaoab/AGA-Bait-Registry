@@ -7,7 +7,7 @@ import { checkHealth, type HealthProbe } from "@/lib/health/checkHealth";
 //
 // ความปลอดภัย:
 //   * เปิดสาธารณะ ไม่ต้องล็อกอิน → ตอบแค่ { status, db, checkedAt } ไม่มีข้อมูลลูกค้า/เวอร์ชัน/error ดิบ
-//   * ใช้ anon key เท่านั้น (**ห้าม service role**) อ่าน view `v_branch_summary` ที่ไม่มี PII — 1 แถว ไม่คืนค่าออกไป
+//   * ใช้ anon key เท่านั้น (**ห้าม service role**) เรียก `health_ping()` (คืน 1 · ไม่แตะตารางใด · S13-06) ไม่คืนค่าออกไป
 //   * ไม่แคช (no-store) เพื่อให้ได้สถานะจริงทุกครั้ง · timeout 5 วินาทีกันค้าง
 
 export const dynamic = "force-dynamic";
@@ -22,7 +22,7 @@ function dbProbe(): HealthProbe {
     const supabase = createClient(url, key, {
       auth: { persistSession: false, autoRefreshToken: false },
     });
-    return supabase.from("v_branch_summary").select("month_key").limit(1).abortSignal(signal);
+    return supabase.rpc("health_ping").abortSignal(signal);
   };
 }
 
