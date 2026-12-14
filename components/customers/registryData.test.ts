@@ -31,7 +31,7 @@ function raw(i: number, over: Partial<RegistryRowDb> = {}): RegistryRowDb {
 }
 
 /** supabase จำลอง: ให้แถวตามลำดับ id และเคารพ cursor แบบง่ายๆ ผ่านการอ่านนิพจน์ `.or()` ไม่ได้ จึงส่งตามคิวที่เตรียมไว้ */
-function fakeClient(queue: RegistryRowDb[][], counts: number[] = [], seen: { limits: number[]; selects: unknown[] } = { limits: [], selects: [] }) {
+function fakeClient(queue: RegistryRowDb[][], counts: number[] = [], seen: { limits: number[]; selects: unknown[]; cols?: string[] } = { limits: [], selects: [] }) {
   let n = 0;
   const make = () => {
     const b: Record<string, unknown> = {};
@@ -51,7 +51,8 @@ function fakeClient(queue: RegistryRowDb[][], counts: number[] = [], seen: { lim
   return {
     client: {
       from: () => ({
-        select: (_cols: string, opts?: unknown) => {
+        select: (cols: string, opts?: unknown) => {
+          seen.cols?.push(cols);
           seen.selects.push(opts);
           return make();
         },
@@ -62,6 +63,15 @@ function fakeClient(queue: RegistryRowDb[][], counts: number[] = [], seen: { lim
 }
 
 const ctx = { refs: { branches: [], tierRules: RULES }, today: TODAY };
+
+describe("loadRegistryForExport select", () => {
+  it("ดึง customers.address มาด้วย", async () => {
+    const seen = { limits: [] as number[], selects: [] as unknown[], cols: [] as string[] };
+    const { client } = fakeClient([[raw(1)]], [1], seen);
+    await loadRegistryForExport(client, ctx, defaultFilters(), "");
+    expect(seen.cols[0]).toContain("customers!inner(name, address, ");
+  });
+});
 
 describe("toRegistryRow", () => {
   it("คำนวณ Tier/วันจบ/สถานะ/จำนวนสถานี จาก lib/rules", () => {
@@ -90,6 +100,14 @@ describe("toRegistryRow", () => {
   it("เกณฑ์ Tier ใช้ไม่ได้ → tier = null (ไม่พังทั้งหน้า) · ขาดข้อมูลลูกค้า = ข้ามแถว", () => {
     expect(toRegistryRow(raw(4), [], TODAY, "default")?.tier).toBeNull();
     expect(toRegistryRow(raw(5, { customers: null }), RULES, TODAY, "default")).toBeNull();
+  });
+
+  it("ที่อยู่ลูกค้าส่งต่อมาในแถว · ไม่มี = null", () => {
+    const withAddress = raw(7, {
+      customers: { name: "ก", address: "1 ถนนสุขุมวิท", branch_id: "b1", customer_types: null, branches: { name: "สาขา", zones: { name: "เขต 1" } } },
+    });
+    expect(toRegistryRow(withAddress, RULES, TODAY, "default")?.customerAddress).toBe("1 ถนนสุขุมวิท");
+    expect(toRegistryRow(raw(8), RULES, TODAY, "default")?.customerAddress).toBeNull();
   });
 
   it("คอลัมน์ชนิดลูกค้า/สาขา ที่ฐานข้อมูลคืนเป็น array ก็อ่านได้", () => {

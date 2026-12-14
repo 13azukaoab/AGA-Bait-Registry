@@ -2,7 +2,7 @@
  * ส่งออกทะเบียนเป็นไฟล์ CSV (เปิดใน Excel ได้ · UTF-8 มี BOM ให้ภาษาไทยไม่เพี้ยน) — pure function
  *
  * Logic summary:
- *   * คอลัมน์ตามตารางส่งออกของ mockup: # · ชื่อลูกค้า · เลขที่สัญญา · สาขา · เขต · ประเภท · เริ่ม · สิ้นสุด ·
+ *   * คอลัมน์ตามตารางส่งออกของ mockup: # · ชื่อลูกค้า · ที่อยู่ · เลขที่สัญญา · สาขา · เขต · ประเภท · เริ่ม · สิ้นสุด ·
  *     มูลค่าสัญญา · ต่อปี · Tier · สถานี · สถานะ (วันที่เป็น ค.ศ. DD/MM/YYYY)
  *   * Tier ในไฟล์ = ตัวอักษรกลุ่ม + ปี (เช่น XL1) · Custom ใส่ระยะเดือนต่อท้ายในคอลัมน์ "ระยะสัญญา (เดือน)" แยก
  *   * ป้องกัน CSV/formula injection: ข้อความที่ขึ้นต้นด้วย = + - @ (หรือ tab/CR) ใส่ ' นำหน้า · ตัวเลขไม่แตะ
@@ -16,6 +16,7 @@ import type { RegistryRow } from "./registryTypes";
 const HEADER = [
   "#",
   "ชื่อลูกค้า",
+  "ที่อยู่",
   "เลขที่สัญญา",
   "สาขา",
   "เขต",
@@ -51,6 +52,7 @@ export function registryCsv(rows: readonly RegistryRow[]): string {
       [
         i + 1,
         r.customerName,
+        r.customerAddress,
         r.contractNo,
         r.branchName,
         r.zoneName,
