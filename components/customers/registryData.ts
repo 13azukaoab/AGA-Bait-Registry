@@ -108,6 +108,7 @@ export interface RegistryRowDb {
   status: DbContractStatus;
   customers: {
     name: string | null;
+    address?: string | null;
     branch_id: string;
     customer_types: { label: string } | { label: string }[] | null;
     branches: { name: string; zones: { name: string } | { name: string }[] | null } | { name: string; zones: { name: string } | { name: string }[] | null }[] | null;
@@ -117,7 +118,7 @@ export interface RegistryRowDb {
 
 const SELECT =
   "id, customer_id, contract_no, start_date, end_date, term_months, value_total, status, " +
-  "customers!inner(name, branch_id, customer_types(label), branches!inner(name, zones!inner(name))), " +
+  "customers!inner(name, address, branch_id, customer_types(label), branches!inner(name, zones!inner(name))), " +
   "stations(count)";
 
 const one = <T>(v: T | T[] | null | undefined): T | null => (Array.isArray(v) ? (v[0] ?? null) : (v ?? null));
@@ -153,6 +154,7 @@ export function toRegistryRow(raw: RegistryRowDb, rules: TierRule[], today: stri
     contractId: raw.id,
     customerId: raw.customer_id,
     customerName: cust.name ?? "",
+    customerAddress: cust.address ?? null,
     customerTypeLabel: one(cust.customer_types)?.label ?? null,
     contractNo: raw.contract_no,
     startDate: start,
