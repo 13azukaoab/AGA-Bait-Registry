@@ -9,6 +9,9 @@
  *       - "กรอกแล้ว" = มีการเข้าแบบบริการประจำเดือน (`routine`) ในเดือนนั้นอย่างน้อย 1 ครั้ง (DECISIONS 2.23 · ตรงกฎตกบริการ
  *         SPEC §7.4 — งานซ่อม/ติดตามผล/ติดกล่องนอกรอบไม่ทำให้ขึ้น "กรอกแล้ว") · AG n = จำนวนกล่อง AG ที่ยังใช้งาน
  *       - ป้าย New/Renew เดือนนี้ = สัญญาเริ่มในเดือนที่เลือก (`start_date`) + `renewed_from_contract_id` (2.38 ค)
+ *       - แถวสัญญา → รายการ ใช้ `toContractListItem` ตัวเดียว (รายชื่อ · โหมดชดเชย · `loadContractItem`)
+ *   * `loadContractItem` (หน้า /bait `?open=`): อ่านสัญญา 1 รายตาม id (active / รอเก็บสถานี · ต้องอยู่ในสาขาที่หน้ากำลังแสดง)
+ *     ไว้ใส่รายชื่อเมื่อรายนั้นไม่อยู่ในรายชื่อของเดือน (เช่น จบสัญญาแล้วและไม่มีกล่อง AG ค้าง แต่ต้องบันทึกกล่อง AG นอกรอบ)
  *   * ฝั่ง client (เลือกรายแล้วโหลดรายละเอียด): สถานี · การเข้าในเดือน · ทีมจากการเข้าครั้งล่าสุด · ประวัติ F ของ AG ·
  *     สถานีสัญญาเก่า (Renew ที่ยังไม่ตั้งสถานี) · และรายละเอียดของการเข้าที่จะแก้
  *   * อ่านพลาด = คืน error ให้หน้าจอบอกชัด ไม่แสดงตัวเลขสมมติ
@@ -90,6 +93,11 @@ export async function loadServiceMaster(
   };
 }
 
+const CONTRACT_LIST_COLUMNS = `id, contract_no, customer_id, start_date, term_months, value_total, status, renewed_from_contract_id,
+       stations_initialized_at, customers!inner ( name, branch_id )`;
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 type ContractDb = {
   id: string;
   contract_no: string;
@@ -102,6 +110,31 @@ type ContractDb = {
   stations_initialized_at: string | null;
   customers: { name: string; branch_id: string } | null;
 };
+
+/** แถวสัญญา (ต้องมี customers) + ตัวเลขของเดือน → รายการฝั่งซ้าย · Tier ตามเกณฑ์ของเดือนที่เลือก (2.119) */
+function toContractListItem(
+  c: ContractDb & { customers: { name: string; branch_id: string } },
+  counts: { agCount: number; routineCount: number; stationsInitialized: boolean },
+  tierRules: readonly TierRule[],
+  month: string,
+): ContractListItem {
+  const termMonths = termMonthsOf(c.term_months);
+  return {
+    contractId: c.id,
+    contractNo: c.contract_no,
+    customerId: c.customer_id,
+    customerName: c.customers.name,
+    branchId: c.customers.branch_id,
+    status: c.status,
+    tier: contractTierForMonth(Number(c.value_total), termMonths, tierRules, month),
+    termMonths,
+    renewedFromContractId: c.renewed_from_contract_id,
+    stationsInitialized: counts.stationsInitialized,
+    agCount: counts.agCount,
+    routineCountInMonth: counts.routineCount,
+    monthTag: contractMonthTag(c.start_date, c.renewed_from_contract_id, month),
+  };
+}
 
 function chunks<T>(list: readonly T[], size: number): T[][] {
   const out: T[][] = [];
@@ -167,10 +200,7 @@ export async function loadContractList(
     async (after) => {
       let q = supabase
         .from("contracts")
-        .select(
-          `id, contract_no, customer_id, start_date, term_months, value_total, status, renewed_from_contract_id,
-       stations_initialized_at, customers!inner ( name, branch_id )`,
-        )
+        .select(CONTRACT_LIST_COLUMNS)
         .in("customers.branch_id", branchList)
         .in("status", ["active", "expired_pending_collection"])
         .lt("start_date", toExclusive)
@@ -224,26 +254,47 @@ export async function loadContractList(
   }
 
   const kept = options.includeAgOutsideMonth ? raw.filter((c) => coversMonth(c) || (agCount.get(c.id) ?? 0) > 0) : raw;
-  const items: ContractListItem[] = kept.map((c) => {
-    const termMonths = termMonthsOf(c.term_months);
-    return {
-      contractId: c.id,
-      contractNo: c.contract_no,
-      customerId: c.customer_id,
-      customerName: c.customers?.name ?? "",
-      branchId: c.customers?.branch_id ?? "",
-      status: c.status,
-      // 2.119: ป้ายตามเกณฑ์ของเดือนที่เลือกในหน้า (เดือนบริการ)
-      tier: contractTierForMonth(Number(c.value_total), termMonths, tierRules, month),
-      termMonths,
-      renewedFromContractId: c.renewed_from_contract_id,
-      stationsInitialized: c.stations_initialized_at !== null,
-      agCount: agCount.get(c.id) ?? 0,
-      routineCountInMonth: visitCount.get(c.id) ?? 0,
-      monthTag: contractMonthTag(c.start_date, c.renewed_from_contract_id, month),
-    };
-  });
+  const items: ContractListItem[] = kept.map((c) =>
+    toContractListItem(
+      { ...c, customers: c.customers ?? { name: "", branch_id: "" } },
+      {
+        agCount: agCount.get(c.id) ?? 0,
+        routineCount: visitCount.get(c.id) ?? 0,
+        stationsInitialized: c.stations_initialized_at !== null,
+      },
+      tierRules,
+      month,
+    ),
+  );
   return { items, truncated: fetched.truncated, error: null };
+}
+
+/**
+ * สัญญา 1 รายตาม id สำหรับใส่รายชื่อของหน้า /bait (`?open=`) — ใช้ client ของผู้ใช้ (RLS ตัดสินว่าเห็นไหม)
+ * · รับเฉพาะ active / รอเก็บสถานี (กล่อง AG นอกรอบทำได้แค่ 2 สถานะนี้ · ปิด/ยกเลิก/พัก = null)
+ * · ต้องอยู่ในสาขาที่หน้ากำลังแสดง (`branchIds`) ไม่งั้น null — รายชื่อกับตัวกรองต้องตรงกัน
+ * · id ไม่ใช่ UUID / ไม่พบ / ไม่ผ่านเงื่อนไข = item null (error null) · อ่านพลาด = error
+ */
+export async function loadContractItem(
+  supabase: SupabaseClient,
+  contractId: string,
+  month: string,
+  branchIds: readonly string[],
+  tierRules: readonly TierRule[],
+): Promise<{ item: ContractListItem | null; error: string | null }> {
+  if (!UUID_RE.test(contractId)) return { item: null, error: null };
+  const { data, error } = await supabase
+    .from("contracts")
+    .select(CONTRACT_LIST_COLUMNS)
+    .eq("id", contractId)
+    .in("status", ["active", "expired_pending_collection"])
+    .maybeSingle();
+  if (error) return { item: null, error: error.message };
+  const c = data as unknown as ContractDb | null;
+  if (!c || !c.customers || !branchIds.includes(c.customers.branch_id)) return { item: null, error: null };
+  const counts = await loadContractCounts(supabase, contractId, month);
+  if (!counts) return { item: null, error: "อ่านตัวเลขของสัญญาไม่สำเร็จ" };
+  return { item: toContractListItem({ ...c, customers: c.customers }, counts, tierRules, month), error: null };
 }
 
 type StationDb = {
@@ -523,10 +574,7 @@ export async function loadMakeupTarget(
 ): Promise<MakeupTargetResult> {
   const { data, error } = await supabase
     .from("contracts")
-    .select(
-      `id, contract_no, customer_id, start_date, term_months, value_total, status, renewed_from_contract_id,
-       stations_initialized_at, customers!inner ( name, branch_id )`,
-    )
+    .select(CONTRACT_LIST_COLUMNS)
     .eq("id", contractId)
     .maybeSingle();
   if (error) return { ok: false, reason: "load_error" };
@@ -544,21 +592,6 @@ export async function loadMakeupTarget(
   const counts = await loadContractCounts(supabase, contractId, currentMonth);
   if (!counts) return { ok: false, reason: "load_error" };
 
-  const termMonths = termMonthsOf(c.term_months);
-  const item: ContractListItem = {
-    contractId: c.id,
-    contractNo: c.contract_no,
-    customerId: c.customer_id,
-    customerName: c.customers.name,
-    branchId,
-    status: c.status,
-    tier: contractTierForMonth(Number(c.value_total), termMonths, tierRules, currentMonth), // 2.119: เกณฑ์ของเดือนที่เลือกในหน้า
-    termMonths,
-    renewedFromContractId: c.renewed_from_contract_id,
-    stationsInitialized: counts.stationsInitialized,
-    agCount: counts.agCount,
-    routineCountInMonth: counts.routineCount,
-    monthTag: contractMonthTag(c.start_date, c.renewed_from_contract_id, currentMonth),
-  };
+  const item = toContractListItem({ ...c, customers: c.customers }, counts, tierRules, currentMonth);
   return { ok: true, item, zoneId, deadlineMonth: row.makeup_deadline_month.slice(0, 7), pastDeadline: row.past_deadline };
 }
