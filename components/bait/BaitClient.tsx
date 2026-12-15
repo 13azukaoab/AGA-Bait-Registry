@@ -11,12 +11,19 @@
  *   * บันทึกสำเร็จ → โหลดสถานี/ประวัติ F ใหม่ (กล่องที่เพิ่งติด S ครั้งนี้กลายเป็นจุด F ของวันถัดไป) แล้วเริ่มฟอร์มใหม่ของรายเดิม
  *     "บันทึกแล้วเพิ่มอีกวัน" = วันที่ว่าง ทีมคงเดิม · ตัวเลข "AG n" ของรายชื่อรีเฟรชจากฐานข้อมูลทันที
  *   * เตือนก่อนออกจากรายที่ยังไม่บันทึก (ค่าเริ่มต้น = "กลับไปกรอกต่อ")
+ *   * ค้นหาสัญญาจบแล้ว (HQ#3 15 ธ.ค. 2026): ช่องค้นหาค้นที่ฐานข้อมูลทุกเขตทุกสถานะด้วย (useRemoteSearch — ทางที่เล็กที่สุด:
+ *     ใช้ prop `remote` ของ ContractList โดยไม่เปิดตัวเลือก "ทุกเขต" เพราะหน้านี้อ่าน `?zone=all` ไม่ได้)
+ *     ผลนอกรายชื่อแสดงสถานะ + ปุ่ม: "กล่อง AG นอกรอบ" = /bait?zone&branch&month&open ของรายนั้น · ปุ่มกรอกผล/ตั้งสถานี = ไปหน้า /service
+ *     ทำได้เฉพาะ active / รอเก็บสถานี (Q7 a) · ปิดแล้ว = ดูอย่างเดียว
+ *   * `?open=` (initialOpenId): อยู่ในรายชื่อ = เปิดรายนั้น · ไม่อยู่ = แจ้ง "ไม่พบ" ไม่เปิดรายอื่นแทน · ไม่ส่ง = รายแรกที่มีกล่องค้าง
  */
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { ConfirmDialog } from "@/components/service/ConfirmDialog";
 import { ContractList, type ListView } from "@/components/service/ContractList";
+import { OPEN_MISSING_BODY, OPEN_MISSING_TITLE, hitLinks, resolveInitialOpen, type ZoneSearchHit } from "@/components/service/searchHits";
+import { useRemoteSearch } from "@/components/service/useRemoteSearch";
 import { loadContractCounts, loadContractDetail, loadVisit, type ServiceMaster } from "@/components/service/data";
 import { defaultVisitDate, formFromVisit, newId } from "@/components/service/formState";
 import { formatDmy } from "@/lib/dates/dmy";
@@ -51,6 +58,7 @@ export function BaitClient({
   initialItems,
   truncated,
   role,
+  initialOpenId = "",
 }: {
   master: ServiceMaster;
   /** บทบาทผู้ใช้ (หน้านี้เข้าได้เฉพาะ host/recorder) — ตัดสินปุ่มแก้ชื่อจุด */
@@ -61,6 +69,8 @@ export function BaitClient({
   currentMonth: string;
   initialItems: ContractListItem[];
   truncated: boolean;
+  /** id สัญญาที่ให้เปิดทันที (`?open=`) */
+  initialOpenId?: string;
 }) {
   const router = useRouter();
   const supabase = useMemo(() => createClient(), []);
@@ -68,6 +78,9 @@ export function BaitClient({
   const [items, setItems] = useState<ContractListItem[]>(initialItems);
   const [query, setQuery] = useState("");
   const [view, setView] = useState<ListView>("ag");
+  const remoteResult = useRemoteSearch(supabase, query, month);
+  /** ลิงก์ ?open= ระบุรายที่ไม่อยู่ในรายชื่อนี้ */
+  const [openMissing, setOpenMissing] = useState(false);
   const [open, setOpen] = useState<OpenState | null>(null);
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -148,9 +161,11 @@ export function BaitClient({
     [openFresh],
   );
 
-  // เปิดรายแรกที่มีกล่องค้างเมื่อเข้าหน้า (ไม่มี = รายแรกของรายชื่อ)
+  // เปิดรายที่ระบุมา (?open=) · ไม่อยู่ในรายชื่อ = แจ้ง ไม่เปิดรายอื่นแทน · ไม่ระบุ = รายแรกที่มีกล่องค้าง (ไม่มี = รายแรก)
   useEffect(() => {
-    const first = initialItems.find((c) => c.agCount > 0) ?? initialItems[0];
+    const initial = resolveInitialOpen(initialItems, initialOpenId, (list) => list.find((c) => c.agCount > 0) ?? list[0]);
+    setOpenMissing(initial.missing);
+    const first = initialItems.find((c) => c.contractId === initial.id);
     if (first) {
       if (first.agCount === 0) setView("all");
       void select(first.contractId);
@@ -248,6 +263,13 @@ export function BaitClient({
     guard(() => router.replace(`/bait?${params.toString()}`));
   };
 
+  const zoneOfBranch = (id: string) => master.branches.find((b) => b.id === id)?.zoneId;
+  const remote = {
+    result: remoteResult,
+    linksFor: (hit: ZoneSearchHit) => hitLinks(hit, { month, currentMonth, zoneOfBranch }, monthLabel),
+    onGo: (href: string) => guard(() => router.push(href)),
+  };
+
   const openItem = open ? items.find((c) => c.contractId === open.itemId) : undefined;
 
   return (
@@ -274,13 +296,22 @@ export function BaitClient({
           query={query}
           view={view}
           variant="offround"
+          remote={remote}
           onFilter={navigate}
           onQuery={setQuery}
           onView={setView}
-          onSelect={(id) => guard(() => void select(id))}
+          onSelect={(id) => guard(() => {
+            setOpenMissing(false);
+            void select(id);
+          })}
         />
 
         <div className="flex min-w-0 flex-col gap-3">
+          {openMissing && !open && !loading ? (
+            <Alert variant="warn" title={OPEN_MISSING_TITLE}>
+              {OPEN_MISSING_BODY}
+            </Alert>
+          ) : null}
           {loadError ? (
             <Alert variant="danger" title="เปิดรายนี้ไม่ได้">
               {loadError} — ลองเลือกรายนี้อีกครั้ง หากยังไม่ได้ให้แจ้งผู้ดูแลระบบ
