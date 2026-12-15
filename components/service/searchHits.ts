@@ -13,7 +13,8 @@
  *       - open_last_month  → /service เดือนบริการสุดท้าย + open (กรอกย้อนหลัง · ด่านกำหนดเวลาอยู่ที่ฐานข้อมูล)
  *       - setup_stations   → /service เปิดรายนั้น (ฟอร์มแสดง StationSetup เองเมื่อยังไม่ตั้งสถานี) ·
  *                            อยู่ในเดือนบริการ = เดือนที่เลือก · จบแล้ว = เดือนบริการสุดท้าย
- *       - ag_follow_up     → /bait เดือนที่เลือก + open (หน้า /bait ดึงรายนั้นมาใส่รายชื่อให้ถ้าไม่อยู่ในรายชื่อเดือนนั้น)
+ *       - ag_follow_up     → /bait **เดือนปัจจุบัน** + open (งานนอกรอบทำวันนี้ → วันที่ตั้งต้นของฟอร์ม = วันนี้ ·
+ *                            หน้า /bait ดึงรายนั้นมาใส่รายชื่อให้ถ้าไม่อยู่ในรายชื่อเดือนนั้น)
  *       - record_post_term → ยังไม่มีหน้า → ไม่สร้างปุ่ม
  *     เดือนบริการสุดท้ายเก่ากว่าที่ช่องเดือนเลือกได้ (`monthChoices` = ย้อนหลัง 24 เดือน) → ไม่สร้างปุ่ม + บอกเหตุผล
  *     (กันลิงก์ถูกปัดเป็นเดือนปัจจุบันแล้วเปิดไม่เจอ) · สาขาที่ไม่อยู่ในรายการสาขาที่ใช้งาน → ไม่สร้างปุ่ม
@@ -148,7 +149,7 @@ export function actionHref(action: ServiceStateAction, hit: ZoneSearchHit, ctx: 
       return isSelectableMonth(target, ctx.currentMonth) ? serviceHref(zone, hit.branchId, target, hit.contractId) : null;
     }
     case "ag_follow_up":
-      return baitHref(zone, hit.branchId, ctx.month, hit.contractId);
+      return baitHref(zone, hit.branchId, ctx.currentMonth, hit.contractId);
     case "record_post_term":
       return null; // ยังไม่มีหน้าบันทึกบริการหลังหมดสัญญา — ไม่ทำปุ่มที่กดแล้วไปไหนไม่ได้
   }

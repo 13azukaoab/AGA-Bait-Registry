@@ -59,8 +59,18 @@ describe("toHit — สถานะแต่ละแบบ", () => {
     expect(l.actions.map((a) => a.action)).toEqual(["open_last_month", "ag_follow_up"]);
     expect(l.actions[0]?.label).toBe("กรอกเดือนสุดท้าย (พฤศจิกายน 2026)");
     expect(query(l.actions[0]!.href)).toEqual({ zone: ZONE, branch: BRANCH, month: "2026-11", open: ID });
-    // กล่อง AG นอกรอบใช้เดือนที่เลือก (วันที่ตั้งต้นของฟอร์ม = วันนี้) · หน้า /bait ดึงรายนี้มาใส่รายชื่อเอง
+    // กล่อง AG นอกรอบใช้เดือนปัจจุบัน (วันที่ตั้งต้นของฟอร์ม = วันนี้) · หน้า /bait ดึงรายนี้มาใส่รายชื่อเอง
     expect(query(l.actions[1]!.href).month).toBe(MONTH);
+  });
+
+  it("ดูเดือนย้อนหลังอยู่ → กรอกผลใช้เดือนที่เลือก แต่กล่อง AG นอกรอบใช้เดือนปัจจุบัน", () => {
+    const past: HitLinkContext = { ...ctx, month: "2026-08" };
+    const hit = toHit(row(), "2026-08", TODAY);
+    const l = links(hit, past);
+    expect(l.actions.map((a) => [a.action, query(a.href).month])).toEqual([
+      ["open_month", "2026-08"],
+      ["ag_follow_up", MONTH],
+    ]);
   });
 
   it("จบแล้ว ไม่มีสถานี (ไม่มีกล่อง AG) → ตั้งสถานีที่เดือนบริการสุดท้ายเท่านั้น", () => {
