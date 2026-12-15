@@ -8,13 +8,15 @@
  *     ซึ่งเรากำหนดตำแหน่งไม่ได้ และเคยลอยไปกลางจอในตารางที่เลื่อนได้
  *   * โฟกัสช่องที่ว่างหรือมีชื่อสาขาครบอยู่แล้ว (ยังไม่พิมพ์) = เห็นทุกสาขาไว้เลือก/เปลี่ยน · พิมพ์ = กรองตามคำ
  *   * ↑↓ เลื่อน · Enter เลือก · Esc ปิด · Tab ออกจากช่องพร้อมข้อความที่พิมพ์
+ *   * `grouped` (M70): จัดรายการเป็นกลุ่ม ส่วนกลาง / HUB.ขอนแก่น / HUB.ภูเก็ต พร้อมหัวกลุ่ม (กรองตามคำที่พิมพ์ ลำดับกลุ่มคงที่)
  *   * การตัดสินว่าชื่อถูกต้องไหมอยู่ที่ `resolveBranch` (ผู้เรียกใส่ขอบแดงเอง) · readOnly = ช่องข้อความธรรมดา
  */
-import { useEffect, useId, useRef, useState } from "react";
+import { Fragment, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 import { cx } from "@/components/ui";
 
+import { branchGroupLabel, sortByBranchGroup } from "./branchGuard";
 import { resolveBranch, suggestBranches, type BranchOption } from "./branchMatch";
 import { moveActive } from "./SellerInput";
 import { useAnchoredBox } from "./useAnchoredBox";
@@ -33,6 +35,7 @@ export function BranchInput({
   title,
   invalid,
   className,
+  grouped,
   "aria-label": ariaLabel,
 }: {
   value: string;
@@ -42,6 +45,8 @@ export function BranchInput({
   title?: string;
   invalid?: boolean;
   className?: string;
+  /** แสดงรายการเป็นกลุ่ม ส่วนกลาง / HUB (ใช้กับรายการที่กรองเหลือเฉพาะสาขาที่เปิดงานได้) */
+  grouped?: boolean;
   "aria-label"?: string;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
@@ -52,7 +57,8 @@ export function BranchInput({
   const [dismissed, setDismissed] = useState(false);
   const [active, setActive] = useState(-1);
 
-  const choices = focused ? branchChoices(value, typed, branches) : [];
+  const rawChoices = focused ? branchChoices(value, typed, branches) : [];
+  const choices = grouped ? sortByBranchGroup(rawChoices) : rawChoices;
   const open = focused && !dismissed && !readOnly && choices.length > 0;
   const box = useAnchoredBox(inputRef, open, 220);
 
@@ -137,9 +143,20 @@ export function BranchInput({
               style={{ left: box.left, width: box.width, top: box.top, bottom: box.bottom }}
               className="fixed z-50 m-0 max-h-60 list-none overflow-y-auto rounded-md border border-border-strong bg-surface p-0 text-[13px] text-fg shadow-lg"
             >
-              {choices.map((b, i) => (
+              {choices.map((b, i) => {
+                const group = grouped ? branchGroupLabel(b) : null;
+                const showHeading = group !== null && (i === 0 || branchGroupLabel(choices[i - 1]!) !== group);
+                return (
+                <Fragment key={b.id}>
+                {showHeading ? (
+                  <li
+                    role="presentation"
+                    className="sticky top-0 bg-surface-2 px-2.5 py-1 text-[11px] font-semibold text-fg-muted"
+                  >
+                    {group}
+                  </li>
+                ) : null}
                 <li
-                  key={b.id}
                   id={`${baseId}-opt-${i}`}
                   role="option"
                   aria-selected={i === active}
@@ -153,7 +170,9 @@ export function BranchInput({
                   <span className="min-w-0 truncate">{b.name}</span>
                   <span className="shrink-0 text-[11px] text-fg-muted">{b.zoneName}</span>
                 </li>
-              ))}
+                </Fragment>
+                );
+              })}
             </ul>,
             document.body,
           )

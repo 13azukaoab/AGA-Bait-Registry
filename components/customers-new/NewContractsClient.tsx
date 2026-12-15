@@ -32,7 +32,20 @@ import { Alert, Toast } from "@/components/ui";
 import type { UserRole } from "@/lib/db/types";
 import { createClient } from "@/lib/supabase/client";
 
-import { resolveBranch } from "./branchMatch";
+import {
+  canMoveFromBranch,
+  isOwnerOrOm,
+  jobOpeningBranches,
+  moveTargetBranches,
+  movedButSaveFailedText,
+  resolveMoveIntent,
+  MOVE_FORCE_WARNING,
+  type MoveFailure,
+  type MoveProfile,
+} from "./branchGuard";
+import { resolveBranch, type BranchOption } from "./branchMatch";
+import { moveCustomerBranch } from "./moveBranch";
+import { MoveBranchDialog } from "./MoveBranchDialog";
 import { applyPickedCustomer, describeMissingAfterSave } from "./contactRules";
 import { fetchExistingContact } from "./existingContact";
 import { checkContractNos } from "./contractNo";
@@ -50,6 +63,7 @@ import {
   contractFileBlockReason,
   draftFromSaved,
   isEditUnchanged,
+  isEditUnchangedExceptBranch,
   monthOfDate,
 } from "./editRow";
 import { applyFilters, type FilterableRow, type StatusFilter } from "./filters";
@@ -96,8 +110,14 @@ import type {
   SavedContract,
 } from "./types";
 
+type MovedInfo = { target: BranchOption; text: string; forced: boolean };
+
 type Props = {
   role: UserRole;
+  /** M70: ตำแหน่งของบัญชี (owner/om = ย้ายสาขาลูกค้าได้ทุกสาขา) — DB ตรวจสิทธิ์จริง ที่นี่แค่ซ่อน/แสดงช่อง */
+  positionCode?: string | null;
+  /** M70: division_scope ของบัญชี (admin ย้ายได้เฉพาะสาขาเดิม+ใหม่ที่อยู่ในขอบเขต) */
+  divisionScope?: readonly string[];
   month: string;
   monthChoices: string[];
   master: MasterData;
@@ -111,6 +131,8 @@ type Props = {
 
 export function NewContractsClient({
   role,
+  positionCode = null,
+  divisionScope = [],
   month,
   monthChoices,
   master,
@@ -121,6 +143,14 @@ export function NewContractsClient({
   const supabase = useMemo(() => createClient(), []);
   /** host/admin แก้ชื่อลูกค้าของ Renew ที่ผูกสัญญาเก่าได้ (rename.ts · DB บังคับสิทธิ์อีกชั้น) */
   const canRename = canRenameCustomer(role);
+  /** M70: โปรไฟล์สำหรับตัดสินสิทธิ์ย้ายสาขาลูกค้า (ฝั่งหน้าจอ · DB ตัดสินจริง) */
+  const moveProfile = useMemo<MoveProfile>(
+    () => ({ role, positionCode, divisionScope }),
+    [role, positionCode, divisionScope],
+  );
+  /** M70: สาขาที่เปิดงานใหม่ได้ (ส่วนกลาง + HUB) */
+  const openBranches = useMemo(() => jobOpeningBranches(master.branches), [master.branches]);
+  const moveTargets = useMemo(() => moveTargetBranches(moveProfile, master.branches), [moveProfile, master.branches]);
 
   const [drafts, setDrafts] = useState<DraftRow[]>([]);
   const [filters, setFilters] = useState({
@@ -142,6 +172,15 @@ export function NewContractsClient({
   const [reviewFor, setReviewFor] = useState<SavedContract | null>(null);
   /** แถวที่บันทึกแล้วซึ่งกำลังแก้ — key = contractId */
   const [edits, setEdits] = useState<Record<string, EditState>>({});
+  /** M70: กล่องยืนยันย้ายสาขาลูกค้า (เปิดตอนกดบันทึกแถวที่แก้ช่องสาขา) */
+  /** กล่องย้ายสาขายังเปิดอยู่ไหม (ผู้ใช้อาจกด Esc ระหว่างรอ RPC) */
+  const moveOpenRef = useRef(false);
+  const [movePrompt, setMovePrompt] = useState<{
+    contractId: string;
+    target: BranchOption;
+    busy: boolean;
+    failure: MoveFailure | null;
+  } | null>(null);
   /** contractId ของแถวที่กำลังส่งบันทึก (กันกดซ้ำ) */
   const [savingEditId, setSavingEditId] = useState<string | null>(null);
   /** แถวที่โหลดใหม่จากฐานข้อมูล (หลังบันทึก/หลังเจอ AG008) ใช้แทนแถวจาก server จนกว่า router.refresh จะมาทับ (ดู rowRefresh.ts) */
@@ -261,13 +300,14 @@ export function NewContractsClient({
     );
     return {
       draftChecks: drafts.map((d, i) =>
-        checkDraft(d, master.branches, noErrors.get(fixedNos.length + editNos.length + i), {
+        // M70: แถวใหม่เลือกได้เฉพาะสาขาส่วนกลาง/HUB · Renew ที่ผูกสัญญาเก่าใช้สาขาของลูกค้าเดิม (DB ตอบ BR001 ถ้าลูกค้ายังอยู่สาขานอก HUB)
+        checkDraft(d, d.renewal ? master.branches : openBranches, noErrors.get(fixedNos.length + editNos.length + i), {
           policy: master.renewPolicy,
         }),
       ),
       editChecks: editMap,
     };
-  }, [drafts, saved, edits, editedSaved, master.branches, master.renewPolicy]);
+  }, [drafts, saved, edits, editedSaved, master.branches, openBranches, master.renewPolicy]);
 
   // ---------- แถวที่บันทึกแล้ว: คำนวณเพื่อกรอง/แสดง ----------
   const savedView = useMemo(
@@ -469,13 +509,38 @@ export function NewContractsClient({
     return null;
   }
 
-  async function saveEdit(s: SavedContract) {
+  /**
+   * กดบันทึกแถวที่แก้ · ถ้าเปลี่ยนช่องสาขา (เจ้าของ/OM/แอดมินในขอบเขต) = ย้ายสาขาลูกค้าก่อน (เปิดกล่องถามเหตุผล) แล้วค่อยบันทึกส่วนอื่น
+   * (save_job_opening ไม่ยอมให้เปลี่ยนสาขา = AG006 จึงไม่ส่งสาขาใหม่ไปกับมัน)
+   */
+  async function saveEdit(s: SavedContract, moved: MovedInfo | null = null) {
     const edit = edits[s.contractId];
     const check = editChecks.get(s.contractId);
-    if (!edit || !check || savingEditId) return;
+    if (!edit || !check || savingEditId || (!moved && movePrompt)) return;
     setBanner(null);
-    if (!canSave(check)) {
-      setEditError(s.contractId, `ข้อมูลไม่ครบ ตรวจช่องที่ขึ้นขอบแดง (${missingLabel(check)})`);
+    if (!moved) {
+      const intent = resolveMoveIntent(
+        moveProfile,
+        { branchId: s.branchId, division: branchById.get(s.branchId)?.division },
+        edit.draft.branchText,
+        master.branches,
+        resolveBranch,
+      );
+      if (intent.kind === "invalid") {
+        setEditError(s.contractId, intent.message);
+        return;
+      }
+      if (!canSave(check)) {
+        setEditError(s.contractId, `ข้อมูลไม่ครบ ตรวจช่องที่ขึ้นขอบแดง (${missingLabel(check)})`);
+        return;
+      }
+      if (intent.kind === "move") {
+        moveOpenRef.current = true;
+        setMovePrompt({ contractId: s.contractId, target: intent.target, busy: false, failure: null });
+        return;
+      }
+    } else if (!canSave(check)) {
+      setEditError(s.contractId, movedButSaveFailedText(moved.target.name, `ข้อมูลไม่ครบ ตรวจช่องที่ขึ้นขอบแดง (${missingLabel(check)})`));
       return;
     }
     // host/admin แก้ชื่อลูกค้า (ทุกสัญญา · v0.14.7) → ส่งชื่อเดิมให้ save_job_opening แล้วแก้ชื่อด้วย rename (หลังบันทึกสำเร็จ)
@@ -490,7 +555,12 @@ export function NewContractsClient({
     });
     if (!res.ok) {
       setSavingEditId(null);
-      setEditError(s.contractId, res.error, res.conflict === true);
+      // ย้ายสาขาไปแล้วแต่บันทึกส่วนอื่นไม่ผ่าน → บอกชัดว่าส่วนไหนสำเร็จ/ไม่สำเร็จ
+      setEditError(
+        s.contractId,
+        moved ? movedButSaveFailedText(moved.target.name, res.error) : res.error,
+        res.conflict === true,
+      );
       return;
     }
     const renameWarn = renameTo === null ? null : await renameAfterSave(s.contractId, edit.draft.contractNo.trim(), renameTo);
@@ -498,14 +568,55 @@ export function NewContractsClient({
     setSavingEditId(null);
     cancelEdit(s.contractId);
     if (renameWarn) setBanner({ variant: "warn", text: renameWarn });
+    else if (moved?.forced) setBanner({ variant: "warn", text: moved.text });
     const no = edit.draft.contractNo.trim();
     const movedTo = monthOfDate(edit.draft.startDate);
-    setToast(
+    const base =
       movedTo === month
         ? `แก้สัญญา ${no} แล้ว`
-        : `แก้สัญญา ${no} แล้ว — วันเริ่มย้ายไปเดือน ${monthLabel(movedTo)} (ดูได้ที่เดือนนั้น)`,
-    );
+        : `แก้สัญญา ${no} แล้ว — วันเริ่มย้ายไปเดือน ${monthLabel(movedTo)} (ดูได้ที่เดือนนั้น)`;
+    setToast(moved ? `${base} · ${moved.text}` : base);
     refresh();
+  }
+
+  /** ย้ายสาขาลูกค้า (RPC) จากกล่องยืนยัน — สำเร็จแล้วบันทึกส่วนอื่นต่อ (ถ้ามี) */
+  async function confirmMove(s: SavedContract, target: BranchOption, reason: string, force: boolean) {
+    const edit = edits[s.contractId];
+    if (!edit || savingEditId) return;
+    setMovePrompt({ contractId: s.contractId, target, busy: true, failure: null });
+    const res = await moveCustomerBranch(supabase, moveProfile, {
+      customerId: s.customerId,
+      newBranchId: target.id,
+      reason,
+      force,
+    });
+    if (!res.ok) {
+      // ผู้ใช้ปิดกล่อง (Esc) ระหว่างรอ → แจ้งที่แถวแทน ไม่ให้ error หาย
+      if (moveOpenRef.current) setMovePrompt({ contractId: s.contractId, target, busy: false, failure: res.failure });
+      else setEditError(s.contractId, res.failure.message);
+      return;
+    }
+    moveOpenRef.current = false;
+    setMovePrompt(null);
+    // โหลดแถวใหม่ → s.branchId เป็นสาขาใหม่ (ลองบันทึกซ้ำจะไม่ย้ายซ้ำ) · แถวอื่นของลูกค้าเดียวกันตามด้วย refresh()
+    await refreshRow(s.contractId);
+    refresh();
+    const forced =
+      res.forcedClosedMonths.length > 0
+        ? ` — ข้ามเดือนที่ปิดแล้ว (${res.forcedClosedMonths.map(monthLabel).join(", ")}): ${MOVE_FORCE_WARNING}`
+        : "";
+    const movedText = `ย้ายลูกค้า ${s.customerName} ไปสาขา ${target.name} แล้ว (ทุกสัญญาของลูกค้า)${forced}`;
+    setEdits((all) => {
+      const cur = all[s.contractId];
+      return cur ? { ...all, [s.contractId]: { ...cur, original: { ...cur.original, branchText: target.name } } } : all;
+    });
+    if (isEditUnchangedExceptBranch(edit.original, edit.draft)) {
+      cancelEdit(s.contractId);
+      if (forced) setBanner({ variant: "warn", text: movedText });
+      else setToast(movedText);
+      return;
+    }
+    await saveEdit(s, { target, text: movedText, forced: forced !== "" });
   }
 
   const removeDraft = (key: string) => setDrafts((rows) => rows.filter((r) => r.key !== key));
@@ -785,6 +896,8 @@ export function NewContractsClient({
                       key={s.contractId}
                       mode="edit"
                       originalName={s.customerName}
+                      originalBranch={v.branch?.name ?? ""}
+                      branchTargets={canMoveFromBranch(moveProfile, v.branch) ? moveTargets : undefined}
                       rowNo={idx + 1}
                       d={ed}
                       c={editCheck}
@@ -839,7 +952,7 @@ export function NewContractsClient({
               {/* ===== แถวร่าง (กำลังกรอก) ===== */}
               {drafts.map((d, i) => {
                 const c = draftChecks[i]!;
-                const branch = resolveBranch(d.branchText, master.branches);
+                const branch = resolveBranch(d.branchText, d.renewal ? master.branches : openBranches);
                 const tier = tierFor(c.valueTotal, c.termMonths, master.tierRules);
                 const warn = c.termMonths ? endDateWarning(d.startDate, d.endDate, c.termMonths) : null;
                 const err = (f: keyof typeof c.errors) => showErrors && Boolean(c.errors[f]);
@@ -942,6 +1055,29 @@ export function NewContractsClient({
           onClose={() => setFileTarget(null)}
         />
       ) : null}
+      {movePrompt
+        ? (() => {
+            const s = saved.find((x) => x.contractId === movePrompt.contractId);
+            const edit = s ? edits[s.contractId] : undefined;
+            if (!s || !edit) return null;
+            return (
+              <MoveBranchDialog
+                contractNo={s.contractNo}
+                customerName={s.customerName}
+                fromName={branchById.get(s.branchId)?.name ?? ""}
+                toName={movePrompt.target.name}
+                busy={movePrompt.busy}
+                failure={movePrompt.failure}
+                willSaveOtherChanges={!isEditUnchangedExceptBranch(edit.original, edit.draft)}
+                onConfirm={(reason, force) => void confirmMove(s, movePrompt.target, reason, force && isOwnerOrOm(moveProfile))}
+                onClose={() => {
+                  moveOpenRef.current = false;
+                  setMovePrompt(null);
+                }}
+              />
+            );
+          })()
+        : null}
       {dupPrompt ? (
         <DuplicateCustomerDialog
           customerName={dupPrompt.customerName}

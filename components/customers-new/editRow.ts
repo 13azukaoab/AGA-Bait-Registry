@@ -6,7 +6,9 @@
  *     ตัวคำนวณ Tier ชุดเดียวกับแถวใหม่ · กดบันทึก → `saveDraft(..., { contractId })` = RPC `save_job_opening` โหมดแก้
  *   * แก้ได้: เลขที่สัญญา · ผู้ขาย/ตำแหน่ง · วันที่รับ Mail · วัน/เวลานัดบริการ · ทีม · ระยะ/มูลค่า ·
  *     วันเริ่ม/สิ้นสุด · เบิกด่วน · หมายเหตุ
- *   * ล็อก: สาขา (AG006 — เปลี่ยนไม่ได้ ถ้าลงผิดสาขาให้ลบแล้วเปิดใหม่) · ชื่อลูกค้า (ลูกค้า 1 คนมีหลายสัญญา) ·
+ *   * สาขา (M70): เจ้าของ/OM (ทุกสาขา) และแอดมิน (ในขอบเขต) แก้ช่องสาขาได้ = "ย้ายสาขาลูกค้า" (RPC move_customer_branch
+ *     ย้ายทั้งลูกค้า ทุกสัญญาตาม · ต้องใส่เหตุผล · ดู branchGuard.ts) · บัญชีอื่นล็อก (AG006 — save_job_opening ไม่ยอมเปลี่ยนสาขา)
+ *   * ล็อก: ชื่อลูกค้า (ลูกค้า 1 คนมีหลายสัญญา) ·
  *     ประเภทลูกค้า (เป็นของลูกค้า RPC ไม่เขียนทับ) · ประเภทงาน New/Renew และสัญญาเก่าที่ผูก (M23 / AG009 —
  *     DB ล็อก `renewed_from_contract_id` หลังสร้าง · ตอนบันทึกส่งค่าเดิมกลับเสมอ ดู `buildSaveParams`)
  *   * สัญญา `closed` / `cancelled` → admin/role อื่นปิดปุ่มแก้ · host แก้ได้ (DECISIONS 3.11 · DB บังคับใน M12)
@@ -49,7 +51,8 @@ export function contractFileBlockReason(status: ContractStatus, role: UserRole):
 
 /** ข้อความอธิบายช่องที่ล็อกตอนแก้ (ใช้เป็น tooltip) */
 export const EDIT_LOCK_REASONS = {
-  branch: "แก้สาขาไม่ได้ — ถ้าลงผิดสาขาให้ลบสัญญานี้แล้วเปิดงานใหม่",
+  branch: "แก้สาขาไม่ได้ — ย้ายสาขาลูกค้าได้เฉพาะเจ้าของ/OM และแอดมิน (ถ้าลงผิดสาขาให้แจ้งคนเหล่านี้ หรือลบสัญญานี้แล้วเปิดงานใหม่)",
+  branchMovable: "ช่องนี้ย้ายสาขาของลูกค้า — ทุกสัญญาของลูกค้ารายนี้จะเปลี่ยนสาขาตาม และต้องใส่เหตุผลตอนกดบันทึก",
   // v0.14.7: host/admin แก้ชื่อได้ทุกสัญญา (rename.ts) — ข้อความนี้ขึ้นเฉพาะบัญชีที่แก้ไม่ได้
   customerName:
     "แก้ชื่อลูกค้าได้เฉพาะ Host/แอดมิน — ชื่อเป็นของลูกค้า การแก้จะเปลี่ยนชื่อทุกสัญญาของลูกค้าคนนี้",
@@ -115,8 +118,9 @@ export function draftFromSaved(s: SavedContract, master: Pick<MasterData, "branc
 }
 
 /** ค่าที่ผู้ใช้แก้ได้ (ใช้เทียบว่าแก้อะไรไปหรือยัง) — ไม่รวม key / saveError / ไฟล์รอแนบ */
-function editableSnapshot(d: DraftRow): string {
+function editableSnapshot(d: DraftRow, withBranch = true): string {
   return JSON.stringify([
+    withBranch ? d.branchText.trim() : null,
     d.contractNo.trim(),
     d.saleType,
     d.sellerRole,
@@ -138,9 +142,14 @@ function editableSnapshot(d: DraftRow): string {
   ]);
 }
 
-/** แถวที่แก้ยังเหมือนค่าเดิมทุกช่อง (ไม่มีอะไรให้บันทึก) */
+/** แถวที่แก้ยังเหมือนค่าเดิมทุกช่อง รวมช่องสาขา (ไม่มีอะไรให้บันทึก) */
 export function isEditUnchanged(original: DraftRow, current: DraftRow): boolean {
   return editableSnapshot(original) === editableSnapshot(current);
+}
+
+/** เหมือนเดิมทุกช่อง "ยกเว้นสาขา" — ใช้ตัดสินว่าหลังย้ายสาขาแล้วยังต้องเรียก save_job_opening อีกไหม */
+export function isEditUnchangedExceptBranch(original: DraftRow, current: DraftRow): boolean {
+  return editableSnapshot(original, false) === editableSnapshot(current, false);
 }
 
 /** เดือน 'YYYY-MM' ของวันที่ 'YYYY-MM-DD' (ใช้บอกว่าแก้วันเริ่มแล้วสัญญาย้ายไปเดือนอื่น) */

@@ -13,6 +13,10 @@ export interface BranchOption {
   name: string;
   zoneId: string;
   zoneName: string;
+  /** M70: หน่วยงานของสาขา ('central' | 'province') — ไม่มี = ไม่รู้ (ถือว่าไม่ใช่ส่วนกลาง) */
+  division?: string;
+  /** M70: HUB ของสาขาต่างจังหวัด ('HUB.ขอนแก่น' | 'HUB.ภูเก็ต') · null/ไม่มี = ไม่อยู่ใน HUB */
+  hub?: string | null;
 }
 
 function squash(s: string): string {

@@ -6,6 +6,7 @@
  *   * server อ่านข้อมูลอ้างอิง (สาขา/เขต/ทีม/ประเภทลูกค้า/เกณฑ์ Tier) + สัญญาที่เริ่มในเดือน `?month=YYYY-MM`
  *     ด้วย Supabase client ของผู้ใช้จริง (RLS ทำงาน · ไม่ใช้ service role) แล้วส่งให้ client component
  *   * อ่านข้อมูลไม่ได้ (เช่น ฐานข้อมูลล่ม) = หน้าแจ้งข้อผิดพลาดที่บอกชัด ไม่แสดงตัวเลขสมมติ
+ *   * M70: ส่งตำแหน่ง + division_scope ให้หน้าจอตัดสินว่าใครเห็นช่อง "ย้ายสาขาลูกค้า" ตอนแก้แถว (DB บังคับสิทธิ์จริง)
  *   * ช่องที่ schema ยังไม่มี 6 ช่อง ซ่อนไว้ — ดู components/customers-new/config.ts
  */
 import { redirect } from "next/navigation";
@@ -74,6 +75,8 @@ export default async function NewContractsPage({
     <div className="p-4 max-[640px]:p-3 md:h-[calc(100dvh-var(--topbar-h))] md:overflow-y-auto">
       <NewContractsClient
         role={profile.role}
+        positionCode={profile.positionCode}
+        divisionScope={profile.divisionScope}
         month={month}
         monthChoices={monthChoices(current)}
         master={master}
