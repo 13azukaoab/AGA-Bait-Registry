@@ -313,7 +313,7 @@ export function ContractList({
         ) : null}
         {remote && elsewhere.length > 0 ? (
           <>
-            <p className="m-0 px-1 pt-2 text-[12px] font-semibold text-fg-muted">พบนอกรายชื่อนี้ (เขต/สาขาอื่น หรือไม่อยู่ในเดือนบริการนี้)</p>
+            <p className="m-0 px-1 pt-2 text-[12px] font-semibold text-fg-muted">ผลค้นหาอื่น นอกรายชื่อด้านบน</p>
             {elsewhere.map((h) => (
               <SearchHitCard key={h.contractId} hit={h} place={placeOf(h.branchId)} links={remote.linksFor(h)} onGo={remote.onGo} />
             ))}
