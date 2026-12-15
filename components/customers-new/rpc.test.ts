@@ -140,6 +140,14 @@ describe("parseDuplicateMatches — details ของ AG001", () => {
   });
 });
 
+describe("describeDbError — BR001 (M70)", () => {
+  it("บอกว่าเปิดงานได้เฉพาะส่วนกลางและ HUB + ให้ย้ายสาขาลูกค้าก่อน", () => {
+    const t = describeDbError({ code: "BR001", message: "x" });
+    expect(t).toMatch(/เฉพาะส่วนกลางและ HUB/);
+    expect(t).toMatch(/ย้ายสาขาลูกค้า/);
+  });
+});
+
 describe("describeDbError — AG001–AG006", () => {
   it("แปลทุกรหัสเป็นไทย ไม่ตกไปข้อความทั่วไป", () => {
     for (const code of ["AG001", "AG002", "AG003", "AG004", "AG005", "AG006"]) {

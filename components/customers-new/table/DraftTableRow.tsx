@@ -6,7 +6,8 @@ import { DateInput } from "@/components/ui/DateInput";
 import { isLateRenewal } from "@/lib/rules/lateRenewal";
 import { positionToRole, type SellerOption } from "@/lib/sellers/match";
 
-import { resolveBranch } from "../branchMatch";
+import { MOVE_SCOPE_NOTICE, jobOpeningBranches } from "../branchGuard";
+import { resolveBranch, type BranchOption } from "../branchMatch";
 import { ContactSubRow, ContactToggle } from "../ContactFields";
 import { normalizeContractNo } from "../contractNo";
 import {
@@ -57,7 +58,13 @@ export function DraftTableRow({
   onRemove,
   canRename = false,
   originalName,
+  branchTargets,
+  originalBranch,
 }: {
+  /** โหมดแก้ (M70): สาขาปลายทางที่ผู้ใช้ย้ายลูกค้าไปได้ — มีค่า = ช่องสาขาแก้ได้ (ย้ายทั้งลูกค้า) · ไม่มี = ล็อก */
+  branchTargets?: BranchOption[];
+  /** โหมดแก้: ชื่อสาขาเดิมของสัญญา (ไว้บอกว่ากำลังจะย้ายสาขา) */
+  originalBranch?: string;
   /** โหมดแก้: ชื่อลูกค้าเดิมของสัญญา (ไว้เทียบว่าแก้ชื่อไหม) */
   originalName?: string;
   /** host/admin: แก้ชื่อลูกค้าของ Renew ที่ผูกสัญญาเก่าได้ (v0.14.6 · rename.ts) */
@@ -89,6 +96,10 @@ export function DraftTableRow({
   const [noTouched, setNoTouched] = useState(false);
   const noErrorId = useId();
   const isEdit = mode === "edit";
+  // M70: แถวใหม่เลือกได้เฉพาะสาขาส่วนกลาง/HUB (Renew ที่ผูกสัญญาเก่าใช้สาขาของลูกค้าเดิม ล็อกอยู่แล้ว)
+  const openBranches = useMemo(() => jobOpeningBranches(master.branches), [master.branches]);
+  const branchMovable = isEdit && branchTargets !== undefined;
+  const branchWillMove = branchMovable && originalBranch !== undefined && d.branchText.trim() !== originalBranch.trim();
   // Renew ที่ผูกสัญญาเก่า: host/admin แก้ชื่อลูกค้าได้ (ทั้งแถวใหม่และแถวแก้) · แถวอื่น: ล็อกตามเดิม (แถวแก้ล็อก)
   // v0.14.7: แถวแก้ของทุกสัญญา host/admin แก้ชื่อได้ · แถวร่าง: ลูกค้าใหม่พิมพ์ได้ · "ใช้รายเดิม" (pickedCustomerId) ล็อก · Renew ผูก = host/admin
   const nameLocked = isEdit ? !canRename : d.renewal ? !canRename : d.pickedCustomerId !== undefined;
@@ -372,12 +383,15 @@ export function DraftTableRow({
           <BranchInput
             aria-label="สาขา"
             value={d.branchText}
-            branches={master.branches}
-            readOnly={isEdit || d.renewal !== null}
+            branches={isEdit ? (branchTargets ?? master.branches) : d.renewal ? master.branches : openBranches}
+            grouped={!isEdit && d.renewal === null ? true : branchMovable}
+            readOnly={(isEdit && !branchMovable) || d.renewal !== null}
             invalid={branchBad}
             title={
               isEdit
-                ? EDIT_LOCK_REASONS.branch
+                ? branchMovable
+                  ? EDIT_LOCK_REASONS.branchMovable
+                  : EDIT_LOCK_REASONS.branch
                 : d.renewal
                   ? "สาขาของลูกค้าเดิม — แก้ไม่ได้"
                   : branchBad
@@ -385,8 +399,15 @@ export function DraftTableRow({
                     : ""
             }
             onChange={(name) => onPatch({ branchText: name })}
-            className={cx(INPUT, border(branchBad), (isEdit || d.renewal) && "bg-surface-2 text-fg-muted")}
+            className={cx(
+              INPUT,
+              border(branchBad),
+              ((isEdit && !branchMovable) || d.renewal) && "bg-surface-2 text-fg-muted",
+            )}
           />
+          {branchWillMove ? (
+            <p className="m-0 mt-1 text-[11px] leading-snug text-warn">{MOVE_SCOPE_NOTICE}</p>
+          ) : null}
         </td>
         <td className={cx(TD, "text-center")}>
           {branchName ? (

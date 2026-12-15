@@ -12,6 +12,7 @@ import {
   contractFileBlockReason,
   draftFromSaved,
   isEditUnchanged,
+  isEditUnchangedExceptBranch,
   monthOfDate,
 } from "./editRow";
 import { describeDbError } from "./errors";
@@ -143,6 +144,20 @@ describe("แก้แล้ว Tier / วันสิ้นสุดคำน�
   it("แก้แล้วล้างข้อความผิดพลาดของรอบก่อน", () => {
     const d0 = { ...draftFromSaved(saved(), master), saveError: "เก่า" };
     expect(applyDraftPatch(d0, { note: "x" }).saveError).toBeNull();
+  });
+});
+
+describe("isEditUnchanged — ช่องสาขา (M70)", () => {
+  it("เปลี่ยนสาขาอย่างเดียว = ถือว่าแก้แล้ว (ปุ่มบันทึกเปิด) แต่ไม่มีส่วนอื่นให้บันทึก", () => {
+    const o = draftFromSaved(saved(), master);
+    const moved = { ...o, branchText: "ขอนแก่น" };
+    expect(isEditUnchanged(o, moved)).toBe(false);
+    expect(isEditUnchangedExceptBranch(o, moved)).toBe(true);
+    expect(isEditUnchangedExceptBranch(o, { ...moved, note: "แก้ด้วย" })).toBe(false);
+  });
+  it("ข้อความล็อกสาขาบอกว่าใครย้ายได้ · ข้อความช่องที่แก้ได้บอกว่าย้ายทั้งลูกค้า", () => {
+    expect(EDIT_LOCK_REASONS.branch).toMatch(/เจ้าของ\/OM/);
+    expect(EDIT_LOCK_REASONS.branchMovable).toMatch(/ทุกสัญญา/);
   });
 });
 

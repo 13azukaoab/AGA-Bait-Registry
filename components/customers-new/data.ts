@@ -85,7 +85,7 @@ export async function loadMasterData(
     supabase.from("zones").select("id, name, sort_order").order("sort_order"),
     supabase
       .from("branches")
-      .select("id, name, zone_id, division, is_active")
+      .select("id, name, zone_id, division, is_active, hub")
       .eq("is_active", true)
       .order("name"),
     // ทีมส่วนกลาง (branch_id ว่าง) — เฟส 1 ใช้ชุดนี้ชุดเดียว · อ่านทีมที่ปิดด้วย (งานเก่ายังต้องโชว์ชื่อ) — ตัวเลือกของงานใหม่กรองที่ TeamPicker
@@ -107,12 +107,14 @@ export async function loadMasterData(
   const zoneName = new Map(zoneRows.map((z) => [z.id, z.name]));
 
   const branchOptions: BranchOption[] = (
-    (branches.data ?? []) as { id: string; name: string; zone_id: string }[]
+    (branches.data ?? []) as { id: string; name: string; zone_id: string; division?: string; hub?: string | null }[]
   ).map((b) => ({
     id: b.id,
     name: b.name,
     zoneId: b.zone_id,
     zoneName: zoneName.get(b.zone_id) ?? "",
+    division: b.division,
+    hub: b.hub ?? null,
   }));
 
   // M20: อ่านทุกชุดพร้อม effective_month — ป้าย Tier เลือกชุดตามเดือนเริ่มสัญญาที่ rowCalc.tierFor
