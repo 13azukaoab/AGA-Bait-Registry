@@ -12,7 +12,7 @@
  *   * M38: ป้าย "รอแจ้งผู้ใช้" = ผู้ใช้ยังไม่ได้อ่านแจ้งเตือน "ตำแหน่งถูกเปลี่ยน" (RPC `list_notification_read_status` ผ่าน userData.ts
  *     · host เท่านั้น · ไม่เห็นเนื้อหา) · RPC ล้ม = ไม่แสดงป้าย หน้ายังใช้ได้
  *   * ตารางเรียงได้ (mockup `docs/mockup/admin-users-table.html` · DECISIONS 2.114): กดหัวคอลัมน์เรียง · มือถือ (<768px) เป็นการ์ด + select "เรียงตาม"
- *     · logic เรียง/นับวันไม่ได้เข้าใช้อยู่ใน `userSort.ts` (pure + test) · เลย์เอาต์ desktop ตามความกว้างกรอบเนื้อหา (@container)
+ *     · logic เรียง/นับวันไม่ได้ใช้งานอยู่ใน `userSort.ts` (pure + test) · เลย์เอาต์ desktop ตามความกว้างกรอบเนื้อหา (@container)
  *   * บัญชีเจ้าของแก้จากหน้านี้ไม่ได้ (userAdmin PS003) จึงไม่มี "ตำแหน่งเจ้าของ" ในฟอร์มแก้ไข
  */
 import { useRouter } from "next/navigation";
@@ -113,7 +113,7 @@ export function UsersClient({
   const [sort, setSort] = useState<SortState>(DEFAULT_SORT);
   const [sortNotice, setSortNotice] = useState("");
 
-  // "วันนี้" สำหรับนับวันไม่ได้เข้าใช้ — คำนวณใหม่เมื่อข้อมูลรีเฟรช
+  // "วันนี้" สำหรับนับวันไม่ได้ใช้งาน — คำนวณใหม่เมื่อข้อมูลรีเฟรช
   const now = useMemo(() => new Date(), [users]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const stats = useMemo(() => computeStats(users), [users]);
@@ -435,7 +435,7 @@ export function UsersClient({
                       <IdleCell user={u} now={now} />
                       {u.lastLogin ? (
                         <div className="mt-px hidden text-xs text-fg-muted @max-[1180px]:block">
-                          เข้าล่าสุด {formatLastLogin(u.lastLogin, now)}
+                          ใช้งานล่าสุด {formatLastLogin(u.lastLogin, now)}
                         </div>
                       ) : null}
                     </td>
@@ -481,11 +481,11 @@ export function UsersClient({
                   <div className="mt-2">{statusChips(u)}</div>
                   <dl className="m-0 mt-2.5 grid grid-cols-2 gap-x-3 gap-y-2 text-[13px]">
                     <div>
-                      <dt className="text-xs text-fg-muted">เข้าใช้ล่าสุด</dt>
+                      <dt className="text-xs text-fg-muted">ใช้งานล่าสุด</dt>
                       <dd className="m-0 mt-px">{formatLastLogin(u.lastLogin, now)}</dd>
                     </div>
                     <div className="col-span-2 border-t border-dashed border-border pt-2">
-                      <dt className="text-xs text-fg-muted">ไม่ได้เข้าใช้มา</dt>
+                      <dt className="text-xs text-fg-muted">ไม่ได้ใช้งานมา</dt>
                       <dd className="m-0 mt-px">
                         <IdleCell user={u} now={now} />
                       </dd>
@@ -705,7 +705,7 @@ function SortTh({
 }
 
 /**
- * "ไม่ได้เข้าใช้มา (วัน)" — ตัวเลข + ป้ายเตือน (มีข้อความเสมอ ไม่ใช้สีอย่างเดียว)
+ * "ไม่ได้ใช้งานมา (วัน)" — ตัวเลข + ป้ายเตือน (มีข้อความเสมอ ไม่ใช้สีอย่างเดียว)
  * บัญชีปิดใช้งาน = ตัวเลขสีจาง ไม่เตือน · ยังไม่เคยเข้า = ป้ายกลาง
  */
 function IdleCell({ user, now }: { user: UserRow; now: Date }) {
@@ -1031,7 +1031,7 @@ function ToggleDialog({
       ) : (
         <>
           <p className="m-0 mb-2 text-[13px]">เปิดบัญชีของ {label} กลับมาใช้งาน?</p>
-          <Alert variant="warn">ถ้าไม่ได้เข้าใช้นานหรือจำรหัสไม่ได้ แนะนำให้กด &ldquo;รีเซ็ตรหัส&rdquo; หลังเปิดบัญชี</Alert>
+          <Alert variant="warn">ถ้าไม่ได้ใช้งานนานหรือจำรหัสไม่ได้ แนะนำให้กด &ldquo;รีเซ็ตรหัส&rdquo; หลังเปิดบัญชี</Alert>
         </>
       )}
       <DialogError message={error} />
