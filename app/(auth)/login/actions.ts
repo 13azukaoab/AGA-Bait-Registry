@@ -72,7 +72,7 @@ export async function loginAction(
     return { error: DISABLED_ERROR };
   }
 
-  // บันทึกเวลาเข้าใช้ล่าสุด — ไม่ให้ขัดขวางการเข้าใช้ถ้าเขียนไม่สำเร็จ
+  // บันทึกเวลาใช้งานล่าสุด (middleware บันทึกซ้ำให้ตอนเปิดแอป) — ไม่ให้ขัดขวางการเข้าใช้ถ้าเขียนไม่สำเร็จ
   await supabase.rpc("touch_last_login");
 
   if (profile.mustChangePassword) {

@@ -12,11 +12,15 @@
  *          (SPEC §6 `profiles` · เจ้าของตัดสิน 6 พ.ย. 2026)
  *        - อยู่หน้าเข้าสู่ระบบแล้วแต่ล็อกอินอยู่ → ส่งเข้าหน้าแรกของตำแหน่งนั้น
  *        - ขอหน้าที่ตำแหน่งนั้นไม่มีสิทธิ์ → ส่งกลับหน้าแรกของตำแหน่ง (ไม่โชว์หน้าเปล่า)
+ *   4. ผ่านทุกด่านและเป็นหน้าในกลุ่ม `app/(app)` → บันทึกเวลาใช้งานล่าสุด (`touch_last_login`)
+ *        - ไม่เกินครั้งละ 12 ชม. ต่อเบราว์เซอร์ต่อบัญชี (คุกกี้ · `lib/auth/lastActive.ts`)
+ *        - ทำเบื้องหลังด้วย `event.waitUntil` — ช้าหรือพลาดก็ไม่กระทบคำตอบ ไม่ลองซ้ำจนครบ 12 ชม.
+ *        - ทำที่นี่เพราะ Server Component เขียนคุกกี้ไม่ได้
  *
  * ⚠ ด่านนี้ไม่ใช่ด่านสุดท้าย — ด่านจริงคือ RLS ในฐานข้อมูล การซ่อนเมนู/เด้งหน้า
  *   เป็นเพียงประสบการณ์ใช้งาน (CLAUDE.md ข้อ 1)
  */
-import { NextResponse, type NextRequest } from "next/server";
+import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server";
 
 import {
   CHANGE_PASSWORD_PATH,
@@ -27,10 +31,16 @@ import {
   isAppPath,
   safeRedirectPath,
 } from "@/lib/auth/access";
+import {
+  LAST_ACTIVE_COOKIE,
+  LAST_ACTIVE_MAX_AGE_SECONDS,
+  buildCookieValue,
+  shouldTouch,
+} from "@/lib/auth/lastActive";
 import { fetchProfileByUserId } from "@/lib/db";
 import { createMiddlewareClient } from "@/lib/supabase/middleware";
 
-export async function middleware(request: NextRequest) {
+export async function middleware(request: NextRequest, event: NextFetchEvent) {
   const { pathname, search } = request.nextUrl;
   const { supabase, applyCookies } = createMiddlewareClient(request);
 
@@ -82,7 +92,30 @@ export async function middleware(request: NextRequest) {
     return redirectTo(home);
   }
 
-  return carryOn();
+  const response = carryOn();
+
+  const now = Date.now();
+  if (onApp && shouldTouch(request.cookies.get(LAST_ACTIVE_COOKIE)?.value, user.id, now)) {
+    // คำสั่งของ supabase-js เริ่มยิงเมื่อถูก await เท่านั้น — ห่อเป็น promise ที่ไม่มีวัน reject
+    event.waitUntil(
+      (async () => {
+        try {
+          await supabase.rpc("touch_last_login");
+        } catch {
+          // บันทึกไม่ได้ก็ปล่อยผ่าน (error ที่ rpc คืนมาใน `{ error }` ก็ไม่สนใจเช่นกัน)
+        }
+      })(),
+    );
+    response.cookies.set(LAST_ACTIVE_COOKIE, buildCookieValue(user.id, now), {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
+      path: "/",
+      maxAge: LAST_ACTIVE_MAX_AGE_SECONDS,
+    });
+  }
+
+  return response;
 }
 
 /**

@@ -63,12 +63,12 @@ describe("sortUsers — ทุกคอลัมน์ ทั้งสองท�
     expect(ids(sortUsers(ALL, { key: "status", dir: "desc" }, NOW))).toBe("dabce");
   });
 
-  it("เข้าใช้ล่าสุด: ใหม่→เก่า และ เก่า→ใหม่ (ยังไม่เคยเข้า = เก่าสุด)", () => {
+  it("ใช้งานล่าสุด: ใหม่→เก่า และ เก่า→ใหม่ (ยังไม่เคยเข้า = เก่าสุด)", () => {
     expect(ids(sortUsers(ALL, { key: "lastLogin", dir: "desc" }, NOW))).toBe("abedc");
     expect(ids(sortUsers(ALL, { key: "lastLogin", dir: "asc" }, NOW))).toBe("cdeba");
   });
 
-  it("ไม่ได้เข้าใช้มา: มาก→น้อย (ยังไม่เคยเข้า = นานสุด ขึ้นบนสุด) และกลับทิศ", () => {
+  it("ไม่ได้ใช้งานมา: มาก→น้อย (ยังไม่เคยเข้า = นานสุด ขึ้นบนสุด) และกลับทิศ", () => {
     expect(ids(sortUsers(ALL, { key: "idleDays", dir: "desc" }, NOW))).toBe("cdeba");
     expect(ids(sortUsers(ALL, { key: "idleDays", dir: "asc" }, NOW))).toBe("abedc");
   });
@@ -115,7 +115,7 @@ describe("nextSort / selectSortKey / toggleDir", () => {
   });
   it("ข้อความประกาศ", () => {
     expect(sortAnnouncement({ key: "name", dir: "asc" })).toBe("เรียงตาม ชื่อ-นามสกุล · ก → ฮ");
-    expect(sortAnnouncement({ key: "idleDays", dir: "desc" })).toBe("เรียงตาม ไม่ได้เข้าใช้มา (วัน) · มาก → น้อย");
+    expect(sortAnnouncement({ key: "idleDays", dir: "desc" })).toBe("เรียงตาม ไม่ได้ใช้งานมา (วัน) · มาก → น้อย");
   });
 });
 
