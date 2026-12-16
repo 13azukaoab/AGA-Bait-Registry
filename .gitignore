@@ -67,3 +67,6 @@ desktop.ini
 .idea/
 .vscode/*
 !.vscode/extensions.json
+
+# Supabase local ชุดที่ 2 (scripts/db2.sh สร้างใหม่ทุกครั้ง)
+/.db2/
