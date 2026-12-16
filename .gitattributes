@@ -1,0 +1,2 @@
+# สคริปต์ bash ต้องเป็น LF (autocrlf บน Windows จะทำให้รันไม่ได้)
+scripts/db2.sh text eol=lf
