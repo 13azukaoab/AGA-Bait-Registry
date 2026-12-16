@@ -71,6 +71,15 @@ describe("contractServiceState", () => {
     expect(s.label).toBe("จบสัญญา 13/01/2026 · สิทธิ์บริการหลังหมดสัญญาเหลือ 12 ครั้ง");
   });
 
+  it("usable grant but no stations → setup_stations only (record would fail with SV003)", () => {
+    const s = contractServiceState(
+      base({ stationsInitialized: false, postTermGrant: { remaining: 12, revoked: false } }),
+    );
+    expect(s.notes).toEqual(["post_term_grant", "no_stations"]);
+    expect(s.actions).toEqual(["setup_stations"]);
+    expect(s.label).toBe("จบสัญญา 08/12/2026 · สิทธิ์บริการหลังหมดสัญญาเหลือ 12 ครั้ง · ยังไม่ได้ตั้งสถานีในระบบ");
+  });
+
   it("grant not usable: used up / revoked / expired / renewed (Q5)", () => {
     const g = { remaining: 3, revoked: false, validUntil: "2026-12-31" };
     const cases: Partial<ServiceStateInput>[] = [
