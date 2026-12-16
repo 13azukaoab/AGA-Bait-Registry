@@ -13,6 +13,8 @@ ALTER TABLE public.station_works             DISABLE TRIGGER station_works_windo
 ALTER TABLE public.visit_teams               DISABLE TRIGGER visit_teams_window_guard;
 ALTER TABLE public.station_ag_removals       DISABLE TRIGGER station_ag_removals_window_guard;
 ALTER TABLE public.visit_offstation_findings DISABLE TRIGGER visit_offstation_findings_window_guard;
+ALTER TABLE public.missed_service_resolutions DISABLE TRIGGER missed_service_resolutions_window_guard;
+ALTER TABLE public.missed_service_notes       DISABLE TRIGGER missed_service_notes_window_guard;
 
 -- =====================================================================
 -- โครงสร้าง + สิทธิ์ระดับ GRANT / function

@@ -176,3 +176,65 @@ CREATE TRIGGER station_ag_removals_window_guard
 CREATE TRIGGER visit_offstation_findings_window_guard
   BEFORE INSERT OR UPDATE OR DELETE ON public.visit_offstation_findings
   FOR EACH ROW EXECUTE FUNCTION public.recorder_edit_window_guard();
+
+-- =====================================================================
+-- M72b (เจ้าของตัดสิน 16 ธ.ค. 2026 ผ่าน HQ#4): หน้าต่างเดียวกันใช้กับ "ตัดสินเดือนที่ตกบริการ" ของหัวหน้างาน
+--   * ตัดสิน "ไม่ชดเชย" (resolve_missed_service) / เปิดคืน (reopen_missed_service) → แถว missed_service_resolutions
+--     ที่เป็นชนิด 'waived' เท่านั้น (ทั้งค่าเดิมและค่าใหม่) · แถว 'makeup' ที่เกิดจากการเข้าชดเชย ไม่ตรวจที่นี่
+--     (การเข้าชดเชยถูกตรวจด้วยวันที่ของการเข้าแล้ว + MS008 เดิม)
+--   * หมายเหตุเดือนที่ตก (save_missed_service_note) → missed_service_notes ทุกการเขียน/ลบ
+--   * วันที่ที่ตรวจ = missed_month (เดือนที่ตก) · ไม่ใช้กับการแก้สถานีตรง / grant_post_term_service (เจ้าของตัดสิน)
+--   * ไม่แทนที่ RPC ใดๆ — BEFORE trigger ตาม current_app_role() เหมือนด่านข้างบน
+-- =====================================================================
+CREATE FUNCTION public.recorder_missed_window_guard()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  v_months date[] := ARRAY[]::date[];
+  v_month  date;
+BEGIN
+  IF current_app_role() IS DISTINCT FROM 'recorder' THEN
+    RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
+  END IF;
+
+  IF TG_TABLE_NAME = 'missed_service_resolutions' THEN
+    IF TG_OP IN ('UPDATE', 'DELETE') AND OLD.kind = 'waived' THEN
+      v_months := v_months || OLD.missed_month;
+    END IF;
+    IF TG_OP IN ('INSERT', 'UPDATE') AND NEW.kind = 'waived' THEN
+      v_months := v_months || NEW.missed_month;
+    END IF;
+  ELSE   -- missed_service_notes
+    IF TG_OP IN ('UPDATE', 'DELETE') THEN
+      v_months := v_months || OLD.missed_month;
+    END IF;
+    IF TG_OP IN ('INSERT', 'UPDATE') THEN
+      v_months := v_months || NEW.missed_month;
+    END IF;
+  END IF;
+
+  FOREACH v_month IN ARRAY v_months LOOP
+    IF NOT coalesce(recorder_edit_window_ok(v_month), false) THEN
+      RAISE EXCEPTION 'recorders can only decide missed months in the current month or the 2 months before (missed month %)', v_month
+        USING ERRCODE = 'RW001',
+              HINT = 'หัวหน้างานแก้ไขย้อนหลังได้ไม่เกิน 3 เดือน (เดือนนี้และ 2 เดือนก่อน) · ติดต่อ PM/OM';
+    END IF;
+  END LOOP;
+
+  RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
+END;
+$$;
+COMMENT ON FUNCTION public.recorder_missed_window_guard() IS
+  'M72b: BEFORE trigger — recorder ตัดสิน/เปิดคืน "ไม่ชดเชย" และเขียนหมายเหตุ ได้เฉพาะเดือนที่ตกในเดือนนี้ + ย้อน 2 เดือน (RW001)';
+REVOKE ALL ON FUNCTION public.recorder_missed_window_guard() FROM PUBLIC, anon, authenticated;
+
+CREATE TRIGGER missed_service_resolutions_window_guard
+  BEFORE INSERT OR UPDATE OR DELETE ON public.missed_service_resolutions
+  FOR EACH ROW EXECUTE FUNCTION public.recorder_missed_window_guard();
+
+CREATE TRIGGER missed_service_notes_window_guard
+  BEFORE INSERT OR UPDATE OR DELETE ON public.missed_service_notes
+  FOR EACH ROW EXECUTE FUNCTION public.recorder_missed_window_guard();
