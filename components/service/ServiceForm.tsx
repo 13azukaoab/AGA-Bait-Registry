@@ -29,11 +29,17 @@
  *       โดยส่งค่า true เข้า save() ตรง (ไม่รอ state ใหม่) · [กลับไปกรอก] = ปิด ไม่บันทึก · กดแล้ว หรือมีรายการ = บันทึกเลยไม่ถาม
  *     — ใช้กับบริการประจำ / ชดเชย / หลังหมดสัญญา · ติดตามผล AG อย่างเดียวไม่ถาม และส่ง null
  *     — ปุ่มปกติกดไม่ได้เมื่อมีรายการ (เงื่อนไขเดียวกับด่าน IG001 · hasIgIcActivity) · บันทึกสำเร็จส่งสรุป N/X (`SavedInfo.summary`)
+ *   * M72 หน้าต่างแก้ไขของหัวหน้างาน (`recorderWindow` = เดือนปัจจุบัน · ส่งเฉพาะ recorder · lib/service/recorderWindow.ts):
+ *     — การเข้าเดิมที่ "วันที่ที่บันทึกไว้" อยู่นอกเดือนนี้ + 2 เดือนก่อน = ดูอย่างเดียว (ฐานข้อมูลตรวจวันที่เดิม): แถบแจ้ง ·
+ *       ช่องทั้งหมดอยู่ใน <fieldset disabled> · ไม่มีปุ่มบันทึก/ลบ (รายก่อนหน้า/ข้าม/เลือกการเข้าอื่นยังใช้ได้)
+ *     — วันที่ที่กรอกนอกหน้าต่าง = รายการ "ยังขาด" (validate.ts) → ไม่เรียก RPC ใดเลย (รวมตั้งสถานีครั้งแรก) · ใช้ทุกโหมด
+ *       (ปกติ / ติดตามผล AG / ชดเชย / หลังหมดสัญญา) · ไม่ส่ง recorderWindow (host) = ทำงานเหมือนเดิมทุกอย่าง
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useMemo, useState } from "react";
 
 import { CustomerLink } from "@/components/links/CustomerLink";
+import { READ_ONLY_VISIT_TITLE, isInRecorderWindow, readOnlyVisitBody } from "@/lib/service/recorderWindow";
 import { Alert, Button, Chip, TierBadge } from "@/components/ui";
 import { formatDmy } from "@/lib/dates/dmy";
 import { cx } from "@/components/ui/cx";
@@ -113,6 +119,7 @@ export function ServiceForm({
   makeupMonth = null,
   postTermGrantId = null,
   allowNewVisit = true,
+  recorderWindow = null,
 }: {
   supabase: SupabaseClient;
   item: ContractListItem;
@@ -142,6 +149,8 @@ export function ServiceForm({
   postTermGrantId?: string | null;
   /** แสดงตัวเลือก "+ การเข้าใหม่" ไหม (โหลดหลังหมดสัญญาที่ใช้สิทธิ์ครบแล้ว = ไม่แสดง) */
   allowNewVisit?: boolean;
+  /** M72: เดือนปัจจุบัน 'YYYY-MM' เมื่อผู้ใช้เป็นหัวหน้างาน (หน้าต่างแก้ไข) · null/ไม่ส่ง = ไม่จำกัด */
+  recorderWindow?: string | null;
 }) {
   const [showIssues, setShowIssues] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -157,6 +166,8 @@ export function ServiceForm({
   const single = makeup || postTerm;
   /** โหมดติดตามผล AG อย่างเดียว (เฉพาะการเข้าใหม่ · ดู visitSwitch.ts) */
   const followUp = isFollowUpMode(form, single);
+  /** M72: การเข้าเดิมที่วันที่ที่บันทึกไว้อยู่นอกหน้าต่างของหัวหน้างาน → ดูอย่างเดียว */
+  const readOnly = Boolean(recorderWindow && form.isExisting && loadedVisit && !isInRecorderWindow(loadedVisit.visitDate, recorderWindow));
 
   const needsSetup = !item.stationsInitialized;
   const isRenew = item.renewedFromContractId !== null;
@@ -196,7 +207,10 @@ export function ServiceForm({
       followUp
         ? // ติดตามผล AG อย่างเดียว = กติกาเดียวกับหน้า /bait (ไม่มีผลตรวจเดิมให้ปะติด เพราะเป็นการเข้าใหม่เสมอ)
           // ลูกค้าใหม่ที่ยังไม่ตั้งสถานี (v0.14.5): ต้องระบุจำนวน IG/IC ก่อนบันทึก เหมือนบริการประจำเดือน
-          withSetupErrors(validateBait(effForm, { stations: detail.stations, savedWorks, savedCheckKeys: new Set<string>() }), needsSetup ? plan.errors : [])
+          withSetupErrors(
+            validateBait(effForm, { stations: detail.stations, savedWorks, savedCheckKeys: new Set<string>(), recorderWindow }),
+            needsSetup ? plan.errors : [],
+          )
         : validateForm(effForm, {
             stations: detail.stations,
             savedWorks,
@@ -206,8 +220,9 @@ export function ServiceForm({
             month: postTerm ? form.visitDate.slice(0, 7) || month : month,
             points,
             savedCheckPoints,
+            recorderWindow,
           }),
-    [followUp, effForm, detail.stations, savedWorks, needsSetup, plan, month, points, savedCheckPoints, postTerm, form.visitDate],
+    [followUp, effForm, detail.stations, savedWorks, needsSetup, plan, month, points, savedCheckPoints, postTerm, form.visitDate, recorderWindow],
   );
 
   // จำนวนสถานี "ก่อนการเข้านี้" (ไว้แสดงสรุป) · IG/IC ย้อนงานซ่อมแบบรู้เลขจุด (by_point) · AG ใช้เลขกล่องเดิม
@@ -239,6 +254,7 @@ export function ServiceForm({
    *   (ไม่อ่าน form.normal ที่ยังเป็นค่าเก่าใน closure นี้) · ปุ่มบันทึกต้องเรียก `save()` เปล่า (ห้ามส่ง event เข้ามา)
    */
   async function save(confirmedNormal = false) {
+    if (readOnly) return;
     setShowIssues(true);
     setErrorMsg(null);
     if (issues.missing.length > 0 || saving) return;
@@ -353,6 +369,7 @@ export function ServiceForm({
 
   async function remove() {
     setConfirmDelete(false);
+    if (readOnly) return;
     setSaving(true);
     setErrorMsg(null);
     const r = await deleteServiceVisit(supabase, form.visitId);
@@ -433,6 +450,13 @@ export function ServiceForm({
             หน้าจออ่านสถานีได้สูงสุด 1,000 แถว บางเลขอาจไม่พบ — แจ้งผู้ดูแลระบบ
           </Alert>
         ) : null}
+        {readOnly && recorderWindow ? (
+          <div data-testid="visit-read-only">
+            <Alert variant="warn" title={READ_ONLY_VISIT_TITLE}>
+              {readOnlyVisitBody(recorderWindow)}
+            </Alert>
+          </div>
+        ) : null}
 
         {visitChoices.length > 0 ? (
           <div
@@ -454,6 +478,7 @@ export function ServiceForm({
           </div>
         ) : null}
 
+        <fieldset disabled={readOnly} className="m-0 flex min-w-0 flex-col gap-3 border-0 p-0">
         {showsEntrySwitch(form, single) ? (
           <VisitTypeSwitch mode={followUp ? "follow_up" : "routine"} onSelect={selectEntry} />
         ) : null}
@@ -559,6 +584,7 @@ export function ServiceForm({
           showIssues={showIssues}
           onChange={handleChange}
         />
+        </fieldset>
       </div>
 
       {/* แถบบันทึก */}
@@ -595,6 +621,7 @@ export function ServiceForm({
               ←
             </Button>
           )}
+          {readOnly ? null : (
           <Button variant="save" onClick={() => void save()} loading={saving}>
             {postTerm
               ? form.isExisting
@@ -604,12 +631,13 @@ export function ServiceForm({
                 ? "บันทึกบริการชดเชย"
                 : followUp ? "บันทึกงานกล่อง + รายถัดไป" : "บันทึก + รายถัดไป"}
           </Button>
+          )}
           {single ? null : (
             <Button onClick={onSkip} disabled={saving}>
               ข้าม
             </Button>
           )}
-          {form.isExisting && !single ? (
+          {form.isExisting && !single && !readOnly ? (
             <Button variant="danger" className="ml-auto" onClick={() => setConfirmDelete(true)} disabled={saving}>
               ลบการเข้านี้
             </Button>

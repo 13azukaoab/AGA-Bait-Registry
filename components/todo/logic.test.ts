@@ -7,6 +7,7 @@ import {
   isContractEnded,
   summarizeCollect,
   missedActionState,
+  missedWindowBlocked,
   pickPageScope,
   shouldShowMonthAlert,
   sortClosed,
@@ -57,6 +58,7 @@ describe("missedActionState", () => {
         recordEnabled: true,
         primary: "record",
         recordOverCapSuffix: false,
+        windowBlocked: false,
       });
     }
   });
@@ -66,6 +68,7 @@ describe("missedActionState", () => {
       recordEnabled: false,
       primary: "waive",
       recordOverCapSuffix: false,
+      windowBlocked: false,
     });
   });
   it("เลยเพดาน + host: กดได้ มีป้ายเกินเพดาน", () => {
@@ -79,6 +82,37 @@ describe("missedActionState", () => {
       expect(s.waiveEnabled).toBe(false);
       expect(s.recordEnabled).toBe(false);
     }
+  });
+});
+
+describe("M72b หน้าต่างแก้ไขของหัวหน้างาน (ไม่ชดเชย / เปิดเรื่องกลับ)", () => {
+  const W = (missedMonth: string) => ({ missedMonth, currentMonth: "2026-12" });
+  it("recorder + เดือนที่ตกในหน้าต่าง (ต.ค.–ธ.ค.) = เหมือนเดิม", () => {
+    expect(missedActionState("recorder", false, W("2026-10"))).toEqual(missedActionState("recorder", false));
+    expect(missedActionState("recorder", true, W("2026-11"))).toEqual(missedActionState("recorder", true));
+  });
+  it("recorder + เดือนที่ตก ก.ย. (นอกหน้าต่าง): ไม่ชดเชยกดไม่ได้ · ชดเชยยังตามเพดานเดิม", () => {
+    const s = missedActionState("recorder", false, W("2026-09"));
+    expect(s.windowBlocked).toBe(true);
+    expect(s.waiveEnabled).toBe(false);
+    expect(s.recordEnabled).toBe(true);
+    expect(s.primary).toBe("record");
+    const late = missedActionState("recorder", true, W("2026-09"));
+    expect(late.waiveEnabled).toBe(false);
+    expect(late.recordEnabled).toBe(false);
+  });
+  it("host ไม่ติดหน้าต่าง", () => {
+    expect(missedActionState("host", false, W("2025-01"))).toEqual(missedActionState("host", false));
+    expect(missedWindowBlocked("host", "2025-01", "2026-12")).toBe(false);
+  });
+  it("ข้ามปี: ม.ค. 2027 → ต.ค. 2026 ตัดสินไม่ได้ · พ.ย. 2026 ได้", () => {
+    expect(missedWindowBlocked("recorder", "2026-10", "2027-01")).toBe(true);
+    expect(missedWindowBlocked("recorder", "2026-11", "2027-01")).toBe(false);
+  });
+  it("RW001 แปลเป็นข้อความไทยของหน้าต่าง (ไม่ใช่บั๊ก)", () => {
+    const r = describeTodoError({ code: "RW001", message: "recorders can only decide missed months ..." });
+    expect(r.isBug).toBe(false);
+    expect(r.message).toContain("หัวหน้างานแก้ไขย้อนหลังได้ไม่เกิน 3 เดือน");
   });
 });
 

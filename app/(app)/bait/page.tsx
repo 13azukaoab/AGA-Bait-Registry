@@ -11,12 +11,15 @@
  *     ถ้าไม่อยู่ในรายชื่อของเดือน (เช่น จบสัญญาแล้วและไม่มีกล่อง AG ค้าง) อ่านรายนั้นเพิ่มด้วย `loadContractItem`
  *     (RLS · เฉพาะ active / รอเก็บสถานี · ต้องอยู่ในสาขาของตัวกรอง) แล้วใส่หัวรายชื่อ · ไม่ผ่าน = หน้าจอแจ้ง "ไม่พบ" ไม่เปิดรายอื่นแทน
  *   * ช่องค้นหาค้นที่ฐานข้อมูลทุกเขตทุกสถานะด้วย (เหมือน /service) แต่ช่องเขตไม่มี "ทุกเขต" — ดู BaitClient
+ *   * M72 หน้าต่างแก้ไขของหัวหน้างาน (lib/service/recorderWindow.ts): เหมือน /service — หัวหน้างานเลือกเดือนได้เฉพาะเดือนนี้ + 2 เดือนก่อน ·
+ *     `?month=` นอกหน้าต่าง → เดือนปัจจุบัน + แถบแจ้งเหตุผล · การเข้าเดิมที่วันที่นอกหน้าต่าง = ดูอย่างเดียว (BaitForm)
  */
 import { redirect } from "next/navigation";
 
 import { BaitClient } from "@/components/bait/BaitClient";
 import { loadContractItem, loadContractList, loadServiceMaster } from "@/components/service/data";
-import { currentBangkokMonth, resolveMonth } from "@/lib/service/months";
+import { currentBangkokMonth } from "@/lib/service/months";
+import { monthOptionsFor, resolveMonthForRole } from "@/lib/service/recorderWindow";
 import { Alert } from "@/components/ui";
 import { canAccessPath, homeForRole } from "@/lib/auth/access";
 import { requireProfile } from "@/lib/auth/session";
@@ -37,7 +40,7 @@ export default async function BaitPage({
 
   const params = await searchParams;
   const currentMonth = currentBangkokMonth();
-  const month = resolveMonth(first(params.month), currentMonth);
+  const { month, clampedFrom } = resolveMonthForRole(first(params.month), currentMonth, profile.role);
 
   const supabase = await createClient();
   const { master, error } = await loadServiceMaster(supabase);
@@ -96,6 +99,8 @@ export default async function BaitPage({
         branchId={branch?.id ?? ""}
         month={month}
         currentMonth={currentMonth}
+        monthOptions={monthOptionsFor(profile.role, currentMonth)}
+        clampedFrom={clampedFrom}
         initialItems={items}
         initialOpenId={openId}
         truncated={list.truncated}

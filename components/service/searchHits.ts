@@ -20,11 +20,15 @@
  *       - record_post_term → /service?post_term=<สัญญา> (postTerm.ts · โหมดบันทึกบริการหลังหมดสัญญา · server เลือกสิทธิ์+ตรวจซ้ำ)
  *     เดือนบริการสุดท้ายเก่ากว่าที่ช่องเดือนเลือกได้ (`monthChoices` = ย้อนหลัง 24 เดือน) → ไม่สร้างปุ่ม + บอกเหตุผล
  *     (กันลิงก์ถูกปัดเป็นเดือนปัจจุบันแล้วเปิดไม่เจอ) · สาขาที่ไม่อยู่ในรายการสาขาที่ใช้งาน → ไม่สร้างปุ่ม
+ *     M72 หน้าต่างแก้ไขของหัวหน้างาน (`ctx.restrictToWindow` · ส่งเมื่อผู้ใช้เป็น recorder): ปุ่มที่พาไป /service เดือนนอก
+ *     "เดือนนี้ + 2 เดือนก่อน" (กรอกเดือนสุดท้าย / ตั้งสถานีของสัญญาจบแล้ว) → ไม่สร้างปุ่ม + `windowBlocked` (การ์ดบอก RW001)
+ *     · กล่อง AG นอกรอบ (เดือนปัจจุบัน) / ลงผลบริการหลังหมดสัญญา (การเข้าลงวันนี้) ไม่ติดหน้าต่าง · ไม่ส่ง = ผลเหมือนเดิมทุกอย่าง
  *   * `?open=` ที่ไม่อยู่ในรายชื่อ (`resolveInitialOpen`) = แจ้งว่าไม่พบ **ไม่เปิดรายอื่นแทน** (กันกรอกผิดลูกค้า)
  */
 import { contractServiceState, type ContractStatus, type ServiceState, type ServiceStateAction, type ServiceStateCode } from "@/lib/rules";
 import { bangkokDateIso } from "@/lib/dates/dmy";
 import { monthChoices } from "@/lib/service/months";
+import { isInRecorderWindow } from "@/lib/service/recorderWindow";
 import { termMonthsOf } from "@/lib/service/termMonths";
 
 import { pickGrantRow, postTermHref, toGrantSummary, type PostTermBalanceRow } from "./postTerm";
@@ -124,6 +128,8 @@ export interface HitLinkContext {
   currentMonth: string;
   /** สาขา → เขต (เฉพาะสาขาที่ใช้งาน) · ไม่พบ = undefined */
   zoneOfBranch: (branchId: string) => string | undefined;
+  /** M72: ผู้ใช้เป็นหัวหน้างาน → ปุ่ม /service ต้องอยู่ในหน้าต่างแก้ไข (เดือนนี้ + 2 เดือนก่อน) · ไม่ส่ง/false = ไม่จำกัด */
+  restrictToWindow?: boolean;
 }
 
 export interface HitAction {
@@ -137,6 +143,8 @@ export interface HitLinks {
   actions: HitAction[];
   /** มีปุ่มที่ทำไม่ได้เพราะเดือนบริการสุดท้ายเก่าเกินช่วงที่เลือกได้ */
   monthOutOfRange: boolean;
+  /** M72: มีปุ่มที่หัวหน้างานทำไม่ได้เพราะเดือนอยู่นอกหน้าต่างแก้ไข (เดือนนี้ + 2 เดือนก่อน) */
+  windowBlocked: boolean;
 }
 
 function serviceHref(zone: string, branch: string, month: string, contractId: string): string {
@@ -152,10 +160,32 @@ export function isSelectableMonth(month: string, currentMonth: string): boolean 
   return monthChoices(currentMonth).includes(month);
 }
 
+/** เดือนปลายทางของปุ่มที่ไป /service แบบเลือกเดือน (open_month / open_last_month / setup_stations) · อื่น = null */
+function serviceTargetMonth(action: ServiceStateAction, hit: ZoneSearchHit, ctx: HitLinkContext): string | null {
+  switch (action) {
+    case "open_month":
+      return ctx.month;
+    case "open_last_month":
+      return hit.state.lastServiceMonth;
+    case "setup_stations":
+      return hit.state.code === "in_term" ? ctx.month : hit.state.lastServiceMonth;
+    default:
+      return null;
+  }
+}
+
+/** M72: ปุ่มนี้พาหัวหน้างานไปเดือนนอกหน้าต่างแก้ไขไหม */
+function outsideWindow(action: ServiceStateAction, hit: ZoneSearchHit, ctx: HitLinkContext): boolean {
+  if (!ctx.restrictToWindow) return false;
+  const target = serviceTargetMonth(action, hit, ctx);
+  return target !== null && !isInRecorderWindow(target, ctx.currentMonth);
+}
+
 /** ลิงก์ของปุ่มหนึ่งปุ่ม · null = ไม่ต้องสร้างปุ่ม */
 export function actionHref(action: ServiceStateAction, hit: ZoneSearchHit, ctx: HitLinkContext): string | null {
   const zone = ctx.zoneOfBranch(hit.branchId);
   if (!zone || !hit.branchId) return null;
+  if (outsideWindow(action, hit, ctx)) return null;
   const last = hit.state.lastServiceMonth;
   switch (action) {
     case "open_month":
@@ -192,10 +222,15 @@ export function actionLabel(action: ServiceStateAction, hit: ZoneSearchHit, mont
 export function hitLinks(hit: ZoneSearchHit, ctx: HitLinkContext, monthLabelOf: (m: string) => string): HitLinks {
   const actions: HitAction[] = [];
   let monthOutOfRange = false;
+  let windowBlocked = false;
   for (const action of hit.state.actions) {
     const href = actionHref(action, hit, ctx);
     if (href) {
       actions.push({ action, href, label: actionLabel(action, hit, monthLabelOf) });
+      continue;
+    }
+    if (ctx.zoneOfBranch(hit.branchId) && outsideWindow(action, hit, ctx)) {
+      windowBlocked = true;
       continue;
     }
     const dated = action === "open_last_month" || (action === "setup_stations" && hit.state.code !== "in_term");
@@ -203,7 +238,7 @@ export function hitLinks(hit: ZoneSearchHit, ctx: HitLinkContext, monthLabelOf: 
       monthOutOfRange = true;
     }
   }
-  return { actions, monthOutOfRange };
+  return { actions, monthOutOfRange, windowBlocked };
 }
 
 // ───────────────────────── ป้ายสถานะ ─────────────────────────

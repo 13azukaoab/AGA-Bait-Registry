@@ -287,6 +287,16 @@ describe("validateForm — หัวฟอร์ม", () => {
     expect(r.missing).toEqual([]);
     expect(r.warnings).toHaveLength(1);
   });
+  it("M72 หัวหน้างาน: วันที่นอกเดือนนี้ + 2 เดือนก่อน = ยังขาด (บล็อก) + กรอบแดงช่องวันที่ · host (ไม่ส่ง) ไม่บล็อก", () => {
+    const old = form({ visitDate: "2026-09-30" });
+    const r = validateForm(old, ctx({ recorderWindow: "2026-12" }));
+    expect(r.missing.map((m) => m.field)).toEqual(["date"]);
+    expect(r.missing[0]?.message).toContain("หัวหน้างานแก้ไขย้อนหลังได้ไม่เกิน 3 เดือน");
+    expect(r.header.date).toBe(true);
+    expect(validateForm(old, ctx()).missing).toEqual([]);
+    expect(validateForm(form({ visitDate: "2026-10-01" }), ctx({ recorderWindow: "2026-12" })).missing).toEqual([]);
+    expect(validateForm(form({ visitDate: "2027-01-01" }), ctx({ recorderWindow: "2026-12" })).missing.map((m) => m.field)).toEqual(["date"]);
+  });
   it("ลูกค้ายังไม่ตั้งสถานี → ต้องมีแผนที่ถูกต้อง", () => {
     const plan = buildInitPlan(emptySetup(), false, []);
     expect(validateForm(form(), ctx({ needsSetup: true, plan })).missing.some((m) => m.field === "setup")).toBe(true);

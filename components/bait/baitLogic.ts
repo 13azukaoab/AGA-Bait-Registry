@@ -96,6 +96,8 @@ export function validateBait(
     stations: readonly StationRow[];
     savedWorks: Parameters<typeof validateForm>[1]["savedWorks"];
     savedCheckKeys: ReadonlySet<string>;
+    /** M72: เดือนปัจจุบันเมื่อผู้ใช้เป็นหัวหน้างาน (วันที่เข้าต้องอยู่ในเดือนนี้ + 2 เดือนก่อน) · ไม่ส่ง = ไม่จำกัด */
+    recorderWindow?: string | null;
   },
 ): BaitIssues {
   const prepared = prepareBaitForm(form);
@@ -107,6 +109,7 @@ export function validateBait(
     plan: null,
     month: form.visitDate.slice(0, 7),
     savedCheckKeys: ctx.savedCheckKeys,
+    recorderWindow: ctx.recorderWindow,
   });
   // ข้อความกล่อง AG ของ validateForm พูดถึง "ไม่ได้ตรวจจุดนี้" ซึ่งหน้านี้ไม่มี → ใช้ข้อความของหน้านี้แทน
   const missing = base.missing.filter((m) => m.field !== "ag");

@@ -17,6 +17,9 @@
  *     ตั้งสถานีแล้ว · มีสิทธิ์ที่ใช้ได้) → ฟอร์มรายเดียวของสัญญานั้น · ไม่ผ่าน = หน้าแจ้งเหตุผล (ไม่เปิดรายอื่นแทน)
  *   * ส่ง role ให้ client เพื่อซ่อน/แสดงปุ่มให้-ยกเลิกสิทธิ์บนการ์ดผลค้นหา (สิทธิ์จริงบังคับที่ฐานข้อมูล)
  *   * รายละเอียดของแต่ละราย (สถานี/การเข้า/ผลตรวจ) โหลดตอนเลือกรายใน client — ดู components/service/ServiceClient.tsx
+ *   * M72 หน้าต่างแก้ไขของหัวหน้างาน (lib/service/recorderWindow.ts): หัวหน้างานเลือกเดือนได้เฉพาะเดือนนี้ + 2 เดือนก่อน ·
+ *     `?month=` นอกหน้าต่าง (เดือนเก่า/เดือนหน้า) → ใช้เดือนปัจจุบัน + แถบแจ้งเหตุผล (`clampedFrom`) · `?open=` ที่ไม่อยู่ในรายชื่อ
+ *     เดือนปัจจุบัน = แจ้ง "ไม่พบ" ตามเดิม (ไม่เปิดรายอื่นแทน) · host / โหมดชดเชย / หลังหมดสัญญา (เดือน = เดือนปัจจุบันอยู่แล้ว) ไม่เปลี่ยน
  */
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -30,7 +33,8 @@ import {
   type PostTermBlockReason,
 } from "@/components/service/postTerm";
 import { MAKEUP_BLOCK_MESSAGE, canRecordMakeup, parseMakeupParams, type MakeupBlockReason } from "@/components/service/makeup";
-import { currentBangkokMonth, resolveMonth } from "@/lib/service/months";
+import { currentBangkokMonth } from "@/lib/service/months";
+import { monthOptionsFor, resolveMonthForRole } from "@/lib/service/recorderWindow";
 import { ServiceClient } from "@/components/service/ServiceClient";
 import { ALL_ZONES } from "@/components/service/zoneSearch";
 import { Alert } from "@/components/ui";
@@ -53,7 +57,7 @@ export default async function ServicePage({
 
   const params = await searchParams;
   const currentMonth = currentBangkokMonth();
-  const month = resolveMonth(first(params.month), currentMonth);
+  const { month, clampedFrom } = resolveMonthForRole(first(params.month), currentMonth, profile.role);
 
   const supabase = await createClient();
   const { master, error } = await loadServiceMaster(supabase);
@@ -165,6 +169,8 @@ export default async function ServicePage({
         branchId={branch?.id ?? ""}
         month={month}
         currentMonth={currentMonth}
+        monthOptions={monthOptionsFor(profile.role, currentMonth)}
+        clampedFrom={clampedFrom}
         initialItems={list.items}
         truncated={list.truncated}
       />

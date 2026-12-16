@@ -7,6 +7,8 @@
  *   * แต่ละแถว = 1 เดือนที่ตกของ 1 สัญญา · ปุ่ม "บันทึกบริการชดเชย" (ลิงก์ /service?contract=&makeup= เข้าโหมดชดเชยที่ผูกเดือนที่ตก · DECISIONS 2.96) / "ไม่ชดเชย" (กล่องเหตุผล)
  *   * ปุ่มไหนกดได้ ตัดสินจาก missedActionState(role, pastDeadline) — เลยเพดานชดเชย หัวหน้างานกดชดเชยไม่ได้ (Host ได้)
  *   * เรื่องที่ปิดแล้ว: "ไม่ชดเชย" มีปุ่มเปิดเรื่องกลับ · "ชดเชยแล้ว" ดูอย่างเดียว
+ *   * M72b หน้าต่างแก้ไขของหัวหน้างาน: เดือนที่ตกเก่ากว่า "เดือนนี้ + 2 เดือนก่อน" → หัวหน้างานกด "ไม่ชดเชย" / "เปิดเรื่องกลับ" ไม่ได้
+ *     (ปุ่มปิด + ข้อความเหตุผลสั้นใต้แถว · ฐานข้อมูลตอบ RW001) · ปุ่มบันทึกบริการชดเชยใช้กติกาเพดานเดิม (การเข้าชดเชยลงวันที่ปัจจุบัน)
  *   * ข้อมูลทั้งหมดมาจากฐานข้อมูล (data.ts) — ไม่คำนวณสูตรตกบริการในหน้านี้
  *   * ค้างเยอะ (F2): แสดง 50 เรื่องแรกตามลำดับเดิม (เดือนที่ตกเก่าสุดก่อน) + ปุ่ม "แสดงเพิ่ม" ครั้งละ 50 · ตัวเลขในหัวกล่อง/การ์ดนับจากทั้งหมดเสมอ
  *   * pending/closed เป็น null = กล่องนั้นโหลดไม่สำเร็จ → แสดง "โหลดส่วนนี้ไม่สำเร็จ" แทน (ไม่แสดง 0 · อีกส่วนยังแสดงปกติ)
@@ -23,7 +25,17 @@ import { customerLinkContexts } from "@/lib/links/customerLink";
 import { monthLabel } from "@/lib/service/months";
 import type { UserRole } from "@/lib/db/types";
 
-import { CLOSED_LIMIT, MISSED_PAGE_SIZE, missedActionState, nextVisible, visibleSlice, type ClosedMissed, type PendingMissed } from "./logic";
+import {
+  CLOSED_LIMIT,
+  MISSED_PAGE_SIZE,
+  WINDOW_BLOCKED_TEXT,
+  missedActionState,
+  missedWindowBlocked,
+  nextVisible,
+  visibleSlice,
+  type ClosedMissed,
+  type PendingMissed,
+} from "./logic";
 import { StatusChip } from "./StatusChip";
 import { BoxError } from "./SummaryCards";
 
@@ -86,12 +98,14 @@ export function MissedBox({
 
       <ul className="m-0 list-none p-0">
         {shown.map((it) => {
-          const a = missedActionState(role, it.pastDeadline);
+          const a = missedActionState(role, it.pastDeadline, { missedMonth: it.missedMonth, currentMonth });
           const sub = it.pastDeadline
             ? `เลยเพดานชดเชยแล้ว (ครบ ${monthLabel(it.deadlineMonth)}) — ${
                 role === "host"
                   ? "Host บันทึกบริการชดเชยได้เป็นกรณีพิเศษ (เกินเพดาน)"
-                  : "หัวหน้างานบันทึกบริการชดเชยไม่ได้ (ต้องให้ Host) · กด “ไม่ชดเชย” เพื่อปิดเรื่องได้"
+                  : a.windowBlocked
+                    ? "หัวหน้างานบันทึกบริการชดเชยไม่ได้ (ต้องให้ Host)"
+                    : "หัวหน้างานบันทึกบริการชดเชยไม่ได้ (ต้องให้ Host) · กด “ไม่ชดเชย” เพื่อปิดเรื่องได้"
               }`
             : `ชดเชยได้ถึง ${monthLabel(it.deadlineMonth)}`;
           const record = (
@@ -133,6 +147,11 @@ export function MissedBox({
                 <StatusChip tone="miss">รอตัดสิน</StatusChip>
                 {it.pastDeadline ? <StatusChip tone="na">เลยเพดาน</StatusChip> : null}
                 <small className="mt-1 block text-[12.5px] text-fg-muted">{sub}</small>
+                {a.windowBlocked ? (
+                  <small data-testid="missed-window-blocked" className="mt-1 block text-[12.5px] text-warn">
+                    {WINDOW_BLOCKED_TEXT}
+                  </small>
+                ) : null}
               </div>
               <div className="flex flex-wrap gap-2">
                 <Button
@@ -140,7 +159,13 @@ export function MissedBox({
                   variant={a.primary === "waive" ? "primary" : "secondary"}
                   className="max-md:min-h-11 md:min-h-10"
                   disabled={!a.waiveEnabled}
-                  title={a.waiveEnabled ? undefined : "ดูอย่างเดียว — หัวหน้างาน/Host เท่านั้นที่ตัดสินได้"}
+                  title={
+                    a.waiveEnabled
+                      ? undefined
+                      : a.windowBlocked
+                        ? WINDOW_BLOCKED_TEXT
+                        : "ดูอย่างเดียว — หัวหน้างาน/Host เท่านั้นที่ตัดสินได้"
+                  }
                   onClick={() => onWaive(it)}
                 >
                   ไม่ชดเชย
@@ -184,7 +209,9 @@ export function MissedBox({
           </button>
           {showClosed ? (
             <ul className="m-0 list-none p-0">
-              {closed.map((it) => (
+              {closed.map((it) => {
+                const reopenBlocked = it.kind === "waived" && missedWindowBlocked(role, it.missedMonth, currentMonth);
+                return (
                 <li key={`${it.contractId}-${it.missedMonth}`} className="grid grid-cols-[minmax(0,1fr)] gap-2 border-t border-border py-3 md:grid-cols-[1fr_1.2fr_auto] md:items-center">
                   <div className="min-w-0 break-words">
                     <b className="text-[13px]">
@@ -201,14 +228,19 @@ export function MissedBox({
                     <small className="mt-1 block text-[12.5px] text-fg-muted">
                       {it.kind === "waived" ? `เหตุผล: ${it.reason ?? "-"}` : `บันทึกบริการชดเชย${it.decidedOn ? ` ${formatDmy(it.decidedOn)}` : ""}`}
                     </small>
+                    {reopenBlocked ? (
+                      <small data-testid="reopen-window-blocked" className="mt-1 block text-[12.5px] text-warn">
+                        {WINDOW_BLOCKED_TEXT}
+                      </small>
+                    ) : null}
                   </div>
                   <div>
                     {it.kind === "waived" ? (
                       <Button
                         size="sm"
                         className="max-md:min-h-11 md:min-h-10"
-                        disabled={!canDecide}
-                        title={canDecide ? undefined : "ดูอย่างเดียว"}
+                        disabled={!canDecide || reopenBlocked}
+                        title={reopenBlocked ? WINDOW_BLOCKED_TEXT : canDecide ? undefined : "ดูอย่างเดียว"}
                         onClick={() => onReopen(it)}
                       >
                         เปิดเรื่องกลับ
@@ -216,7 +248,8 @@ export function MissedBox({
                     ) : null}
                   </div>
                 </li>
-              ))}
+                );
+              })}
             </ul>
           ) : null}
         </div>

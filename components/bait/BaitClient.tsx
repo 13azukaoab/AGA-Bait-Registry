@@ -18,6 +18,8 @@
  *   * M71: การ์ด "จบสัญญาแล้ว" มีป้าย/ปุ่มให้-ยกเลิกสิทธิ์บริการหลังหมดสัญญา (PostTermGrants · ตาม role) + ปุ่ม
  *     "ลงผลบริการหลังหมดสัญญา" = /service?post_term=<สัญญา> · ให้/ยกเลิกสำเร็จ = ค้นคำเดิมใหม่
  *   * `?open=` (initialOpenId): อยู่ในรายชื่อ = เปิดรายนั้น · ไม่อยู่ = แจ้ง "ไม่พบ" ไม่เปิดรายอื่นแทน · ไม่ส่ง = รายแรกที่มีกล่องค้าง
+ *   * M72 หน้าต่างแก้ไขของหัวหน้างาน (เหมือน /service): ช่องเดือน = `monthOptions` · `clampedFrom` = แถบแจ้ง · ปุ่มผลค้นหาที่พาไป
+ *     เดือนนอกหน้าต่างไม่สร้าง · ฟอร์มได้ `recorderWindow` (การเข้าเดิมนอกหน้าต่าง = ดูอย่างเดียว · ตรวจวันที่ก่อนบันทึก — BaitForm)
  */
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -35,6 +37,7 @@ import type { ContractDetail, ContractListItem, FormState, LoadedVisit } from "@
 import { useUnsavedWork } from "@/components/shell/unsaved-work";
 import { Alert, Toast } from "@/components/ui";
 import type { UserRole } from "@/lib/db/types";
+import { clampNotice, isWindowRestricted } from "@/lib/service/recorderWindow";
 import { createClient } from "@/lib/supabase/client";
 
 import { newBaitForm } from "./baitLogic";
@@ -57,6 +60,8 @@ export function BaitClient({
   branchId,
   month,
   currentMonth,
+  monthOptions,
+  clampedFrom = null,
   initialItems,
   truncated,
   role,
@@ -69,6 +74,10 @@ export function BaitClient({
   branchId: string;
   month: string;
   currentMonth: string;
+  /** ตัวเลือกช่องเดือน (M72: หัวหน้างาน = เดือนนี้ + 2 เดือนก่อน) · ไม่ส่ง = ชุดเดิม */
+  monthOptions?: readonly string[];
+  /** M72: ลิงก์ขอเดือนนี้มาแต่อยู่นอกหน้าต่างของหัวหน้างาน → แสดงเดือนปัจจุบันแทน + แจ้ง */
+  clampedFrom?: string | null;
   initialItems: ContractListItem[];
   truncated: boolean;
   /** id สัญญาที่ให้เปิดทันที (`?open=`) */
@@ -76,6 +85,9 @@ export function BaitClient({
 }) {
   const router = useRouter();
   const supabase = useMemo(() => createClient(), []);
+  /** M72: หน้าต่างแก้ไขของหัวหน้างาน (เดือนปัจจุบัน) · null = ไม่จำกัด */
+  const recorderWindow = isWindowRestricted(role) ? currentMonth : null;
+  const clamp = clampedFrom ? clampNotice(clampedFrom, currentMonth) : null;
 
   const [items, setItems] = useState<ContractListItem[]>(initialItems);
   const [query, setQuery] = useState("");
@@ -270,7 +282,8 @@ export function BaitClient({
   const zoneOfBranch = (id: string) => master.branches.find((b) => b.id === id)?.zoneId;
   const remote = {
     result: remoteResult,
-    linksFor: (hit: ZoneSearchHit) => hitLinks(hit, { month, currentMonth, zoneOfBranch }, monthLabel),
+    linksFor: (hit: ZoneSearchHit) =>
+      hitLinks(hit, { month, currentMonth, zoneOfBranch, restrictToWindow: recorderWindow !== null }, monthLabel),
     onGo: (href: string) => guard(() => router.push(href)),
     postTerm: {
       role,
@@ -295,6 +308,14 @@ export function BaitClient({
         </p>
       </header>
 
+      {clamp ? (
+        <div data-testid="month-clamped">
+          <Alert variant="warn" title={clamp.title}>
+            {clamp.body}
+          </Alert>
+        </div>
+      ) : null}
+
       <div data-clarity-mask="True" className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(300px,380px)_minmax(0,1fr)]">
         <ContractList
           zones={master.zones}
@@ -303,6 +324,7 @@ export function BaitClient({
           branchId={branchId}
           month={month}
           currentMonth={currentMonth}
+          monthOptions={monthOptions}
           items={items}
           truncated={truncated}
           selectedId={open?.itemId ?? null}
@@ -348,6 +370,7 @@ export function BaitClient({
               today={todayBangkok()}
               focusDateOnMount={open.focusDate}
               role={role}
+              recorderWindow={recorderWindow}
               onPointLabelSaved={handlePointLabelSaved}
               onPointLabelDirty={setLabelDirty}
               onChange={(patch) => {
