@@ -267,7 +267,7 @@ export function StationsTab({ data, ui, onUi }: { data: CustomerDetailData; ui: 
                       detail={
                         my.length === 0 ? (
                           <span className="text-xs text-fg-muted">
-                            {s.type === "AG" ? "ติดตั้งแล้ว ยังไม่มีรอบติดตาม (F1)" : "ไม่พบปลวกในทุกรอบ — ไม่มีบันทึกผิดปกติ (exception entry)"}
+                            {s.type === "AG" ? "ติดตั้งแล้ว ยังไม่มีรอบติดตาม (F1)" : "ไม่พบปลวกในทุกรอบ — ไม่มีบันทึกผิดปกติ"}
                           </span>
                         ) : (
                           <table className="w-full border-collapse">
