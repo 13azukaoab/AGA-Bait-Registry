@@ -58,8 +58,6 @@ function makeSupabase(handlers: Record<string, (call: Call, nth: number) => Res>
 
 const routineRow = (contractId: string, by: string) => ({
   contract_id: contractId,
-  visit_type: "routine",
-  makeup_for_month: null as string | null,
   created_at: "2026-11-05T02:00:00+00:00",
   created_by: by,
 });
@@ -83,8 +81,6 @@ describe("loadContractList — keyset ตาม contract_no", () => {
           routineRow("id-1", "u1"),
           routineRow("id-1", "u2"),
           routineRow("id-1003", "u1"),
-          { ...routineRow("id-2", "u1"), visit_type: "repair" },
-          { ...routineRow("id-2", "u1"), makeup_for_month: "2026-10-01" },
         ]),
       stations: (c) => inChunk(c, [{ contract_id: "id-2" }]),
     });
@@ -109,7 +105,11 @@ describe("loadContractList — keyset ตาม contract_no", () => {
     expect(byId.get("id-1")).toMatchObject({ routineCountInMonth: 2, agCount: 0, branchId: "b1", tier: "S" });
     expect(byId.get("id-2")).toMatchObject({ routineCountInMonth: 0, agCount: 1, branchId: "b2" });
     expect(byId.get("id-1")!.saves?.map((s) => s.by)).toEqual(["u1", "u2"]);
-    expect(byId.get("id-2")!.saves).toHaveLength(2);
+    expect(byId.get("id-2")!.saves).toEqual([]);
+    for (const c of calls.filter((x) => x.table === "visits")) {
+      expect(opArgs(c, "eq")).toContainEqual(["visit_type", "routine"]);
+      expect(opArgs(c, "is")).toContainEqual(["makeup_for_month", null]);
+    }
     expect(byId.get("id-1003")).toMatchObject({ routineCountInMonth: 1, contractNo: "C01003" });
   });
 

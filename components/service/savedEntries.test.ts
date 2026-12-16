@@ -129,10 +129,17 @@ describe("loadSaverNames / loadContractSaves", () => {
 
   it("loadContractSaves แปลงแถว visits", async () => {
     const b: Record<string, unknown> = {};
-    for (const m of ["select", "eq", "gte", "lt"]) b[m] = () => b;
+    const ops: unknown[][] = [];
+    for (const m of ["select", "eq", "is", "gte", "lt"])
+      b[m] = (...args: unknown[]) => {
+        ops.push([m, ...args]);
+        return b;
+      };
     b.then = (resolve: (r: unknown) => unknown) =>
       resolve({ data: [{ created_at: "2026-12-16T07:05:00+00:00", created_by: ME }], error: null });
     const r = await loadContractSaves({ from: () => b } as never, "id-1", "2026-12");
     expect(r).toEqual([{ at: "2026-12-16T07:05:00+00:00", by: ME }]);
+    expect(ops).toContainEqual(["eq", "visit_type", "routine"]);
+    expect(ops).toContainEqual(["is", "makeup_for_month", null]);
   });
 });

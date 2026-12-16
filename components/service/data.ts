@@ -8,7 +8,7 @@
  *       - Tier คำนวณด้วย `tierOf` + `tier_rules` (ห้าม hardcode)
  *       - "กรอกแล้ว" = มีการเข้าแบบบริการประจำเดือน (`routine`) ในเดือนนั้นอย่างน้อย 1 ครั้ง (DECISIONS 2.23 · ตรงกฎตกบริการ
  *         SPEC §7.4 — งานซ่อม/ติดตามผล/ติดกล่องนอกรอบไม่ทำให้ขึ้น "กรอกแล้ว") · AG n = จำนวนกล่อง AG ที่ยังใช้งาน
- *       - `saves` = การเข้าทุกครั้งของเดือน (created_at / created_by) · แท็บ "กรอกแล้ว" เรียง/แสดงจากค่านี้ (savedEntries.ts)
+ *       - `saves` = การเข้าแบบบริการประจำเดือน (routine · ไม่ใช่ชดเชย) ของเดือน (created_at / created_by) · แท็บ "กรอกแล้ว" เรียง/แสดงจากค่านี้ (savedEntries.ts)
  *         หลังบันทึกอ่านใหม่ด้วย `loadContractSaves` · ชื่อผู้บันทึก `loadSaverNames`
  *       - ป้าย New/Renew เดือนนี้ = สัญญาเริ่มในเดือนที่เลือก (`start_date`) + `renewed_from_contract_id` (2.38 ค)
  *       - แถวสัญญา → รายการ ใช้ `toContractListItem` ตัวเดียว (รายชื่อ · โหมดชดเชย · `loadContractItem`)
@@ -243,8 +243,10 @@ export async function loadContractList(
       const [v, a] = await Promise.all([
         supabase
           .from("visits")
-          .select("contract_id, visit_type, makeup_for_month, created_at, created_by")
+          .select("contract_id, created_at, created_by")
           .in("contract_id", part)
+          .eq("visit_type", "routine")
+          .is("makeup_for_month", null) // การเข้าชดเชยไม่นับเป็นรอบประจำเดือนของเดือนที่ไปทำ (DECISIONS 2.45/2.96)
           .gte("visit_date", from)
           .lt("visit_date", toExclusive),
         supabase
@@ -260,12 +262,10 @@ export async function loadContractList(
   for (const r of results) {
     if (r.v.error) return { items: [], truncated: false, error: r.v.error.message };
     if (r.a.error) return { items: [], truncated: false, error: r.a.error.message };
-    for (const x of (r.v.data ?? []) as (SaveDb & { contract_id: string; visit_type: VisitType; makeup_for_month: string | null })[]) {
+    for (const x of (r.v.data ?? []) as (SaveDb & { contract_id: string })[]) {
       const list = saves.get(x.contract_id) ?? [];
       list.push(toSave(x));
       saves.set(x.contract_id, list);
-      // นับ "กรอกแล้ว" เฉพาะ routine · การเข้าชดเชยไม่นับเป็นรอบประจำเดือนของเดือนที่ไปทำ (DECISIONS 2.45/2.96)
-      if (x.visit_type !== "routine" || x.makeup_for_month !== null) continue;
       visitCount.set(x.contract_id, (visitCount.get(x.contract_id) ?? 0) + 1);
     }
     for (const x of (r.a.data ?? []) as { contract_id: string }[]) {
@@ -293,7 +293,7 @@ export async function loadContractList(
 type SaveDb = { created_at: string; created_by: string | null };
 const toSave = (v: SaveDb): VisitSave => ({ at: v.created_at, by: v.created_by });
 
-/** เวลา/ผู้บันทึกของการเข้าในเดือนของสัญญาเดียว (อ่านใหม่หลังบันทึก/ลบ) · อ่านพลาด = null */
+/** เวลา/ผู้บันทึกของการเข้า routine (ไม่ใช่ชดเชย) ในเดือนของสัญญาเดียว (อ่านใหม่หลังบันทึก/ลบ) · อ่านพลาด = null */
 export async function loadContractSaves(
   supabase: SupabaseClient,
   contractId: string,
@@ -304,6 +304,8 @@ export async function loadContractSaves(
     .from("visits")
     .select("created_at, created_by")
     .eq("contract_id", contractId)
+    .eq("visit_type", "routine")
+    .is("makeup_for_month", null)
     .gte("visit_date", from)
     .lt("visit_date", toExclusive);
   if (error) return null;
