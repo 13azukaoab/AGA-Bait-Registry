@@ -10,6 +10,9 @@
  *   * เดือนนั้นมีการเข้าแล้ว: เปิดแก้ "การเข้าครั้งแรกประเภทบริการประจำเดือน (routine) ของเดือน" ถ้าไม่มี routine ใช้ครั้งแรกของเดือน
  *     · เลือกครั้งอื่น หรือ "+ การเข้าใหม่" ได้จากแถบเลือกการเข้าในฟอร์ม (ไม่รวมการเข้า "ติดตามผล" นอกรอบ — อยู่หน้า /bait)
  *   * "กรอกแล้ว" นับเฉพาะ routine (2.23) · หลังบันทึก/ลบ อ่านตัวเลข "AG n"/กรอกแล้ว ของรายนั้นจากฐานข้อมูลใหม่ทันที
+ *   * แท็บ "กรอกแล้ว": เรียงบันทึกล่าสุดก่อน + ผู้บันทึก + "เฉพาะที่ฉันกรอก" (savedEntries.ts · ชื่อคนอื่นอ่านเมื่อเปิดแท็บ)
+ *   * บันทึกสำเร็จ → ข้อความ "บันทึกแล้ว · ลูกค้า เลขสัญญา · เวลา" (ขึ้นทันที ก่อนรีเฟรชรายชื่อ) · เริ่มกดบันทึกใหม่ = ปิดข้อความเก่า
+ *     กันเข้าใจผิดว่ารายที่กำลังบันทึกสำเร็จแล้ว · โหมดชดเชย/หลังหมดสัญญาใช้ข้อความเดิม
  *   * เตือนก่อนออกจากรายที่ยังไม่บันทึก (ค่าเริ่มต้น = "กลับไปกรอกต่อ")
  *   * บันทึกสำเร็จ → ไปรายถัดไปที่ยังไม่กรอก (วนรอบรายชื่อ) · ไม่มีรายถัดไป = ข้อความ "กรอกครบทุกรายแล้ว"
  *   * ไม่มีข้อมูล = หน้าว่างที่บอกชัด (ไม่มีตัวเลขสมมติ)
@@ -42,6 +45,8 @@ import { ContractList, type ListView } from "./ContractList";
 import {
   loadContractCounts,
   loadContractDetail,
+  loadContractSaves,
+  loadSaverNames,
   loadPostTermGrant,
   loadPostTermVisits,
   loadVisit,
@@ -50,6 +55,7 @@ import {
 import { formFromVisit, newVisitForm } from "./formState";
 import { monthLabel, todayBangkok } from "@/lib/service/months";
 import { assignableTeamIds, isTeamAssignableToVisit } from "@/lib/service/teamKind";
+import { isSavedToast, savedToast, unnamedSaverIds } from "./savedEntries";
 import { searchContracts } from "./search";
 import { OPEN_MISSING_BODY, OPEN_MISSING_TITLE, hitLinks, resolveInitialOpen, type ZoneSearchHit } from "./searchHits";
 import { ServiceForm, type SavedInfo } from "./ServiceForm";
@@ -96,6 +102,8 @@ export function ServiceClient({
   postTerm,
   role,
   initialOpenId = "",
+  userId,
+  userName,
 }: {
   master: ServiceMaster;
   /** บทบาทผู้ใช้ — ซ่อน/แสดงปุ่มให้-ยกเลิกสิทธิ์บริการหลังหมดสัญญา */
@@ -110,6 +118,9 @@ export function ServiceClient({
   makeup?: MakeupMode;
   /** id สัญญาที่ให้เปิดทันที (`?open=`) */
   initialOpenId?: string;
+  /** ผู้ใช้ปัจจุบัน — ส่งมาเฉพาะโหมดปกติ (แท็บ "กรอกแล้ว") */
+  userId?: string;
+  userName?: string | null;
 }) {
   const router = useRouter();
   const supabase = useMemo(() => createClient(), []);
@@ -139,10 +150,27 @@ export function ServiceClient({
   const [pending, setPending] = useState<(() => void) | null>(null);
   const [toast, setToast] = useState("");
   const [allDone, setAllDone] = useState(false);
+  const [mineOnly, setMineOnly] = useState(false);
+  const [saverNames, setSaverNames] = useState<Record<string, string>>(() =>
+    userId && userName ? { [userId]: userName } : {},
+  );
+  /** id ที่ถามชื่อไปแล้ว (ไม่ถามซ้ำ · อ่านพลาดค่อยถามใหม่) */
+  const askedNames = useRef(new Set<string>());
   const req = useRef(0);
 
   const itemsRef = useRef(items);
   itemsRef.current = items;
+
+  useEffect(() => {
+    if (view !== "done" || !userId) return;
+    const ids = unnamedSaverIds(items, saverNames).filter((id) => !askedNames.current.has(id));
+    if (ids.length === 0) return;
+    for (const id of ids) askedNames.current.add(id);
+    void loadSaverNames(supabase, role, ids).then((found) => {
+      if (found) setSaverNames((n) => ({ ...n, ...found }));
+      else for (const id of ids) askedNames.current.delete(id);
+    });
+  }, [view, userId, items, saverNames, supabase, role]);
 
   const openVisit = useCallback(
     async (item: ContractListItem, detail: ContractDetail, choice: string, myReq: number): Promise<boolean> => {
@@ -166,6 +194,9 @@ export function ServiceClient({
       if (myReq !== req.current) return false;
       if (!visit) {
         setLoadError(error ?? "โหลดการเข้าบริการไม่ได้");
+        // ปิดฟอร์มเดิม — ไม่ให้ฟอร์มของรายก่อนค้างอยู่ใต้ข้อความผิดพลาด (เสี่ยงกรอกผิดลูกค้า)
+        setOpen(null);
+        setDirty(false);
         return false;
       }
       setOpen({
@@ -252,19 +283,22 @@ export function ServiceClient({
 
   /** อ่านตัวเลขสดของรายเดียวจากฐานข้อมูลแล้วอัปเดตรายชื่อ (AG n · กรอกแล้ว · ตั้งสถานีแล้ว) */
   const refreshItem = async (contractId: string, initializedHint = false) => {
-    const fresh = await loadContractCounts(supabase, contractId, month);
-    const updated = itemsRef.current.map((c) =>
-      c.contractId !== contractId
-        ? c
-        : fresh
-          ? {
-              ...c,
-              agCount: fresh.agCount,
-              routineCountInMonth: fresh.routineCount,
-              stationsInitialized: fresh.stationsInitialized,
-            }
-          : { ...c, stationsInitialized: c.stationsInitialized || initializedHint },
-    );
+    const [fresh, saves] = await Promise.all([
+      loadContractCounts(supabase, contractId, month),
+      loadContractSaves(supabase, contractId, month),
+    ]);
+    const updated = itemsRef.current.map((c) => {
+      if (c.contractId !== contractId) return c;
+      const counted = fresh
+        ? {
+            ...c,
+            agCount: fresh.agCount,
+            routineCountInMonth: fresh.routineCount,
+            stationsInitialized: fresh.stationsInitialized,
+          }
+        : { ...c, stationsInitialized: c.stationsInitialized || initializedHint };
+      return saves ? { ...counted, saves } : counted;
+    });
     setItems(updated);
     itemsRef.current = updated;
     return updated;
@@ -276,6 +310,10 @@ export function ServiceClient({
     // กันชนตอนรอรีเฟรช: ถ้าผู้ใช้ไปเลือกรายอื่นระหว่างรอ ให้ยกเลิกการเปลี่ยนหน้าของครั้งนี้
     const myReq = ++req.current;
     if (!info.stay) setDirty(false);
+    if (!info.stay && !postTerm && !makeup) {
+      const item = itemsRef.current.find((c) => c.contractId === current);
+      setToast(savedToast(item?.customerName ?? "", item?.contractNo ?? "", new Date()));
+    }
     const updated = await refreshItem(current, info.initialized);
     if (myReq !== req.current) return;
 
@@ -329,7 +367,6 @@ export function ServiceClient({
       router.push("/todo");
       return;
     }
-    setToast(`บันทึกผล “${name}” แล้ว`);
     const next = nextUndone(current, updated);
     setDirty(false);
     if (next) void select(next.contractId);
@@ -478,6 +515,7 @@ export function ServiceClient({
           view={view}
           allZonesOption
           remote={remote}
+          saved={userId ? { userId, names: saverNames, mineOnly, onMineOnly: setMineOnly } : undefined}
           onFilter={navigate}
           onQuery={setQuery}
           onView={setView}
@@ -538,6 +576,7 @@ export function ServiceClient({
                 })
               }
               onDetail={(detail) => setOpen((o) => (o ? { ...o, detail } : o))}
+              onSaveStart={() => setToast("")}
               onSaved={(info) => void handleSaved(info)}
               onDeleted={() => void handleDeleted()}
               onPrev={goPrev}
@@ -582,7 +621,12 @@ export function ServiceClient({
         />
       ) : null}
 
-      <Toast message={toast} onClose={() => setToast("")} />
+      <Toast
+        message={toast}
+        onClose={() => setToast("")}
+        icon={isSavedToast(toast) ? <span aria-hidden="true">✓</span> : undefined}
+        durationMs={isSavedToast(toast) ? 8000 : undefined}
+      />
     </div>
   );
 }

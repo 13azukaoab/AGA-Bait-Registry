@@ -97,6 +97,7 @@ export function ServiceForm({
   onChooseVisit,
   onDetail,
   onSaved,
+  onSaveStart,
   onDeleted,
   onPrev,
   onSkip,
@@ -121,6 +122,8 @@ export function ServiceForm({
   onChooseVisit: (id: string) => void;
   onDetail: (d: ContractDetail) => void;
   onSaved: (info: SavedInfo) => void;
+  /** เริ่มส่งบันทึกจริง (ผ่านการตรวจฟอร์มแล้ว) */
+  onSaveStart?: () => void;
   onDeleted: () => void;
   onPrev: () => void;
   onSkip: () => void;
@@ -230,6 +233,7 @@ export function ServiceForm({
       return;
     }
     setSaving(true);
+    onSaveStart?.();
     try {
       if (followUp) {
         // ติดตามผล AG อย่างเดียว: บันทึกแบบเดียวกับหน้า /bait (follow_up)
@@ -316,6 +320,9 @@ export function ServiceForm({
         return;
       }
       onSaved({ created: !form.isExisting, initialized });
+    } catch {
+      // ข้อผิดพลาดที่ไม่คาด (เช่น เน็ตหลุดกลางทาง) ต้องไม่เงียบ · ฟอร์มยังอยู่ กดบันทึกซ้ำได้ (visit_id เดิม ไม่เกิดรายการซ้ำ)
+      setErrorMsg("ระบบขัดข้องหรือการเชื่อมต่อหลุด ยังยืนยันไม่ได้ว่าบันทึกแล้ว — ข้อมูลที่กรอกยังอยู่ ตรวจอินเทอร์เน็ตแล้วกดบันทึกอีกครั้ง");
     } finally {
       setSaving(false);
     }

@@ -8,6 +8,8 @@
  *       - Tier คำนวณด้วย `tierOf` + `tier_rules` (ห้าม hardcode)
  *       - "กรอกแล้ว" = มีการเข้าแบบบริการประจำเดือน (`routine`) ในเดือนนั้นอย่างน้อย 1 ครั้ง (DECISIONS 2.23 · ตรงกฎตกบริการ
  *         SPEC §7.4 — งานซ่อม/ติดตามผล/ติดกล่องนอกรอบไม่ทำให้ขึ้น "กรอกแล้ว") · AG n = จำนวนกล่อง AG ที่ยังใช้งาน
+ *       - `saves` = การเข้าทุกครั้งของเดือน (created_at / created_by) · แท็บ "กรอกแล้ว" เรียง/แสดงจากค่านี้ (savedEntries.ts)
+ *         หลังบันทึกอ่านใหม่ด้วย `loadContractSaves` · ชื่อผู้บันทึก `loadSaverNames`
  *       - ป้าย New/Renew เดือนนี้ = สัญญาเริ่มในเดือนที่เลือก (`start_date`) + `renewed_from_contract_id` (2.38 ค)
  *       - แถวสัญญา → รายการ ใช้ `toContractListItem` ตัวเดียว (รายชื่อ · โหมดชดเชย · `loadContractItem`)
  *   * `loadContractItem` (หน้า /bait `?open=`): อ่านสัญญา 1 รายตาม id (active / รอเก็บสถานี · ต้องอยู่ในสาขาที่หน้ากำลังแสดง)
@@ -35,6 +37,8 @@ import {
   type PostTermBalanceRow,
   type PostTermBlockReason,
 } from "./postTerm";
+import type { VisitSave } from "./savedEntries";
+import type { UserRole } from "@/lib/db/types";
 import { monthRange, serviceTeams } from "@/lib/service/months";
 import type { TeamKind } from "@/lib/service/teamKind";
 import { termMonthsOf } from "@/lib/service/termMonths";
@@ -232,16 +236,15 @@ export async function loadContractList(
   const ids = raw.map((c) => c.id);
 
   const visitCount = new Map<string, number>();
+  const saves = new Map<string, VisitSave[]>();
   const agCount = new Map<string, number>();
   const results = await Promise.all(
     chunks(ids, CHUNK).map(async (part) => {
       const [v, a] = await Promise.all([
         supabase
           .from("visits")
-          .select("contract_id")
+          .select("contract_id, visit_type, makeup_for_month, created_at, created_by")
           .in("contract_id", part)
-          .eq("visit_type", "routine")
-          .is("makeup_for_month", null) // การเข้าชดเชยไม่นับเป็นรอบประจำเดือนของเดือนที่ไปทำ (DECISIONS 2.45/2.96)
           .gte("visit_date", from)
           .lt("visit_date", toExclusive),
         supabase
@@ -257,7 +260,12 @@ export async function loadContractList(
   for (const r of results) {
     if (r.v.error) return { items: [], truncated: false, error: r.v.error.message };
     if (r.a.error) return { items: [], truncated: false, error: r.a.error.message };
-    for (const x of (r.v.data ?? []) as { contract_id: string }[]) {
+    for (const x of (r.v.data ?? []) as (SaveDb & { contract_id: string; visit_type: VisitType; makeup_for_month: string | null })[]) {
+      const list = saves.get(x.contract_id) ?? [];
+      list.push(toSave(x));
+      saves.set(x.contract_id, list);
+      // นับ "กรอกแล้ว" เฉพาะ routine · การเข้าชดเชยไม่นับเป็นรอบประจำเดือนของเดือนที่ไปทำ (DECISIONS 2.45/2.96)
+      if (x.visit_type !== "routine" || x.makeup_for_month !== null) continue;
       visitCount.set(x.contract_id, (visitCount.get(x.contract_id) ?? 0) + 1);
     }
     for (const x of (r.a.data ?? []) as { contract_id: string }[]) {
@@ -266,8 +274,9 @@ export async function loadContractList(
   }
 
   const kept = options.includeAgOutsideMonth ? raw.filter((c) => coversMonth(c) || (agCount.get(c.id) ?? 0) > 0) : raw;
-  const items: ContractListItem[] = kept.map((c) =>
-    toContractListItem(
+  const items: ContractListItem[] = kept.map((c) => ({
+    saves: saves.get(c.id) ?? [],
+    ...toContractListItem(
       { ...c, customers: c.customers ?? { name: "", branch_id: "" } },
       {
         agCount: agCount.get(c.id) ?? 0,
@@ -277,8 +286,55 @@ export async function loadContractList(
       tierRules,
       month,
     ),
-  );
+  }));
   return { items, truncated: fetched.truncated, error: null };
+}
+
+type SaveDb = { created_at: string; created_by: string | null };
+const toSave = (v: SaveDb): VisitSave => ({ at: v.created_at, by: v.created_by });
+
+/** เวลา/ผู้บันทึกของการเข้าในเดือนของสัญญาเดียว (อ่านใหม่หลังบันทึก/ลบ) · อ่านพลาด = null */
+export async function loadContractSaves(
+  supabase: SupabaseClient,
+  contractId: string,
+  month: string,
+): Promise<VisitSave[] | null> {
+  const { from, toExclusive } = monthRange(month);
+  const { data, error } = await supabase
+    .from("visits")
+    .select("created_at, created_by")
+    .eq("contract_id", contractId)
+    .gte("visit_date", from)
+    .lt("visit_date", toExclusive);
+  if (error) return null;
+  return ((data ?? []) as unknown as SaveDb[]).map(toSave);
+}
+
+/**
+ * ชื่อผู้บันทึกตาม id ด้วยฟังก์ชันที่บทบาทนั้นมีสิทธิ์เรียกอยู่แล้ว (ไม่ใช้ service role):
+ * host/admin = `audit_actor_names` · recorder = `org_chart_nodes` (RLS ของ profiles ให้อ่านได้แค่ของตัวเอง ·
+ * คนที่ตำแหน่งไม่อยู่ในผังองค์กรจะไม่มีชื่อ) · อ่านพลาด = null
+ */
+export async function loadSaverNames(
+  supabase: SupabaseClient,
+  role: UserRole,
+  userIds: readonly string[],
+): Promise<Record<string, string> | null> {
+  const names: Record<string, string> = {};
+  if (role === "recorder") {
+    const { data, error } = await supabase.rpc("org_chart_nodes");
+    if (error) return null;
+    for (const r of (data ?? []) as { node_type: string; node_id: string; name: string | null }[]) {
+      if (r.node_type === "person" && r.name && userIds.includes(r.node_id)) names[r.node_id] = r.name;
+    }
+    return names;
+  }
+  const { data, error } = await supabase.rpc("audit_actor_names", { p_user_ids: [...userIds] });
+  if (error) return null;
+  for (const r of (data ?? []) as { user_id: string; display_name: string | null }[]) {
+    if (r.display_name) names[r.user_id] = r.display_name;
+  }
+  return names;
 }
 
 /**

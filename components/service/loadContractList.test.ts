@@ -56,6 +56,14 @@ function makeSupabase(handlers: Record<string, (call: Call, nth: number) => Res>
   return { client: { from } as never, calls };
 }
 
+const routineRow = (contractId: string, by: string) => ({
+  contract_id: contractId,
+  visit_type: "routine",
+  makeup_for_month: null as string | null,
+  created_at: "2026-11-05T02:00:00+00:00",
+  created_by: by,
+});
+
 const opArgs = (call: Call, op: string) => call.ops.filter(([m]) => m === op).map(([, a]) => a);
 
 /** visits/stations ถูกอ่านเป็นก้อน id (CHUNK) — คืนเฉพาะแถวของ id ในก้อนนั้น เหมือนฐานข้อมูลจริง */
@@ -70,7 +78,14 @@ describe("loadContractList — keyset ตาม contract_no", () => {
     const page2 = Array.from({ length: 5 }, (_, i) => contractRow(KEYSET_PAGE_SIZE + i + 1, "b1"));
     const { client, calls } = makeSupabase({
       contracts: (_c, nth) => ({ data: nth === 0 ? page1 : page2, error: null }),
-      visits: (c) => inChunk(c, [{ contract_id: "id-1" }, { contract_id: "id-1" }, { contract_id: "id-1003" }]),
+      visits: (c) =>
+        inChunk(c, [
+          routineRow("id-1", "u1"),
+          routineRow("id-1", "u2"),
+          routineRow("id-1003", "u1"),
+          { ...routineRow("id-2", "u1"), visit_type: "repair" },
+          { ...routineRow("id-2", "u1"), makeup_for_month: "2026-10-01" },
+        ]),
       stations: (c) => inChunk(c, [{ contract_id: "id-2" }]),
     });
 
@@ -93,6 +108,8 @@ describe("loadContractList — keyset ตาม contract_no", () => {
     const byId = new Map(r.items.map((i) => [i.contractId, i]));
     expect(byId.get("id-1")).toMatchObject({ routineCountInMonth: 2, agCount: 0, branchId: "b1", tier: "S" });
     expect(byId.get("id-2")).toMatchObject({ routineCountInMonth: 0, agCount: 1, branchId: "b2" });
+    expect(byId.get("id-1")!.saves?.map((s) => s.by)).toEqual(["u1", "u2"]);
+    expect(byId.get("id-2")!.saves).toHaveLength(2);
     expect(byId.get("id-1003")).toMatchObject({ routineCountInMonth: 1, contractNo: "C01003" });
   });
 
