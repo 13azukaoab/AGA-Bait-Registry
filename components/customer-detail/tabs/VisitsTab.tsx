@@ -427,7 +427,7 @@ export function VisitsTab({
                             </p>
                           ) : null}
                           {cks.length === 0 ? (
-                            <span className="text-xs text-fg-muted">{v.type === "routine" ? "ทุกสถานีปกติ — ไม่มีจุดที่พบปลวก (exception entry)" : "ไม่มีจุดที่พบปลวกในครั้งนี้"}</span>
+                            <span className="text-xs text-fg-muted">ไม่มีจุดที่พบปลวกในครั้งนี้</span>
                           ) : (
                             <table className="w-full border-collapse">
                               <thead>
