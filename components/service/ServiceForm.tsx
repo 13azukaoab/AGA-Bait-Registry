@@ -9,6 +9,7 @@
  *     — IG/IC ใช้เลขจุดตามการ์ดงาน (pointPayload.ts · ⏳ รูปแบบ payload รอ contract ใหม่ของ BE)
  *     — 2 ขั้นไม่ atomic: ถ้าขั้น 2 ล้ม สัญญาถือว่าตั้งสถานีแล้ว ฟอร์มที่กรอกไว้ยังอยู่ กดบันทึกซ้ำได้
  *   * `visit_id` สร้างตอนเปิดฟอร์ม (formState.ts) → กดบันทึกซ้ำ/เน็ตสะดุดแล้วกดใหม่ = แก้ครั้งเดิม ไม่เกิดรายการซ้ำ
+ *   * ข้อผิดพลาดที่ไม่คาดระหว่างบันทึก = ขึ้นข้อความ "บันทึกไม่สำเร็จ" · ข้อมูลที่กรอกยังอยู่ กดบันทึกซ้ำได้
  *   * ถอดกล่อง AG พร้อมผลตรวจ และกล่อง AG ใหม่ (S) พร้อมเหยื่อ/ป้าย ส่งใน `save_service_visit` ครั้งเดียว (M13)
  *   * ตรวจฟอร์มก่อนบันทึก (validate.ts) · หลังกด "บันทึก" ครั้งแรกช่องที่ขาด/ผิดขึ้นกรอบแดง อัปเดตสดตามที่แก้ ·
  *     รายการ "บันทึกไม่ได้ — ยังขาด" กดแล้วเลื่อนไปที่ช่อง
@@ -22,6 +23,12 @@
  *     ติดตามผล = ซ่อนส่วน IG/IC ทั้งหมด เหลือกล่อง AG · ตรวจ+บันทึกแบบเดียวกับหน้า /bait (validateBait · buildBaitPayload · save_service_visit
  *     visit_type = follow_up) · มีข้อมูล IG/IC อยู่แล้วกดสลับ → กล่องยืนยันก่อนทิ้ง · เดือนนี้ยังไม่มีบริการประจำเดือน → แถบเตือนส้ม
  *   * F1–F10 ไม่ให้กรอก (แสดงจากฐานข้อมูล) · ข้อมูลทุกอย่างมาจากฐานข้อมูล ไม่มีตัวเลขสมมติ
+ *   * "IG / IC ปกติทั้งหมด" (M72 · แบบ ค · igIcNormal.ts): ค่าเก็บในฐานข้อมูล (`ig_ic_all_normal`) · เปิดรายเดิม = ค่าที่เก็บ (true เท่านั้นที่ขึ้น "กดแล้ว ✓")
+ *     — กด "บันทึก" รายที่ไม่มีพบปลวก/เปลี่ยนไม้ (รวมไม่ทราบจุด)/งานซ่อม IG-IC และยังไม่กดปกติ → กล่องถาม "ทุกจุดปกติใช่ไหม"
+ *       (ลูกค้า · สัญญา · "ระบบจะบันทึกว่า N จุดปกติ" · N = จุด IG/IC ที่ใช้งาน) · [ใช่ ปกติทั้งหมด] = ติ๊ก + บันทึกต่อทันที
+ *       โดยส่งค่า true เข้า save() ตรง (ไม่รอ state ใหม่) · [กลับไปกรอก] = ปิด ไม่บันทึก · กดแล้ว หรือมีรายการ = บันทึกเลยไม่ถาม
+ *     — ใช้กับบริการประจำ / ชดเชย / หลังหมดสัญญา · ติดตามผล AG อย่างเดียวไม่ถาม และส่ง null
+ *     — ปุ่มปกติกดไม่ได้เมื่อมีรายการ (เงื่อนไขเดียวกับด่าน IG001 · hasIgIcActivity) · บันทึกสำเร็จส่งสรุป N/X (`SavedInfo.summary`)
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useMemo, useState } from "react";
@@ -40,8 +47,8 @@ import { loadStations } from "./data";
 import { newId, newPreExistingPoint } from "./formState";
 import { FindingsSection } from "./FindingsSection";
 import { baselineStations, buildPointModel, plannedStations } from "./pointIndex";
-import { buildServicePayload } from "./pointPayload";
-import { parseTimberUnknown } from "./pointText";
+import { confirmNormalMessage, hasIgIcActivity, igIcSaveSummary, needsNormalConfirm, type IgIcSaveSummary } from "./igIcNormal";
+import { buildServicePayload, followUpPointPayload } from "./pointPayload";
 import { deleteServiceVisit, initializeStations, saveMakeupServiceVisit, savePostTermVisit, saveServiceVisitPoints } from "./rpc";
 import { describeServiceError } from "./errors";
 import { buildInitPlan } from "./setup";
@@ -79,6 +86,8 @@ export interface SavedInfo {
   stay?: boolean;
   /** โหมดบริการหลังหมดสัญญา: จำนวนครั้งที่เหลือหลังบันทึก (จาก RPC · null = ไม่รู้) */
   postTermRemaining?: number | null;
+  /** M72 สรุปหลังบันทึก "ปกติ N จุด · พบปลวก X" (ติดตามผล AG อย่างเดียว = ไม่มี) */
+  summary?: IgIcSaveSummary | null;
 }
 
 export function ServiceForm({
@@ -97,6 +106,7 @@ export function ServiceForm({
   onChooseVisit,
   onDetail,
   onSaved,
+  onSaveStart,
   onDeleted,
   onPrev,
   onSkip,
@@ -121,6 +131,8 @@ export function ServiceForm({
   onChooseVisit: (id: string) => void;
   onDetail: (d: ContractDetail) => void;
   onSaved: (info: SavedInfo) => void;
+  /** เริ่มส่งบันทึกจริง (ผ่านการตรวจฟอร์มแล้ว) */
+  onSaveStart?: () => void;
   onDeleted: () => void;
   onPrev: () => void;
   onSkip: () => void;
@@ -136,6 +148,8 @@ export function ServiceForm({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [confirmSwitch, setConfirmSwitch] = useState(false);
+  /** M72: กล่องถาม "ทุกจุดปกติใช่ไหม" */
+  const [confirmNormal, setConfirmNormal] = useState(false);
 
   const makeup = Boolean(makeupMonth);
   const postTerm = Boolean(postTermGrantId);
@@ -220,7 +234,11 @@ export function ServiceForm({
     window.setTimeout(() => focusable?.focus({ preventScroll: true }), 350);
   };
 
-  async function save() {
+  /**
+   * @param confirmedNormal true = มาจากปุ่ม "ใช่ ปกติทั้งหมด" ของกล่องถาม → บันทึกด้วย normal = true ทันที
+   *   (ไม่อ่าน form.normal ที่ยังเป็นค่าเก่าใน closure นี้) · ปุ่มบันทึกต้องเรียก `save()` เปล่า (ห้ามส่ง event เข้ามา)
+   */
+  async function save(confirmedNormal = false) {
     setShowIssues(true);
     setErrorMsg(null);
     if (issues.missing.length > 0 || saving) return;
@@ -229,7 +247,14 @@ export function ServiceForm({
       setErrorMsg(describeServiceError({ code: "SV003" }).message);
       return;
     }
+    // M72: ไม่มีรายการ IG/IC และยังไม่กดปกติ → ถามก่อน (ยังไม่เริ่มบันทึก · ไม่เรียก onSaveStart)
+    if (!confirmedNormal && needsNormalConfirm(form, followUp)) {
+      setConfirmNormal(true);
+      return;
+    }
+    const saveForm: FormState = confirmedNormal ? { ...effForm, normal: true } : effForm;
     setSaving(true);
+    onSaveStart?.();
     try {
       if (followUp) {
         // ติดตามผล AG อย่างเดียว: บันทึกแบบเดียวกับหน้า /bait (follow_up)
@@ -259,7 +284,7 @@ export function ServiceForm({
           return;
         }
         // ใช้ RPC เดียวกับบริการประจำเดือน (รู้จักคีย์ pre_existing_ag) · follow_up ไม่มีผลตรวจ IG/IC / นอกสถานี
-        const savedBait = await saveServiceVisitPoints(supabase, { ...builtBait.payload, point_checks: [], offstation_findings: [] });
+        const savedBait = await saveServiceVisitPoints(supabase, followUpPointPayload(builtBait.payload));
         if (!savedBait.ok) {
           setErrorMsg(savedBait.error.message);
           if (followInitialized) onSaved({ created: false, initialized: true, stay: true });
@@ -290,12 +315,14 @@ export function ServiceForm({
 
       // สถานีที่ใช้ได้ตอนจับคู่เลข = ที่ใช้งานอยู่ + ที่มีผลตรวจในการเข้านี้อยู่แล้ว
       const lookup = stations.filter((s) => isInUse(s.status) || savedCheckIds.has(s.id));
-      const built = buildServicePayload(effForm, item.contractId, stations, lookup, savedWorks);
+      const built = buildServicePayload(saveForm, item.contractId, stations, lookup, savedWorks);
       if (!built.ok) {
         setErrorMsg(built.error);
         if (initialized) onSaved({ created: false, initialized: true, stay: true });
         return;
       }
+      // สรุป "ปกติ N จุด · พบปลวก X" จากสิ่งที่ส่งจริง (จุดที่ใช้งานก่อนการเข้านี้)
+      const summary = igIcSaveSummary(built.payload, points.inUse);
       if (postTermGrantId) {
         // หลังหมดสัญญา: save_post_term_visit เท่านั้น (แก้การเข้าที่ผูกแล้ว = เรียกซ้ำ ไม่ใช้สิทธิ์เพิ่ม)
         const savedPt = await savePostTermVisit(supabase, built.payload, postTermGrantId);
@@ -303,7 +330,7 @@ export function ServiceForm({
           setErrorMsg(savedPt.error.message);
           return;
         }
-        onSaved({ created: !form.isExisting, initialized: false, postTermRemaining: savedPt.remaining });
+        onSaved({ created: !form.isExisting, initialized: false, postTermRemaining: savedPt.remaining, summary });
         return;
       }
       // RPC ตัวเดียวทั้งปกติและชดเชย (ชดเชย = payload + makeup_for_month · RPC ส่งต่อให้ save_makeup_service_visit)
@@ -315,7 +342,10 @@ export function ServiceForm({
         if (initialized) onSaved({ created: false, initialized: true, stay: true });
         return;
       }
-      onSaved({ created: !form.isExisting, initialized });
+      onSaved({ created: !form.isExisting, initialized, summary });
+    } catch {
+      // ข้อผิดพลาดที่ไม่คาด (เช่น เน็ตหลุดกลางทาง) ต้องไม่เงียบ · ฟอร์มยังอยู่ กดบันทึกซ้ำได้ (visit_id เดิม ไม่เกิดรายการซ้ำ)
+      setErrorMsg("ระบบขัดข้องหรือการเชื่อมต่อหลุด ยังยืนยันไม่ได้ว่าบันทึกแล้ว — ข้อมูลที่กรอกยังอยู่ ตรวจอินเทอร์เน็ตแล้วกดบันทึกอีกครั้ง");
     } finally {
       setSaving(false);
     }
@@ -465,7 +495,8 @@ export function ServiceForm({
           data-tour="svc-allok"
           aria-pressed={form.normal}
           onClick={() => {
-            if (!form.normal && (form.findings.length || form.timbers.length || hasTimberUnknown(form) || form.works.some((w) => w.type !== "AG"))) {
+            // เงื่อนไขเดียวกับด่าน IG001 ของฐานข้อมูล (igIcNormal.ts)
+            if (!form.normal && hasIgIcActivity(form)) {
               setErrorMsg("มีรายการพบปลวก/เปลี่ยนไม้/งานซ่อมอยู่ — ลบออกก่อนจึงกด “ปกติทั้งหมด” ได้");
               return;
             }
@@ -564,7 +595,7 @@ export function ServiceForm({
               ←
             </Button>
           )}
-          <Button variant="save" onClick={save} loading={saving}>
+          <Button variant="save" onClick={() => void save()} loading={saving}>
             {postTerm
               ? form.isExisting
                 ? "บันทึกการแก้ไข"
@@ -585,6 +616,22 @@ export function ServiceForm({
           ) : null}
         </div>
       </div>
+
+      {confirmNormal ? (
+        <ConfirmDialog
+          title="ทุกจุดปกติใช่ไหม"
+          message={confirmNormalMessage(item.customerName, item.contractNo, points.inUse.size)}
+          confirmLabel="ใช่ ปกติทั้งหมด"
+          cancelLabel="กลับไปกรอก"
+          onConfirm={() => {
+            setConfirmNormal(false);
+            onChange({ normal: true });
+            // ส่ง true เข้า save ตรงๆ — form ใน closure นี้ยังเป็นค่าก่อนติ๊ก
+            void save(true);
+          }}
+          onCancel={() => setConfirmNormal(false)}
+        />
+      ) : null}
 
       {confirmSwitch ? (
         <ConfirmDialog
@@ -620,9 +667,4 @@ export function ServiceForm({
 function withSetupErrors<T extends { missing: { message: string; field: string }[] }>(issues: T, errors: readonly string[]): T {
   if (errors.length === 0) return issues;
   return { ...issues, missing: [...errors.map((message) => ({ message, field: "setup" })), ...issues.missing] };
-}
-
-/** มีค่าเปลี่ยนไม้ไม่ทราบจุด (> 0) อยู่ไหม */
-function hasTimberUnknown(form: FormState): boolean {
-  return (parseTimberUnknown(form.timberUnknownIg) ?? 1) > 0 || (parseTimberUnknown(form.timberUnknownIc) ?? 1) > 0;
 }

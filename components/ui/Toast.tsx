@@ -6,9 +6,13 @@
  *  - ส่ง onClose เข้ามา: ปุ่มปิด (✕) จะแสดง และข้อความหายเองหลัง durationMs (ค่าเริ่มต้น 4000 ms)
  *    ตั้ง durationMs = 0 เพื่อไม่ให้หายเอง
  *  - ไม่ส่ง message (หรือว่าง) = ไม่แสดงอะไร — หน้าที่เรียกใช้เป็นคนถือ state ว่าจะแสดงเมื่อไหร่
+ *  - raised: ลอยเหนือแถบปุ่มบันทึกที่ติดล่างจอ (หน้า /service — ห้ามบัง “บันทึก + รายถัดไป”) · วัดความสูงแถบจริงด้วย useBannerLift
  *  - เป็น client component เพราะใช้ตัวจับเวลา (useEffect)
  */
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
+
+import { useBannerLift } from "@/components/shell/useBannerLift";
+
 import { cx } from "./cx";
 
 export type ToastProps = {
@@ -19,24 +23,32 @@ export type ToastProps = {
   onClose?: () => void;
   /** เวลาที่แสดงก่อนหายเอง (มิลลิวินาที) · 0 = ไม่หายเอง */
   durationMs?: number;
+  /** ลอยเหนือแถบปุ่มล่างจอ */
+  raised?: boolean;
   className?: string;
 };
 
-export function Toast({ message, icon, onClose, durationMs = 4000, className }: ToastProps) {
+export function Toast({ message, icon, onClose, durationMs = 4000, raised = false, className }: ToastProps) {
   useEffect(() => {
     if (!message || !onClose || durationMs <= 0) return;
     const timer = window.setTimeout(onClose, durationMs);
     return () => window.clearTimeout(timer);
   }, [message, onClose, durationMs]);
 
+  const boxRef = useRef<HTMLDivElement>(null);
+  const lift = useBannerLift(boxRef, raised && Boolean(message));
+
   if (!message) return null;
 
   return (
     <div
+      ref={boxRef}
+      style={lift === null ? undefined : { bottom: lift }}
       role="status"
       aria-live="polite"
       className={cx(
-        "fixed bottom-6 left-1/2 z-[60] flex max-w-[calc(100vw-32px)] -translate-x-1/2 items-center gap-3",
+        "fixed left-1/2 z-[60] flex w-max max-w-[calc(100vw-32px)] -translate-x-1/2 items-center gap-3",
+        "bottom-6",
         "rounded-[10px] bg-fg px-4 py-2.5 text-[13px] text-surface shadow-[var(--shadow)]",
         className,
       )}

@@ -160,6 +160,8 @@ export default async function ServicePage({
         role={profile.role}
         zoneId={zoneId}
         initialOpenId={openId}
+        userId={profile.userId}
+        userName={profile.displayName}
         branchId={branch?.id ?? ""}
         month={month}
         currentMonth={currentMonth}
