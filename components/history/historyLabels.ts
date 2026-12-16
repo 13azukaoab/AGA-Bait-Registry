@@ -163,6 +163,7 @@ const FIELD_LABEL: Record<string, string> = {
   makeup_for_month: "ทำชดเชยเดือน",
   timber_unknown_ig_pcs: "ไม้ IG ไม่ทราบจุด (ชิ้น)",
   timber_unknown_ic_pcs: "ไม้ IC ไม่ทราบจุด (ชิ้น)",
+  ig_ic_all_normal: "IG/IC ปกติทั้งหมด",
   // ผลตรวจสถานี
   visit_id: "การเข้าบริการ",
   station_id: "สถานี",

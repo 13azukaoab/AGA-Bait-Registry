@@ -129,6 +129,8 @@ export interface VisitRow {
   makeupForMonth: string | null;
   /** M71: ใช้สิทธิ์บริการหลังหมดสัญญาแถวไหน (ว่าง/ไม่มี = ไม่ใช่) */
   postTermGrantId?: string | null;
+  /** M72: ยืนยัน "IG / IC ปกติทั้งหมด" ของการเข้านั้น (ว่าง/ไม่มี = ไม่ทราบ — รายที่บันทึกก่อนมีช่องนี้) */
+  igIcAllNormal?: boolean | null;
 }
 
 export interface CheckRow {
