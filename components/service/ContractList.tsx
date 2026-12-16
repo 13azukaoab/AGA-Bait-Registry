@@ -14,6 +14,9 @@
  *     การ์ด "จบสัญญาแล้ว" แสดงเสมอแม้รายนั้นอยู่ในรายชื่อด้านบน (หน้า /bait ใส่สัญญาจบแล้วที่มีกล่อง AG ค้างไว้ในรายชื่อ
  *     — ไม่งั้นให้สิทธิ์ไม่ได้) · หน้า /service รายชื่อมีแต่สัญญาที่อยู่ในเดือนบริการ จึงไม่ซ้ำ
  *
+ * แท็บ "กรอกแล้ว" (ส่ง prop `saved` · เฉพาะ /service · ไม่ได้ค้นหาอยู่): เรียงบันทึกล่าสุดก่อน · แต่ละแถวแสดง
+ * "บันทึก dd/mm HH:MM · ผู้บันทึก" · ปุ่ม "เฉพาะที่ฉันกรอก" (กติกาอยู่ที่ savedEntries.ts)
+ *
  * `variant="offround"` (หน้า /bait "กล่อง AG นอกรอบประจำเดือน"): ไม่มีแถบความคืบหน้า/ป้าย "กรอกแล้ว" ·
  * สลับเป็น "มีกล่องค้างติดตาม / ทุกราย" (mockup #bait FINAL)
  */
@@ -24,6 +27,7 @@ import { cx } from "@/components/ui/cx";
 
 import { MonthTagBadge } from "./MonthTagBadge";
 import { monthChoices, monthLabel } from "@/lib/service/months";
+import { doneEntries, latestSave, saveLabel } from "./savedEntries";
 import { searchContracts } from "./search";
 import { PostTermGrants, type PostTermControls } from "./PostTermGrants";
 import { STATE_PILL, type HitLinks } from "./searchHits";
@@ -49,6 +53,14 @@ export interface RemoteSearch {
   postTerm?: PostTermControls;
 }
 
+export interface SavedView {
+  userId: string;
+  /** user id → ชื่อที่แสดง (ไม่รู้ = แสดงเวลาอย่างเดียว) */
+  names: Readonly<Record<string, string>>;
+  mineOnly: boolean;
+  onMineOnly: (next: boolean) => void;
+}
+
 export function ContractList({
   zones,
   branches,
@@ -64,6 +76,7 @@ export function ContractList({
   variant = "round",
   allZonesOption = false,
   remote,
+  saved,
   onFilter,
   onQuery,
   onView,
@@ -84,6 +97,8 @@ export function ContractList({
   /** ช่องเขตมีตัวเลือก "ทุกเขต" (หน้า /service) */
   allZonesOption?: boolean;
   remote?: RemoteSearch;
+  /** ข้อมูลแท็บ "กรอกแล้ว" (ใครบันทึกเมื่อไร) · ไม่ส่ง = แสดงแบบเดิม */
+  saved?: SavedView;
   onFilter: (next: { zoneId?: string; branchId?: string; month?: string }) => void;
   onQuery: (q: string) => void;
   onView: (v: ListView) => void;
@@ -105,9 +120,12 @@ export function ContractList({
         ["todo", "ยังไม่กรอก"],
         ["done", "กรอกแล้ว"],
       ];
+  const savedTab = !offround && view === "done" && !search.searching ? saved : undefined;
   const visible = search.searching
     ? search.items
-    : items.filter((c) => (offround ? view === "all" || c.agCount > 0 : (view === "done") === c.routineCountInMonth > 0));
+    : savedTab
+      ? doneEntries(items, { userId: savedTab.userId, only: savedTab.mineOnly })
+      : items.filter((c) => (offround ? view === "all" || c.agCount > 0 : (view === "done") === c.routineCountInMonth > 0));
   const shown = visible.slice(0, LIST_RENDER_MAX);
 
   // ผลจากนอกรายชื่อที่แสดงอยู่ (เขต/สาขาอื่น · ไม่อยู่ในเดือนนี้ · จบ/ปิด/ยกเลิก/พัก) — เรียงมาแล้ว (ทำต่อได้ก่อน)
@@ -265,6 +283,23 @@ export function ContractList({
         ))}
       </div>
 
+      {savedTab ? (
+        <div className="flex flex-col gap-1">
+          <button
+            type="button"
+            aria-pressed={savedTab.mineOnly}
+            onClick={() => savedTab.onMineOnly(!savedTab.mineOnly)}
+            className={cx(
+              "min-h-11 cursor-pointer self-start rounded-full border px-3 text-[12.5px] focus-visible:outline-2 focus-visible:outline-accent",
+              savedTab.mineOnly ? "border-accent bg-accent-soft font-semibold text-accent-strong" : "border-border-strong bg-surface text-fg",
+            )}
+          >
+            {savedTab.mineOnly ? "✓ " : ""}เฉพาะที่ฉันกรอก
+          </button>
+          <p className="m-0 text-[11.5px] text-fg-muted">เรียงจากบันทึกล่าสุด · เวลาคือตอนบันทึกครั้งแรก การแก้ไขภายหลังไม่เปลี่ยนเวลา</p>
+        </div>
+      ) : null}
+
       {truncated ? (
         <p className="m-0 text-[11.5px] text-warn">แสดงได้สูงสุด 1,000 ราย — เลือกสาขาเพื่อดูครบ</p>
       ) : null}
@@ -276,42 +311,54 @@ export function ContractList({
               ? "ไม่มีสัญญาที่อยู่ในช่วงบริการของเดือนนี้ตามตัวกรองนี้ — ลองเปลี่ยนสาขา/เดือน"
               : offround
                 ? "ไม่มีลูกค้าที่มีกล่องค้างติดตามตามตัวกรองนี้"
+                : savedTab?.mineOnly
+                  ? "ยังไม่มีรายที่คุณกรอกตามตัวกรองนี้"
                 : view === "done"
                   ? "ยังไม่มีรายที่กรอกแล้ว"
                   : "ไม่มีรายที่ยังไม่กรอก — ครบแล้ว"}
           </p>
         ) : null}
-        {shown.map((c) => (
-          <button
-            key={c.contractId}
-            type="button"
-            role="listitem"
-            aria-current={selectedId === c.contractId ? "true" : undefined}
-            onClick={() => onSelect(c.contractId)}
-            className={cx(
-              "flex w-full cursor-pointer items-center gap-2 rounded-lg border px-2.5 py-1.5 text-left",
-              selectedId === c.contractId ? "border-accent bg-accent-soft" : "border-transparent hover:bg-surface-2",
-            )}
-          >
-            <span className="min-w-0 flex-1">
-              <b className="block truncate text-[13px]">{c.customerName}</b>
-              <small className="block truncate text-[11.5px] text-fg-muted">
-                {c.contractNo}
-                {c.stationsInitialized ? "" : " · รอระบุจำนวนสถานี"}
-              </small>
-              {c.monthTag ? <MonthTagBadge tag={c.monthTag} /> : null}
-            </span>
-            <span className="flex flex-none flex-wrap items-center justify-end gap-1">
-              <TierBadge tier={c.tier} termMonths={c.termMonths} />
-              {c.agCount > 0 ? (
-                <span className="rounded bg-warn-soft px-1.5 py-px text-[11px] font-semibold text-warn">AG {c.agCount}</span>
-              ) : null}
-              {!offround && c.routineCountInMonth > 0 && (search.searching || view !== "done") ? (
-                <Chip tone="ok">กรอกแล้ว</Chip>
-              ) : null}
-            </span>
-          </button>
-        ))}
+        {shown.map((c) => {
+          const stamp = savedTab
+            ? saveLabel(latestSave(c.saves, savedTab.mineOnly ? savedTab.userId : undefined), savedTab.names)
+            : "";
+          return (
+            <button
+              key={c.contractId}
+              type="button"
+              role="listitem"
+              aria-current={selectedId === c.contractId ? "true" : undefined}
+              onClick={() => onSelect(c.contractId)}
+              className={cx(
+                "flex w-full cursor-pointer items-center gap-2 rounded-lg border px-2.5 py-1.5 text-left",
+                selectedId === c.contractId ? "border-accent bg-accent-soft" : "border-transparent hover:bg-surface-2",
+              )}
+            >
+              <span className="min-w-0 flex-1">
+                <b className="block truncate text-[13px]">{c.customerName}</b>
+                <small className="block truncate text-[11.5px] text-fg-muted">
+                  {c.contractNo}
+                  {c.stationsInitialized ? "" : " · รอระบุจำนวนสถานี"}
+                </small>
+                {stamp ? (
+                  <small data-testid="saved-stamp" className="num block text-[11.5px] text-fg">
+                    {stamp}
+                  </small>
+                ) : null}
+                {c.monthTag ? <MonthTagBadge tag={c.monthTag} /> : null}
+              </span>
+              <span className="flex flex-none flex-wrap items-center justify-end gap-1">
+                <TierBadge tier={c.tier} termMonths={c.termMonths} />
+                {c.agCount > 0 ? (
+                  <span className="rounded bg-warn-soft px-1.5 py-px text-[11px] font-semibold text-warn">AG {c.agCount}</span>
+                ) : null}
+                {!offround && c.routineCountInMonth > 0 && (search.searching || view !== "done") ? (
+                  <Chip tone="ok">กรอกแล้ว</Chip>
+                ) : null}
+              </span>
+            </button>
+          );
+        })}
         {visible.length > shown.length ? (
           <p className="m-0 px-1 py-2 text-center text-[12px] text-fg-muted">
             แสดง {LIST_RENDER_MAX} จาก {visible.length} ราย — พิมพ์ค้นหา หรือเลือกเขต/สาขาเพื่อดูรายที่เหลือ

@@ -13,6 +13,7 @@
  *         ชนิด = coalesce(entered_type, stations.type)
  *       - งานซ่อม IG/IC: by_point = เลขจุด · เลขต่อชนิดเดิม และฝังเพิ่มของการเข้านี้ = แถวล็อก ส่งกลับเหมือนเดิม (`saved`)
  *       - เปลี่ยนไม้ไม่ทราบจุด (ชิ้น) โหลดจาก visits.timber_unknown_ig_pcs/ic_pcs
+ *       - "IG / IC ปกติทั้งหมด" (M72) = visits.ig_ic_all_normal === true เท่านั้น · false / null = ยังไม่กด (ไม่เดาจากผลตรวจ)
  *   * เลข F ของ AG: บันทึกแล้ว = ค่าจากฐานข้อมูล · ยังไม่บันทึก = F ถัดไปโดยประมาณ (ระบบนับจริงตอนบันทึก)
  */
 import { baitToSelect, eatenToSelect } from "./bait";
@@ -261,7 +262,8 @@ export function formFromVisit(detail: ContractDetail, visit: LoadedVisit): FormS
     internalInspection: visit.internalInspection ?? null,
     internalInspectionReason: visit.internalInspectionSkipReason ?? "",
     savedInspection: { value: visit.internalInspection ?? null, reason: visit.internalInspectionSkipReason ?? "" },
-    normal: false,
+    // M72: ปุ่ม "IG / IC ปกติทั้งหมด" ขึ้น "กดแล้ว ✓" เฉพาะค่าที่เก็บเป็น true · false / null (รายเก่า) = ยังไม่กด (ไม่เดา)
+    normal: visit.igIcAllNormal === true,
     findings,
     timbers,
     works,

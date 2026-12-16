@@ -8,6 +8,7 @@
  */
 import type { Tier } from "@/lib/rules";
 import type { TeamKind } from "@/lib/service/teamKind";
+import type { VisitSave } from "./savedEntries";
 
 export type StationType = "IG" | "IC" | "AG";
 export type VisitType = "routine" | "problem" | "follow_up";
@@ -67,6 +68,8 @@ export interface ContractListItem {
   routineCountInMonth: number;
   /** ป้าย New/Renew เดือนนี้ (null = สัญญาไม่ได้เริ่มในเดือนที่เลือก) — DECISIONS 2.38 ค */
   monthTag: ContractMonthTag;
+  /** การเข้าของเดือนที่เลือก (เวลาบันทึก + ผู้บันทึก) — ใช้เรียง/แสดงแท็บ "กรอกแล้ว" */
+  saves?: VisitSave[];
 }
 
 /** สัญญาเริ่มในเดือนที่เลือก: new = สัญญาใหม่ · renew = สัญญา Renew (มี renewed_from_contract_id) */
@@ -145,6 +148,8 @@ export interface LoadedVisit extends VisitSummary {
   timberUnknownIc?: number;
   /** พบปลวกนอกสถานีที่บันทึกไว้ (visit_offstation_findings) */
   offstationFindings?: OffstationDb[];
+  /** visits.ig_ic_all_normal (M72) · true = ยืนยันปกติทั้งหมด · false/null/ไม่มี = ไม่ได้ยืนยัน (ไม่เดาค่า) */
+  igIcAllNormal?: boolean | null;
 }
 
 /** แถว visit_offstation_findings ที่โหลดมา */
