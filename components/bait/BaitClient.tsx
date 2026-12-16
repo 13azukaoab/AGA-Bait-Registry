@@ -15,6 +15,8 @@
  *     ใช้ prop `remote` ของ ContractList โดยไม่เปิดตัวเลือก "ทุกเขต" เพราะหน้านี้อ่าน `?zone=all` ไม่ได้)
  *     ผลนอกรายชื่อแสดงสถานะ + ปุ่ม: "กล่อง AG นอกรอบ" = /bait?zone&branch&month&open ของรายนั้น · ปุ่มกรอกผล/ตั้งสถานี = ไปหน้า /service
  *     ทำได้เฉพาะ active / รอเก็บสถานี (Q7 a) · ปิดแล้ว = ดูอย่างเดียว
+ *   * M71: การ์ด "จบสัญญาแล้ว" มีป้าย/ปุ่มให้-ยกเลิกสิทธิ์บริการหลังหมดสัญญา (PostTermGrants · ตาม role) + ปุ่ม
+ *     "ลงผลบริการหลังหมดสัญญา" = /service?post_term=<สัญญา> · ให้/ยกเลิกสำเร็จ = ค้นคำเดิมใหม่
  *   * `?open=` (initialOpenId): อยู่ในรายชื่อ = เปิดรายนั้น · ไม่อยู่ = แจ้ง "ไม่พบ" ไม่เปิดรายอื่นแทน · ไม่ส่ง = รายแรกที่มีกล่องค้าง
  */
 import { useRouter } from "next/navigation";
@@ -78,7 +80,9 @@ export function BaitClient({
   const [items, setItems] = useState<ContractListItem[]>(initialItems);
   const [query, setQuery] = useState("");
   const [view, setView] = useState<ListView>("ag");
-  const remoteResult = useRemoteSearch(supabase, query, month);
+  /** เพิ่มทีละ 1 = ค้นคำเดิมใหม่ (หลังให้/ยกเลิกสิทธิ์บริการหลังหมดสัญญา) */
+  const [searchVersion, setSearchVersion] = useState(0);
+  const remoteResult = useRemoteSearch(supabase, query, month, true, searchVersion);
   /** ลิงก์ ?open= ระบุรายที่ไม่อยู่ในรายชื่อนี้ */
   const [openMissing, setOpenMissing] = useState(false);
   const [open, setOpen] = useState<OpenState | null>(null);
@@ -268,6 +272,15 @@ export function BaitClient({
     result: remoteResult,
     linksFor: (hit: ZoneSearchHit) => hitLinks(hit, { month, currentMonth, zoneOfBranch }, monthLabel),
     onGo: (href: string) => guard(() => router.push(href)),
+    postTerm: {
+      role,
+      supabase,
+      today: todayBangkok(),
+      onChanged: (message: string) => {
+        setToast(message);
+        setSearchVersion((v) => v + 1);
+      },
+    },
   };
 
   const openItem = open ? items.find((c) => c.contractId === open.itemId) : undefined;

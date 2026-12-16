@@ -6,6 +6,7 @@
  * Logic summary:
  *   * หน่วง 300 มิลลิวินาทีหลังพิมพ์ · คำสั้นเกินไป (ilikePattern = null) ไม่ยิง
  *   * ผลผูกกับคำค้นที่ใช้ → คืน null ถ้าผลยังไม่ตรงคำปัจจุบัน (กันโชว์ผลของคำเก่า) = "กำลังค้น"
+ *   * `version` เปลี่ยน = ค้นคำเดิมใหม่ (หลังให้/ยกเลิกสิทธิ์บริการหลังหมดสัญญา) · ระหว่างรอแสดงผลเดิมไว้ ไม่กระพริบ "กำลังค้น"
  *   * ค้นพัง (throw) = ผลที่มี error · ไม่ log คำค้น (อาจเป็นชื่อลูกค้า)
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -20,6 +21,7 @@ export function useRemoteSearch(
   query: string,
   month: string,
   enabled = true,
+  version = 0,
 ): ZoneSearchResult | null {
   const [found, setFound] = useState<{ query: string; month: string; result: ZoneSearchResult } | null>(null);
 
@@ -37,7 +39,7 @@ export function useRemoteSearch(
       stale = true;
       clearTimeout(timer);
     };
-  }, [supabase, query, month, enabled]);
+  }, [supabase, query, month, enabled, version]);
 
   return found && found.query === query && found.month === month ? found.result : null;
 }

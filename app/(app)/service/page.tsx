@@ -12,12 +12,23 @@
  *   * โหมดบันทึกบริการชดเชย (DECISIONS 2.96): `?contract=<uuid>&makeup=<YYYY-MM>` — ตรวจที่ server ว่าเดือนที่ตกยังค้างอยู่จริง (list_pending_missed_services)
  *     และบัญชีมีสิทธิ์ (host เสมอ · หัวหน้างานเฉพาะที่ยังไม่เลยเพดาน) ก่อนเปิดฟอร์ม · ไม่ผ่าน = หน้าแจ้งเหตุผล (ไม่ตกไปบันทึกเป็นบริการประจำเดือนธรรมดา)
  *     ค่าใน URL มีแต่ id/เดือน (PDPA) · ไม่มี query ชุดนี้ = หน้าทำงานเหมือนเดิมทุกอย่าง
+ *   * M71 โหมดบันทึกบริการหลังหมดสัญญา: `?post_term=<uuid สัญญา>` (ตรวจก่อนโหมดชดเชย · คีย์แยกจาก ?contract=)
+ *     server ตรวจครบ (loadPostTermTarget: สิทธิ์บัญชี host/หัวหน้างาน · สัญญาไม่ยกเลิก/ปิด/ต่ออายุ · เลยเดือนบริการสุดท้ายแล้ว ·
+ *     ตั้งสถานีแล้ว · มีสิทธิ์ที่ใช้ได้) → ฟอร์มรายเดียวของสัญญานั้น · ไม่ผ่าน = หน้าแจ้งเหตุผล (ไม่เปิดรายอื่นแทน)
+ *   * ส่ง role ให้ client เพื่อซ่อน/แสดงปุ่มให้-ยกเลิกสิทธิ์บนการ์ดผลค้นหา (สิทธิ์จริงบังคับที่ฐานข้อมูล)
  *   * รายละเอียดของแต่ละราย (สถานี/การเข้า/ผลตรวจ) โหลดตอนเลือกรายใน client — ดู components/service/ServiceClient.tsx
  */
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
-import { loadContractList, loadMakeupTarget, loadServiceMaster } from "@/components/service/data";
+import { loadContractList, loadMakeupTarget, loadPostTermTarget, loadServiceMaster } from "@/components/service/data";
+import {
+  POST_TERM_BLOCK_MESSAGE,
+  POST_TERM_PARAM,
+  canManagePostTerm,
+  parsePostTermParam,
+  type PostTermBlockReason,
+} from "@/components/service/postTerm";
 import { MAKEUP_BLOCK_MESSAGE, canRecordMakeup, parseMakeupParams, type MakeupBlockReason } from "@/components/service/makeup";
 import { currentBangkokMonth, resolveMonth } from "@/lib/service/months";
 import { ServiceClient } from "@/components/service/ServiceClient";
@@ -35,7 +46,7 @@ const first = (v: Param) => (Array.isArray(v) ? v[0] : v);
 export default async function ServicePage({
   searchParams,
 }: {
-  searchParams: Promise<{ zone?: Param; branch?: Param; month?: Param; contract?: Param; makeup?: Param; open?: Param }>;
+  searchParams: Promise<{ zone?: Param; branch?: Param; month?: Param; contract?: Param; makeup?: Param; open?: Param; [POST_TERM_PARAM]?: Param }>;
 }) {
   const profile = await requireProfile();
   if (!canAccessPath(profile.role, "/service")) redirect(homeForRole(profile.role));
@@ -66,6 +77,31 @@ export default async function ServicePage({
     );
   }
 
+  // ---------- โหมดบันทึกบริการหลังหมดสัญญา (M71) — ตรวจก่อนโหมดชดเชย ----------
+  if (params[POST_TERM_PARAM] !== undefined) {
+    if (!canManagePostTerm(profile.role)) return <PostTermBlocked reason="forbidden" />;
+    const contractId = parsePostTermParam(first(params[POST_TERM_PARAM]));
+    if (!contractId) return <PostTermBlocked reason="not_found" />;
+    const r = await loadPostTermTarget(supabase, contractId, currentMonth, master.zones, master.branches, master.tierRules);
+    if (!r.ok) return <PostTermBlocked reason={r.reason} />;
+    return (
+      <div className="p-4 max-[640px]:p-3">
+        <ServiceClient
+          key={`post_term|${contractId}`}
+          master={master}
+          role={profile.role}
+          zoneId={r.zoneId}
+          branchId={r.item.branchId}
+          month={currentMonth}
+          currentMonth={currentMonth}
+          initialItems={[r.item]}
+          truncated={false}
+          postTerm={{ grant: r.grant, lastServiceMonth: r.lastServiceMonth }}
+        />
+      </div>
+    );
+  }
+
   // ---------- โหมดบันทึกบริการชดเชย ----------
   if (params.contract !== undefined || params.makeup !== undefined) {
     const target = parseMakeupParams(first(params.contract), first(params.makeup));
@@ -78,6 +114,7 @@ export default async function ServicePage({
         <ServiceClient
           key={`makeup|${target.contractId}|${target.missedMonth}`}
           master={master}
+          role={profile.role}
           zoneId={r.zoneId}
           branchId={r.item.branchId}
           month={currentMonth}
@@ -120,6 +157,7 @@ export default async function ServicePage({
       <ServiceClient
         key={`${zoneId}|${branch?.id ?? ""}|${month}|${openId}`}
         master={master}
+        role={profile.role}
         zoneId={zoneId}
         initialOpenId={openId}
         branchId={branch?.id ?? ""}
@@ -146,6 +184,26 @@ function MakeupBlocked({ reason }: { reason: MakeupBlockReason }) {
           className="inline-flex min-h-11 items-center rounded-md border border-border-strong bg-surface px-3 text-[13px] text-fg no-underline hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-accent"
         >
           กลับไปสถานะทะเบียนบริการ
+        </Link>
+      </p>
+    </div>
+  );
+}
+
+/** หน้าแจ้งเหตุผลที่เปิดโหมดบริการหลังหมดสัญญาไม่ได้ + ทางกลับ */
+function PostTermBlocked({ reason }: { reason: PostTermBlockReason }) {
+  const m = POST_TERM_BLOCK_MESSAGE[reason];
+  return (
+    <div className="p-4 max-[640px]:p-3">
+      <Alert variant="warn" title={m.title}>
+        {m.body}
+      </Alert>
+      <p className="mt-3">
+        <Link
+          href="/service"
+          className="inline-flex min-h-11 items-center rounded-md border border-border-strong bg-surface px-3 text-[13px] text-fg no-underline hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-accent"
+        >
+          กลับไปหน้าลงข้อมูลทำบริการ
         </Link>
       </p>
     </div>

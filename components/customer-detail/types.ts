@@ -127,6 +127,8 @@ export interface VisitRow {
   note: string | null;
   createdByName: string | null;
   makeupForMonth: string | null;
+  /** M71: ใช้สิทธิ์บริการหลังหมดสัญญาแถวไหน (ว่าง/ไม่มี = ไม่ใช่) */
+  postTermGrantId?: string | null;
 }
 
 export interface CheckRow {

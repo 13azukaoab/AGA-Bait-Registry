@@ -7,12 +7,18 @@
  *   * `save_service_visit(p jsonb)` — 1 การเรียก = 1 transaction (สร้าง/แก้การเข้า · ทีม · ผลตรวจ · งานซ่อม) — หน้า /bait
  *   * `save_service_visit_points(p jsonb)` — หน้า /service (เลขจุดตามการ์ดงาน · ทั้งปกติและชดเชย)
  *   * `delete_service_visit(p_visit_id)` — ย้อนผลงานซ่อมแล้วลบการเข้า
+ *   * M71 บริการหลังหมดสัญญา (เขียนผ่าน RPC เท่านั้น · ตาราง contract_post_term_grants เขียนตรงไม่ได้):
+ *       - `grant_post_term_service(p_contract_id, p_visits, p_reason, p_valid_until, p_note)` → grant_id
+ *       - `revoke_post_term_grant(p_grant_id, p_reason)` (การเข้าที่บันทึกแล้วคงไว้)
+ *       - `save_post_term_visit(p)` = payload เลขจุด + post_term_grant_id (ไม่มี makeup_for_month) → ผล + post_term_remaining
+ *         · โหมดบันทึกหลังหมดสัญญาเรียกตัวนี้ตัวเดียว (ไม่เรียก save_service_visit*) · แก้การเข้าที่ผูกแล้ว = เรียกซ้ำ (ไม่ใช้สิทธิ์เพิ่ม)
  *   * ทุกฟังก์ชันคืน `{ ok: true } | { ok: false, error: ServiceError }` (แปลเป็นไทยแล้ว · บั๊กหน้าจอ console.error ดิบ)
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { SavePayload } from "./buildPayload";
 import { buildMakeupPayload } from "./makeup";
+import { buildPostTermPayload, type GrantArgs } from "./postTerm";
 import { describeServiceError, type DbErrorLike, type ServiceError } from "./errors";
 import type { PointSavePayload } from "./pointPayload";
 import type { InitPlan } from "./setup";
@@ -74,4 +80,43 @@ export async function saveMakeupServiceVisit(supabase: SupabaseClient, payload: 
 export async function deleteServiceVisit(supabase: SupabaseClient, visitId: string): Promise<RpcResult> {
   const { error } = await supabase.rpc("delete_service_visit", { p_visit_id: visitId });
   return error ? fail(error) : { ok: true };
+}
+
+// ───────────────────────── M71 บริการหลังหมดสัญญา ─────────────────────────
+
+/** log เฉพาะรหัส error (ไม่ log ข้อความดิบ/ข้อมูลลูกค้า — PDPA) */
+function failCode(error: DbErrorLike, where: string): { ok: false; error: ServiceError } {
+  const described = describeServiceError(error);
+  if (described.isBug) console.error(`[service] ${where} RPC error code`, error.code ?? "unknown");
+  return { ok: false, error: described };
+}
+
+export type PostTermSaveResult =
+  | { ok: true; grantId: string | null; remaining: number | null }
+  | { ok: false; error: ServiceError };
+
+/** บันทึก/แก้ การเข้าหลังหมดสัญญา → `save_post_term_visit` เท่านั้น */
+export async function savePostTermVisit(
+  supabase: SupabaseClient,
+  payload: PointSavePayload,
+  grantId: string,
+): Promise<PostTermSaveResult> {
+  const { data, error } = await supabase.rpc("save_post_term_visit", { p: buildPostTermPayload(payload, grantId) });
+  if (error) return failCode(error, "post-term save");
+  const r = (data ?? {}) as { post_term_grant_id?: string | null; post_term_remaining?: number | null };
+  return {
+    ok: true,
+    grantId: r.post_term_grant_id ?? null,
+    remaining: typeof r.post_term_remaining === "number" ? r.post_term_remaining : null,
+  };
+}
+
+export async function grantPostTermService(supabase: SupabaseClient, args: GrantArgs): Promise<RpcResult> {
+  const { error } = await supabase.rpc("grant_post_term_service", { ...args });
+  return error ? failCode(error, "post-term grant") : { ok: true };
+}
+
+export async function revokePostTermGrant(supabase: SupabaseClient, grantId: string, reason: string): Promise<RpcResult> {
+  const { error } = await supabase.rpc("revoke_post_term_grant", { p_grant_id: grantId, p_reason: reason.trim() });
+  return error ? failCode(error, "post-term revoke") : { ok: true };
 }
