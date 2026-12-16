@@ -148,6 +148,8 @@ export interface LoadedVisit extends VisitSummary {
   timberUnknownIc?: number;
   /** พบปลวกนอกสถานีที่บันทึกไว้ (visit_offstation_findings) */
   offstationFindings?: OffstationDb[];
+  /** visits.ig_ic_all_normal (M72) · true = ยืนยันปกติทั้งหมด · false/null/ไม่มี = ไม่ได้ยืนยัน (ไม่เดาค่า) */
+  igIcAllNormal?: boolean | null;
 }
 
 /** แถว visit_offstation_findings ที่โหลดมา */

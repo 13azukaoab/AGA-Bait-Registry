@@ -13,6 +13,8 @@
  *   * แท็บ "กรอกแล้ว": เรียงบันทึกล่าสุดก่อน + ผู้บันทึก + "เฉพาะที่ฉันกรอก" (savedEntries.ts · ชื่อคนอื่นอ่านเมื่อเปิดแท็บ)
  *   * บันทึกสำเร็จ → ข้อความ "บันทึกแล้ว · ลูกค้า เลขสัญญา · เวลา" (ขึ้นทันที ก่อนรีเฟรชรายชื่อ) · เริ่มกดบันทึกใหม่ = ปิดข้อความเก่า
  *     กันเข้าใจผิดว่ารายที่กำลังบันทึกสำเร็จแล้ว · โหมดชดเชย/หลังหมดสัญญาใช้ข้อความเดิม
+ *     · M72: ต่อท้าย "· ปกติ N จุด · พบปลวก X" (สรุปจาก ServiceForm · นิยามที่ igIcNormal.ts) — โหมดปกติ + หลังหมดสัญญา ·
+ *       ติดตามผล AG อย่างเดียวไม่มีส่วนท้าย · ชดเชยใช้ข้อความเดิม (ย้ายไปหน้า /todo ทันที)
  *   * เตือนก่อนออกจากรายที่ยังไม่บันทึก (ค่าเริ่มต้น = "กลับไปกรอกต่อ")
  *   * บันทึกสำเร็จ → ไปรายถัดไปที่ยังไม่กรอก (วนรอบรายชื่อ) · ไม่มีรายถัดไป = ข้อความ "กรอกครบทุกรายแล้ว"
  *   * ไม่มีข้อมูล = หน้าว่างที่บอกชัด (ไม่มีตัวเลขสมมติ)
@@ -55,6 +57,7 @@ import {
 import { formFromVisit, newVisitForm } from "./formState";
 import { monthLabel, todayBangkok } from "@/lib/service/months";
 import { assignableTeamIds, isTeamAssignableToVisit } from "@/lib/service/teamKind";
+import { summaryText } from "./igIcNormal";
 import { isSavedToast, savedToast, unnamedSaverIds } from "./savedEntries";
 import { searchContracts } from "./search";
 import { OPEN_MISSING_BODY, OPEN_MISSING_TITLE, hitLinks, resolveInitialOpen, type ZoneSearchHit } from "./searchHits";
@@ -312,7 +315,7 @@ export function ServiceClient({
     if (!info.stay) setDirty(false);
     if (!info.stay && !postTerm && !makeup) {
       const item = itemsRef.current.find((c) => c.contractId === current);
-      setToast(savedToast(item?.customerName ?? "", item?.contractNo ?? "", new Date()));
+      setToast(savedToast(item?.customerName ?? "", item?.contractNo ?? "", new Date(), info.summary));
     }
     const updated = await refreshItem(current, info.initialized);
     if (myReq !== req.current) return;
@@ -333,7 +336,7 @@ export function ServiceClient({
       const nextGrant = g.error ? null : g.grant;
       setGrant(nextGrant);
       const left = isGrantUsable(nextGrant) ? nextGrant.remaining : (info.postTermRemaining ?? 0);
-      setToast(`บันทึกบริการหลังหมดสัญญาของ “${name}” แล้ว · สิทธิ์เหลือ ${left} ครั้ง`);
+      setToast(`บันทึกบริการหลังหมดสัญญาของ “${name}” แล้ว · สิทธิ์เหลือ ${left} ครั้ง${info.summary ? summaryText(info.summary) : ""}`);
       setDirty(false);
       if (!item) return;
       if (isGrantUsable(nextGrant) && info.created) {

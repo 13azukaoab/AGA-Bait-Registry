@@ -516,7 +516,7 @@ export async function loadVisit(
   const [v, teams, checks, works, removals, offstation] = await Promise.all([
     supabase
       .from("visits")
-      .select("id, visit_date, visit_type, start_time, end_time, internal_inspection, internal_inspection_skip_reason, timber_unknown_ig_pcs, timber_unknown_ic_pcs")
+      .select("id, visit_date, visit_type, start_time, end_time, internal_inspection, internal_inspection_skip_reason, timber_unknown_ig_pcs, timber_unknown_ic_pcs, ig_ic_all_normal")
       .eq("id", visitId)
       .maybeSingle(),
     supabase.from("visit_teams").select("team_id").eq("visit_id", visitId),
@@ -546,6 +546,8 @@ export async function loadVisit(
       internalInspectionSkipReason: (v.data as unknown as { internal_inspection_skip_reason: string | null }).internal_inspection_skip_reason ?? null,
       timberUnknownIg: (v.data as unknown as { timber_unknown_ig_pcs: number | null }).timber_unknown_ig_pcs ?? 0,
       timberUnknownIc: (v.data as unknown as { timber_unknown_ic_pcs: number | null }).timber_unknown_ic_pcs ?? 0,
+      // M72: ค่าที่เก็บไว้ตามจริง (null = รายเก่า/ไม่ทราบ) — ห้ามเดาจากผลตรวจ
+      igIcAllNormal: (v.data as unknown as { ig_ic_all_normal: boolean | null }).ig_ic_all_normal ?? null,
       offstationFindings: ((offstation.data ?? []) as unknown as {
         id: string;
         location_kind: "indoor" | "outdoor";

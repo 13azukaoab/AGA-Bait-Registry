@@ -10,7 +10,10 @@
  *     แล้วเรียง/แสดงตามครั้งล่าสุด **ของฉัน**
  *   * เรียงใหม่→เก่า · ไม่รู้เวลา = ท้ายสุด · เวลาเท่ากันเรียงตามเลขสัญญา
  *   * เวลาแสดงเป็นเวลาไทย (+07:00 ตายตัว ไม่ขึ้นกับเครื่องผู้ใช้)
+ *   * ข้อความหลังบันทึก (`savedToast`): "บันทึกแล้ว · <ลูกค้า> <เลขสัญญา> · HH:MM" + (M72) " · ปกติ N จุด · พบปลวก X"
+ *     เมื่อมีสรุป IG/IC (นิยาม N / X ที่ igIcNormal.ts `igIcSaveSummary`) · ติดตามผล AG อย่างเดียวไม่มีส่วนท้าย
  */
+import { summaryText, type IgIcSaveSummary } from "./igIcNormal";
 import type { ContractListItem } from "./types";
 
 export interface VisitSave {
@@ -75,10 +78,10 @@ export function saveLabel(save: VisitSave | null, names: Readonly<Record<string,
   return name ? `บันทึก ${stamp} · ${name}` : `บันทึก ${stamp}`;
 }
 
-/** ข้อความหลังบันทึกสำเร็จ (เวลาไทยจากนาฬิกาเครื่องผู้ใช้) */
-export function savedToast(customerName: string, contractNo: string, now: Date): string {
+/** ข้อความหลังบันทึกสำเร็จ (เวลาไทยจากนาฬิกาเครื่องผู้ใช้) · มีสรุป IG/IC = ต่อท้าย "· ปกติ N จุด · พบปลวก X" */
+export function savedToast(customerName: string, contractNo: string, now: Date, summary?: IgIcSaveSummary | null): string {
   const who = [customerName, contractNo].filter(Boolean).join(" ");
-  return `${SAVED_PREFIX}${who} · ${bangkokIso(now.getTime()).slice(11, 16)}`;
+  return `${SAVED_PREFIX}${who} · ${bangkokIso(now.getTime()).slice(11, 16)}${summary ? summaryText(summary) : ""}`;
 }
 
 export const isSavedToast = (message: string): boolean => message.startsWith(SAVED_PREFIX);

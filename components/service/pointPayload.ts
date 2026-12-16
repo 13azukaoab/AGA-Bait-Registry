@@ -15,10 +15,14 @@
  *       - ไม่ส่ง `point_nos` คู่ `station_nos` ในงานเดียวกัน (DB 22023)
  *   * `timber_unknown: { ig_pcs, ic_pcs }` (ชิ้น) ส่งเมื่อฟอร์มมีช่องนี้ (หน้า /service ส่งทุกครั้ง แม้ 0 — แก้การเข้าเดิมล้างค่าได้)
  *   * บริการชดเชย: payload เดียวกัน + `makeup_for_month` เรียก RPC ตัวเดียวกัน (ดู makeup.ts / rpc.ts)
+ *   * `ig_ic_all_normal` (M72 · igIcNormal.ts) ส่งทุกครั้ง: follow_up = null · อื่น = กดปกติแล้วและไม่มีรายการ IG/IC
+ *     (มีรายการ = false เสมอ — ด่าน IG001 ตรวจค่าสุดท้าย ไม่ส่ง = คงค่าเดิม → เพิ่มพบปลวกในรายที่เก็บ true แล้วจะติด)
+ *     · บริการชดเชย/หลังหมดสัญญาใช้ payload นี้ต่อ (makeup.ts / postTerm.ts คงคีย์ไว้) · ติดตามผล AG ใช้ `followUpPointPayload`
  */
 import { parseStationNumbers } from "@/lib/service/stationNumbers";
 
 import { buildPayload, fillFindingResult, type SavePayload } from "./buildPayload";
+import { igIcNormalToSend } from "./igIcNormal";
 import { buildOffstationPayload, stationFindings, type OffstationPayloadItem } from "./offstation";
 import { nextAddedPoints } from "./pointIndex";
 import { parseAddedCount, parseTimberUnknown, pointLabel, type PointType } from "./pointText";
@@ -47,6 +51,8 @@ export interface PointSavePayload extends Omit<SavePayload, "works"> {
   timber_unknown?: { ig_pcs: number; ic_pcs: number };
   /** พบปลวกนอกสถานี (M61) — ส่งทุกครั้ง: มีคีย์ = ชุดทั้งหมดของการเข้านี้ · [] = ไม่มี/ลบทั้งหมด */
   offstation_findings: OffstationPayloadItem[];
+  /** M72 ยืนยัน IG/IC ปกติทั้งหมด — ส่งทุกครั้ง (true / false · follow_up = null) */
+  ig_ic_all_normal: boolean | null;
 }
 
 export type PointBuildResult = { ok: true; payload: PointSavePayload } | { ok: false; error: string };
@@ -220,7 +226,16 @@ export function buildServicePayload(
       form,
       new Set(works.filter((w) => w.kind === "added" && w.station_type === "AG").map((w) => w.id)),
     ),
+    ig_ic_all_normal: igIcNormalToSend(form),
   };
   if (timberUnknown) payload.timber_unknown = timberUnknown;
   return { ok: true, payload };
+}
+
+/**
+ * payload "ติดตามผล AG อย่างเดียว" ของหน้า /service (สร้างจาก buildBaitPayload) → save_service_visit_points
+ * ไม่มีผลตรวจ IG/IC / นอกสถานี · `ig_ic_all_normal` = null เสมอ (DB ตั้ง NULL ให้ follow_up อยู่แล้ว ส่งให้ชัด)
+ */
+export function followUpPointPayload(base: SavePayload): PointSavePayload {
+  return { ...base, point_checks: [], offstation_findings: [], ig_ic_all_normal: null };
 }

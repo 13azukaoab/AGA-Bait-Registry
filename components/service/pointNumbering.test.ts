@@ -277,8 +277,10 @@ describe("buildServicePayload — contract §4", () => {
     const b = buildPayload(form, "k1", CARD);
     expect(a.ok && b.ok).toBe(true);
     if (!a.ok || !b.ok) return;
-    const { point_checks, timber_unknown, offstation_findings, ...rest } = a.payload;
+    const { point_checks, timber_unknown, offstation_findings, ig_ic_all_normal, ...rest } = a.payload;
     expect(point_checks).toEqual([]);
+    // M72: คีย์เฉพาะ /service (ไม่กดปกติ + ไม่มีรายการ = false) · /bait ไม่มีคีย์นี้
+    expect(ig_ic_all_normal).toBe(false);
     expect(offstation_findings).toEqual([]);
     expect(timber_unknown).toEqual({ ig_pcs: 0, ic_pcs: 0 });
     expect(rest).toEqual(b.payload);
