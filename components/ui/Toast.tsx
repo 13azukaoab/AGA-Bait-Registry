@@ -47,7 +47,7 @@ export function Toast({ message, icon, onClose, durationMs = 4000, raised = fals
       role="status"
       aria-live="polite"
       className={cx(
-        "fixed left-1/2 z-[60] flex max-w-[calc(100vw-32px)] -translate-x-1/2 items-center gap-3",
+        "fixed left-1/2 z-[60] flex w-max max-w-[calc(100vw-32px)] -translate-x-1/2 items-center gap-3",
         "bottom-6",
         "rounded-[10px] bg-fg px-4 py-2.5 text-[13px] text-surface shadow-[var(--shadow)]",
         className,
