@@ -182,7 +182,8 @@ coordinator ต้องตั้งชื่อ session ให้บอกส�
 
 | หมวด | ชื่อตายตัว |
 |---|---|
-| 1 | `หมวด 1 (FE) — หน้าจอ / Frontend` |
+| 1 | `หมวด 1 (FE) — หน้าจอ / Frontend` · งานประจำวัน: /service · /bait · /appointments · /todo · /collection |
+| 1B | `หมวด 1B (FE) — ทะเบียน / ดูแลระบบ` · /customers · /sales · Dashboard · /admin · ประวัติ · ดูแทนผู้ใช้อื่น (เจ้าของแยก 16 ธ.ค. 2026) |
 | 2 | `หมวด 2 (BE) — Backend & Security` |
 | 3 | `หมวด 3 (INFRA) — ระบบพื้นฐาน` |
 | 4 | `หมวด 4 (DATA) — ข้อมูลและความถูกต้อง` |
