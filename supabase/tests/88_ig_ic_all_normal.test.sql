@@ -45,10 +45,21 @@ INSERT INTO stations (id, contract_id, type, station_no, status) VALUES
 INSERT INTO visits (id, contract_id, visit_date, visit_type, start_time, end_time)
 VALUES (pg_temp.sid('f0'), pg_temp.sid('d1'), '2026-11-10', 'routine', '09:00', '10:00');
 
+-- วันที่ในเทสต์อิงเดือนปัจจุบัน (เวลาไทย) → ผ่านด่านหัวหน้างานแก้ย้อนหลังได้ 3 เดือน (M73) ทุกวัน
+--   '2026-12-DD' → เดือนนี้วันที่ DD · '2026-08-10' → เดือนก่อน · '2026-07-10' → 2 เดือนก่อน (หลังหมดสัญญา d2 เสมอ)
+CREATE FUNCTION pg_temp.rd(p_date text) RETURNS text LANGUAGE sql STABLE AS $$
+  SELECT CASE
+    WHEN p_date LIKE '2026-12-%' THEN to_char(date_trunc('month', now() AT TIME ZONE 'Asia/Bangkok'), 'YYYY-MM') || substr(p_date, 8)
+    WHEN p_date = '2026-08-10' THEN to_char(date_trunc('month', now() AT TIME ZONE 'Asia/Bangkok') - interval '1 month', 'YYYY-MM') || '-10'
+    WHEN p_date = '2026-07-10' THEN to_char(date_trunc('month', now() AT TIME ZONE 'Asia/Bangkok') - interval '2 months', 'YYYY-MM') || '-10'
+    ELSE p_date END
+$$;
+GRANT EXECUTE ON FUNCTION pg_temp.rd(text) TO PUBLIC;
+
 -- payload: จุด 1 (IG) ตรวจแล้วปกติ · วันที่ต่างกันทุกการเข้า (ทีมเดียวกันไม่ชนเวลา)
 CREATE FUNCTION pg_temp.pl(p_visit text, p_date text, p_extra jsonb DEFAULT '{}') RETURNS jsonb LANGUAGE sql AS $$
   SELECT jsonb_build_object('visit_id', pg_temp.sid(p_visit), 'contract_id', pg_temp.sid('d1'),
-                            'visit_date', p_date, 'visit_type', 'routine',
+                            'visit_date', pg_temp.rd(p_date), 'visit_type', 'routine',
                             'start_time', '09:00', 'end_time', '10:00',
                             'team_ids', jsonb_build_array((SELECT a FROM _t)),
                             'point_checks', '[{"point_no":1,"type":"IG"}]'::jsonb) || p_extra
