@@ -21,6 +21,14 @@
  *   * โหมดชดเชย (`makeup` · DECISIONS 2.96 · มาจาก /service?contract=&makeup=): มีรายเดียว (สัญญานั้น) · เปิดฟอร์มการเข้าใหม่เสมอ (ไม่โหลดการเข้าเดิม)
  *     มีแถบบอก "บันทึกบริการชดเชยของเดือน … (ลูกค้า …)" · ซ่อนรายชื่อ/ตัวกรอง · บันทึกด้วย RPC ชดเชย · สำเร็จแล้วกลับหน้า /todo
  *     ไม่ส่ง `makeup` = ทำงานเหมือนเดิมทุกอย่าง
+ *   * โหมดบริการหลังหมดสัญญา (`postTerm` · M71 · มาจาก /service?post_term=<สัญญา> ที่ server ตรวจครบแล้ว): รายเดียว (สัญญานั้น ·
+ *     ไม่ผ่านรายชื่อของเดือน เพราะวันที่เข้าอยู่หลังเดือนบริการสุดท้าย) · เดือนบริบท = เดือนปัจจุบัน · วันที่ตั้งต้น = วันนี้ ·
+ *     เปิดการเข้าใหม่เสมอ (ไม่หยิบการเข้าเดิมของเดือน) · แถบบนบอกลูกค้า/จบสัญญา/สิทธิ์ที่เหลือ · บันทึกผ่าน save_post_term_visit
+ *     (ServiceForm) · **บันทึกแล้วไม่ไปรายถัดไป** (รายถัดไป = ลูกค้าคนอื่น): อ่านยอดคงเหลือใหม่ → ยังเหลือ = เปิดฟอร์มการเข้าใหม่ของรายเดิม ·
+ *     (โหลดรายละเอียดใหม่ก่อนเสมอ — สถานี/กล่อง AG เปลี่ยนตามที่เพิ่งบันทึก) · ใช้ครบ/ใช้ไม่ได้แล้ว หรือเป็นการแก้ครั้งเดิม =
+ *     เปิดการเข้าที่เพิ่งบันทึกจากฐานข้อมูล (บันทึกซ้ำ = แก้ครั้งเดิม ไม่ใช้สิทธิ์เพิ่ม) + แถบแจ้ง
+ *     การเข้าหลังหมดสัญญาที่บันทึกแล้วเลือกเปิดแก้ได้ (บันทึกผ่าน save_post_term_visit เหมือนกัน)
+ *   * การ์ดผลค้นหา "จบสัญญาแล้ว": ป้าย/ปุ่มให้-ยกเลิกสิทธิ์บริการหลังหมดสัญญา (PostTermGrants · ตาม `role`) · สำเร็จ = ค้นคำเดิมใหม่
  */
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -31,14 +39,24 @@ import { createClient } from "@/lib/supabase/client";
 
 import { ConfirmDialog } from "./ConfirmDialog";
 import { ContractList, type ListView } from "./ContractList";
-import { loadContractCounts, loadContractDetail, loadVisit, type ServiceMaster } from "./data";
+import {
+  loadContractCounts,
+  loadContractDetail,
+  loadPostTermGrant,
+  loadPostTermVisits,
+  loadVisit,
+  type ServiceMaster,
+} from "./data";
 import { formFromVisit, newVisitForm } from "./formState";
 import { monthLabel, todayBangkok } from "@/lib/service/months";
 import { assignableTeamIds, isTeamAssignableToVisit } from "@/lib/service/teamKind";
 import { searchContracts } from "./search";
 import { OPEN_MISSING_BODY, OPEN_MISSING_TITLE, hitLinks, resolveInitialOpen, type ZoneSearchHit } from "./searchHits";
 import { ServiceForm, type SavedInfo } from "./ServiceForm";
-import type { ContractDetail, ContractListItem, FormState, LoadedVisit } from "./types";
+import { grantBadgeText, isGrantUsable, type PostTermBalanceRow } from "./postTerm";
+import type { ContractDetail, ContractListItem, FormState, LoadedVisit, VisitSummary } from "./types";
+import type { UserRole } from "@/lib/db/types";
+import { formatDmy } from "@/lib/dates/dmy";
 import { useRemoteSearch } from "./useRemoteSearch";
 
 interface OpenState {
@@ -58,6 +76,14 @@ export interface MakeupMode {
   pastDeadline: boolean;
 }
 
+/** โหมดบันทึกบริการหลังหมดสัญญา (server ตรวจครบแล้ว · loadPostTermTarget) */
+export interface PostTermMode {
+  /** สิทธิ์ที่จะใช้ (usable เก่าสุด) */
+  grant: PostTermBalanceRow;
+  /** 'YYYY-MM' เดือนบริการสุดท้าย */
+  lastServiceMonth: string;
+}
+
 export function ServiceClient({
   master,
   zoneId,
@@ -67,9 +93,14 @@ export function ServiceClient({
   initialItems,
   truncated,
   makeup,
+  postTerm,
+  role,
   initialOpenId = "",
 }: {
   master: ServiceMaster;
+  /** บทบาทผู้ใช้ — ซ่อน/แสดงปุ่มให้-ยกเลิกสิทธิ์บริการหลังหมดสัญญา */
+  role: UserRole;
+  postTerm?: PostTermMode;
   zoneId: string;
   branchId: string;
   month: string;
@@ -89,7 +120,14 @@ export function ServiceClient({
     initialItems.some((c) => c.contractId === initialOpenId && c.routineCountInMonth > 0) ? "done" : "todo",
   );
   /** ผลค้นทุกเขตของคำค้นปัจจุบัน (null = กำลังค้น/ไม่ได้ค้น) · โหมดชดเชยไม่ค้น */
-  const remoteResult = useRemoteSearch(supabase, query, month, !makeup);
+  const single = Boolean(makeup || postTerm);
+  /** เพิ่มทีละ 1 = ค้นคำเดิมใหม่ (หลังให้/ยกเลิกสิทธิ์) */
+  const [searchVersion, setSearchVersion] = useState(0);
+  const remoteResult = useRemoteSearch(supabase, query, month, !single, searchVersion);
+  /** โหมดหลังหมดสัญญา: สิทธิ์ล่าสุด (อ่านใหม่หลังบันทึก) + การเข้าหลังหมดสัญญาที่บันทึกแล้ว */
+  const [grant, setGrant] = useState<PostTermBalanceRow | null>(postTerm?.grant ?? null);
+  const [ptVisits, setPtVisits] = useState<VisitSummary[]>([]);
+  const grantExpiry = grant?.valid_until ?? null;
   /** ลิงก์ ?open= ระบุรายที่ไม่อยู่ในรายชื่อนี้ */
   const [openMissing, setOpenMissing] = useState(false);
   const [open, setOpen] = useState<OpenState | null>(null);
@@ -163,15 +201,21 @@ export function ServiceClient({
         setLoading(false);
         return;
       }
-      // โหมดชดเชย: เปิดการเข้าใหม่เสมอ (ไม่แก้การเข้าเดิมของเดือนนี้) · โหมดปกติ: ข้ามการเข้าชดเชย (ไม่ใช่รอบประจำเดือนของเดือนนี้) — มีแต่การเข้าชดเชย = เปิดการเข้าใหม่
-      const preferred = makeup ? undefined : (detail.visitsInMonth.find((v) => v.visitType === "routine" && !v.makeupForMonth) ?? detail.visitsInMonth.find((v) => !v.makeupForMonth));
+      if (postTerm) {
+        const pv = await loadPostTermVisits(supabase, item.contractId);
+        if (myReq !== req.current) return;
+        if (pv.error) setLoadError(`โหลดการเข้าหลังหมดสัญญาที่บันทึกแล้วไม่ได้: ${pv.error}`);
+        setPtVisits(pv.visits);
+      }
+      // โหมดชดเชย/หลังหมดสัญญา: เปิดการเข้าใหม่เสมอ (ไม่แก้การเข้าเดิมของเดือนนี้) · โหมดปกติ: ข้ามการเข้าชดเชย (ไม่ใช่รอบประจำเดือนของเดือนนี้) — มีแต่การเข้าชดเชย = เปิดการเข้าใหม่
+      const preferred = single ? undefined : (detail.visitsInMonth.find((v) => v.visitType === "routine" && !v.makeupForMonth) ?? detail.visitsInMonth.find((v) => !v.makeupForMonth));
       const ok = await openVisit(item, detail, preferred ? preferred.id : "new", myReq);
       if (myReq === req.current) {
         setLoading(false);
         if (ok) setDirty(false);
       }
     },
-    [supabase, month, openVisit, makeup],
+    [supabase, month, openVisit, single, postTerm],
   );
 
   // เปิดรายที่ระบุมา (?open=) · ไม่อยู่ในรายชื่อ = แจ้ง ไม่เปิดรายอื่นแทน · ไม่ระบุ = รายแรกที่ยังไม่กรอก
@@ -242,6 +286,42 @@ export function ServiceClient({
       return;
     }
     const name = updated.find((c) => c.contractId === current)?.customerName ?? "";
+    if (postTerm) {
+      // อยู่รายเดิมเสมอ (ห้ามไปรายถัดไป = ลูกค้าคนอื่น) · อ่านยอดคงเหลือ + รายการการเข้าใหม่จากฐานข้อมูล
+      const item = updated.find((c) => c.contractId === current);
+      const [g, pv] = await Promise.all([loadPostTermGrant(supabase, current), loadPostTermVisits(supabase, current)]);
+      if (myReq !== req.current) return;
+      if (!pv.error) setPtVisits(pv.visits);
+      const nextGrant = g.error ? null : g.grant;
+      setGrant(nextGrant);
+      const left = isGrantUsable(nextGrant) ? nextGrant.remaining : (info.postTermRemaining ?? 0);
+      setToast(`บันทึกบริการหลังหมดสัญญาของ “${name}” แล้ว · สิทธิ์เหลือ ${left} ครั้ง`);
+      setDirty(false);
+      if (!item) return;
+      if (isGrantUsable(nextGrant) && info.created) {
+        // ยังเหลือสิทธิ์ → โหลดรายละเอียดใหม่ (สถานี/กล่อง AG เปลี่ยนตามที่เพิ่งบันทึก) แล้วเปิดฟอร์มการเข้าใหม่ของรายเดิม
+        void select(current);
+        return;
+      }
+      // ใช้ครบแล้ว / แก้การเข้าเดิม → เปิดการเข้าที่เพิ่งบันทึกจากฐานข้อมูล (บันทึกซ้ำ = แก้ครั้งเดิม ไม่ใช้สิทธิ์เพิ่ม)
+      const savedVisitId = open.form.visitId;
+      const myReq2 = ++req.current;
+      setLoading(true);
+      const fresh = await loadContractDetail(supabase, item, month);
+      if (myReq2 !== req.current) return;
+      if (!fresh.detail) {
+        setLoadError(fresh.error ?? "โหลดข้อมูลสัญญาไม่ได้");
+        setOpen(null);
+        setLoading(false);
+        return;
+      }
+      const ok = await openVisit(item, fresh.detail, savedVisitId, myReq2);
+      if (myReq2 === req.current) {
+        setLoading(false);
+        if (ok) setDirty(false);
+      }
+      return;
+    }
     if (makeup) {
       // บันทึกชดเชยสำเร็จ → กลับหน้า "สถานะทะเบียนบริการ" (เดือนที่ตกหายจากรายการค้างแล้ว)
       setToast(`บันทึกบริการชดเชยของเดือน ${monthLabel(makeup.missedMonth)} แล้ว`);
@@ -284,6 +364,15 @@ export function ServiceClient({
     result: remoteResult,
     linksFor: (hit: ZoneSearchHit) => hitLinks(hit, { month, currentMonth, zoneOfBranch }, monthLabel),
     onGo: (href: string) => guard(() => router.push(href)),
+    postTerm: {
+      role,
+      supabase,
+      today: todayBangkok(),
+      onChanged: (message: string) => {
+        setToast(message);
+        setSearchVersion((v) => v + 1);
+      },
+    },
   };
 
   const openItem = open ? items.find((c) => c.contractId === open.itemId) : undefined;
@@ -317,7 +406,7 @@ export function ServiceClient({
     <div className="mx-auto flex max-w-[1500px] flex-col gap-3">
       <header>
         <h1 className="m-0 text-[20px] font-semibold">ลงข้อมูลทำบริการประจำเดือน</h1>
-        {makeup ? null : (
+        {single ? null : (
           <p className="m-0 mt-1 text-[13px] text-fg-muted">
             เลือกลูกค้าทางซ้าย แล้วกรอกทีละราย — ตั้งต้นว่าทุกจุดปกติ กรอกเฉพาะที่พบปลวก เปลี่ยนไม้ งานซ่อม/ฝังเพิ่ม ·
             งานกล่องเหยื่อ AG กรอกในฟอร์มเดียวกัน · เดือน {monthLabel(month)}
@@ -346,8 +435,35 @@ export function ServiceClient({
         </div>
       ) : null}
 
-      <div data-clarity-mask="True" className={makeup ? "grid grid-cols-1 gap-4" : "grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(300px,380px)_minmax(0,1fr)]"}>
-        {makeup ? null : (
+      {postTerm ? (
+        <div role="status" data-testid="post-term-banner" className="rounded-xl border-2 border-accent bg-accent-soft px-4 py-3 text-[13.5px]">
+          <b className="block text-[15px] text-accent-strong" data-clarity-mask="True">
+            บันทึกบริการหลังหมดสัญญา (ลูกค้า {items[0]?.customerName ?? "-"} · สัญญา {items[0]?.contractNo ?? "-"})
+          </b>
+          <span className="text-fg-muted">
+            เดือนบริการสุดท้าย {monthLabel(postTerm.lastServiceMonth)} · ลงวันที่ที่ไปทำบริการจริง (หลังเดือนบริการสุดท้าย และไม่ใช่วันล่วงหน้า) ·
+            เป็นบริการประจำเท่านั้น · ไม่นับ Dashboard / F / ตกบริการ ·{" "}
+            {isGrantUsable(grant) ? (
+              <b className="text-fg">สิทธิ์{grantBadgeText(grant)}</b>
+            ) : (
+              <b className="text-danger">ใช้สิทธิ์ครบแล้ว / สิทธิ์ใช้ไม่ได้ — แก้การเข้าที่บันทึกแล้วได้ แต่บันทึกครั้งใหม่ไม่ได้</b>
+            )}
+            {grantExpiry && !isGrantUsable(grant) ? ` (วันหมดสิทธิ์ ${formatDmy(grantExpiry)})` : ""}
+          </span>
+          <div className="mt-2">
+            <button
+              type="button"
+              onClick={() => guard(() => router.push("/service"))}
+              className="min-h-11 cursor-pointer rounded-md border border-border-strong bg-surface px-3 text-[13px] hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-accent"
+            >
+              กลับไปหน้าลงข้อมูลทำบริการ
+            </button>
+          </div>
+        </div>
+      ) : null}
+
+      <div data-clarity-mask="True" className={single ? "grid grid-cols-1 gap-4" : "grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(300px,380px)_minmax(0,1fr)]"}>
+        {single ? null : (
         <ContractList
           zones={master.zones}
           branches={master.branches}
@@ -400,9 +516,10 @@ export function ServiceClient({
               form={open.form}
               teams={master.teams}
               month={month}
-              linkFrom={makeup ? undefined : { zoneId, month }}
+              linkFrom={single ? undefined : { zoneId, month }}
               position={position}
-              visitChoices={makeup ? [] : open.detail.visitsInMonth}
+              visitChoices={postTerm ? ptVisits : makeup ? [] : open.detail.visitsInMonth}
+              allowNewVisit={!postTerm || isGrantUsable(grant)}
               chosenVisitId={open.chosenVisitId}
               onChange={(patch) => {
                 setDirty(true);
@@ -426,6 +543,7 @@ export function ServiceClient({
               onPrev={goPrev}
               onSkip={goSkip}
               makeupMonth={makeup?.missedMonth ?? null}
+              postTermGrantId={postTerm ? (grant?.grant_id ?? postTerm.grant.grant_id) : null}
             />
           ) : (
             <div className="rounded-xl border border-border bg-surface px-5 py-14 text-center">

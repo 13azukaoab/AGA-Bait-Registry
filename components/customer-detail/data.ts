@@ -288,12 +288,13 @@ export async function loadCustomerDetail(
       note: string | null;
       created_by: string | null;
       makeup_for_month: string | null;
+      post_term_grant_id: string | null;
       visit_teams: { teams: { code: string } | null }[];
     }>((from, to) =>
       supabase
         .from("visits")
         .select(
-          "id, contract_id, visit_date, visit_type, start_time, end_time, duration_min, internal_inspection, signed_by_proxy, first_install, note, created_by, makeup_for_month, visit_teams ( teams ( code ) )",
+          "id, contract_id, visit_date, visit_type, start_time, end_time, duration_min, internal_inspection, signed_by_proxy, first_install, note, created_by, makeup_for_month, post_term_grant_id, visit_teams ( teams ( code ) )",
         )
         .in("contract_id", contractIds)
         .order("visit_date", { ascending: false })
@@ -334,6 +335,7 @@ export async function loadCustomerDetail(
         note: v.note,
         createdByName: v.created_by,
         makeupForMonth: v.makeup_for_month,
+        postTermGrantId: v.post_term_grant_id,
       });
     }
 

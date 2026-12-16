@@ -13,6 +13,7 @@ import {
   canEditContract,
   changedFieldNames,
   checkLinesByStation,
+  visitTypeTag,
   collectProgress,
   computeMissed,
   contractEnd,
@@ -374,6 +375,23 @@ describe("ผลตรวจ / กราฟ", () => {
     expect(by.get("ag1")?.[0]?.no).toBe(2);
     expect(by.get("ig1")?.map((l) => l.no)).toEqual([1, 2]);
     expect(by.get("ig2")).toHaveLength(1);
+  });
+  it("checkLinesByStation (M71): ผลตรวจหลังหมดสัญญาไม่มีเลข และไม่ขยับลำดับของครั้งอื่น", () => {
+    const pt = visit({ id: "v9", date: "2026-01-17", postTermGrantId: "g1" });
+    const extra = [...checks, check({ visitId: "v9", stationId: "ig1", termiteGroup: "garden" }), check({ visitId: "v9", stationId: "ag1", caste: "ทหาร" })];
+    const by = checkLinesByStation(stations, extra, [...visits, pt]);
+    expect(by.get("ig1")?.map((l) => [l.postTerm, l.no])).toEqual([
+      [false, 1],
+      [true, 0],
+      [false, 2],
+    ]);
+    // AG หลังหมดสัญญา: ไม่ใช้ลำดับแทน F (follow_up_no = null จากฐานข้อมูล)
+    expect(by.get("ag1")?.find((l) => l.postTerm)?.no).toBe(0);
+  });
+  it("visitTypeTag (M71): การเข้าหลังหมดสัญญา = ป้าย บริการหลังหมดสัญญา · อื่นตามประเภท", () => {
+    expect(visitTypeTag(visit({ id: "a", date: "2026-05-01", postTermGrantId: "g1" })).text).toBe("บริการหลังหมดสัญญา");
+    expect(visitTypeTag(visit({ id: "b", date: "2026-05-01" })).text).toBe("รอบประจำเดือน");
+    expect(visitTypeTag(visit({ id: "c", date: "2026-05-01", postTermGrantId: null, type: "follow_up" })).text).toBe("รอบติดตามผล");
   });
 });
 

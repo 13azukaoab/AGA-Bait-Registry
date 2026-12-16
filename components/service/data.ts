@@ -14,6 +14,10 @@
  *     ไว้ใส่รายชื่อเมื่อรายนั้นไม่อยู่ในรายชื่อของเดือน (เช่น จบสัญญาแล้วและไม่มีกล่อง AG ค้าง แต่ต้องบันทึกกล่อง AG นอกรอบ)
  *   * ฝั่ง client (เลือกรายแล้วโหลดรายละเอียด): สถานี · การเข้าในเดือน · ทีมจากการเข้าครั้งล่าสุด · ประวัติ F ของ AG ·
  *     สถานีสัญญาเก่า (Renew ที่ยังไม่ตั้งสถานี) · และรายละเอียดของการเข้าที่จะแก้
+ *   * M71 โหมดบันทึกบริการหลังหมดสัญญา (`loadPostTermTarget` · server): อ่านสัญญา 1 รายตาม id **ทุกสถานะ** (ไม่ผ่านรายชื่อเดือน)
+ *     แล้วตรวจซ้ำแบบเดียวกับด่านฐานข้อมูล: ยกเลิก → ปิด → ต่ออายุ → ยังอยู่ในเดือนบริการ → ยังไม่ตั้งสถานี → ไม่มีสิทธิ์ที่ใช้ได้
+ *     ไม่ผ่านข้อไหน = เหตุผล (หน้าแจ้ง ไม่เปิดรายอื่นแทน) · สิทธิ์ที่ใช้ = `pickGrantRow` (usable เก่าสุด = ตัวที่ RPC เลือกเอง)
+ *     `loadPostTermGrant` / `loadPostTermVisits` (client): ยอดคงเหลือล่าสุด + การเข้าหลังหมดสัญญาที่บันทึกแล้ว (เปิดแก้ได้)
  *   * อ่านพลาด = คืน error ให้หน้าจอบอกชัด ไม่แสดงตัวเลขสมมติ
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -23,6 +27,14 @@ import { fetchAllKeyset, KEYSET_PAGE_SIZE } from "@/lib/supabase/fetchAll";
 import { TIER_RULE_COLUMNS, contractTierForMonth, toTierRules, type TierRuleRow } from "@/lib/tierRules";
 
 import { contractMonthTag } from "./contractTag";
+import {
+  POST_TERM_BALANCE_COLUMNS,
+  isGrantUsable,
+  isUuid,
+  pickGrantRow,
+  type PostTermBalanceRow,
+  type PostTermBlockReason,
+} from "./postTerm";
 import { monthRange, serviceTeams } from "@/lib/service/months";
 import type { TeamKind } from "@/lib/service/teamKind";
 import { termMonthsOf } from "@/lib/service/termMonths";
@@ -594,4 +606,100 @@ export async function loadMakeupTarget(
 
   const item = toContractListItem({ ...c, customers: c.customers }, counts, tierRules, currentMonth);
   return { ok: true, item, zoneId, deadlineMonth: row.makeup_deadline_month.slice(0, 7), pastDeadline: row.past_deadline };
+}
+
+// ───────────────────────── M71 บริการหลังหมดสัญญา ─────────────────────────
+
+export type PostTermTargetResult =
+  | {
+      ok: true;
+      item: ContractListItem;
+      zoneId: string;
+      /** สิทธิ์ที่จะใช้ (usable เก่าสุด) */
+      grant: PostTermBalanceRow;
+      /** 'YYYY-MM' เดือนบริการสุดท้าย */
+      lastServiceMonth: string;
+    }
+  | { ok: false; reason: PostTermBlockReason };
+
+/** สิทธิ์ทุกแถวของสัญญา → แถวที่ใช้ (pickGrantRow) · อ่านพลาด = error */
+export async function loadPostTermGrant(
+  supabase: SupabaseClient,
+  contractId: string,
+): Promise<{ grant: PostTermBalanceRow | null; error: string | null }> {
+  const { data, error } = await supabase
+    .from("post_term_grant_balances")
+    .select(POST_TERM_BALANCE_COLUMNS)
+    .eq("contract_id", contractId)
+    .order("granted_at");
+  if (error) return { grant: null, error: error.message };
+  return { grant: pickGrantRow((data ?? []) as unknown as PostTermBalanceRow[]), error: null };
+}
+
+/**
+ * เป้าหมายของโหมดบันทึกบริการหลังหมดสัญญา (`/service?post_term=<uuid>`) — ฝั่ง server · client ของผู้ใช้ (RLS)
+ * ตรวจครบก่อนเปิดฟอร์ม · ไม่ผ่าน = เหตุผล (ไม่ตกไปเปิดรายชื่อปกติ / รายอื่น)
+ */
+export async function loadPostTermTarget(
+  supabase: SupabaseClient,
+  contractId: string,
+  currentMonth: string,
+  zones: readonly ZoneOption[],
+  branches: readonly BranchOption[],
+  tierRules: readonly TierRule[],
+): Promise<PostTermTargetResult> {
+  if (!isUuid(contractId)) return { ok: false, reason: "not_found" };
+  const { data, error } = await supabase
+    .from("contracts")
+    .select(`${CONTRACT_LIST_COLUMNS}, cancelled_at`)
+    .eq("id", contractId)
+    .maybeSingle();
+  if (error) return { ok: false, reason: "load_error" };
+  const c = data as unknown as (ContractDb & { cancelled_at: string | null }) | null;
+  if (!c || !c.customers) return { ok: false, reason: "not_found" };
+  const status = c.status as string;
+  if (status === "cancelled" || c.cancelled_at !== null) return { ok: false, reason: "cancelled" };
+  if (status === "closed") return { ok: false, reason: "closed" };
+
+  const renewal = await supabase
+    .from("contracts")
+    .select("id")
+    .eq("renewed_from_contract_id", contractId)
+    .neq("status", "cancelled")
+    .limit(1);
+  if (renewal.error) return { ok: false, reason: "load_error" };
+  if ((renewal.data ?? []).length > 0) return { ok: false, reason: "renewed" };
+
+  const months = serviceMonthsForTerm(c.start_date, termMonthsOf(c.term_months));
+  const lastServiceMonth = months[months.length - 1] ?? "";
+  if (lastServiceMonth >= currentMonth) return { ok: false, reason: "in_term" };
+  if (c.stations_initialized_at === null) return { ok: false, reason: "no_stations" };
+
+  const g = await loadPostTermGrant(supabase, contractId);
+  if (g.error) return { ok: false, reason: "load_error" };
+  if (!isGrantUsable(g.grant)) return { ok: false, reason: "no_grant" };
+
+  const counts = await loadContractCounts(supabase, contractId, currentMonth);
+  if (!counts) return { ok: false, reason: "load_error" };
+  const branchId = c.customers.branch_id;
+  const zoneId = branches.find((b) => b.id === branchId)?.zoneId ?? zones[0]?.id ?? "";
+  const item = toContractListItem({ ...c, customers: c.customers }, counts, tierRules, currentMonth);
+  return { ok: true, item, zoneId, grant: g.grant, lastServiceMonth };
+}
+
+/** การเข้าหลังหมดสัญญาที่บันทึกแล้วของสัญญา (เก่า→ใหม่) — ให้เลือกเปิดแก้ในโหมดหลังหมดสัญญา */
+export async function loadPostTermVisits(
+  supabase: SupabaseClient,
+  contractId: string,
+): Promise<{ visits: VisitSummary[]; error: string | null }> {
+  const { data, error } = await supabase
+    .from("visits")
+    .select("id, visit_date, visit_type, start_time, end_time, makeup_for_month")
+    .eq("contract_id", contractId)
+    .not("post_term_grant_id", "is", null)
+    .order("visit_date", { ascending: true })
+    .order("created_at", { ascending: true })
+    .limit(200);
+  if (error) return { visits: [], error: error.message };
+  return { visits: ((data ?? []) as unknown as VisitDb[]).map(toVisit), error: null };
 }

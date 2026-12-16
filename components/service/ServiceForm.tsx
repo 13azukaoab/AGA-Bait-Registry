@@ -14,6 +14,10 @@
  *     รายการ "บันทึกไม่ได้ — ยังขาด" กดแล้วเลื่อนไปที่ช่อง
  *   * โหมดชดเชย (`makeupMonth` ไม่ว่าง · DECISIONS 2.96): บันทึกด้วย `save_makeup_service_visit` ผูกกับเดือนที่ตก · ปุ่มเป็น "บันทึกบริการชดเชย" ·
  *     ไม่มีปุ่มรายก่อนหน้า/ข้าม/ลบ (หน้าเป็นรายเดียว) · โหมดปกติ (ไม่ส่ง makeupMonth) ทำงานเหมือนเดิมทุกอย่าง
+ *   * โหมดบริการหลังหมดสัญญา (`postTermGrantId` ไม่ว่าง · M71): บันทึก/แก้ด้วย `save_post_term_visit` **เท่านั้น** (payload เลขจุดเดิม
+ *     + post_term_grant_id · ไม่มี makeup_for_month) · ประเภทล็อกเป็นบริการประจำ (ไม่มีปุ่มสลับติดตามผล) · ไม่มีปุ่มรายก่อนหน้า/ข้าม/ลบ ·
+ *     ยังไม่ตั้งสถานี = ไม่บันทึก (กัน SV003 · server ไม่เปิดโหมดนี้ให้อยู่แล้ว) · เตือน "วันที่ไม่อยู่ในเดือนที่เลือก" ไม่ใช้ในโหมดนี้
+ *     · โหมดปกติ/ชดเชย ไม่เรียก save_post_term_visit เลย
  *   * ปุ่มสลับ "การเข้าครั้งนี้" (visitSwitch.ts · v0.14.2): การเข้าใหม่เลือก บริการประจำเดือน (ค่าตั้งต้น) / ติดตามผล AG อย่างเดียว —
  *     ติดตามผล = ซ่อนส่วน IG/IC ทั้งหมด เหลือกล่อง AG · ตรวจ+บันทึกแบบเดียวกับหน้า /bait (validateBait · buildBaitPayload · save_service_visit
  *     visit_type = follow_up) · มีข้อมูล IG/IC อยู่แล้วกดสลับ → กล่องยืนยันก่อนทิ้ง · เดือนนี้ยังไม่มีบริการประจำเดือน → แถบเตือนส้ม
@@ -38,7 +42,8 @@ import { FindingsSection } from "./FindingsSection";
 import { baselineStations, buildPointModel, plannedStations } from "./pointIndex";
 import { buildServicePayload } from "./pointPayload";
 import { parseTimberUnknown } from "./pointText";
-import { deleteServiceVisit, initializeStations, saveMakeupServiceVisit, saveServiceVisitPoints } from "./rpc";
+import { deleteServiceVisit, initializeStations, saveMakeupServiceVisit, savePostTermVisit, saveServiceVisitPoints } from "./rpc";
+import { describeServiceError } from "./errors";
 import { buildInitPlan } from "./setup";
 import { baselineIndex, inUseIndex } from "./stationIndex";
 import { StationSetup } from "./StationSetup";
@@ -72,6 +77,8 @@ export interface SavedInfo {
   initialized: boolean;
   /** true = บันทึกหลักสำเร็จแต่ขั้นเปลี่ยนสถานะ "ถอดแล้ว" ยังไม่สำเร็จ → อยู่หน้าเดิม ไม่ไปรายถัดไป */
   stay?: boolean;
+  /** โหมดบริการหลังหมดสัญญา: จำนวนครั้งที่เหลือหลังบันทึก (จาก RPC · null = ไม่รู้) */
+  postTermRemaining?: number | null;
 }
 
 export function ServiceForm({
@@ -94,6 +101,8 @@ export function ServiceForm({
   onPrev,
   onSkip,
   makeupMonth = null,
+  postTermGrantId = null,
+  allowNewVisit = true,
 }: {
   supabase: SupabaseClient;
   item: ContractListItem;
@@ -117,6 +126,10 @@ export function ServiceForm({
   onSkip: () => void;
   /** 'YYYY-MM' เดือนที่ตกบริการ = โหมดบันทึกบริการชดเชย · ไม่ส่ง/null = โหมดปกติ */
   makeupMonth?: string | null;
+  /** id สิทธิ์บริการหลังหมดสัญญา = โหมดบันทึกบริการหลังหมดสัญญา · ไม่ส่ง/null = โหมดปกติ */
+  postTermGrantId?: string | null;
+  /** แสดงตัวเลือก "+ การเข้าใหม่" ไหม (โหลดหลังหมดสัญญาที่ใช้สิทธิ์ครบแล้ว = ไม่แสดง) */
+  allowNewVisit?: boolean;
 }) {
   const [showIssues, setShowIssues] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -125,8 +138,11 @@ export function ServiceForm({
   const [confirmSwitch, setConfirmSwitch] = useState(false);
 
   const makeup = Boolean(makeupMonth);
+  const postTerm = Boolean(postTermGrantId);
+  /** รายเดียว + ประเภทล็อกเป็นบริการประจำ (ชดเชย / หลังหมดสัญญา) */
+  const single = makeup || postTerm;
   /** โหมดติดตามผล AG อย่างเดียว (เฉพาะการเข้าใหม่ · ดู visitSwitch.ts) */
-  const followUp = isFollowUpMode(form, makeup);
+  const followUp = isFollowUpMode(form, single);
 
   const needsSetup = !item.stationsInitialized;
   const isRenew = item.renewedFromContractId !== null;
@@ -172,11 +188,12 @@ export function ServiceForm({
             savedWorks,
             needsSetup,
             plan: needsSetup ? plan : null,
-            month,
+            // หลังหมดสัญญา: วันที่ไม่ต้องอยู่ในเดือนที่เลือก (ไม่มีรายชื่อประจำเดือน) → ไม่ขึ้นคำเตือนนั้น
+            month: postTerm ? form.visitDate.slice(0, 7) || month : month,
             points,
             savedCheckPoints,
           }),
-    [followUp, effForm, detail.stations, savedWorks, needsSetup, plan, month, points, savedCheckPoints],
+    [followUp, effForm, detail.stations, savedWorks, needsSetup, plan, month, points, savedCheckPoints, postTerm, form.visitDate],
   );
 
   // จำนวนสถานี "ก่อนการเข้านี้" (ไว้แสดงสรุป) · IG/IC ย้อนงานซ่อมแบบรู้เลขจุด (by_point) · AG ใช้เลขกล่องเดิม
@@ -207,6 +224,11 @@ export function ServiceForm({
     setShowIssues(true);
     setErrorMsg(null);
     if (issues.missing.length > 0 || saving) return;
+    if (postTerm && needsSetup) {
+      // ต้องตั้งค่าสถานีก่อน — โหมดนี้ไม่ตั้งสถานีเอง (บันทึกจะไม่ผ่าน SV003)
+      setErrorMsg(describeServiceError({ code: "SV003" }).message);
+      return;
+    }
     setSaving(true);
     try {
       if (followUp) {
@@ -274,6 +296,16 @@ export function ServiceForm({
         if (initialized) onSaved({ created: false, initialized: true, stay: true });
         return;
       }
+      if (postTermGrantId) {
+        // หลังหมดสัญญา: save_post_term_visit เท่านั้น (แก้การเข้าที่ผูกแล้ว = เรียกซ้ำ ไม่ใช้สิทธิ์เพิ่ม)
+        const savedPt = await savePostTermVisit(supabase, built.payload, postTermGrantId);
+        if (!savedPt.ok) {
+          setErrorMsg(savedPt.error.message);
+          return;
+        }
+        onSaved({ created: !form.isExisting, initialized: false, postTermRemaining: savedPt.remaining });
+        return;
+      }
       // RPC ตัวเดียวทั้งปกติและชดเชย (ชดเชย = payload + makeup_for_month · RPC ส่งต่อให้ save_makeup_service_visit)
       const saved = makeupMonth
         ? await saveMakeupServiceVisit(supabase, built.payload, makeupMonth)
@@ -321,12 +353,16 @@ export function ServiceForm({
     <div className="flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-surface">
       {/* หัวฟอร์ม */}
       <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-3">
-        {makeupMonth ? null : (
+        {single ? null : (
           <span className="text-[12px] text-fg-muted num">
             รายที่ {position.index} จาก {position.total}
           </span>
         )}
-        {item.routineCountInMonth > 0 ? <Chip tone="ok">กรอกแล้ว · บันทึกซ้ำเพื่อแก้ไข</Chip> : null}
+        {postTerm ? (
+          <Chip tone="info">บริการหลังหมดสัญญา</Chip>
+        ) : item.routineCountInMonth > 0 ? (
+          <Chip tone="ok">กรอกแล้ว · บันทึกซ้ำเพื่อแก้ไข</Chip>
+        ) : null}
         <b className="text-[16px]">
           <CustomerLink
             customerId={item.customerId}
@@ -369,21 +405,26 @@ export function ServiceForm({
         ) : null}
 
         {visitChoices.length > 0 ? (
-          <div className={cx(SECTION, "flex flex-wrap items-center gap-2 py-2")} aria-label="การเข้าในเดือนนี้">
-            <span className="text-[12.5px] text-fg-muted">การเข้าในเดือนนี้:</span>
+          <div
+            className={cx(SECTION, "flex flex-wrap items-center gap-2 py-2")}
+            aria-label={postTerm ? "การเข้าหลังหมดสัญญาที่บันทึกแล้ว" : "การเข้าในเดือนนี้"}
+          >
+            <span className="text-[12.5px] text-fg-muted">{postTerm ? "บันทึกแล้ว (กดเพื่อแก้):" : "การเข้าในเดือนนี้:"}</span>
             {visitChoices.map((v, i) => (
               <Chip key={v.id} tone="info" selected={chosenVisitId === v.id} onClick={() => onChooseVisit(v.id)}>
                 ครั้งที่ {i + 1} · {formatDmy(v.visitDate)}
                 {v.makeupForMonth ? " · ชดเชย" : ""}
               </Chip>
             ))}
-            <Chip tone="na" selected={chosenVisitId === "new"} onClick={() => onChooseVisit("new")}>
-              + การเข้าใหม่
-            </Chip>
+            {allowNewVisit ? (
+              <Chip tone="na" selected={chosenVisitId === "new"} onClick={() => onChooseVisit("new")}>
+                + การเข้าใหม่
+              </Chip>
+            ) : null}
           </div>
         ) : null}
 
-        {showsEntrySwitch(form, makeup) ? (
+        {showsEntrySwitch(form, single) ? (
           <VisitTypeSwitch mode={followUp ? "follow_up" : "routine"} onSelect={selectEntry} />
         ) : null}
 
@@ -518,20 +559,26 @@ export function ServiceForm({
           </Alert>
         ) : null}
         <div className="flex flex-wrap items-center gap-2">
-          {makeupMonth ? null : (
+          {single ? null : (
             <Button onClick={onPrev} aria-label="รายก่อนหน้า" title="รายก่อนหน้า" className="min-w-14" disabled={saving}>
               ←
             </Button>
           )}
           <Button variant="save" onClick={save} loading={saving}>
-            {makeupMonth ? "บันทึกบริการชดเชย" : followUp ? "บันทึกงานกล่อง + รายถัดไป" : "บันทึก + รายถัดไป"}
+            {postTerm
+              ? form.isExisting
+                ? "บันทึกการแก้ไข"
+                : "บันทึกบริการหลังหมดสัญญา"
+              : makeupMonth
+                ? "บันทึกบริการชดเชย"
+                : followUp ? "บันทึกงานกล่อง + รายถัดไป" : "บันทึก + รายถัดไป"}
           </Button>
-          {makeupMonth ? null : (
+          {single ? null : (
             <Button onClick={onSkip} disabled={saving}>
               ข้าม
             </Button>
           )}
-          {form.isExisting && !makeupMonth ? (
+          {form.isExisting && !single ? (
             <Button variant="danger" className="ml-auto" onClick={() => setConfirmDelete(true)} disabled={saving}>
               ลบการเข้านี้
             </Button>

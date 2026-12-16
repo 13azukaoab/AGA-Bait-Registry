@@ -11,6 +11,7 @@
  *       - ปุ่มตามสิทธิ์ (missedActions): admin ดูอย่างเดียว (2.57) · เลยเพดาน หัวหน้างานชดเชยไม่ได้ · สัญญายกเลิกไม่มีปุ่ม
  *   * แถบเดือน: ✓ ครบ · ตก (+สถานะตัดสิน) · … เดือนนี้ · – ยังไม่ถึง · ก่อนเริ่มนับ (ยังไม่ตั้งสถานี) — กรองได้ (ทุกเดือน/ครบ/ตก)
  *   * ตารางการเข้า: วันที่+ประเภท · ทีม+เวลา · เหยื่อ IG/IC·AG · ไม้ล่อ/S · พบปลวก · หมายเหตุ · กางแถวดูรายสถานีที่พบปลวก
+ *   * M71: การเข้าที่ใช้สิทธิ์บริการหลังหมดสัญญา (visits.post_term_grant_id) = ป้าย "บริการหลังหมดสัญญา" แทนประเภท · ไม่แสดงเลข F
  *   * ป้าย "ปิดเดือนแล้ว" = เดือนนั้นอยู่ใน month_closures (ไม่ล็อกข้อมูล — host/หัวหน้างานยังแก้ย้อนหลังได้ ลง audit)
  */
 import Link from "next/link";
@@ -36,6 +37,7 @@ import {
   paginate,
   sortContracts,
   VISIT_TYPE_LABEL,
+  visitTypeTag,
   type MissedItem,
   type MonthState,
 } from "../logic";
@@ -346,7 +348,8 @@ export function VisitsTab({
               <tbody>
                 {pg.slice.map((v) => {
                   const open = !!ui.open[v.id];
-                  const lab = VISIT_TYPE_LABEL[v.type];
+                  const lab = visitTypeTag(v);
+                  const postTerm = Boolean(v.postTermGrantId);
                   const isClosed = closed.has(v.date.slice(0, 7));
                   const cks = checksByVisit.get(v.id) ?? [];
                   const k = contractById.get(v.contractId);
@@ -442,7 +445,7 @@ export function VisitsTab({
                                       <td className={`${TD_CLASS} font-mono`}>{s?.code ?? "—"}</td>
                                       <td className={TD_CLASS}>{s?.pointLabel || <span className="text-fg-muted">—</span>}</td>
                                       <td className={TD_CLASS}>{s?.type ?? "—"}</td>
-                                      <td className={TD_CLASS}>{s?.type === "AG" && x.followUpNo ? <b>F{x.followUpNo}</b> : <span className="text-xs text-fg-muted">—</span>}</td>
+                                      <td className={TD_CLASS}>{s?.type === "AG" && x.followUpNo && !postTerm ? <b>F{x.followUpNo}</b> : <span className="text-xs text-fg-muted">—</span>}</td>
                                       <td className={TD_CLASS}>{s?.type !== "AG" ? <span className="text-fg-muted">—</span> : x.caste === "ปลวกตาย" ? <Tag tone="ok">ปลวกตาย</Tag> : x.caste}</td>
                                       <td className={`${TD_CLASS} text-right tabular-nums`}>{x.baitAddedG ?? 0}</td>
                                       <td className={TD_CLASS}>{x.note || <span className="text-fg-muted">—</span>}</td>

@@ -5,7 +5,9 @@
  *   * แถวสัญญาจากฐานข้อมูล → สถานะด้วย `contractServiceState` (lib/rules · ตัวตัดสินเดียว ไม่เขียนกฎซ้ำที่นี่)
  *     - เดือนบริการ = เดือนเริ่ม + term_months (`termMonthsOf` ตรวจค่า) · ช่วงพักจาก contract_pauses (paused_from / resumed_at)
  *     - cancelled_at เป็น timestamptz → แปลงเป็นวันที่เวลาไทยก่อน (`bangkokDateIso`) ไม่ให้วันเพี้ยนจาก UTC
- *     - สิทธิ์บริการหลังหมดสัญญายังไม่ทำ → ส่ง postTermGrant = null เสมอ (ปุ่ม record_post_term จึงไม่โผล่)
+ *     - สิทธิ์บริการหลังหมดสัญญา (M71): แถวจาก view post_term_grant_balances (HitExtras.postTermGrants) →
+ *       `pickGrantRow` (usable เก่าสุด = แถวที่ RPC ใช้ · ไม่มี = ล่าสุด) → postTermGrant · อ่านไม่ได้ = null (ไม่มีป้าย/ปุ่มบันทึก)
+ *       ยังไม่ตั้งสถานี → lib/rules ไม่ให้ record_post_term (ปุ่มเดียว = setup_stations · กัน SV003)
  *   * เรียงผล: กดทำต่อได้ก่อน (อยู่ในเดือนบริการ → จบสัญญาแล้ว) แล้วค่อยรายที่ดูอย่างเดียว · ภายในกลุ่มเรียงเลขที่สัญญา
  *   * ปุ่ม → ลิงก์ (`hitLinks`): ทุกลิงก์มี zone + branch ของสัญญานั้นเสมอ (รายชื่อปลายทางต้องมีรายนี้ ไม่โดนตัดที่ 1,000 แถว)
  *     และมีแต่ UUID / 'YYYY-MM' (ไม่มีคำค้น/ชื่อลูกค้า — PDPA)
@@ -15,7 +17,7 @@
  *                            อยู่ในเดือนบริการ = เดือนที่เลือก · จบแล้ว = เดือนบริการสุดท้าย
  *       - ag_follow_up     → /bait **เดือนปัจจุบัน** + open (งานนอกรอบทำวันนี้ → วันที่ตั้งต้นของฟอร์ม = วันนี้ ·
  *                            หน้า /bait ดึงรายนั้นมาใส่รายชื่อให้ถ้าไม่อยู่ในรายชื่อเดือนนั้น)
- *       - record_post_term → ยังไม่มีหน้า → ไม่สร้างปุ่ม
+ *       - record_post_term → /service?post_term=<สัญญา> (postTerm.ts · โหมดบันทึกบริการหลังหมดสัญญา · server เลือกสิทธิ์+ตรวจซ้ำ)
  *     เดือนบริการสุดท้ายเก่ากว่าที่ช่องเดือนเลือกได้ (`monthChoices` = ย้อนหลัง 24 เดือน) → ไม่สร้างปุ่ม + บอกเหตุผล
  *     (กันลิงก์ถูกปัดเป็นเดือนปัจจุบันแล้วเปิดไม่เจอ) · สาขาที่ไม่อยู่ในรายการสาขาที่ใช้งาน → ไม่สร้างปุ่ม
  *   * `?open=` ที่ไม่อยู่ในรายชื่อ (`resolveInitialOpen`) = แจ้งว่าไม่พบ **ไม่เปิดรายอื่นแทน** (กันกรอกผิดลูกค้า)
@@ -24,6 +26,8 @@ import { contractServiceState, type ContractStatus, type ServiceState, type Serv
 import { bangkokDateIso } from "@/lib/dates/dmy";
 import { monthChoices } from "@/lib/service/months";
 import { termMonthsOf } from "@/lib/service/termMonths";
+
+import { pickGrantRow, postTermHref, toGrantSummary, type PostTermBalanceRow } from "./postTerm";
 
 /** แถวสัญญาที่ช่องค้นหาอ่าน (คอลัมน์ตาม `SEARCH_COLUMNS` ใน zoneSearch.ts) */
 export interface SearchRow {
@@ -47,12 +51,22 @@ export interface ZoneSearchHit {
   customerName: string;
   branchId: string;
   state: ServiceState;
+  /** contracts.status */
+  status: ContractStatus;
+  /** contracts.cancelled_at มีค่า */
+  cancelled: boolean;
+  /** มีสัญญาต่ออายุแล้ว (ไม่รู้ = false) */
+  renewed: boolean;
+  /** สิทธิ์บริการหลังหมดสัญญาทุกแถวของสัญญานี้ (เรียงเก่า→ใหม่) · null = อ่านไม่ได้/ยังไม่อ่าน */
+  postTermGrants: PostTermBalanceRow[] | null;
 }
 
 /** ข้อมูลเสริมที่โหลดทีหลังเฉพาะผลที่แสดง (ไม่ส่ง = ไม่รู้ → ไม่แสดงหมายเหตุนั้น) */
 export interface HitExtras {
   liveAgCount?: number;
   renewedByContractNo?: string;
+  /** แถวสิทธิ์บริการหลังหมดสัญญาของสัญญานี้ · ไม่ส่ง = อ่านไม่ได้ (ไม่แสดงป้าย/ปุ่มบันทึก) */
+  postTermGrants?: PostTermBalanceRow[];
 }
 
 export function hitStateOf(row: SearchRow, month: string, today: string, extras: HitExtras = {}): ServiceState {
@@ -72,7 +86,7 @@ export function hitStateOf(row: SearchRow, month: string, today: string, extras:
     stationsInitialized: row.stations_initialized_at !== null,
     liveAgCount: extras.liveAgCount,
     renewedByContractNo: extras.renewedByContractNo,
-    postTermGrant: null,
+    postTermGrant: toGrantSummary(pickGrantRow(extras.postTermGrants)),
   });
 }
 
@@ -83,6 +97,10 @@ export function toHit(row: SearchRow, month: string, today: string, extras: HitE
     customerName: row.customers?.name ?? "",
     branchId: row.customers?.branch_id ?? "",
     state: hitStateOf(row, month, today, extras),
+    status: row.status,
+    cancelled: row.cancelled_at !== null,
+    renewed: Boolean(extras.renewedByContractNo),
+    postTermGrants: extras.postTermGrants ?? null,
   };
 }
 
@@ -151,7 +169,8 @@ export function actionHref(action: ServiceStateAction, hit: ZoneSearchHit, ctx: 
     case "ag_follow_up":
       return baitHref(zone, hit.branchId, ctx.currentMonth, hit.contractId);
     case "record_post_term":
-      return null; // ยังไม่มีหน้าบันทึกบริการหลังหมดสัญญา — ไม่ทำปุ่มที่กดแล้วไปไหนไม่ได้
+      // lib/rules ให้ปุ่มนี้เฉพาะเมื่อตั้งสถานีแล้ว · กันซ้ำ: no_stations = ไม่สร้างปุ่ม (บันทึกไม่ผ่าน SV003)
+      return hit.state.notes.includes("no_stations") ? null : postTermHref(hit.contractId);
   }
 }
 
@@ -166,7 +185,7 @@ export function actionLabel(action: ServiceStateAction, hit: ZoneSearchHit, mont
     case "ag_follow_up":
       return "กล่อง AG นอกรอบ";
     case "record_post_term":
-      return "บันทึกบริการหลังหมดสัญญา";
+      return "ลงผลบริการหลังหมดสัญญา";
   }
 }
 

@@ -96,6 +96,14 @@ export const VISIT_TYPE_LABEL: Record<VisitType, { text: string; tone: Tone }> =
   follow_up: { text: "รอบติดตามผล", tone: "pend" },
 };
 
+/** M71: ป้ายของการเข้าที่ใช้สิทธิ์บริการหลังหมดสัญญา (ไม่นับ F / ตกบริการ / Dashboard) */
+export const POST_TERM_VISIT_LABEL: { text: string; tone: Tone } = { text: "บริการหลังหมดสัญญา", tone: "ok" };
+
+/** ป้ายประเภทของการเข้า 1 ครั้ง — หลังหมดสัญญาใช้ป้ายของตัวเองแทน "รอบประจำเดือน" */
+export function visitTypeTag(v: Pick<VisitRow, "type" | "postTermGrantId">): { text: string; tone: Tone } {
+  return v.postTermGrantId ? POST_TERM_VISIT_LABEL : VISIT_TYPE_LABEL[v.type];
+}
+
 const STATION_STATUS_LABEL: Record<StationStatus, { text: string; tone: Tone }> = {
   active: { text: "ใช้งาน", tone: "ok" },
   pending_removal: { text: "รอถอด", tone: "pend" },
@@ -542,8 +550,10 @@ export interface StationCheckLine {
   check: CheckRow;
   date: string;
   visitType: VisitType;
-  /** F ของ AG (follow_up_no จากฐานข้อมูล) · IG/IC = ลำดับครั้งที่พบ */
+  /** F ของ AG (follow_up_no จากฐานข้อมูล) · IG/IC = ลำดับครั้งที่พบ · หลังหมดสัญญา = 0 (ไม่มีเลข) */
   no: number;
+  /** M71: ผลตรวจของการเข้าหลังหมดสัญญา — ไม่มีเลข F/ครั้งที่ และไม่ขยับเลขของครั้งอื่น */
+  postTerm: boolean;
 }
 
 export function checkLinesByStation(
@@ -559,15 +569,18 @@ export function checkLinesByStation(
     const t = typeById.get(c.stationId);
     if (!v || !t || !isFoundCheck(t, c)) continue;
     const arr = by.get(c.stationId) ?? [];
-    arr.push({ check: c, date: v.date, visitType: v.type, no: 0 });
+    arr.push({ check: c, date: v.date, visitType: v.type, no: 0, postTerm: Boolean(v.postTermGrantId) });
     by.set(c.stationId, arr);
   }
   for (const [id, arr] of by) {
     arr.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
     const isAg = typeById.get(id) === "AG";
-    arr.forEach((l, i) => {
-      l.no = isAg && l.check.followUpNo ? l.check.followUpNo : i + 1;
-    });
+    let ordinal = 0;
+    for (const l of arr) {
+      if (l.postTerm) continue; // no = 0
+      ordinal += 1;
+      l.no = isAg && l.check.followUpNo ? l.check.followUpNo : ordinal;
+    }
   }
   return by;
 }

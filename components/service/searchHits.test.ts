@@ -12,6 +12,7 @@ import {
   type SearchRow,
   type ZoneSearchHit,
 } from "./searchHits";
+import type { PostTermBalanceRow } from "./postTerm";
 
 /** ข้อมูลทั้งหมดเป็นของสมมติ · วันนี้ 15/12/2026 · เดือนที่เลือก ธ.ค. 2026 */
 const TODAY = "2026-12-15";
@@ -150,9 +151,9 @@ describe("hitLinks / actionHref", () => {
     expect(links(hit)).toEqual({ actions: [], monthOutOfRange: false });
   });
 
-  it("record_post_term ยังไม่มีหน้า → ไม่มีลิงก์", () => {
+  it("record_post_term → โหมดบันทึกหลังหมดสัญญา /service?post_term=<สัญญา> (ไม่มี zone/branch/month/open)", () => {
     const hit = toHit(row(), MONTH, TODAY);
-    expect(actionHref("record_post_term", hit, ctx)).toBeNull();
+    expect(actionHref("record_post_term", hit, ctx)).toBe(`/service?post_term=${ID}`);
   });
 
   it("ลิงก์ไม่มีชื่อลูกค้า/คำค้น — มีแต่ zone, branch, month, open", () => {
@@ -195,5 +196,62 @@ describe("resolveInitialOpen", () => {
   it("ไม่ระบุ open → รายตั้งต้นของหน้า", () => {
     expect(resolveInitialOpen(items, "", firstUndone)).toEqual({ id: "b", missing: false });
     expect(resolveInitialOpen([], "", firstUndone)).toEqual({ id: null, missing: false });
+  });
+});
+
+describe("M71 บริการหลังหมดสัญญา — ป้าย/ปุ่มจากแถวสิทธิ์", () => {
+  const grant = (over: Partial<PostTermBalanceRow> = {}): PostTermBalanceRow => ({
+    grant_id: "44444444-4444-4444-8444-444444444444",
+    contract_id: ID,
+    visits_granted: 12,
+    used: 2,
+    remaining: 10,
+    valid_until: null,
+    revoked_at: null,
+    granted_by: null,
+    granted_at: "2026-12-10T03:00:00+00:00",
+    reason: "เหตุผลสมมติ",
+    usable: true,
+    ...over,
+  });
+  const ended = row({ start_date: "2025-12-09" });
+
+  it("มีสิทธิ์ใช้ได้ + ตั้งสถานีแล้ว → ปุ่มหลัก ลงผลบริการหลังหมดสัญญา → /service?post_term=<สัญญา>", () => {
+    const hit = toHit(ended, MONTH, TODAY, { liveAgCount: 1, postTermGrants: [grant()] });
+    expect(hit.state.label).toContain("สิทธิ์บริการหลังหมดสัญญาเหลือ 10 ครั้ง");
+    const l = links(hit);
+    expect(l.actions.map((a) => a.action)).toEqual(["record_post_term", "open_last_month", "ag_follow_up"]);
+    expect(l.actions[0]?.label).toBe("ลงผลบริการหลังหมดสัญญา");
+    expect(l.actions[0]?.href).toBe(`/service?post_term=${ID}`);
+  });
+
+  it("ยังไม่ตั้งสถานี → ปุ่มเดียว = ตั้งสถานี (ไม่มีปุ่มบันทึกที่จะเจอ SV003) แต่ป้ายยังบอกจำนวนที่เหลือ", () => {
+    const hit = toHit(row({ start_date: "2025-12-09", stations_initialized_at: null }), MONTH, TODAY, { postTermGrants: [grant()] });
+    expect(hit.state.notes).toEqual(expect.arrayContaining(["post_term_grant", "no_stations"]));
+    expect(hit.state.label).toContain("เหลือ 10 ครั้ง");
+    expect(links(hit).actions.map((a) => a.action)).toEqual(["setup_stations"]);
+  });
+
+  it("สิทธิ์ใช้ครบ / ยกเลิก / หมดอายุ / อ่านสิทธิ์ไม่ได้ → ไม่มีปุ่มบันทึก", () => {
+    for (const g of [grant({ remaining: 0, used: 12, usable: false }), grant({ revoked_at: "2026-12-11T00:00:00Z", usable: false }), grant({ valid_until: "2026-12-01", usable: false })]) {
+      const hit = toHit(ended, MONTH, TODAY, { postTermGrants: [g] });
+      expect(links(hit).actions.map((a) => a.action)).not.toContain("record_post_term");
+    }
+    const unknown = toHit(ended, MONTH, TODAY, {});
+    expect(unknown.postTermGrants).toBeNull();
+    expect(links(unknown).actions.map((a) => a.action)).not.toContain("record_post_term");
+  });
+
+  it("ต่ออายุแล้ว → ไม่มีปุ่มบันทึก แม้มีสิทธิ์ · การ์ดบอก renewed", () => {
+    const hit = toHit(ended, MONTH, TODAY, { renewedByContractNo: "CT26-0000099", postTermGrants: [grant()] });
+    expect(hit.renewed).toBe(true);
+    expect(links(hit).actions.map((a) => a.action)).not.toContain("record_post_term");
+  });
+
+  it("actionHref record_post_term: กันซ้ำเมื่อมีหมายเหตุ no_stations", () => {
+    const hit = toHit(ended, MONTH, TODAY, { postTermGrants: [grant()] });
+    const noStations = { ...hit, state: { ...hit.state, notes: [...hit.state.notes, "no_stations" as const] } };
+    expect(actionHref("record_post_term", noStations, ctx)).toBeNull();
+    expect(actionHref("record_post_term", hit, ctx)).toBe(`/service?post_term=${ID}`);
   });
 });

@@ -7,6 +7,7 @@
  *   * เปิดที่มุมมอง "ต้องดู" = AG ที่ยังไม่จบ + IG/IC ที่พบปลวกเดือนนี้/เดือนก่อน + สถานีหาย/ถอนออก (isAttention) · สลับเป็น "ทุกสถานี" ได้
  *   * กรอง: สัญญา · ค้นรหัสสถานี · ชนิด · สถานะ · แบ่งหน้าละ 10 แถว
  *   * AG: F1, F2… จากฐานข้อมูล (follow_up_no คำนวณเองต่อสถานี) · IG/IC: ลำดับครั้งที่พบปลวก (บันทึกเฉพาะจุดที่พบ — exception entry)
+ *   * M71: ผลตรวจของการเข้าหลังหมดสัญญาไม่มีเลข F/ครั้งที่ (แสดง "หลังหมดสัญญา") · คอลัมน์ F ล่าสุด/จำนวนครั้งที่พบนับเฉพาะในสัญญา
  *   * หมดสัญญา: IG แสดง "รอเก็บ/เก็บแล้ว/ไม่เก็บ(+เหตุผล)" · IC แสดง "มอบให้ลูกค้า" (คำนวณจากชนิด+สถานะสัญญา ไม่มีช่องใหม่)
  *   * ไอคอนลูกศร = สถานีที่ย้ายมาจากสัญญาเก่า (Renew · station_transfers)
  *   * ปุ่ม "ประวัติแก้ไข" รายสถานี (ลิ้นชัก SPEC §8.2) ยังไม่ทำ — รอลิ้นชักกลางของหมวดอื่น
@@ -28,6 +29,7 @@ import {
   sortContracts,
   stationCounts,
   stationStatusLabel,
+  POST_TERM_VISIT_LABEL,
   VISIT_TYPE_LABEL,
   type StationFilter,
 } from "../logic";
@@ -207,7 +209,19 @@ export function StationsTab({ data, ui, onUi }: { data: CustomerDetailData; ui: 
                             <Tag tone={lab.tone}>{lab.text}</Tag>
                           </td>
                           <td className={TD_CLASS}>
-                            {s.type === "AG" ? (my.length ? `F${my[my.length - 1]?.no ?? my.length}` : "S (ยังไม่ติดตาม)") : my.length ? `พบปลวก ${my.length} ครั้ง` : "—"}
+                            {(() => {
+                              const inTerm = my.filter((l) => !l.postTerm);
+                              const extra = my.length - inTerm.length;
+                              const base =
+                                s.type === "AG"
+                                  ? inTerm.length
+                                    ? `F${inTerm[inTerm.length - 1]?.no ?? inTerm.length}`
+                                    : "S (ยังไม่ติดตาม)"
+                                  : inTerm.length
+                                    ? `พบปลวก ${inTerm.length} ครั้ง`
+                                    : "—";
+                              return extra ? `${base} · หลังหมดสัญญา ${extra} ครั้ง` : base;
+                            })()}
                           </td>
                           <td className={TD_CLASS}>
                             {last ? (
@@ -271,11 +285,19 @@ export function StationsTab({ data, ui, onUi }: { data: CustomerDetailData; ui: 
                               {my.map((l) => (
                                 <tr key={`${l.check.visitId}`}>
                                   <td className={TD_CLASS}>
-                                    <b>{s.type === "AG" ? `F${l.no}` : l.no}</b>
+                                    {l.postTerm ? (
+                                      <span className="text-xs text-fg-muted">หลังหมดสัญญา</span>
+                                    ) : (
+                                      <b>{s.type === "AG" ? `F${l.no}` : l.no}</b>
+                                    )}
                                   </td>
                                   <td className={TD_CLASS}>{fmtDate(l.date)}</td>
                                   <td className={TD_CLASS}>
-                                    <Tag tone={VISIT_TYPE_LABEL[l.visitType].tone}>{VISIT_TYPE_LABEL[l.visitType].text}</Tag>
+                                    {l.postTerm ? (
+                                      <Tag tone={POST_TERM_VISIT_LABEL.tone}>{POST_TERM_VISIT_LABEL.text}</Tag>
+                                    ) : (
+                                      <Tag tone={VISIT_TYPE_LABEL[l.visitType].tone}>{VISIT_TYPE_LABEL[l.visitType].text}</Tag>
+                                    )}
                                   </td>
                                   {s.type === "AG" ? <td className={TD_CLASS}>{l.check.caste === "ปลวกตาย" ? <Tag tone="ok">ปลวกตาย</Tag> : l.check.caste}</td> : null}
                                   <td className={`${TD_CLASS} text-right tabular-nums`}>{l.check.baitAddedG ?? 0}</td>

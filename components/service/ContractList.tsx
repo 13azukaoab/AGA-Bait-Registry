@@ -10,6 +10,9 @@
  *   * `remote` (/service และ /bait): ช่องค้นหาค้นที่ฐานข้อมูลทุกเขตทุกสถานะด้วย (components/service/zoneSearch.ts)
  *     ผลที่ไม่อยู่ในรายชื่อนี้แสดงต่อท้าย พร้อมป้ายสถานะ · เหตุผลสั้น · ปุ่มทางไปต่อ (ตัวแรก = ปุ่มหลัก · ไม่มีปุ่ม = ดูอย่างเดียว)
  *     ตัวการ์ดผลค้นหากดไม่ได้ — ไปต่อได้เฉพาะผ่านปุ่ม (กันเปิดฟอร์มของเดือนที่เลือกโดยไม่ตั้งใจกับสัญญาที่จบ/ปิด/ยกเลิก/พัก/ยังไม่เริ่ม)
+ *   * M71 บริการหลังหมดสัญญา (`remote.postTerm`): การ์ดแสดงป้ายสิทธิ์ · ปุ่มให้/ยกเลิกสิทธิ์ (PostTermGrants.tsx)
+ *     การ์ด "จบสัญญาแล้ว" แสดงเสมอแม้รายนั้นอยู่ในรายชื่อด้านบน (หน้า /bait ใส่สัญญาจบแล้วที่มีกล่อง AG ค้างไว้ในรายชื่อ
+ *     — ไม่งั้นให้สิทธิ์ไม่ได้) · หน้า /service รายชื่อมีแต่สัญญาที่อยู่ในเดือนบริการ จึงไม่ซ้ำ
  *
  * `variant="offround"` (หน้า /bait "กล่อง AG นอกรอบประจำเดือน"): ไม่มีแถบความคืบหน้า/ป้าย "กรอกแล้ว" ·
  * สลับเป็น "มีกล่องค้างติดตาม / ทุกราย" (mockup #bait FINAL)
@@ -22,6 +25,7 @@ import { cx } from "@/components/ui/cx";
 import { MonthTagBadge } from "./MonthTagBadge";
 import { monthChoices, monthLabel } from "@/lib/service/months";
 import { searchContracts } from "./search";
+import { PostTermGrants, type PostTermControls } from "./PostTermGrants";
 import { STATE_PILL, type HitLinks } from "./searchHits";
 import { INPUT, LABEL } from "./styles";
 import { ALL_ZONES, ilikePattern, type ZoneSearchHit, type ZoneSearchResult } from "./zoneSearch";
@@ -41,6 +45,8 @@ export interface RemoteSearch {
   linksFor: (hit: ZoneSearchHit) => HitLinks;
   /** กดปุ่ม → ไปลิงก์นั้น (ผู้เรียกต้องผ่านด่าน "ยังไม่บันทึก" ก่อน) */
   onGo: (href: string) => void;
+  /** M71: ให้/ยกเลิกสิทธิ์บริการหลังหมดสัญญาบนการ์ด · ไม่ส่ง = ไม่แสดงส่วนนี้ */
+  postTerm?: PostTermControls;
 }
 
 export function ContractList({
@@ -109,7 +115,7 @@ export function ContractList({
   const searchingRemote = Boolean(remote) && search.searching && ilikePattern(query) !== null && result === null;
   const listed = new Set(items.map((c) => c.contractId));
   const elsewhere = (result?.hits ?? []).filter(
-    (h) => !listed.has(h.contractId) && branches.some((b) => b.id === h.branchId),
+    (h) => (!listed.has(h.contractId) || h.state.code === "ended") && branches.some((b) => b.id === h.branchId),
   );
   const placeOf = (branchId: string) => {
     const b = branches.find((x) => x.id === branchId);
@@ -315,7 +321,14 @@ export function ContractList({
           <>
             <p className="m-0 px-1 pt-2 text-[12px] font-semibold text-fg-muted">ผลค้นหาอื่น นอกรายชื่อด้านบน</p>
             {elsewhere.map((h) => (
-              <SearchHitCard key={h.contractId} hit={h} place={placeOf(h.branchId)} links={remote.linksFor(h)} onGo={remote.onGo} />
+              <SearchHitCard
+                key={h.contractId}
+                hit={h}
+                place={placeOf(h.branchId)}
+                links={remote.linksFor(h)}
+                onGo={remote.onGo}
+                postTerm={remote.postTerm}
+              />
             ))}
           </>
         ) : null}
@@ -336,11 +349,13 @@ function SearchHitCard({
   place,
   links,
   onGo,
+  postTerm,
 }: {
   hit: ZoneSearchHit;
   place: string;
   links: HitLinks;
   onGo: (href: string) => void;
+  postTerm?: PostTermControls;
 }) {
   const pill = STATE_PILL[hit.state.code];
   const showLabel = hit.state.label !== "" && hit.state.label !== pill.text;
@@ -362,6 +377,7 @@ function SearchHitCard({
       {links.monthOutOfRange ? (
         <p className="m-0 text-[12px] text-fg-muted">เดือนบริการสุดท้ายเก่ากว่าที่หน้านี้เลือกได้ (ย้อนหลัง 24 เดือน) — ดูข้อมูลที่หน้ารายละเอียดลูกค้า</p>
       ) : null}
+      {postTerm && hit.state.code === "ended" ? <PostTermGrants hit={hit} controls={postTerm} /> : null}
       {links.actions.length > 0 ? (
         <div className="flex flex-wrap gap-1.5 pt-0.5">
           {links.actions.map((a, i) => (

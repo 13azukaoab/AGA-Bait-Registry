@@ -128,7 +128,8 @@ export function contractServiceState(input: ServiceStateInput): ServiceState {
   parts.push(`จบสัญญา ${dmy(endDate)}`);
   if (grantUsable(input)) {
     notes.push("post_term_grant");
-    actions.push("record_post_term");
+    // ยังไม่ตั้งสถานี → บันทึกไม่ผ่าน (SV003) · ให้ setup_stations เป็นปุ่มเดียวจนกว่าจะตั้งเสร็จ
+    if (stationsInitialized) actions.push("record_post_term");
     parts.push(`สิทธิ์บริการหลังหมดสัญญาเหลือ ${input.postTermGrant!.remaining} ครั้ง`);
   }
   if (!stationsInitialized) {

@@ -10,11 +10,14 @@
  *   * เรียงผลที่ทำต่อได้ก่อน → ตัดเหลือ SEARCH_MAX_HITS → อ่านข้อมูลเสริมเฉพาะผลที่แสดง (คำขอละ 1 ครั้ง ด้วย `in`):
  *       - จำนวนกล่อง AG ที่ยังอยู่หน้างาน (active / eliminated / pending_removal — กฎเดียวกับ includeAgOutsideMonth)
  *       - สัญญาที่ต่ออายุจากรายนี้ (renewed_from_contract_id = รายนี้ และไม่ถูกยกเลิก)
- *     อ่านข้อมูลเสริมพลาด = ไม่รู้ (ไม่แสดงหมายเหตุนั้น) ไม่ทำให้ผลค้นหาทั้งหมดพัง · ข้อมูลเสริมเปลี่ยนแค่หมายเหตุ ไม่เปลี่ยนปุ่ม/ลำดับ
+ *       - สิทธิ์บริการหลังหมดสัญญา (M71 · view post_term_grant_balances · RLS: host/admin/recorder)
+ *     อ่านข้อมูลเสริมพลาด = ไม่รู้ (ไม่แสดงหมายเหตุ/ป้าย/ปุ่มบันทึกหลังหมดสัญญา) ไม่ทำให้ผลค้นหาทั้งหมดพัง
+ *     · ข้อมูลเสริมไม่เปลี่ยนลำดับ (สิทธิ์หลังหมดสัญญาเพิ่มปุ่มได้เฉพาะการ์ด "จบสัญญาแล้ว" ซึ่งมีปุ่มอยู่แล้ว = กลุ่มลำดับเดิม)
  *   * คำค้นไม่ถูกใส่ใน URL ของหน้าและไม่ถูก log (อาจเป็นชื่อลูกค้า)
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
+import { POST_TERM_BALANCE_COLUMNS, grantsOfContract, type PostTermBalanceRow } from "./postTerm";
 import { orderHits, toHit, type HitExtras, type SearchRow, type ZoneSearchHit } from "./searchHits";
 
 export type { ZoneSearchHit } from "./searchHits";
@@ -55,9 +58,10 @@ async function loadExtras(supabase: SupabaseClient, ids: readonly string[]): Pro
   const out = new Map<string, HitExtras>(ids.map((id) => [id, {}]));
   if (ids.length === 0) return out;
   const list = [...ids];
-  const [ag, renewals] = await Promise.all([
+  const [ag, renewals, grants] = await Promise.all([
     supabase.from("stations").select("contract_id").in("contract_id", list).eq("type", "AG").in("status", LIVE_AG_STATUSES),
     supabase.from("contracts").select("renewed_from_contract_id, contract_no").in("renewed_from_contract_id", list).neq("status", "cancelled"),
+    supabase.from("post_term_grant_balances").select(POST_TERM_BALANCE_COLUMNS).in("contract_id", list).order("granted_at"),
   ]);
 
   const agRows = (ag.data ?? []) as { contract_id: string }[];
@@ -76,6 +80,10 @@ async function loadExtras(supabase: SupabaseClient, ids: readonly string[]): Pro
       const cur = out.get(r.renewed_from_contract_id);
       if (cur && !cur.renewedByContractNo) out.set(r.renewed_from_contract_id, { ...cur, renewedByContractNo: r.contract_no });
     }
+  }
+  if (!grants.error) {
+    const rows = (grants.data ?? []) as unknown as PostTermBalanceRow[];
+    for (const id of ids) out.set(id, { ...out.get(id), postTermGrants: grantsOfContract(rows, id) });
   }
   return out;
 }
