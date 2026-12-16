@@ -102,6 +102,7 @@ export function ServiceForm({
   onSkip,
   makeupMonth = null,
   postTermGrantId = null,
+  allowNewVisit = true,
 }: {
   supabase: SupabaseClient;
   item: ContractListItem;
@@ -127,6 +128,8 @@ export function ServiceForm({
   makeupMonth?: string | null;
   /** id สิทธิ์บริการหลังหมดสัญญา = โหมดบันทึกบริการหลังหมดสัญญา · ไม่ส่ง/null = โหมดปกติ */
   postTermGrantId?: string | null;
+  /** แสดงตัวเลือก "+ การเข้าใหม่" ไหม (โหลดหลังหมดสัญญาที่ใช้สิทธิ์ครบแล้ว = ไม่แสดง) */
+  allowNewVisit?: boolean;
 }) {
   const [showIssues, setShowIssues] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -413,9 +416,11 @@ export function ServiceForm({
                 {v.makeupForMonth ? " · ชดเชย" : ""}
               </Chip>
             ))}
-            <Chip tone="na" selected={chosenVisitId === "new"} onClick={() => onChooseVisit("new")}>
-              + การเข้าใหม่
-            </Chip>
+            {allowNewVisit ? (
+              <Chip tone="na" selected={chosenVisitId === "new"} onClick={() => onChooseVisit("new")}>
+                + การเข้าใหม่
+              </Chip>
+            ) : null}
           </div>
         ) : null}
 

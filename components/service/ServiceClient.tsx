@@ -25,7 +25,8 @@
  *     ไม่ผ่านรายชื่อของเดือน เพราะวันที่เข้าอยู่หลังเดือนบริการสุดท้าย) · เดือนบริบท = เดือนปัจจุบัน · วันที่ตั้งต้น = วันนี้ ·
  *     เปิดการเข้าใหม่เสมอ (ไม่หยิบการเข้าเดิมของเดือน) · แถบบนบอกลูกค้า/จบสัญญา/สิทธิ์ที่เหลือ · บันทึกผ่าน save_post_term_visit
  *     (ServiceForm) · **บันทึกแล้วไม่ไปรายถัดไป** (รายถัดไป = ลูกค้าคนอื่น): อ่านยอดคงเหลือใหม่ → ยังเหลือ = เปิดฟอร์มการเข้าใหม่ของรายเดิม ·
- *     ใช้ครบ/ใช้ไม่ได้แล้ว = คงฟอร์มของการเข้าที่เพิ่งบันทึกไว้ (บันทึกซ้ำ = แก้ครั้งเดิม ไม่ใช้สิทธิ์เพิ่ม) + แถบแจ้ง
+ *     (โหลดรายละเอียดใหม่ก่อนเสมอ — สถานี/กล่อง AG เปลี่ยนตามที่เพิ่งบันทึก) · ใช้ครบ/ใช้ไม่ได้แล้ว หรือเป็นการแก้ครั้งเดิม =
+ *     เปิดการเข้าที่เพิ่งบันทึกจากฐานข้อมูล (บันทึกซ้ำ = แก้ครั้งเดิม ไม่ใช้สิทธิ์เพิ่ม) + แถบแจ้ง
  *     การเข้าหลังหมดสัญญาที่บันทึกแล้วเลือกเปิดแก้ได้ (บันทึกผ่าน save_post_term_visit เหมือนกัน)
  *   * การ์ดผลค้นหา "จบสัญญาแล้ว": ป้าย/ปุ่มให้-ยกเลิกสิทธิ์บริการหลังหมดสัญญา (PostTermGrants · ตาม `role`) · สำเร็จ = ค้นคำเดิมใหม่
  */
@@ -296,14 +297,28 @@ export function ServiceClient({
       const left = isGrantUsable(nextGrant) ? nextGrant.remaining : (info.postTermRemaining ?? 0);
       setToast(`บันทึกบริการหลังหมดสัญญาของ “${name}” แล้ว · สิทธิ์เหลือ ${left} ครั้ง`);
       setDirty(false);
-      if (isGrantUsable(nextGrant) && item && info.created) {
-        // ยังเหลือสิทธิ์ → ฟอร์มการเข้าใหม่ของรายเดิม (ทีมคงจากครั้งที่เพิ่งบันทึก)
-        const teamIds = open.form.teamIds;
-        const ok = await openVisit(item, { ...open.detail, lastTeamIds: teamIds }, "new", myReq);
-        if (ok && myReq === req.current) setDirty(false);
-      } else {
-        // ใช้ครบแล้ว / แก้การเข้าเดิม → คงฟอร์มของการเข้านี้ (บันทึกซ้ำ = แก้ครั้งเดิม ไม่ใช้สิทธิ์เพิ่ม)
-        setOpen((o) => (o ? { ...o, chosenVisitId: o.form.visitId, form: { ...o.form, isExisting: true } } : o));
+      if (!item) return;
+      if (isGrantUsable(nextGrant) && info.created) {
+        // ยังเหลือสิทธิ์ → โหลดรายละเอียดใหม่ (สถานี/กล่อง AG เปลี่ยนตามที่เพิ่งบันทึก) แล้วเปิดฟอร์มการเข้าใหม่ของรายเดิม
+        void select(current);
+        return;
+      }
+      // ใช้ครบแล้ว / แก้การเข้าเดิม → เปิดการเข้าที่เพิ่งบันทึกจากฐานข้อมูล (บันทึกซ้ำ = แก้ครั้งเดิม ไม่ใช้สิทธิ์เพิ่ม)
+      const savedVisitId = open.form.visitId;
+      const myReq2 = ++req.current;
+      setLoading(true);
+      const fresh = await loadContractDetail(supabase, item, month);
+      if (myReq2 !== req.current) return;
+      if (!fresh.detail) {
+        setLoadError(fresh.error ?? "โหลดข้อมูลสัญญาไม่ได้");
+        setOpen(null);
+        setLoading(false);
+        return;
+      }
+      const ok = await openVisit(item, fresh.detail, savedVisitId, myReq2);
+      if (myReq2 === req.current) {
+        setLoading(false);
+        if (ok) setDirty(false);
       }
       return;
     }
@@ -504,6 +519,7 @@ export function ServiceClient({
               linkFrom={single ? undefined : { zoneId, month }}
               position={position}
               visitChoices={postTerm ? ptVisits : makeup ? [] : open.detail.visitsInMonth}
+              allowNewVisit={!postTerm || isGrantUsable(grant)}
               chosenVisitId={open.chosenVisitId}
               onChange={(patch) => {
                 setDirty(true);
