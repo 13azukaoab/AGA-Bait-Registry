@@ -6,6 +6,15 @@
 -- ข้อมูลสมมติทั้งหมด
 BEGIN;
 SELECT plan(40);
+-- M72 (20261217110000): this file is not about the recorder edit window (RW001: recorder edits only the current
+-- Bangkok month + 2 months back) — switch the window off inside this rolled-back transaction so its fixed dates keep
+-- testing what they were written for. The window itself is tested in 89_recorder_edit_window.test.sql.
+ALTER TABLE public.visits                    DISABLE TRIGGER visits_window_guard;
+ALTER TABLE public.station_checks            DISABLE TRIGGER station_checks_window_guard;
+ALTER TABLE public.station_works             DISABLE TRIGGER station_works_window_guard;
+ALTER TABLE public.visit_teams               DISABLE TRIGGER visit_teams_window_guard;
+ALTER TABLE public.station_ag_removals       DISABLE TRIGGER station_ag_removals_window_guard;
+ALTER TABLE public.visit_offstation_findings DISABLE TRIGGER visit_offstation_findings_window_guard;
 
 INSERT INTO auth.users (id, instance_id, aud, role, email) VALUES
   ('00000000-0000-0000-0000-0000000000a3', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',
