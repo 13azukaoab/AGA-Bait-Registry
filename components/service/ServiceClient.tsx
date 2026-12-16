@@ -622,6 +622,7 @@ export function ServiceClient({
       ) : null}
 
       <Toast
+        raised
         message={toast}
         onClose={() => setToast("")}
         icon={isSavedToast(toast) ? <span aria-hidden="true">✓</span> : undefined}
