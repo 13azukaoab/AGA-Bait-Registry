@@ -6,6 +6,7 @@
 -- a1 host (pm) · a2 admin · a3 recorder {central} · a4 viewer · a5 recorder {province}
 BEGIN;
 SELECT plan(50);
+
 -- M72 (20261217110000): this file is not about the recorder edit window (RW001: recorder edits only the current
 -- Bangkok month + 2 months back) — switch the window off inside this rolled-back transaction so its fixed dates keep
 -- testing what they were written for. The window itself is tested in 89_recorder_edit_window.test.sql.

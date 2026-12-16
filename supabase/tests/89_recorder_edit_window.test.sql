@@ -11,7 +11,7 @@
 --   d2 สัญญาจบแล้ว (เริ่ม m(-18) · 12 เดือน) ไม่มีการเข้า → ตกบริการทุกเดือน (ชดเชย)
 --   d3 สัญญาหมดอายุรอเก็บสถานี (เริ่ม m(-18) · 12 เดือน) สถานี b3 (หลังหมดสัญญา)
 BEGIN;
-SELECT plan(58);
+SELECT plan(63);
 
 INSERT INTO auth.users (id, instance_id, aud, role, email)
 SELECT ('00000000-0000-0000-0000-0000000000' || s)::uuid, '00000000-0000-0000-0000-000000000000',
@@ -133,6 +133,28 @@ SELECT throws_ok($$DELETE FROM station_checks WHERE visit_id = pg_temp.sid('e0')
   'RW001', NULL, 'recorder cannot delete a check of an old visit directly');
 SELECT throws_ok($$SELECT public.delete_service_visit(pg_temp.sid('e0'))$$,
   'RW001', NULL, 'recorder cannot delete an old visit');
+-- หัวการเข้าเหมือนเดิม (RPC ไม่ UPDATE visits) แก้แค่ผลตรวจ → ด่านของตารางลูกต้องกันเอง
+SELECT throws_ok($$SELECT public.save_service_visit_points(pg_temp.pl('e0', 'd1', pg_temp.m(-3) + 4,
+                     jsonb_build_object('point_checks', jsonb_build_array(
+                       jsonb_build_object('point_no', 1, 'type', 'IG', 'bait_added_g', 100)))))$$,
+  'RW001', NULL, 'recorder cannot change only the point checks of an old visit (same header)');
+SELECT throws_ok($$DELETE FROM visit_teams WHERE visit_id = pg_temp.sid('e0')$$,
+  'RW001', NULL, 'recorder cannot remove a team from an old visit directly');
+SELECT throws_ok($$INSERT INTO visit_offstation_findings (visit_id, location_kind, location_spot, termite_group)
+                   VALUES (pg_temp.sid('e0'), 'outdoor', 'tree', 'subterranean')$$,
+  'RW001', NULL, 'recorder cannot add an off-station finding to an old visit directly');
+-- ในช่วง: งานติดตั้ง (station_works) + จุดนอกสถานี + ทีม ผ่าน RPC ได้ตามปกติ
+SELECT lives_ok($$SELECT public.save_service_visit_points(pg_temp.pl('e1', 'd1', pg_temp.m(-1) + 4, jsonb_build_object(
+                    'works', jsonb_build_array(
+                      jsonb_build_object('id', pg_temp.sid('71'), 'kind', 'added', 'station_type', 'IG', 'point_nos', '[2]'::jsonb)),
+                    'offstation_findings', jsonb_build_array(
+                      jsonb_build_object('id', pg_temp.sid('11'), 'location_kind', 'outdoor', 'location_spot', 'tree',
+                                         'termite_group', 'subterranean')))))$$,
+  'recorder adds a work + an off-station finding to an in-window visit');
+SELECT ok((SELECT count(*) FROM station_works WHERE visit_id = pg_temp.sid('e1')) = 1
+          AND (SELECT count(*) FROM visit_offstation_findings WHERE visit_id = pg_temp.sid('e1')) = 1
+          AND (SELECT count(*) FROM visit_teams WHERE visit_id = pg_temp.sid('e1')) = 1,
+  'in-window child rows saved (station_works / visit_offstation_findings / visit_teams)');
 SELECT lives_ok($$SELECT public.delete_service_visit(pg_temp.sid('e1'))$$,
   'recorder deletes an in-window visit (child rows cascade)');
 SELECT ok(EXISTS (SELECT 1 FROM visits WHERE id = pg_temp.sid('e0'))
