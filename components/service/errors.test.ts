@@ -54,3 +54,11 @@ describe("describeServiceError — M43 ตรวจภายในเฉพา�
     expect(r.message).not.toContain("ตรวจภายใน");
   });
 });
+
+describe("describeServiceError — M72 RW001 หน้าต่างแก้ไขของหัวหน้างาน", () => {
+  it("RW001 = ข้อความไทยตายตัว ไม่ใช่บั๊ก ไม่โชว์ข้อความดิบ", () => {
+    const r = describeServiceError({ code: "RW001", message: "recorders can only change service data dated in the current month ..." });
+    expect(r.isBug).toBe(false);
+    expect(r.message).toBe("หัวหน้างานแก้ไขย้อนหลังได้ไม่เกิน 3 เดือน (เดือนนี้และ 2 เดือนก่อน) · ติดต่อ PM/OM");
+  });
+});

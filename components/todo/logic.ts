@@ -7,9 +7,12 @@
  *   * ตกบริการ: สูตร "ตก/เดือนบริการ/เพดานชดเชย" อยู่ที่ฐานข้อมูล (list_pending_missed_services · past_deadline) — ที่นี่แค่จัดเรียง/ตัดสินว่าปุ่มไหนกดได้
  *       - ปุ่ม "บันทึกบริการชดเชย": เลยเพดาน (past_deadline) หัวหน้างาน (recorder) กดไม่ได้ · Host กดได้ (ป้าย "เกินเพดาน")
  *       - เมื่อเลยเพดาน หัวหน้างานเหลือ "ไม่ชดเชย" เป็นปุ่มหลัก
+ *       - M72b หน้าต่างแก้ไขของหัวหน้างาน: เดือนที่ตกเก่ากว่า "เดือนนี้ + 2 เดือนก่อน" → หัวหน้างานกด "ไม่ชดเชย" / "เปิดเรื่องกลับ" ไม่ได้
+ *         (ฐานข้อมูลตอบ RW001 · กติกาที่ lib/service/recorderWindow.ts) · ปุ่มชดเชยไม่เปลี่ยน (ตัดสินด้วยวันที่ของการเข้า + MS008 เดิม)
  *   * หลักฐานของ "ไม่ชดเชย": ไฟล์ PDF/PNG/JPG ไม่เกิน 5 MB · path = `<contract_id>/<uuid>.<นามสกุล>` (ตรงกฎของ bucket missed-service-evidence)
  */
 import type { UserRole } from "@/lib/db/types";
+import { RW001_MESSAGE, isInRecorderWindow, isWindowRestricted } from "@/lib/service/recorderWindow";
 
 import { isContractEnded } from "./contractEnd";
 import { describeServiceError, type DbErrorLike, type ServiceError } from "@/components/service/errors";
@@ -103,18 +106,41 @@ export interface MissedActionState {
   primary: "record" | "waive";
   /** ต่อท้ายปุ่มชดเชยว่า "(เกินเพดาน)" (Host ทำกรณีพิเศษ) */
   recordOverCapSuffix: boolean;
+  /** M72: หัวหน้างาน + เดือนที่ตกอยู่นอกหน้าต่างแก้ไข → "ไม่ชดเชย" ถูกปิด (RW001) · แสดงเหตุผล `WINDOW_BLOCKED_TEXT` */
+  windowBlocked: boolean;
 }
 
-/** สิทธิ์กดปุ่มของ 1 แถวรอตัดสิน — สิทธิ์จริงบังคับที่ฐานข้อมูล (RLS/RPC) · ที่นี่แค่ปิดปุ่มให้ตรง */
-export function missedActionState(role: UserRole, pastDeadline: boolean): MissedActionState {
+/** M72: ป้ายเหตุผลสั้นๆ เมื่อหัวหน้างานตัดสินเดือนที่ตกนี้ไม่ได้ (เก่ากว่าเดือนนี้ + 2 เดือนก่อน) */
+export const WINDOW_BLOCKED_TEXT = `ตัดสิน “ไม่ชดเชย” / เปิดเรื่องกลับไม่ได้ — ${RW001_MESSAGE}`;
+
+/**
+ * หัวหน้างานตัดสิน "ไม่ชดเชย" / เปิดเรื่องกลับ / เขียนหมายเหตุ ของเดือนที่ตกนี้ได้ไหม (M72b · ด่านฐานข้อมูลตาม missed_month)
+ * · host / role อื่น = ไม่ติดหน้าต่างนี้ (role ที่ไม่มีสิทธิ์ถูกปิดปุ่มด้วยเงื่อนไขเดิมอยู่แล้ว)
+ */
+export function missedWindowBlocked(role: UserRole, missedMonth: string, currentMonth: string): boolean {
+  return isWindowRestricted(role) && !isInRecorderWindow(missedMonth, currentMonth);
+}
+
+/**
+ * สิทธิ์กดปุ่มของ 1 แถวรอตัดสิน — สิทธิ์จริงบังคับที่ฐานข้อมูล (RLS/RPC) · ที่นี่แค่ปิดปุ่มให้ตรง
+ * · `window` (M72): ส่งเดือนที่ตก + เดือนปัจจุบัน → หัวหน้างานกด "ไม่ชดเชย" ของเดือนนอกหน้าต่างไม่ได้ ·
+ *   ปุ่มบันทึกบริการชดเชยไม่เปลี่ยน (การเข้าชดเชยถูกตรวจด้วยวันที่ของการเข้า ไม่ใช่เดือนที่ตก) · ไม่ส่ง = กติกาเดิม
+ */
+export function missedActionState(
+  role: UserRole,
+  pastDeadline: boolean,
+  window?: { missedMonth: string; currentMonth: string },
+): MissedActionState {
   const canDecide = role === "host" || role === "recorder";
   const isHost = role === "host";
   const recordEnabled = canDecide && (!pastDeadline || isHost);
+  const windowBlocked = window ? missedWindowBlocked(role, window.missedMonth, window.currentMonth) : false;
   return {
-    waiveEnabled: canDecide,
+    waiveEnabled: canDecide && !windowBlocked,
     recordEnabled,
-    primary: pastDeadline && !isHost ? "waive" : "record",
+    primary: pastDeadline && !isHost && !windowBlocked ? "waive" : "record",
     recordOverCapSuffix: pastDeadline && isHost,
+    windowBlocked,
   };
 }
 
@@ -213,6 +239,8 @@ const TODO_ERRORS: Record<string, string> = {
   AG004: "ไม่พบสัญญานี้ (อาจถูกลบไปแล้ว) รีเฟรชหน้า",
   "22001": "ข้อความยาวเกินที่ระบบรับได้",
   "42501": "ไม่มีสิทธิ์ตัดสินเรื่องตกบริการของสัญญานี้ (เฉพาะหัวหน้างานในขอบเขตของตน และ Host)",
+  // M72b — หัวหน้างานตัดสิน/เปิดคืน "ไม่ชดเชย" ได้เฉพาะเดือนที่ตกในเดือนนี้ + 2 เดือนก่อน (migration 20261217110000)
+  RW001: RW001_MESSAGE,
 };
 
 /** แปล error ของ resolve/reopen เป็นไทย — รหัสไม่รู้จักตกไปใช้ตัวแปลกลางของหน้า /service */

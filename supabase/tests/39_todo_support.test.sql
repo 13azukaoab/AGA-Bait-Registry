@@ -9,6 +9,9 @@
 --   t1..t7 = สัญญาสำหรับสรุป New/Renew ของเดือน m(-2)
 BEGIN;
 SELECT plan(90);
+-- M72b: recorder window on missed-service decisions is tested in 89 (fixed dates here)
+ALTER TABLE public.missed_service_resolutions DISABLE TRIGGER missed_service_resolutions_window_guard;
+ALTER TABLE public.missed_service_notes       DISABLE TRIGGER missed_service_notes_window_guard;
 
 INSERT INTO auth.users (id, instance_id, aud, role, email) VALUES
   ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'host@test.local'),

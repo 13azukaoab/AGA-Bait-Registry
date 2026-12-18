@@ -13,6 +13,9 @@
  *   * รายการ "การเข้านอกรอบที่บันทึกแล้ว" (จากฐานข้อมูล) แก้/ลบได้ · แก้การเข้าที่มี IG/IC หรืองานซ่อมปนอยู่ไม่ได้ที่นี่
  *   * ยังไม่ตั้งจำนวนสถานี (SV003) → ไม่ให้กรอก บอกให้ไปตั้งที่หน้า “ลงข้อมูลทำบริการประจำเดือน” ก่อน
  *   * M37: ไอคอนดินสอข้างชื่อจุดกล่อง AG (AgPointLabelEditor) แก้ชื่อจุดได้ทันทีโดยไม่สร้างการเข้าบริการ
+ *   * M72 หน้าต่างแก้ไขของหัวหน้างาน (`recorderWindow` = เดือนปัจจุบัน · ส่งเฉพาะ recorder · lib/service/recorderWindow.ts):
+ *     การเข้าเดิมที่วันที่ที่บันทึกไว้นอกเดือนนี้ + 2 เดือนก่อน = ดูอย่างเดียว (แถบแจ้ง · ช่องปิด · ไม่มีปุ่มบันทึก/ลบ) ·
+ *     รายการ "กรอกแล้ว" ที่นอกหน้าต่างมีปุ่ม "ดู" แทน "แก้" · วันที่ที่กรอกนอกหน้าต่าง = "ยังขาด" (ไม่เรียก RPC) · host เหมือนเดิม
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useEffect, useMemo, useState } from "react";
@@ -29,6 +32,7 @@ import { isInUse } from "@/components/service/types";
 import type { UserRole } from "@/lib/db/types";
 
 import { formatDmy } from "@/lib/dates/dmy";
+import { READ_ONLY_VISIT_TITLE, isInRecorderWindow, readOnlyVisitBody } from "@/lib/service/recorderWindow";
 import { buildBaitPayload, validateBait } from "./baitLogic";
 import type { BaitVisitLogItem } from "./data";
 import { AgPointLabelEditor } from "./AgPointLabelEditor";
@@ -49,6 +53,7 @@ export function BaitForm({
   today,
   focusDateOnMount,
   role,
+  recorderWindow = null,
   onChange,
   onEditLog,
   onSaved,
@@ -71,6 +76,8 @@ export function BaitForm({
   focusDateOnMount: boolean;
   /** บทบาทผู้ใช้ — ตัดสินว่าเห็นปุ่มแก้ชื่อจุดไหน (host/recorder เท่านั้น) */
   role: UserRole;
+  /** M72: เดือนปัจจุบัน 'YYYY-MM' เมื่อผู้ใช้เป็นหัวหน้างาน (หน้าต่างแก้ไข) · null/ไม่ส่ง = ไม่จำกัด */
+  recorderWindow?: string | null;
   onChange: (patch: Partial<FormState>) => void;
   onEditLog: (visitId: string) => void;
   onSaved: (info: BaitSavedInfo) => void;
@@ -94,6 +101,9 @@ export function BaitForm({
 
   const canEditContract = item.status === "active" || item.status === "expired_pending_collection";
   const blockedUninitialized = !item.stationsInitialized;
+  /** M72: การเข้าเดิมที่วันที่ที่บันทึกไว้อยู่นอกหน้าต่างของหัวหน้างาน → ดูอย่างเดียว */
+  const readOnly = Boolean(recorderWindow && form.isExisting && loadedVisit && !isInRecorderWindow(loadedVisit.visitDate, recorderWindow));
+  const logInWindow = (date: string) => !recorderWindow || isInRecorderWindow(date, recorderWindow);
 
   const savedWorks = useMemo(() => loadedVisit?.works ?? [], [loadedVisit]);
   const savedCheckKeys = useMemo(() => {
@@ -104,8 +114,8 @@ export function BaitForm({
   }, [detail.stations, loadedVisit]);
 
   const issues = useMemo(
-    () => validateBait(form, { stations: detail.stations, savedWorks, savedCheckKeys }),
-    [form, detail.stations, savedWorks, savedCheckKeys],
+    () => validateBait(form, { stations: detail.stations, savedWorks, savedCheckKeys, recorderWindow }),
+    [form, detail.stations, savedWorks, savedCheckKeys, recorderWindow],
   );
 
   const agPending = form.ag.filter((p) => p.statusChoice !== "removed").length;
@@ -121,7 +131,7 @@ export function BaitForm({
   async function save(more: boolean) {
     setShowIssues(true);
     setErrorMsg(null);
-    if (issues.missing.length > 0 || saving || blockedUninitialized) return;
+    if (issues.missing.length > 0 || saving || blockedUninitialized || readOnly) return;
     setSaving(true);
     try {
       // สถานีที่ใช้ได้ตอนจับคู่ = ที่ใช้งานอยู่ + ที่มีผลตรวจในการเข้านี้อยู่แล้ว (ตรงกับ /service)
@@ -144,6 +154,7 @@ export function BaitForm({
 
   async function remove() {
     setConfirmDelete(false);
+    if (readOnly) return;
     setSaving(true);
     setErrorMsg(null);
     const r = await deleteServiceVisit(supabase, form.visitId);
@@ -156,7 +167,7 @@ export function BaitForm({
   }
 
   const teamHint = loadedVisit ? "จากการบันทึกครั้งนี้" : detail.lastTeamIds.length ? "เติมจากครั้งก่อน" : "ยังไม่เคยเข้า — เลือกทีมเอง";
-  const disabledForm = blockedUninitialized || !canEditContract;
+  const disabledForm = blockedUninitialized || !canEditContract || readOnly;
 
   return (
     <div className="flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-surface">
@@ -188,6 +199,13 @@ export function BaitForm({
           <Alert variant="warn" title="รายการสถานีมากกว่า 1,000 แถว">
             หน้าจออ่านสถานีได้สูงสุด 1,000 แถว บางจุดอาจไม่แสดง — แจ้งผู้ดูแลระบบ
           </Alert>
+        ) : null}
+        {readOnly && recorderWindow ? (
+          <div data-testid="visit-read-only">
+            <Alert variant="warn" title={READ_ONLY_VISIT_TITLE}>
+              {readOnlyVisitBody(recorderWindow)}
+            </Alert>
+          </div>
         ) : null}
 
         <fieldset disabled={disabledForm} className="m-0 flex min-w-0 flex-col gap-3 border-0 p-0">
@@ -249,9 +267,10 @@ export function BaitForm({
                       size="sm"
                       onClick={() => onEditLog(e.id)}
                       disabled={saving || form.visitId === e.id}
-                      aria-label={`แก้การเข้าวันที่ ${formatDmy(e.visitDate)}`}
+                      aria-label={`${logInWindow(e.visitDate) ? "แก้" : "ดู"}การเข้าวันที่ ${formatDmy(e.visitDate)}`}
+                      title={logInWindow(e.visitDate) ? undefined : "นอกช่วงที่หัวหน้างานแก้ไขได้ — เปิดดูอย่างเดียว"}
                     >
-                      {form.visitId === e.id ? "กำลังแก้" : "แก้"}
+                      {form.visitId === e.id ? (logInWindow(e.visitDate) ? "กำลังแก้" : "กำลังดู") : logInWindow(e.visitDate) ? "แก้" : "ดู"}
                     </Button>
                   )}
                 </li>
@@ -288,18 +307,20 @@ export function BaitForm({
           </Alert>
         ) : null}
         <div className="flex flex-wrap items-center gap-2">
+          {readOnly ? null : (
           <Button data-tour="bait-add" variant="save" onClick={() => void save(false)} loading={saving} disabled={disabledForm}>
             {form.isExisting ? "บันทึกการแก้ไข" : "บันทึกงานกล่อง"}
           </Button>
+          )}
           {form.isExisting ? null : (
             <Button onClick={() => void save(true)} disabled={saving || disabledForm}>
               บันทึกแล้วเพิ่มอีกวัน
             </Button>
           )}
           <Button onClick={onCancel} disabled={saving}>
-            {form.isExisting ? "เลิกแก้" : "ยกเลิก"}
+            {readOnly ? "ปิด" : form.isExisting ? "เลิกแก้" : "ยกเลิก"}
           </Button>
-          {form.isExisting ? (
+          {form.isExisting && !readOnly ? (
             <Button variant="danger" className="ml-auto" onClick={() => setConfirmDelete(true)} disabled={saving || disabledForm}>
               ลบการเข้านี้
             </Button>

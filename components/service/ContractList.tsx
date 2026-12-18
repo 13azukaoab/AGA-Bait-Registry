@@ -17,6 +17,9 @@
  * แท็บ "กรอกแล้ว" (ส่ง prop `saved` · เฉพาะ /service · ไม่ได้ค้นหาอยู่): เรียงบันทึกล่าสุดก่อน · แต่ละแถวแสดง
  * "บันทึก dd/mm HH:MM · ผู้บันทึก" · ปุ่ม "เฉพาะที่ฉันกรอก" (กติกาอยู่ที่ savedEntries.ts)
  *
+ * M72 หน้าต่างแก้ไขของหัวหน้างาน: ตัวเลือกช่องเดือนมาจากผู้เรียก (`monthOptions` · หน้า page.tsx คิดตามบทบาท) · ไม่ส่ง = ชุดเดิม
+ * (`monthChoices`) · การ์ดผลค้นหาที่ปุ่มถูกตัดเพราะเดือนนอกหน้าต่าง (`links.windowBlocked`) บอกเหตุผล RW001 แทนปุ่ม
+ *
  * `variant="offround"` (หน้า /bait "กล่อง AG นอกรอบประจำเดือน"): ไม่มีแถบความคืบหน้า/ป้าย "กรอกแล้ว" ·
  * สลับเป็น "มีกล่องค้างติดตาม / ทุกราย" (mockup #bait FINAL)
  */
@@ -27,6 +30,7 @@ import { cx } from "@/components/ui/cx";
 
 import { MonthTagBadge } from "./MonthTagBadge";
 import { monthChoices, monthLabel } from "@/lib/service/months";
+import { RW001_MESSAGE } from "@/lib/service/recorderWindow";
 import { doneEntries, latestSave, saveLabel } from "./savedEntries";
 import { searchContracts } from "./search";
 import { PostTermGrants, type PostTermControls } from "./PostTermGrants";
@@ -68,6 +72,7 @@ export function ContractList({
   branchId,
   month,
   currentMonth,
+  monthOptions,
   items,
   truncated,
   selectedId,
@@ -88,6 +93,8 @@ export function ContractList({
   branchId: string;
   month: string;
   currentMonth: string;
+  /** ตัวเลือกช่องเดือน (M72: หัวหน้างาน = เดือนนี้ + 2 เดือนก่อน) · ไม่ส่ง = เดือนหน้า + ย้อนหลัง 24 เดือน */
+  monthOptions?: readonly string[];
   items: readonly ContractListItem[];
   truncated: boolean;
   selectedId: string | null;
@@ -188,7 +195,7 @@ export function ContractList({
             เดือน
           </label>
           <select id="sv-month" value={month} onChange={(e) => onFilter({ month: e.target.value })} className={INPUT}>
-            {monthChoices(currentMonth).map((m) => (
+            {(monthOptions ?? monthChoices(currentMonth)).map((m) => (
               <option key={m} value={m}>
                 {monthLabel(m)}
               </option>
@@ -423,6 +430,11 @@ function SearchHitCard({
       {showLabel ? <p className="m-0 text-[12px] text-fg-muted">{hit.state.label}</p> : null}
       {links.monthOutOfRange ? (
         <p className="m-0 text-[12px] text-fg-muted">เดือนบริการสุดท้ายเก่ากว่าที่หน้านี้เลือกได้ (ย้อนหลัง 24 เดือน) — ดูข้อมูลที่หน้ารายละเอียดลูกค้า</p>
+      ) : null}
+      {links.windowBlocked ? (
+        <p data-testid="hit-window-blocked" className="m-0 text-[12px] text-warn">
+          กรอกผล/ตั้งสถานีของเดือนนี้ไม่ได้ — {RW001_MESSAGE}
+        </p>
       ) : null}
       {postTerm && hit.state.code === "ended" ? <PostTermGrants hit={hit} controls={postTerm} /> : null}
       {links.actions.length > 0 ? (

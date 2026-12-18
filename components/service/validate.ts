@@ -16,8 +16,11 @@
  *   * กันชนกับกติกาฐานข้อมูล (ไม่งั้นได้ SV001/SV002 ตอนบันทึก):
  *       - ผลตรวจสถานีที่ฟอร์มเดียวกันสั่ง "หาย/ถอนออก" หรือ "ฝังใหม่" ไม่ได้ (สถานีฝังใหม่ตรวจรอบหน้า)
  *       - เลขซ้ำระหว่างแถวงานซ่อมชนิดเดียวกันไม่ได้
+ *   * M72 หน้าต่างแก้ไขของหัวหน้างาน (`ctx.recorderWindow` = เดือนปัจจุบัน · ส่งเมื่อผู้ใช้เป็น recorder): วันที่เข้านอก
+ *     "เดือนนี้ + 2 เดือนก่อน" = รายการ "ยังขาด" (บล็อกก่อนเรียก RPC ใดๆ รวมถึงตั้งสถานีครั้งแรก) + กรอบแดงช่องวันที่ · ข้อความ RW001
  *   * ผลคือ `missing` (รายการ "ยังขาด" กดเลื่อนไปที่ช่อง) + `issues` (ข้อความใต้ช่องรายแถว)
  */
+import { dateOutsideWindowMessage, isInRecorderWindow } from "@/lib/service/recorderWindow";
 import { parseStationNumbers } from "@/lib/service/stationNumbers";
 
 import { BAIT_CUSTOM_HINT, resolveBait, resolvePowder } from "./bait";
@@ -57,6 +60,8 @@ export interface ValidationContext {
   points?: PointModel;
   /** เลขจุดของสถานีที่มีผลตรวจในการเข้านี้อยู่แล้ว (แก้ผลเดิมได้แม้สถานีหาย/ถอนออกแล้ว) */
   savedCheckPoints?: ReadonlySet<number>;
+  /** M72: เดือนปัจจุบัน 'YYYY-MM' เมื่อผู้ใช้เป็นหัวหน้างาน → วันที่เข้าต้องอยู่ในเดือนนี้ + 2 เดือนก่อน · ไม่ส่ง = ไม่จำกัด (host) */
+  recorderWindow?: string | null;
 }
 
 export interface FindingIssue {
@@ -156,6 +161,10 @@ export function validateForm(form: FormState, ctx: ValidationContext): FormIssue
     out.warnings.push(
       "วันที่เข้าไม่อยู่ในเดือนที่เลือกทางซ้าย — บันทึกได้ แต่รายนี้จะยังขึ้น “ยังไม่กรอก” ของเดือนที่เลือก",
     );
+  }
+  if (form.visitDate && ctx.recorderWindow && !isInRecorderWindow(form.visitDate, ctx.recorderWindow)) {
+    out.header.date = true;
+    add(dateOutsideWindowMessage(ctx.recorderWindow), "date");
   }
   if (form.teamIds.length === 0) {
     out.header.teams = true;

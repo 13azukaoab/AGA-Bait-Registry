@@ -99,7 +99,7 @@ describe("toHit — สถานะแต่ละแบบ", () => {
   it("ปิดสัญญาแล้ว → ดูอย่างเดียว", () => {
     const hit = toHit(row({ start_date: "2025-01-01", status: "closed" }), MONTH, TODAY);
     expect(hit.state.code).toBe("closed");
-    expect(links(hit)).toEqual({ actions: [], monthOutOfRange: false });
+    expect(links(hit)).toEqual({ actions: [], monthOutOfRange: false, windowBlocked: false });
   });
 
   it("ยกเลิก → ดูอย่างเดียว · วันที่ยกเลิกเป็นเวลาไทย (timestamptz 30/11 20:00 UTC = 01/12)", () => {
@@ -131,6 +131,49 @@ describe("toHit — สถานะแต่ละแบบ", () => {
   });
 });
 
+describe("M72 หน้าต่างแก้ไขของหัวหน้างาน (restrictToWindow)", () => {
+  const rec: HitLinkContext = { ...ctx, restrictToWindow: true };
+  it("จบแล้ว เดือนสุดท้าย ส.ค. 2026 (นอก ต.ค.–ธ.ค.) → ไม่มีปุ่มกรอกเดือนสุดท้าย + windowBlocked · กล่อง AG นอกรอบยังอยู่", () => {
+    const hit = toHit(row({ start_date: "2025-09-01", status: "expired_pending_collection" }), MONTH, TODAY, { liveAgCount: 1 });
+    expect(hit.state.lastServiceMonth).toBe("2026-08");
+    const l = links(hit, rec);
+    expect(l.actions.map((a) => a.action)).toEqual(["ag_follow_up"]);
+    expect(l.windowBlocked).toBe(true);
+    expect(l.monthOutOfRange).toBe(false);
+  });
+  it("host (ไม่ส่ง restrictToWindow) → ผลเดิมทุกอย่าง (มีปุ่มกรอกเดือนสุดท้าย ส.ค.)", () => {
+    const hit = toHit(row({ start_date: "2025-09-01", status: "expired_pending_collection" }), MONTH, TODAY, { liveAgCount: 1 });
+    const l = links(hit);
+    expect(l.actions.map((a) => [a.action, query(a.href).month])).toEqual([
+      ["open_last_month", "2026-08"],
+      ["ag_follow_up", MONTH],
+    ]);
+    expect(l.windowBlocked).toBe(false);
+  });
+  it("จบแล้ว ไม่มีสถานี เดือนสุดท้ายนอกหน้าต่าง → ไม่มีปุ่มตั้งสถานี + windowBlocked", () => {
+    const hit = toHit(row({ start_date: "2025-09-01", stations_initialized_at: null }), MONTH, TODAY, { liveAgCount: 0 });
+    const l = links(hit, rec);
+    expect(l.actions).toEqual([]);
+    expect(l.windowBlocked).toBe(true);
+  });
+  it("จบแล้ว เดือนสุดท้าย พ.ย. 2026 (ในหน้าต่าง) → ปุ่มกรอกเดือนสุดท้ายยังอยู่", () => {
+    const hit = toHit(row({ start_date: "2025-12-09", status: "expired_pending_collection" }), MONTH, TODAY, { liveAgCount: 2 });
+    const l = links(hit, rec);
+    expect(l.actions.map((a) => a.action)).toEqual(["open_last_month", "ag_follow_up"]);
+    expect(l.windowBlocked).toBe(false);
+  });
+  it("เดือนสุดท้ายเก่ากว่า 24 เดือน + หัวหน้างาน → บอกเหตุผลหน้าต่าง (ไม่ใช่ข้อความ 24 เดือน)", () => {
+    const hit = toHit(row({ start_date: "2023-01-01" }), MONTH, TODAY);
+    const l = links(hit, rec);
+    expect(l.windowBlocked).toBe(true);
+    expect(l.monthOutOfRange).toBe(false);
+  });
+  it("ลงผลบริการหลังหมดสัญญาไม่ติดหน้าต่าง (การเข้าลงวันที่วันนี้)", () => {
+    const hit = toHit(row(), MONTH, TODAY);
+    expect(actionHref("record_post_term", hit, rec)).toBe(`/service?post_term=${ID}`);
+  });
+});
+
 describe("hitLinks / actionHref", () => {
   it("เดือนบริการสุดท้ายเก่ากว่า 24 เดือน → ไม่สร้างปุ่มกรอกย้อนหลัง + บอกเหตุผล (กันลิงก์ถูกปัดเป็นเดือนปัจจุบัน)", () => {
     const hit = toHit(row({ start_date: "2023-01-01" }), MONTH, TODAY);
@@ -148,7 +191,7 @@ describe("hitLinks / actionHref", () => {
 
   it("สาขาไม่อยู่ในรายการสาขาที่ใช้งาน → ไม่มีปุ่ม (ไม่สร้างลิงก์ที่เปิดไม่เจอ)", () => {
     const hit = toHit(row({ customers: { name: "ลูกค้าสมมติ", branch_id: "other" } }), MONTH, TODAY);
-    expect(links(hit)).toEqual({ actions: [], monthOutOfRange: false });
+    expect(links(hit)).toEqual({ actions: [], monthOutOfRange: false, windowBlocked: false });
   });
 
   it("record_post_term → โหมดบันทึกหลังหมดสัญญา /service?post_term=<สัญญา> (ไม่มี zone/branch/month/open)", () => {

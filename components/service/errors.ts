@@ -14,8 +14,12 @@
  *   * SP001/SP003/SP005 + DETAIL ของ SV001 = เลขจุดตามการ์ดงาน (save_service_visit_points) — ดู describePointError
  *   * M72: IG001 = ส่ง/คงค่า "IG / IC ปกติทั้งหมด" = true ทั้งที่มีพบปลวก/เปลี่ยนไม้/งานซ่อม IG-IC (ไม่ใช่บั๊ก · ข้อความไทยตายตัว)
  *     · 22023 จากค่า ig_ic_all_normal ผิดชนิด = บั๊กหน้าจอ (ข้อความทั่วไปเดิม)
+ *   * M72 หน้าต่างแก้ไขของหัวหน้างาน: RW001 = แก้/สร้าง/ลบข้อมูลบริการนอก "เดือนนี้ + 2 เดือนก่อน" (trigger ทุกตารางบริการ ·
+ *     มาได้จาก save_service_visit / save_service_visit_points / save_post_term_visit / delete_service_visit /
+ *     resolve_missed_service / reopen_missed_service · migration 20261217110000) — ข้อความ = RW001_MESSAGE (lib/service/recorderWindow.ts)
  */
 
+import { RW001_MESSAGE } from "@/lib/service/recorderWindow";
 import { describeTeamError } from "@/lib/service/teamErrors";
 
 export interface DbErrorLike {
@@ -95,6 +99,8 @@ const RPC_ERRORS: Record<string, string> = {
   PT012: "กรุณาใส่เหตุผล (ไม่เกิน 500 ตัวอักษร) · หมายเหตุไม่เกิน 1,000 ตัวอักษร",
   PT013: "จำนวนครั้งต้องเป็น 1–60",
   PT014: "วันหมดสิทธิ์เป็นวันที่ผ่านมาแล้ว — เลือกวันนี้หรือวันหลังจากนี้ หรือเว้นว่าง",
+  // M72 — หน้าต่างแก้ไขของหัวหน้างาน (เดือนนี้ + 2 เดือนก่อน · migration 20261217110000)
+  RW001: RW001_MESSAGE,
 };
 
 const BUG_CODES = new Set(["22004", "22023", "22P02", "23514", "21000", "23502"]);

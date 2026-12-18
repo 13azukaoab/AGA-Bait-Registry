@@ -34,6 +34,10 @@
  *     เปิดการเข้าที่เพิ่งบันทึกจากฐานข้อมูล (บันทึกซ้ำ = แก้ครั้งเดิม ไม่ใช้สิทธิ์เพิ่ม) + แถบแจ้ง
  *     การเข้าหลังหมดสัญญาที่บันทึกแล้วเลือกเปิดแก้ได้ (บันทึกผ่าน save_post_term_visit เหมือนกัน)
  *   * การ์ดผลค้นหา "จบสัญญาแล้ว": ป้าย/ปุ่มให้-ยกเลิกสิทธิ์บริการหลังหมดสัญญา (PostTermGrants · ตาม `role`) · สำเร็จ = ค้นคำเดิมใหม่
+ *   * M72 หน้าต่างแก้ไขของหัวหน้างาน (role recorder · lib/service/recorderWindow.ts): ช่องเดือน = `monthOptions` จาก server
+ *     (เดือนนี้ + 2 เดือนก่อน) · `clampedFrom` (ลิงก์ขอเดือนนอกหน้าต่าง → server ใช้เดือนปัจจุบัน) = แถบแจ้งเหตุผลบนหน้า ·
+ *     ปุ่มผลค้นหาที่พาไปเดือนนอกหน้าต่างไม่สร้าง (searchHits `restrictToWindow`) · ฟอร์มได้ `recorderWindow` (ดูอย่างเดียว /
+ *     ตรวจวันที่ — ServiceForm) · host ไม่ส่งค่าเหล่านี้ = เหมือนเดิมทุกอย่าง
  */
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -66,6 +70,7 @@ import { grantBadgeText, isGrantUsable, type PostTermBalanceRow } from "./postTe
 import type { ContractDetail, ContractListItem, FormState, LoadedVisit, VisitSummary } from "./types";
 import type { UserRole } from "@/lib/db/types";
 import { formatDmy } from "@/lib/dates/dmy";
+import { clampNotice, isWindowRestricted } from "@/lib/service/recorderWindow";
 import { useRemoteSearch } from "./useRemoteSearch";
 
 interface OpenState {
@@ -99,6 +104,8 @@ export function ServiceClient({
   branchId,
   month,
   currentMonth,
+  monthOptions,
+  clampedFrom = null,
   initialItems,
   truncated,
   makeup,
@@ -116,6 +123,10 @@ export function ServiceClient({
   branchId: string;
   month: string;
   currentMonth: string;
+  /** ตัวเลือกช่องเดือน (M72: หัวหน้างาน = เดือนนี้ + 2 เดือนก่อน) · ไม่ส่ง = ชุดเดิม */
+  monthOptions?: readonly string[];
+  /** M72: ลิงก์ขอเดือนนี้มาแต่อยู่นอกหน้าต่างของหัวหน้างาน → แสดงเดือนปัจจุบันแทน + แจ้ง */
+  clampedFrom?: string | null;
   initialItems: ContractListItem[];
   truncated: boolean;
   makeup?: MakeupMode;
@@ -127,6 +138,9 @@ export function ServiceClient({
 }) {
   const router = useRouter();
   const supabase = useMemo(() => createClient(), []);
+  /** M72: หน้าต่างแก้ไขของหัวหน้างาน (เดือนปัจจุบัน) · null = ไม่จำกัด */
+  const recorderWindow = isWindowRestricted(role) ? currentMonth : null;
+  const clamp = clampedFrom ? clampNotice(clampedFrom, currentMonth) : null;
 
   const [items, setItems] = useState<ContractListItem[]>(initialItems);
   const [query, setQuery] = useState("");
@@ -402,7 +416,8 @@ export function ServiceClient({
   const zoneOfBranch = (id: string) => master.branches.find((b) => b.id === id)?.zoneId;
   const remote = {
     result: remoteResult,
-    linksFor: (hit: ZoneSearchHit) => hitLinks(hit, { month, currentMonth, zoneOfBranch }, monthLabel),
+    linksFor: (hit: ZoneSearchHit) =>
+      hitLinks(hit, { month, currentMonth, zoneOfBranch, restrictToWindow: recorderWindow !== null }, monthLabel),
     onGo: (href: string) => guard(() => router.push(href)),
     postTerm: {
       role,
@@ -453,6 +468,14 @@ export function ServiceClient({
           </p>
         )}
       </header>
+
+      {clamp ? (
+        <div data-testid="month-clamped">
+          <Alert variant="warn" title={clamp.title}>
+            {clamp.body}
+          </Alert>
+        </div>
+      ) : null}
 
       {makeup ? (
         <div role="status" data-testid="makeup-banner" className="rounded-xl border-2 border-accent bg-accent-soft px-4 py-3 text-[13.5px]">
@@ -511,6 +534,7 @@ export function ServiceClient({
           branchId={branchId}
           month={month}
           currentMonth={currentMonth}
+          monthOptions={monthOptions}
           items={items}
           truncated={truncated}
           selectedId={open?.itemId ?? null}
@@ -586,6 +610,7 @@ export function ServiceClient({
               onSkip={goSkip}
               makeupMonth={makeup?.missedMonth ?? null}
               postTermGrantId={postTerm ? (grant?.grant_id ?? postTerm.grant.grant_id) : null}
+              recorderWindow={recorderWindow}
             />
           ) : (
             <div className="rounded-xl border border-border bg-surface px-5 py-14 text-center">
