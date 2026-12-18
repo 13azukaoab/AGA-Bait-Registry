@@ -11,9 +11,11 @@ import {
   buildPhoneDeletePayload,
   canAttachContract,
   canEditContract,
+  auditFieldLabel,
   changedFieldNames,
   checkLinesByStation,
   visitTypeTag,
+  igIcNormalTag,
   collectProgress,
   computeMissed,
   contractEnd,
@@ -533,5 +535,40 @@ describe("ที่อยู่ลูกค้า (2.142/2.144)", () => {
     expect(describeContactError({ code: "CC007" }).message).toContain("ลบที่อยู่ไม่ได้");
     expect(describeContactError({ code: "CC007" }).isBug).toBe(false);
     expect(describeContactError({ code: "CC002" }).message).toContain("300");
+  });
+});
+
+describe("igIcNormalTag (M72: ยืนยัน IG/IC ปกติทั้งหมด ต่อการเข้า)", () => {
+  const normal = { text: "IG/IC ปกติ ✓", tone: "ok" };
+  const unknown = { text: "IG/IC ไม่ทราบ", tone: "na" };
+  const kinds = {
+    routine: { type: "routine" as const },
+    problem: { type: "problem" as const },
+    postTerm: { type: "routine" as const, postTermGrantId: "g1" },
+    followUp: { type: "follow_up" as const },
+  };
+
+  it.each([
+    ["routine", true, normal],
+    ["routine", false, null],
+    ["routine", null, unknown],
+    ["routine", undefined, unknown],
+    ["problem", true, normal],
+    ["problem", false, null],
+    ["problem", null, null],
+    ["problem", undefined, null],
+    ["postTerm", true, normal],
+    ["postTerm", false, null],
+    ["postTerm", null, unknown],
+    ["followUp", true, null],
+    ["followUp", false, null],
+    ["followUp", null, null],
+  ] as const)("%s · ค่า %s", (kind, value, expected) => {
+    expect(igIcNormalTag(visit({ id: "a", date: "2026-05-01", ...kinds[kind], igIcAllNormal: value }))).toEqual(expected);
+  });
+
+  it("ไทม์ไลน์ลูกค้าแสดงชื่อช่องภาษาไทย", () => {
+    expect(auditFieldLabel("ig_ic_all_normal")).toBe("IG/IC ปกติทั้งหมด");
+    expect(describeAudit({ tableName: "visits", action: "update", changedFields: ["ig_ic_all_normal"] })).toBe("แก้ผลบริการ: IG/IC ปกติทั้งหมด");
   });
 });

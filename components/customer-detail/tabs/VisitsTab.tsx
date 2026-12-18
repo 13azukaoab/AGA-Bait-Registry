@@ -12,6 +12,7 @@
  *   * แถบเดือน: ✓ ครบ · ตก (+สถานะตัดสิน) · … เดือนนี้ · – ยังไม่ถึง · ก่อนเริ่มนับ (ยังไม่ตั้งสถานี) — กรองได้ (ทุกเดือน/ครบ/ตก)
  *   * ตารางการเข้า: วันที่+ประเภท · ทีม+เวลา · เหยื่อ IG/IC·AG · ไม้ล่อ/S · พบปลวก · หมายเหตุ · กางแถวดูรายสถานีที่พบปลวก
  *   * M71: การเข้าที่ใช้สิทธิ์บริการหลังหมดสัญญา (visits.post_term_grant_id) = ป้าย "บริการหลังหมดสัญญา" แทนประเภท · ไม่แสดงเลข F
+ *   * M72: ป้าย "IG/IC ปกติ ✓" / "IG/IC ไม่ทราบ" ต่อการเข้า (กฎอยู่ที่ `igIcNormalTag` ใน ../logic)
  *   * ป้าย "ปิดเดือนแล้ว" = เดือนนั้นอยู่ใน month_closures (ไม่ล็อกข้อมูล — host/หัวหน้างานยังแก้ย้อนหลังได้ ลง audit)
  */
 import Link from "next/link";
@@ -28,6 +29,7 @@ import { createClient } from "@/lib/supabase/client";
 
 import {
   fmtDate,
+  igIcNormalTag,
   missedActions,
   missedCounts,
   MISSED_STATUS_LABEL,
@@ -349,6 +351,7 @@ export function VisitsTab({
                 {pg.slice.map((v) => {
                   const open = !!ui.open[v.id];
                   const lab = visitTypeTag(v);
+                  const igIc = igIcNormalTag(v);
                   const postTerm = Boolean(v.postTermGrantId);
                   const isClosed = closed.has(v.date.slice(0, 7));
                   const cks = checksByVisit.get(v.id) ?? [];
@@ -374,6 +377,7 @@ export function VisitsTab({
                             </div>
                             <div className="mt-0.5 flex flex-wrap items-center gap-1">
                               <Tag tone={lab.tone}>{lab.text}</Tag>
+                              {igIc ? <Tag tone={igIc.tone}>{igIc.text}</Tag> : null}
                               {v.makeupForMonth ? <Tag tone="pend">ชดเชย {monthTh(v.makeupForMonth.slice(0, 7))}</Tag> : null}
                               {isClosed ? (
                                 <Tag tone="na" title="เดือนนี้ปิดแล้ว — host/หัวหน้างานยังแก้ผลย้อนหลังได้ (ลงประวัติ) · ค่าที่ส่ง Dashboard คงเดิมจนกว่าสั่งคำนวณใหม่">
@@ -423,7 +427,7 @@ export function VisitsTab({
                             </p>
                           ) : null}
                           {cks.length === 0 ? (
-                            <span className="text-xs text-fg-muted">{v.type === "routine" ? "ทุกสถานีปกติ — ไม่มีจุดที่พบปลวก (exception entry)" : "ไม่มีจุดที่พบปลวกในครั้งนี้"}</span>
+                            <span className="text-xs text-fg-muted">ไม่มีจุดที่พบปลวกในครั้งนี้</span>
                           ) : (
                             <table className="w-full border-collapse">
                               <thead>

@@ -104,6 +104,18 @@ export function visitTypeTag(v: Pick<VisitRow, "type" | "postTermGrantId">): { t
   return v.postTermGrantId ? POST_TERM_VISIT_LABEL : VISIT_TYPE_LABEL[v.type];
 }
 
+/**
+ * M72: ป้ายยืนยัน "IG / IC ปกติทั้งหมด" ของการเข้า 1 ครั้ง
+ * ติดตามผล (AG อย่างเดียว) ไม่มีป้าย · ยืนยันแล้ว = ปกติ ✓ · false = ไม่มีป้าย
+ * ว่าง = "ไม่ทราบ" เฉพาะรอบประจำ (รวมหลังหมดสัญญา) — รอบแก้ไขปัญหาไม่ต้องขึ้น
+ */
+export function igIcNormalTag(v: Pick<VisitRow, "type" | "igIcAllNormal">): { text: string; tone: Tone } | null {
+  if (v.type === "follow_up") return null;
+  if (v.igIcAllNormal === true) return { text: "IG/IC ปกติ ✓", tone: "ok" };
+  if (v.igIcAllNormal === false || v.type !== "routine") return null;
+  return { text: "IG/IC ไม่ทราบ", tone: "na" };
+}
+
 const STATION_STATUS_LABEL: Record<StationStatus, { text: string; tone: Tone }> = {
   active: { text: "ใช้งาน", tone: "ok" },
   pending_removal: { text: "รอถอด", tone: "pend" },
@@ -935,6 +947,7 @@ const AUDIT_FIELD_LABEL: Record<string, string> = {
   termite_group: "ชนิดปลวก",
   timber_replaced: "เปลี่ยนไม้",
   checked: "ตรวจแล้ว",
+  ig_ic_all_normal: "IG/IC ปกติทั้งหมด",
   kind: "ผลตัดสิน",
   reason: "เหตุผล",
 };
